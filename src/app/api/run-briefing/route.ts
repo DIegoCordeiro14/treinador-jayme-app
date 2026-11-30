@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@/lib/supabase/server';
+import { COACH_IDENTITY } from '@/lib/ai-coach/identity';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -66,7 +67,7 @@ export async function POST(req: NextRequest) {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) return Response.json(fallback());
 
-    const prompt = `Você é Jayme De Lamadrid (EDN), coach de corrida. Gere um briefing curto e direto em pt-BR sobre a corrida abaixo.
+    const prompt = `${COACH_IDENTITY} Atue como coach de corrida. Gere um briefing curto e direto em pt-BR sobre a corrida abaixo.
 DADOS:
 - Distância: ${distanceKm.toFixed(2)} km
 - Duração: ${Math.round(durationSec / 60)} min

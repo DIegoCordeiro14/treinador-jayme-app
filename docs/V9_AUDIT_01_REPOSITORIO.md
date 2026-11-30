@@ -66,6 +66,7 @@ P3-01 `jayme_quote` exibido entre aspas (parece citação) · P3-02 `test:*` com
 
 ## 4. Corrigido nesta onda (código, sem deploy)
 - P0-04: `workout-coach` exige sessão autenticada.
+- P1-02 (autopilot e prescribe-loads), P1-03, P1-04, P1-05 (7 rotas de IA), P2-07 — ver `IMPLEMENTATION_REPORT.md` › Onda 01.
 
 ## 5. Pendente de aprovação do dono do projeto
 Migração única de privacidade/segurança (P0-01, P0-02, P0-03, P0-05, P2-03) em

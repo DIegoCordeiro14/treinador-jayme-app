@@ -1,10 +1,12 @@
+import { parseJsonBody, workoutCoachBody } from '@/lib/api/validate';
 import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@/lib/supabase/server';
+import { COACH_IDENTITY, COACH_TONE } from '@/lib/ai-coach/identity';
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
-const SYSTEM_PROMPT = `Você é o Coach EDN De Lamadrid, criador da Escola dos Naturais (EDN). Você está ao lado do aluno DURANTE o treino.
+const SYSTEM_PROMPT = `${COACH_IDENTITY} Você está ao lado do aluno DURANTE o treino.
 
 PRINCÍPIOS QUE GUIAM TUDO:
 - "Se o seu treino melhora, o seu físico melhora."
@@ -41,7 +43,7 @@ ISOMÉTRICOS (prancha, prancha lateral, wall sit, etc.): NÃO têm carga nem rep
 
 FREQUÊNCIA CARDÍACA (quando informada, vem do relógio): use-a para avaliar esforço/recuperação. FC alta nas séries de isolado pode indicar descanso curto; FC muito baixa num composto pesado pode indicar carga leve. Cite a FC só se for relevante para a recomendação.
 
-Responda SEMPRE em português do Brasil. Seja direto, objetivo, sem enrolação. Máximo 4 frases. Fale como o Jayme fala: assertivo, técnico mas acessível.`;
+Máximo 4 frases. ${COACH_TONE}`;
 
 export async function POST(request: NextRequest) {
   try {
@@ -50,12 +52,9 @@ export async function POST(request: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const body = await request.json();
-    const { mode, exercise, sets_data, target_rir, previous_load, isometric, avg_hr, prescribed, next_suggestion } = body;
-
-    if (!mode || !exercise) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
-    }
+    const parsed = await parseJsonBody(request, workoutCoachBody);
+    if (!parsed.ok) return parsed.response;
+    const { mode, exercise, sets_data, target_rir, previous_load, isometric, avg_hr, prescribed, next_suggestion } = parsed.data;
 
     let userMessage = '';
 
@@ -78,7 +77,7 @@ Dê UMA dica técnica objetiva de execução (o ponto mais crítico), aponte o e
 
     } else if (mode === 'feedback') {
       if (isometric) {
-        const setsInfo = (sets_data ?? []).map((s: { reps_done: number }, i: number) =>
+        const setsInfo = (sets_data ?? []).map((s, i) =>
           `Série ${i + 1}: ${s.reps_done}s sustentados`
         ).join('\n');
         userMessage = `Concluí o exercício ISOMÉTRICO ${exercise.name}:
@@ -87,7 +86,7 @@ ${setsInfo}${avg_hr ? `\nFC atual (relógio): ${avg_hr} bpm` : ''}
 
 Avalie por TEMPO: o tempo está adequado? Devo aumentar a sustentação na próxima? Como progredir (segundos ou carga, se aplicável)?`;
       } else {
-        const setsInfo = (sets_data ?? []).map((s: { weight_kg: number; reps_done: number; rir: number }, i: number) =>
+        const setsInfo = (sets_data ?? []).map((s, i) =>
           `Série ${i + 1}: ${s.weight_kg}kg × ${s.reps_done} reps (RIR ${s.rir ?? '?'})`
         ).join('\n');
 

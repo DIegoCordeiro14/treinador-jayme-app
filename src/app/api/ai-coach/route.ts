@@ -1,3 +1,4 @@
+import { parseJsonBody, aiCoachBody } from '@/lib/api/validate';
 import { NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getDefaultProvider, EDN_SYSTEM_PROMPT } from '@/lib/ai-coach';
@@ -25,14 +26,11 @@ export async function POST(req: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { messages, conversationId, agentHint } = await req.json() as {
-      messages: AIMessage[];
-      conversationId?: string;
-      agentHint?: string;
-    };
-    if (!messages || !Array.isArray(messages)) {
-      return Response.json({ error: 'Invalid messages' }, { status: 400 });
-    }
+    const parsed = await parseJsonBody(req, aiCoachBody);
+    if (!parsed.ok) return parsed.response;
+    const messages: AIMessage[] = parsed.data.messages;
+    const conversationId = parsed.data.conversationId ?? undefined;
+    const agentHint = parsed.data.agentHint ?? undefined;
 
     // ── Multi-agent routing ────────────────────────────────────────────────────
     const lastUserMessage = [...messages].reverse().find(m => m.role === 'user');

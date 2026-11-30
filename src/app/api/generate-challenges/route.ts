@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@/lib/supabase/server';
 import { addDays, format, startOfWeek } from 'date-fns';
+import { COACH_IDENTITY } from '@/lib/ai-coach/identity';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -65,7 +66,7 @@ export async function POST(req: NextRequest) {
     const diffNum = difficultyLevel;
 
     const prompt = [
-      'Voce e Jayme De Lamadrid (EDN). Gere 4 desafios pessoais para este atleta.',
+      COACH_IDENTITY + ' Gere 4 desafios pessoais para este atleta.',
       '',
       'PERFIL:',
       '- Nivel ' + level + ' (' + xpTotal + ' XP)',

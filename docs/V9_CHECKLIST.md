@@ -1,4 +1,4 @@
-﻿# Coach EDN V9 — Checklist persistente (182 blocos)
+# Coach EDN V9 — Checklist persistente (182 blocos)
 
 > Especificação: `COACH-EDN-V9-PROMPT-CLAUDE-CODE.md` (fornecida pelo dono do projeto).
 > **Como retomar numa nova sessão:** leia este arquivo, `docs/V9_AUDIT_01_REPOSITORIO.md` e o último
@@ -9,10 +9,10 @@
 > 🔒 pronto, aguardando aprovação (migração em produção, deploy, assinatura) · 📱 exige dispositivo físico.
 > "Base existente" = há motor/tela pré-V9 que deve ser consolidado, não reescrito.
 
-**Onda atual: 01 (Fundação).** Último incremento: auditoria Bloco 01 + baseline Bloco 04 + P0-04 (30/11/2026).
+**Onda atual: 01 (Fundação).** Últimos incrementos (30/11/2026): auditoria Bloco 01, baseline Bloco 04, P0-04; força real (e1RM), metas de nutrição só com confirmação, deload fora do GET (data local), prompts sem personificar o Jayme, Zod nas rotas de IA.
 
 ## Pendências que dependem do dono do projeto
-1. 🔒 Aprovar e aplicar `supabase/migrations/20261201_v9_p0_privacy_rls.sql` **junto** com o deploy do branch `v9/p0-privacy` (P0-01/02/03/05).
+1. 🔒 Aplicar `supabase/migrations/20261201_v9_p0_privacy_rls.sql` **junto** com o deploy do branch `v9/p0-privacy` (P0-01/02/03/05). Aprovado no chat; a ferramenta do Supabase foi **recusada 2x na tela** — aplicar aceitando o aviso de permissão ou colando o SQL no SQL Editor.
 2. 🔒 Aprovar troca da assinatura do APK (keystore fora do repo público; usuários reinstalam uma vez) — P1-01.
 3. ⛔ Fornecer o material do curso EDN (PDFs/transcrições exportados para uma pasta local) — Bloco 02.
 4. 🔒 Autorizar deploy (push para `main`) a cada onda.
@@ -47,7 +47,7 @@
 | Bloco | Nome | Status | Evidência / próximo passo |
 |---|---|---|---|
 | 15 | Load Intelligence Engine | ⬜ | base existente: load-intelligence, prescribe-loads (GET escreve — P1-02) |
-| 16 | Multidimensional Progression | ⬜ | |
+| 16 | Multidimensional Progression | 🟡 | `strength-trend.ts`: força por e1RM/exercício (antes volume era chamado de força) |
 | 17 | Equipment-aware Progression | ⬜ | |
 | 18 | Performance Plateau Engine | ⬜ | base: stagnation-engine, recomposition-plateau |
 | 19 | Progression Safety Guardrails | 🟡 | `training-safety-gate.ts` (13/13), não invocado nas rotas |
@@ -61,7 +61,7 @@
 | 23 | Session Fatigue Planner | ⬜ | base: session-fatigue-planner |
 | 24 | Adaptive Split Engine | ⬜ | base: split-generation-engine |
 | 25 | Mesocycle Intelligence | ⬜ | `profiles.mesocycle_number`; `weeksOnPlan` default 0 (P1-07) |
-| 26 | Adaptive Deload Engine | ⬜ | base: deload-engine; fim de deload decidido em GET com data UTC (P1-02/P2-07) |
+| 26 | Adaptive Deload Engine | 🟡 | fim do deload em `POST /api/plan-maintenance` com data local (`deload-expiry.ts`, 13/13); motor ainda por semanas |
 
 ## Fase 06 — Adaptive Athlete Intelligence (Onda 03)
 | Bloco | Nome | Status | Evidência / próximo passo |
@@ -75,7 +75,7 @@
 | Bloco | Nome | Status | Evidência / próximo passo |
 |---|---|---|---|
 | 31 | Single Source of Truth | ⬜ | perfil guarda medições dinâmicas (`weight_kg` etc.) |
-| 32 | Unified Body Measurement | ⬜ | autopilot usa `profiles.weight_kg` (P1-02) |
+| 32 | Unified Body Measurement | 🟡 | autopilot passou a usar o peso canônico (mesmo resolvedor do athlete-360); `profiles.weight_kg` ainda é escrito por telas |
 | 33 | Canonical Measurement Contract | 🟡 | `athlete_measurements` + `athlete-data/types.ts` |
 | 34 | Data Resolution Engine | 🟡 | `data-resolution-engine.ts` |
 | 35 | Current Athlete Snapshot | 🟡 | `current-athlete-snapshot.ts` |
@@ -88,7 +88,7 @@
 ## Fase 08 — Nutrição (Onda 04)
 | Bloco | Nome | Status | Evidência / próximo passo |
 |---|---|---|---|
-| 41 | Canonical Nutrition Engine | ⬜ | autopilot GET grava meta sem confirmação (P1-02) |
+| 41 | Canonical Nutrition Engine | 🟡 | meta nova só com confirmação (`pendingTargets` + POST); meta vigente coerente nas telas (`withConfirmedTarget`, 10/10) |
 | 42 | Energy Expenditure Engine | ⬜ | |
 | 43 | Adaptive Calorie Targets | ⬜ | |
 | 44 | Macronutrient Consistency | ⬜ | |
@@ -104,7 +104,7 @@
 | 50 | GPS Core | 🟡 | gps-core/filter/anomaly |
 | 51 | GPS Quality Engine | ⬜ | |
 | 52 | Heart Rate Intelligence | 🟡 | hr-outlier, heart-rate-zone |
-| 53 | Cardio Load Engine | ⬜ | `km90: kmIn(28)` (P1-03) |
+| 53 | Cardio Load Engine | 🟡 | km90 corrigido (janela de 90 dias); ACWR ainda por km |
 | 54 | Cardio Performance Forecast | 🟡 | performance-forecast-engine |
 | 55 | Multisport Intelligence | 🟡 | sport-types, sport-intelligence-profiles |
 | 56 | Concurrent Training Engine | 🟡 | concurrent-training-engine |
@@ -123,7 +123,7 @@
 |---|---|---|---|
 | 62 | Athlete Operating System | ⬜ | `injuryRisk='none'`, `weeksOnPlan=0` defaults (P1-07) |
 | 63 | Next Best Action Engine | 🟡 | next-best-action-engine |
-| 64 | Coach Agent Architecture | 🟡 | agents.ts — personifica Jayme (P1-04) |
+| 64 | Coach Agent Architecture | 🟡 | identidade única `ai-coach/identity.ts`; nenhum prompt personifica o Jayme (P1-04 corrigido) |
 | 65 | Structured Coach Output | ⬜ | |
 | 66 | Coach Action Execution | 🟡 | apply-action sem Zod (P1-05) |
 | 67 | Daily Briefing 3.0 | ⬜ | |
@@ -136,7 +136,7 @@
 | 70 | Schedule Engine | ⬜ | |
 | 71 | Unified Calendar | ⬜ | |
 | 72 | Today Workout Selector | ⬜ | |
-| 73 | Athlete 360 Refactor | ⬜ | bugs `km90`/`volumeTrendPct` (P1-03) |
+| 73 | Athlete 360 Refactor | 🟡 | bugs `km90`/`volumeTrendPct`/força corrigidos (P1-03); hardcodes de AOS pendentes |
 | 74 | EDN 360 Consistency | ⬜ | |
 
 ## Fase 13 — Wearables (Onda 04)
@@ -151,12 +151,12 @@
 ## Fase 14 — Backend, banco, segurança (Onda 01)
 | Bloco | Nome | Status | Evidência / próximo passo |
 |---|---|---|---|
-| 80 | API Contract Standardization | ⬜ | 0/45 rotas com Zod |
+| 80 | API Contract Standardization | 🟡 | `lib/api/validate.ts`; Zod em 7 rotas de IA (21/21); faltam as demais |
 | 81 | TypeScript Domain Contracts | ⬜ | 566 `any` |
 | 82 | Database Integrity | 🟡 | 26 FKs sem índice, 97 initplan, schema não versionado (P1-06) |
 | 83 | Privacy & LGPD | 🟡🔒 | migração P0 preparada |
 | 84 | Account Deletion | 🟡 | delete-account (service role); validar `profile_cards` cascata |
-| 85 | AI Security | 🟡 | P0-04 corrigido; falta Zod/rate-limit/injeção nas 13 rotas de IA |
+| 85 | AI Security | 🟡 | P0-04 corrigido; papel `system` vindo do cliente bloqueado; limites de tamanho; falta rate-limit |
 
 ## Fase 15 — Offline-first (Onda 06)
 | Bloco | Nome | Status | Evidência / próximo passo |

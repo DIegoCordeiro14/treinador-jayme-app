@@ -1,3 +1,4 @@
+import { parseJsonBody, imageRequiredBody } from '@/lib/api/validate';
 import { NextRequest } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@/lib/supabase/server';
@@ -11,8 +12,9 @@ export async function POST(req: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { image, mediaType } = await req.json() as { image: string; mediaType: string };
-    if (!image) return Response.json({ error: 'No image provided' }, { status: 400 });
+    const parsed = await parseJsonBody(req, imageRequiredBody);
+    if (!parsed.ok) return parsed.response;
+    const image = parsed.data.image, mediaType = parsed.data.mediaType ?? 'image/jpeg';
 
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) return Response.json({ error: 'API key not configured' }, { status: 500 });

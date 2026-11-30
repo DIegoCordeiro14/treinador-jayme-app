@@ -113,7 +113,8 @@
     "test:v9-rest-session": "tsc scripts/test-v9-rest-session.ts src/lib/edn/session-rest-integration.ts --outDir scripts/.tmp/v9rs --module commonjs --target es2019 --skipLibCheck --esModuleInterop && node scripts/.tmp/v9rs/scripts/test-v9-rest-session.js",
     "test:strength-trend": "tsc scripts/test-strength-trend.ts src/lib/edn/strength-trend.ts --outDir scripts/.tmp/st --module commonjs --target es2019 --skipLibCheck --esModuleInterop && node scripts/.tmp/st/scripts/test-strength-trend.js",
     "test:nutrition-confirmed": "tsc scripts/test-nutrition-confirmed.ts src/lib/edn/nutrition-autopilot.ts --outDir scripts/.tmp/nc2 --module commonjs --target es2019 --skipLibCheck --esModuleInterop && node scripts/.tmp/nc2/scripts/test-nutrition-confirmed.js",
-    "test:deload-expiry": "tsc scripts/test-deload-expiry.ts src/lib/edn/deload-expiry.ts --outDir scripts/.tmp/dx --module commonjs --target es2019 --skipLibCheck --esModuleInterop && node scripts/.tmp/dx/scripts/test-deload-expiry.js"
+    "test:deload-expiry": "tsc scripts/test-deload-expiry.ts src/lib/edn/deload-expiry.ts --outDir scripts/.tmp/dx --module commonjs --target es2019 --skipLibCheck --esModuleInterop && node scripts/.tmp/dx/scripts/test-deload-expiry.js",
+    "test:api-validate": "tsc scripts/test-api-validate.ts src/lib/api/validate.ts --outDir scripts/.tmp/av --module commonjs --target es2020 --lib es2020,dom --strict --skipLibCheck --esModuleInterop && node scripts/.tmp/av/scripts/test-api-validate.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.27.0",

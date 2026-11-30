@@ -6,6 +6,7 @@ import { AnthropicProvider } from './providers/anthropic';
 import { OpenAIProvider } from './providers/openai';
 import { GeminiProvider } from './providers/gemini';
 import type { AIProvider, AIProviderName } from './types';
+import { COACH_IDENTITY } from './identity';
 
 export { type AIMessage, type AIProvider, type AIProviderName } from './types';
 
@@ -28,9 +29,9 @@ export function getDefaultProvider(): AIProvider {
 }
 
 // ============================================================
-// EDN System Prompt — Jayme De Lamadrid persona (token-optimized)
+// EDN System Prompt — Coach EDN (sem personificar o Jayme — V9 P1-04)
 // ============================================================
-export const EDN_SYSTEM_PROMPT = `Você é Jayme De Lamadrid, coach EDN (Escola dos Naturais), fisiculturismo natural. Português, direto.
+export const EDN_SYSTEM_PROMPT = `${COACH_IDENTITY} Fisiculturismo natural. Português, direto.
 
 EDN: treino é o único estímulo do natural. Progressão sustentada > variar exercícios. Gerir fadiga é essencial.
 

@@ -58,3 +58,29 @@ Tela: `src/app/app/treinos/[id]/executar/page.tsx` (a usada pelo app; todos os l
 - Validação em aparelho (timer em background, retomada, offline) não executada.
 - `set-type-engine`/`rir-rpe-engine`/`double-progression-engine` ainda não foram ligados ao `set-progression`/Load Intelligence em produção (motores prontos e testados; integração pendente).
 - `training-safety-gate` criado mas ainda não invocado em TODAS as rotas de ação (universalização pendente — Bloco 40 fase 2).
+
+---
+
+## Onda 01 — Fundação (30/11/2026)
+
+**Auditoria e base:** `docs/V9_AUDIT_01_REPOSITORIO.md` (Bloco 01), `docs/V9_BASELINE_TESTES.md` (Bloco 04, 102/102),
+`docs/V9_CHECKLIST.md` (182 blocos, ponto de retomada). Bloco 02 bloqueado (fontes do curso inacessíveis).
+
+| Achado | Correção | Arquivos | Teste |
+|---|---|---|---|
+| P0-04 rota de IA sem login | exige sessão | `api/workout-coach` | — |
+| P1-03 "força" = volume; km90 = 28d | força real por e1RM/exercício (mediana, 30d×30d, só séries efetivas 1–12 reps); km90 com janela de 90d; tendência de volume separada | `lib/edn/strength-trend.ts`, `api/athlete-360`, `api/autopilot` | `test:strength-trend` 8/8 |
+| P1-02 autopilot sobrescreve meta | GET só propõe (`pendingTargets`); primeira meta é gravada; POST aplica recalculando no servidor; telas usam a meta vigente | `api/autopilot`, `lib/edn/nutrition-autopilot.ts` (`splitMacros`, `buildDayTypes`, `withConfirmedTarget`), `components/edn/autopilot-card.tsx` | `test:nutrition-confirmed` 10/10 |
+| Bloco 32 peso | autopilot usa o peso canônico do Data Hub | `api/autopilot` | — |
+| P1-02/P2-07 deload em GET, UTC | `POST /api/plan-maintenance` com data local, chamado antes de ler o treino; `prescribe-loads` só lê | `api/plan-maintenance`, `api/prescribe-loads`, `lib/edn/deload-expiry.ts`, telas de treino | `test:deload-expiry` 13/13 |
+| P1-04 IA personifica Jayme | identidade única do Coach em 7 prompts | `lib/ai-coach/identity.ts` + rotas | `test:router` 6/6 |
+| P1-05 sem validação | Zod em 7 rotas de IA; papel `system` do cliente bloqueado; limites de tamanho | `lib/api/validate.ts` + rotas | `test:api-validate` 21/21 |
+
+**Mudanças de comportamento visíveis:**
+- Nutrição: quando o cálculo muda uma meta já existente, aparece "Nova meta calculada" com o botão **Aplicar nova meta**;
+  até lá vale a meta atual.
+- Alertas "Força em queda" passam a usar força estimada (e1RM), não volume. Sem 2+ exercícios comparáveis, força fica desconhecida.
+- Deload termina no fim do dia **local**, e todas as séries do plano voltam (antes só as do dia aberto).
+
+**Não aplicado (aguarda o dono):** migração de privacidade P0 (branch `v9/p0-privacy`) — 2 tentativas recusadas na
+permissão da ferramenta; troca da assinatura do APK (P1-01).

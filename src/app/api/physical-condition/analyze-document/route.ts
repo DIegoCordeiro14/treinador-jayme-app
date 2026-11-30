@@ -1,3 +1,4 @@
+import { parseJsonBody, imageOrTextBody } from '@/lib/api/validate';
 import { NextRequest } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@/lib/supabase/server';
@@ -18,7 +19,9 @@ export async function POST(req: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { image, mediaType, text: rawText } = await req.json() as { image?: string; mediaType?: string; text?: string };
+    const input = await parseJsonBody(req, imageOrTextBody);
+    if (!input.ok) return input.response;
+    const image = input.data.image ?? undefined, mediaType = input.data.mediaType ?? undefined, rawText = input.data.text ?? undefined;
     if (!image && !rawText) return Response.json({ error: 'Envie uma imagem/PDF ou o texto do documento.' }, { status: 400 });
 
     const apiKey = process.env.ANTHROPIC_API_KEY;

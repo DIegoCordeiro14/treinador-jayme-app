@@ -1,6 +1,8 @@
+import { parseJsonBody, scheduleWorkoutsBody } from '@/lib/api/validate';
 import { NextRequest } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@/lib/supabase/server';
+import { COACH_IDENTITY } from '@/lib/ai-coach/identity';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -69,9 +71,10 @@ export async function POST(req: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const body = await req.json() as { plan_id: string; start_date: string; allow_weekends?: boolean };
+    const parsed = await parseJsonBody(req, scheduleWorkoutsBody);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
     const { plan_id, start_date } = body;
-    if (!plan_id || !start_date) return Response.json({ error: 'Missing params' }, { status: 400 });
 
     const [{ data: plan }, { data: bio }, { data: profile }] = await Promise.all([
       supabase
@@ -146,7 +149,7 @@ export async function POST(req: NextRequest) {
     const weekendRule = allowWeekends
       ? 'Pode usar qualquer dia (1-6), mas PRIORIZE domingo (7) como descanso; só use domingo se treinar 7 dias.'
       : 'NAO use sabado (6) nem domingo (7). Use SOMENTE dias 1 a 5 (Seg-Sex).';
-    const prompt = 'Voce e Jayme De Lamadrid (EDN). Monte um plano semanal.\n\n' +
+    const prompt = COACH_IDENTITY + ' Monte um plano semanal.\n\n' +
       'DADOS:\n' +
       '- Plano: ' + daysPerWeek + ' treinos/sem, objetivo: ' + (goalMap[plan.goal] ?? plan.goal) + '\n' +
       '- Treinos: ' + dayNames + '\n' +

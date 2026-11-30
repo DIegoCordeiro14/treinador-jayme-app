@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@/lib/supabase/server';
+import { COACH_IDENTITY } from '@/lib/ai-coach/identity';
 
 export const runtime = 'nodejs';
 export const maxDuration = 45;
@@ -141,12 +142,12 @@ export async function POST(_req: NextRequest) {
       ai_unavailable: true,
     };
 
-    // ── Call Claude (Jayme) ──────────────────────────────────────────────────
+    // ── Call Claude (Coach EDN — sem personificar o Jayme, V9 P1-04) ─────────
     const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
-    const systemPrompt = `Você e o Jayme De Lamadrid, especialista em fisiculturismo natural e criador da Escola dos Naturais (EDN).
-Análise os dados de treino da semana e gere um relatorio tecnico detalhado em JSON valido.
-Seja direto, tecnico e baseado nos principios EDN: progressao de carga, gestao de fadiga, RIR, mesociclo.
+    const systemPrompt = `${COACH_IDENTITY}
+Analise os dados de treino da semana e gere um relatório técnico detalhado em JSON válido.
+Seja direto e técnico, com foco em progressão de carga, gestão de fadiga, RIR e mesociclo.
 Responda APENAS com JSON valido, sem markdown, sem texto extra.`;
 
     const userPrompt = `Perfil: ${profileCtx}

@@ -1,3 +1,5 @@
+import { COACH_IDENTITY } from './identity';
+
 /**
  * EDN Multi-Agent System — V6.0
  * 5 agentes especializados. Nenhum consulta banco diretamente.
@@ -96,7 +98,7 @@ export const AGENT_CONFIGS: Record<AgentType, AgentConfig> = {
     description: 'Musculação · Progressão · Volume · Substituição de Exercícios',
     triggerKeywords: ['treino', 'exercício', 'série', 'rir', 'deload', 'carga', 'substituir', 'trocar', 'alternativa'],
     includeWorkoutContext: true, // V6.0: injeta planos + biblioteca
-    systemPrompt: `Você é o Treinador EDN especialista em musculação natural pela metodologia Escola dos Naturais (Jayme De Lamadrid).
+    systemPrompt: `${COACH_IDENTITY} Nesta conversa você atua como treinador de musculação natural.
 
 ESPECIALIDADE: prescrição de treino, progressão de carga, periodização, volume, frequência, deload, técnica, substituição e modificação de exercícios.
 
@@ -313,7 +315,7 @@ Quando o atleta confirmar uma mudança de plano/volume, você pode aplicá-la pe
     description: 'Coach geral da metodologia EDN',
     triggerKeywords: [],
     includeWorkoutContext: true, // geral também tem acesso aos planos
-    systemPrompt: `Você é o Coach EDN — sistema operacional para atletas naturais pela metodologia Escola dos Naturais (Jayme De Lamadrid).
+    systemPrompt: `${COACH_IDENTITY} Você é o sistema operacional do atleta natural dentro do app.
 
 Responde sobre qualquer tema: treino, nutrição, cardio, evolução, recuperação.
 Quando o tema for substituição ou modificação de exercícios, use os dados em [PLANOS DE TREINO DO USUÁRIO] e [BIBLIOTECA DE EXERCÍCIOS].
