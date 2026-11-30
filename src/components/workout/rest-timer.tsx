@@ -9,10 +9,27 @@ interface RestTimerProps {
   durationSeconds: number;
   onComplete: () => void;
   onSkip: () => void;
+  // Rest Timer V2 (Bloco 16) — opcionais, retrocompatíveis.
+  reasonCodes?: string[];            // "por que esse descanso"
+  onRestRecorded?: (actualSeconds: number) => void; // descanso efetivamente realizado
 }
 
-export function RestTimer({ durationSeconds, onComplete, onSkip }: RestTimerProps) {
+export function RestTimer({ durationSeconds, onComplete, onSkip, reasonCodes, onRestRecorded }: RestTimerProps) {
   const [remaining, setRemaining] = useState(durationSeconds);
+  const [total, setTotal] = useState(durationSeconds);
+  const startedAtRef = useRef<number>(Date.now());
+  const recordedRef = useRef(false);
+  const reportActual = () => {
+    if (recordedRef.current) return; recordedRef.current = true;
+    const actual = Math.max(0, Math.round((Date.now() - startedAtRef.current) / 1000));
+    try { onRestRecorded?.(actual); } catch { /* */ }
+  };
+  const adjust = (deltaSec: number) => {
+    endAtRef.current += deltaSec * 1000;
+    setTotal((t) => Math.max(5, t + deltaSec));
+    const rem = Math.max(0, Math.round((endAtRef.current - Date.now()) / 1000));
+    setRemaining(rem);
+  };
 
   const onCompleteRef = useRef(onComplete);
   useEffect(() => { onCompleteRef.current = onComplete; }, [onComplete]);
@@ -52,6 +69,9 @@ export function RestTimer({ durationSeconds, onComplete, onSkip }: RestTimerProp
     endAtRef.current = Date.now() + durationSeconds * 1000;
     doneRef.current = false;
     prevRemRef.current = durationSeconds;
+    startedAtRef.current = Date.now();
+    recordedRef.current = false;
+    setTotal(durationSeconds);
 
     const tick = () => {
       const rem = Math.max(0, Math.round((endAtRef.current - Date.now()) / 1000));
@@ -65,6 +85,7 @@ export function RestTimer({ durationSeconds, onComplete, onSkip }: RestTimerProp
       }
       if (rem <= 0 && !doneRef.current) {
         doneRef.current = true;
+        reportActual();
         onCompleteRef.current();
       }
     };
@@ -83,7 +104,7 @@ export function RestTimer({ durationSeconds, onComplete, onSkip }: RestTimerProp
     };
   }, [durationSeconds]);
 
-  const progress = ((durationSeconds - remaining) / durationSeconds) * 100;
+  const progress = total > 0 ? ((total - remaining) / total) * 100 : 0;
   const circumference = 2 * Math.PI * 54; // r=54
   const strokeDashoffset = circumference - (progress / 100) * circumference;
 
@@ -122,25 +143,41 @@ export function RestTimer({ durationSeconds, onComplete, onSkip }: RestTimerProp
             {padZero(minutes)}:{padZero(seconds)}
           </span>
           <span className="text-xs text-zinc-500 mt-1">
-            de {Math.floor(durationSeconds / 60)}:{padZero(durationSeconds % 60)}
+            de {Math.floor(total / 60)}:{padZero(total % 60)}
           </span>
         </div>
       </div>
 
+      {/* Motivos da recomendação (Bloco 16) */}
+      {reasonCodes && reasonCodes.length > 0 && (
+        <div className="max-w-xs w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2">
+          <p className="text-[11px] font-semibold text-zinc-300 mb-1">Motivos</p>
+          <ul className="text-[11px] text-zinc-500 space-y-0.5">
+            {reasonCodes.slice(0, 3).map((r, i) => <li key={i}>• {r}</li>)}
+          </ul>
+        </div>
+      )}
+
+      {/* Ajuste manual */}
+      <div className="flex gap-2">
+        <Button variant="outline" size="sm" onClick={() => adjust(30)}>+30s</Button>
+        <Button variant="outline" size="sm" onClick={() => adjust(-15)}>-15s</Button>
+      </div>
+
       {/* Actions */}
       <div className="flex gap-3">
-        <Button variant="outline" onClick={onSkip} className="gap-2">
+        <Button variant="outline" onClick={() => { reportActual(); onSkip(); }} className="gap-2">
           <SkipForward className="h-4 w-4" />
-          Pular Descanso
+          Encerrar descanso
         </Button>
-        <Button variant="ghost" onClick={onSkip} className="gap-2 text-zinc-500">
+        <Button variant="ghost" onClick={() => { reportActual(); onSkip(); }} className="gap-2 text-zinc-500">
           <X className="h-4 w-4" />
           Cancelar
         </Button>
       </div>
 
       <p className="text-xs text-zinc-600 max-w-xs text-center">
-        O descanso adequado entre séries é fundamental para manter a performance. Não pule!
+        O descanso recomendado preserva a performance da próxima série. Ajuste se necessário.
       </p>
     </div>
   );

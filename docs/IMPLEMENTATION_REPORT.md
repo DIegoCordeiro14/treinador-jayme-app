@@ -30,3 +30,16 @@
 
 ## Riscos / próximos passos
 Ver KNOWN_LIMITATIONS. Próxima etapa prioritária: Rest Timer V2 + persistência + integração do RIR realizado na progressão.
+
+---
+
+## Commits adicionais (Onda 2 cont.)
+- `double-progression-engine.ts` (Bloco 18) + `training-safety-gate.ts` (Bloco 40) + suíte `test:v9-prog-safety` (13/13).
+- Migração **aplicada no Supabase** (Bloco 49): `session_sets.prescribed_*`/`actual_rest_seconds`/`rir_source`/`methodology_version`/`prescription_reason_codes`; tabela `rest_prescription_history` (RLS) — registrada em `supabase/migrations/`.
+- `rest-history-repo.ts` (load/record do histórico de descanso).
+- `rest-timer.tsx` **V2** (Bloco 16): já usava timestamp absoluto (background/tela bloqueada OK); agora exibe os **motivos** da recomendação, **ajuste manual** (+30s/−15s) e **registra o descanso realizado** (`onRestRecorded`). Props opcionais/retrocompatíveis.
+
+## Integração ainda pendente (não declarar como pronta)
+- **Caller do Rest Timer**: a página de execução (`treinos/[id]/executar`) ainda precisa chamar `prescribeRest(...)` para calcular `durationSeconds` + `reasonCodes` e persistir via `recordRestOutcome`. O componente está V2-ready; a fiação na página de execução é o próximo passo (edição ampla, não testável sem dispositivo).
+- `set-type-engine`/`rir-rpe-engine`/`double-progression-engine` ainda não foram ligados ao `set-progression`/Load Intelligence em produção (motores prontos e testados; integração pendente).
+- `training-safety-gate` criado mas ainda não invocado em TODAS as rotas de ação (universalização pendente — Bloco 40 fase 2).
