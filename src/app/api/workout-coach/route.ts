@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
+import { createClient } from '@/lib/supabase/server';
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -44,6 +45,11 @@ Responda SEMPRE em português do Brasil. Seja direto, objetivo, sem enrolação.
 
 export async function POST(request: NextRequest) {
   try {
+    // V9 P0-04: rota de IA exige sessão (antes qualquer um consumia a API da Anthropic).
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
     const body = await request.json();
     const { mode, exercise, sets_data, target_rir, previous_load, isometric, avg_hr, prescribed, next_suggestion } = body;
 

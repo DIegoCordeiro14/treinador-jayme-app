@@ -13,7 +13,9 @@ cd /tmp/app && git config user.email "diegocordeiro14@hotmail.com" && git config
 ```
 
 ## Regra crítica: dois trees
-`app/(app)/` e `app/app/` são IDÊNTICOS. Mobile usa `/app/*` (tree app/app/). **Sempre sincronizar os dois** após editar qualquer page.tsx.
+`app/app/` é a árvore em uso (todos os links, PWA e APK abrem `/app/*`). `app/(app)/` é **legada e divergente**
+(15 de 16 telas diferentes em 30/11/2026, auditoria V9 P2-01) e nada navega para ela. Edite só `app/app/`.
+Remoção da árvore legada: pendente de decisão. Checklist V9: `docs/V9_CHECKLIST.md`.
 
 ## Arquitetura V5.0 — arquivos-chave
 
