@@ -18,9 +18,17 @@ import { RestTimer } from '@/components/workout/rest-timer';
 import { fetchWorkoutMetrics, fetchLiveHr, fetchHrSamples, type WorkoutMetrics } from '@/lib/wearables/workout-metrics';
 import { mapSetPhysiology } from '@/lib/wearables/strength-physiology';
 import { queueWearableEnrichment } from '@/lib/wearables/enrichment-queue';
+import {
+  prescribeSessionRest, pendingRestFrom, closeRestOutcome, isEffectiveSetType, REST_RULE_VERSION,
+  type PendingRest, type RestOutcomeRow,
+} from '@/lib/edn/session-rest-integration';
+import { loadRestObservationsFor, toRestHistoryDbRow } from '@/lib/edn/rest-history-repo';
+import type { RestObservation } from '@/lib/edn/rest-response-profile';
 
 type SetType = 'aquecimento' | 'feeder' | 'top' | 'working' | 'backoff' | 'corrective';
-interface SetEntry { weight: string; reps: string; rir: string; completed: boolean; setType: SetType; source?: string; addedDuringSession?: boolean; additionReason?: string; completedAt?: number; startedAt?: number; }
+// plannedRir = RIR prescrito ao montar a série; rir = RIR informado ao concluir (Bloco 13/49).
+// restPrescribedSec/restActualSec = descanso APÓS esta série (Blocos 16/49).
+interface SetEntry { weight: string; reps: string; rir: string; plannedRir?: string; completed: boolean; setType: SetType; source?: string; addedDuringSession?: boolean; additionReason?: string; completedAt?: number; startedAt?: number; restPrescribedSec?: number; restActualSec?: number; restReasons?: string[]; }
 
 const SET_TYPE_CONFIG: Record<SetType, { label: string; color: string; bg: string }> = {
   aquecimento: { label: 'Aquecimento', color: 'text-sky-400',    bg: 'bg-sky-400/15 border-sky-400/30' },
@@ -108,13 +116,10 @@ const RIR_OPTS = ['0', '1', '2', '3', '4'];
 
 function defaultSets(count: number, prevW: number | null): SetEntry[] {
   const types = autoSetTypes(count);
-  return Array.from({ length: count }, (_, i) => ({
-    weight: '',
-    reps: '',
-    rir: types[i] === 'aquecimento' ? '4' : types[i] === 'feeder' ? '3' : '2',
-    completed: false,
-    setType: types[i],
-  }));
+  return Array.from({ length: count }, (_, i) => {
+    const rir = types[i] === 'aquecimento' ? '4' : types[i] === 'feeder' ? '3' : '2';
+    return { weight: '', reps: '', rir, plannedRir: rir, completed: false, setType: types[i] };
+  });
 }
 
 export default function ExecutarPage() {
@@ -126,7 +131,11 @@ export default function ExecutarPage() {
   const dayId = searchParams.get('day') ?? '';
 
   const [exercises, setExercises] = useState<WorkoutExerciseWithExercise[]>([]);
-  const [restTimer, setRestTimer] = useState<{ duration: number } | null>(null);
+  const [restTimer, setRestTimer] = useState<{ duration: number; reasons: string[]; exIdx: number; setIdx: number } | null>(null);
+  // Descanso adaptativo (V9 — Blocos 14/15/16): histórico do atleta + par descanso→próxima série
+  const [restObservations, setRestObservations] = useState<RestObservation[]>([]);
+  const pendingRestRef = useRef<PendingRest | null>(null);
+  const restOutcomesRef = useRef<RestOutcomeRow[]>([]);
   const [dayName, setDayName] = useState('');
   const [loading, setLoading] = useState(true);
   const [exStates, setExStates] = useState<ExState[]>([]);
@@ -193,7 +202,9 @@ export default function ExecutarPage() {
     });
     const proceed = () => {
       setExStates(prev => { const n = [...prev]; const cur = n[currentIdx];
-        const entry = { weight: dec.suggested ? String(dec.suggested.weightKg) : '', reps: dec.suggested ? String(dec.suggested.reps) : '', rir: dec.suggested?.rir != null ? String(dec.suggested.rir) : '2', completed: false, setType: type as any, source: 'user_added', addedDuringSession: true, additionReason: dec.reason };
+        const rir = dec.suggested?.rir != null ? String(dec.suggested.rir) : '2';
+        // Bloco 19: série adicional começa VAZIA — carga/reps só entram sob demanda (botão ↳ / "Preencher").
+        const entry = { weight: '', reps: '', rir, plannedRir: rir, completed: false, setType: type as any, source: 'user_added', addedDuringSession: true, additionReason: dec.reason };
         n[currentIdx] = { ...cur, sets: [...cur.sets, entry] }; return n; });
       saveProgressRef.current?.();
       markStructureChanged(currentIdx);
@@ -259,6 +270,9 @@ export default function ExecutarPage() {
       exs.sort((a, b) => a.order_index - b.order_index);
       setDayName((dayData as any).name ?? 'Treino');
       setExercises(exs);
+      // Histórico de descanso do atleta (aprendizado individual) — falha/offline não bloqueia o treino
+      loadRestObservationsFor(supabase, user.id, [...new Set(exs.map(e => e.exercise_id))])
+        .then(setRestObservations).catch(() => {});
       // Estrutura de séries salva no plano (Alteração 3) — sobrescreve o padrão por índice
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const cfgByEx: Record<string, any[]> = {};
@@ -270,7 +284,10 @@ export default function ExecutarPage() {
       const mkSets = (ex: any, prevW: number | null): SetEntry[] => {
         const cfg = cfgByEx[ex.id];
         if (cfg && cfg.length) {
-          return cfg.map((c: any) => ({ weight: '', reps: '', rir: c.target_rir != null ? String(c.target_rir) : (c.set_type === 'aquecimento' ? '4' : c.set_type === 'feeder' ? '3' : '2'), completed: false, setType: (c.set_type as SetType), source: 'plan' }));
+          return cfg.map((c: any) => {
+            const rir = c.target_rir != null ? String(c.target_rir) : (c.set_type === 'aquecimento' ? '4' : c.set_type === 'feeder' ? '3' : '2');
+            return { weight: '', reps: '', rir, plannedRir: rir, completed: false, setType: (c.set_type as SetType), source: 'plan' };
+          });
         }
         return defaultSets(ex.sets, prevW);
       };
@@ -349,6 +366,7 @@ export default function ExecutarPage() {
       setElapsed(saved.elapsed ?? 0);
       countingRef.current = false;
       if (saved.startedAt) startedAt.current = new Date(saved.startedAt);
+      if (Array.isArray(saved.restOutcomes)) restOutcomesRef.current = saved.restOutcomes;
       setPhase('active');
       setIsPaused(true);
       toast('Treino retomado — estava pausado. Toque em Retomar para continuar.');
@@ -453,6 +471,7 @@ export default function ExecutarPage() {
         isPaused: isPausedRef.current,
         startedAt: startedAt.current.toISOString(),
         exStates,
+        restOutcomes: restOutcomesRef.current,
       }));
     } catch { /* ignore */ }
   };
@@ -514,27 +533,58 @@ export default function ExecutarPage() {
     setExStates(p => { const n = [...p]; const sets = [...n[exIdx].sets]; sets[sIdx] = { ...sets[sIdx], [field]: val }; n[exIdx] = { ...n[exIdx], sets }; return n; });
   }
 
+  // Concluir/desmarcar série. Os efeitos (descanso, registro) ficam FORA do updater
+  // do setState para não duplicarem quando o React reexecuta o updater.
   function toggleComplete(exIdx: number, sIdx: number) {
+    const ex = exercises[exIdx]; const cur = exStates[exIdx];
+    if (!ex || !cur) return;
+    const prev = cur.sets[sIdx].completed;
+    const sets = [...cur.sets];
+    sets[sIdx] = { ...sets[sIdx], completed: !prev, completedAt: !prev ? Date.now() : undefined };
+
+    let timer: { duration: number; reasons: string[] } | null = null;
+    if (prev) {
+      pendingRestRef.current = null; // desmarcou: descanso pendente deixa de ser comparável
+    } else {
+      // Fecha o par descanso→esta série (alimenta o aprendizado — Bloco 15)
+      const outcome = closeRestOutcome(pendingRestRef.current, ex.exercise_id, sets[sIdx]);
+      if (outcome) restOutcomesRef.current = [...restOutcomesRef.current, outcome];
+      pendingRestRef.current = null;
+      // Sem timer após aquecimento (comportamento mantido)
+      if (sets[sIdx].setType !== 'aquecimento') {
+        let duration = ex.rest_seconds ?? 90; let reasons: string[] = [];
+        try {
+          const effectiveDone = exStates.reduce((a, s, i) => a + (i === exIdx ? sets : s.sets)
+            .filter(x => x.completed && isEffectiveSetType(x.setType)).length, 0);
+          const r = prescribeSessionRest({
+            exerciseId: ex.exercise_id, exercise: ex.exercise, sets, completedIdx: sIdx,
+            effectiveSetsDoneInSession: effectiveDone, observations: restObservations,
+          });
+          duration = r.prescription.recommendedSeconds; reasons = r.prescription.reasonCodes;
+        } catch { /* motor indisponível → descanso do plano */ }
+        sets[sIdx] = { ...sets[sIdx], restPrescribedSec: duration, restReasons: reasons };
+        pendingRestRef.current = pendingRestFrom(ex.exercise_id, sets[sIdx], duration);
+        timer = { duration, reasons };
+      }
+    }
+
+    const nextStates = [...exStates];
+    nextStates[exIdx] = { ...cur, sets };
+    setExStates(p => { const n = [...p]; n[exIdx] = { ...n[exIdx], sets }; return n; });
+    if (!prev && sets.every(s => s.completed) && !cur.feedback && !cur.feedbackLoading) {
+      setTimeout(() => loadFeedback(exIdx, exercises, nextStates), 200);
+    }
+    if (timer) setRestTimer({ ...timer, exIdx, setIdx: sIdx });
+  }
+
+  // Descanso efetivamente realizado (timer encerrado ou pulado)
+  function onRestRecorded(actualSeconds: number) {
+    const t = restTimer; if (!t) return;
+    if (pendingRestRef.current) pendingRestRef.current = { ...pendingRestRef.current, actualSeconds };
     setExStates(p => {
-      const n = [...p];
-      const sets = [...n[exIdx].sets];
-      const prev = sets[sIdx].completed;
-      sets[sIdx] = { ...sets[sIdx], completed: !prev, completedAt: !prev ? Date.now() : undefined };
-      n[exIdx] = { ...n[exIdx], sets };
-      const allDone = sets.every(s => s.completed);
-      if (allDone && !prev && !n[exIdx].feedback && !n[exIdx].feedbackLoading) {
-        setTimeout(() => loadFeedback(exIdx, exercises, n), 200);
-      }
-      // Iniciar rest timer quando série é marcada como concluída (não ao desmarcar)
-      if (!prev) {
-        const restSecs = exercises[exIdx]?.rest_seconds ?? 90;
-        const setType = sets[sIdx].setType;
-        // Não mostrar timer para séries de aquecimento
-        if (setType !== 'aquecimento') {
-          setRestTimer({ duration: restSecs });
-        }
-      }
-      return n;
+      const n = [...p]; const st0 = n[t.exIdx]; if (!st0?.sets[t.setIdx]) return p;
+      const sets = [...st0.sets]; sets[t.setIdx] = { ...sets[t.setIdx], restActualSec: actualSeconds };
+      n[t.exIdx] = { ...st0, sets }; return n;
     });
   }
 
@@ -548,6 +598,20 @@ export default function ExecutarPage() {
     else { endWorkout(); }
   }
 
+  // Sugestão de carga/reps por série (EDN Load Intelligence), casada por tipo de série
+  function suggestionsFor(exIdx: number): ({ weightKg: number; reps: number } | null)[] {
+    const e = exercises[exIdx]; const s0 = exStates[exIdx];
+    const isoE =!!(e?.exercise as any)?.is_isometric;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const p = e ? (prescriptions as any)[e.id] : null;
+    if (!p || p.noHistory || !s0 || isoE) return (s0?.sets ?? []).map(() => null);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const pool: Record<string, any[]> = { aquecimento: [], feeder: [], top: [], working: [] };
+    for (const x of (p.sets ?? [])) (pool[x.kind] ?? (pool[x.kind] = [])).push(x);
+    const idx: Record<string, number> = { aquecimento: 0, feeder: 0, top: 0, working: 0 };
+    return s0.sets.map((se) => { const arr = pool[se.setType] ?? []; const v = arr[idx[se.setType]++] ?? arr[arr.length - 1] ?? null; return v ? { weightKg: v.weightKg, reps: v.reps } : null; });
+  }
+
   async function saveSession() {
     setSaving(true);
     const { data: { user } } = await supabase.auth.getUser();
@@ -558,6 +622,7 @@ export default function ExecutarPage() {
     const setWindows: { endedAt: number | null; startMs: number; endMs: number }[] = [];
     let setWindowPrevMs = startedAt.current.getTime();
     exercises.forEach((ex, ei) => {
+      const sugs = suggestionsFor(ei);
       exStates[ei]?.sets.forEach((s, si) => {
         if (!s.completed) return;
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -567,7 +632,15 @@ export default function ExecutarPage() {
         const endMs = s.completedAt ?? finishedAt.getTime();
         const startMs = setWindowPrevMs; setWindowPrevMs = endMs;
         setWindows.push({ endedAt: s.completedAt ?? null, startMs, endMs });
-        allSets.push({ exercise_id: ex.exercise_id, workout_exercise_id: ex.id, set_number: si + 1, weight_kg: w, reps_done: r, rir: s.rir !== '' ? parseInt(s.rir) : null, completed: true, set_type: s.setType, source: s.source ?? 'plan', added_during_session: !!s.addedDuringSession, addition_reason: s.additionReason ?? null });
+        allSets.push({ exercise_id: ex.exercise_id, workout_exercise_id: ex.id, set_number: si + 1, weight_kg: w, reps_done: r, rir: s.rir !== '' ? parseInt(s.rir) : null, completed: true, set_type: s.setType, source: s.source ?? 'plan', added_during_session: !!s.addedDuringSession, addition_reason: s.additionReason ?? null,
+          // Bloco 49 — prescrição × realização (colunas aditivas/nullable)
+          prescribed_load: isoEx ? null : (sugs[si]?.weightKg ?? null),
+          prescribed_reps_min: ex.reps_min ?? null, prescribed_reps_max: ex.reps_max ?? null,
+          prescribed_rir: s.plannedRir != null && s.plannedRir !== '' ? parseInt(s.plannedRir) : null,
+          prescribed_rest_seconds: s.restPrescribedSec ?? null, actual_rest_seconds: s.restActualSec ?? null,
+          rir_source: s.rir !== '' ? 'user_confirmed' : null,
+          methodology_version: s.restPrescribedSec != null ? REST_RULE_VERSION : null,
+          prescription_reason_codes: s.restReasons?.length ? s.restReasons : null });
       });
     });
     // Análises do Coach EDN por exercício (exercise_id -> texto)
@@ -605,6 +678,12 @@ export default function ExecutarPage() {
     ];
     const result = await insertOrQueue(supabase, inserts, 'Treino');
     if (result === 'error') { toast.error('Erro ao salvar sessao'); setSaving(false); return; }
+    // Histórico de descanso (Bloco 15) — separado da sessão: se falhar, não derruba o treino salvo.
+    if (restOutcomesRef.current.length) {
+      const restRows = restOutcomesRef.current.map(o => toRestHistoryDbRow(user.id, { ...o, sessionId }, newId()));
+      try { await insertOrQueue(supabase, [{ table: 'rest_prescription_history', rows: restRows }], 'Descanso'); } catch { /* */ }
+      restOutcomesRef.current = [];
+    }
     clearProgress();
     // Native Data Bridge: se nenhuma série recebeu FC do relógio agora, enfileira enriquecimento
     // pós-treino (o relógio pode sincronizar depois — backoff 30s/2min/5min/15min).
@@ -621,16 +700,7 @@ export default function ExecutarPage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const iso = !!(ex?.exercise as any)?.is_isometric; // isométrico: prescrito por tempo (s)
   // Sugestão de carga/reps por série (EDN Load Intelligence), casada por tipo de série
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const sugForSet: ({ weightKg: number; reps: number } | null)[] = (() => {
-    const p = ex ? (prescriptions as any)[ex.id] : null;
-    if (!p || p.noHistory || !st || iso) return (st?.sets ?? []).map(() => null);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const pool: Record<string, any[]> = { aquecimento: [], feeder: [], top: [], working: [] };
-    for (const x of (p.sets ?? [])) (pool[x.kind] ?? (pool[x.kind] = [])).push(x);
-    const idx: Record<string, number> = { aquecimento: 0, feeder: 0, top: 0, working: 0 };
-    return st.sets.map((se) => { const arr = pool[se.setType] ?? []; const v = arr[idx[se.setType]++] ?? arr[arr.length - 1] ?? null; return v ? { weightKg: v.weightKg, reps: v.reps } : null; });
-  })();
+  const sugForSet = suggestionsFor(currentIdx);
   const doneCount = st?.sets.filter(s => s.completed).length ?? 0;
   const totalVol = exStates.reduce((a, s) => a + s.sets.reduce((b, set) => b + (set.completed ? (parseFloat(set.weight) || 0) * (parseInt(set.reps) || 0) : 0), 0), 0);
   const doneEx = exStates.filter(s => s.sets.length > 0 && s.sets.every(s => s.completed)).length;
@@ -1141,6 +1211,8 @@ export default function ExecutarPage() {
       {restTimer && (
         <RestTimer
           durationSeconds={restTimer.duration}
+          reasonCodes={restTimer.reasons}
+          onRestRecorded={onRestRecorded}
           onComplete={() => setRestTimer(null)}
           onSkip={() => setRestTimer(null)}
         />

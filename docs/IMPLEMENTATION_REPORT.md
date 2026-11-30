@@ -39,7 +39,22 @@ Ver KNOWN_LIMITATIONS. Próxima etapa prioritária: Rest Timer V2 + persistênci
 - `rest-history-repo.ts` (load/record do histórico de descanso).
 - `rest-timer.tsx` **V2** (Bloco 16): já usava timestamp absoluto (background/tela bloqueada OK); agora exibe os **motivos** da recomendação, **ajuste manual** (+30s/−15s) e **registra o descanso realizado** (`onRestRecorded`). Props opcionais/retrocompatíveis.
 
+---
+
+## Onda 2 — descanso adaptativo ligado à execução (Blocos 15/16/19/49)
+Tela: `src/app/app/treinos/[id]/executar/page.tsx` (a usada pelo app; todos os links apontam para `/app/treinos/...`).
+
+- **Novo** `src/lib/edn/session-rest-integration.ts` (puro): traduz tipo de série da UI → motor; deriva `ExerciseRestMeta` pelo padrão de movimento (`classifyPattern`) + `difficulty`; estima fadiga da sessão (séries efetivas/24, estimativa); chama `prescribeRest` + `learnRestPreference`; fecha o par descanso→próxima série (`closeRestOutcome`) só quando é o **mesmo exercício** e o descanso foi **medido**; classifica rendimento (`maintained/improved/dropped/not_comparable` — carga diferente = não comparável).
+- **Execução**: ao concluir uma série (exceto aquecimento, comportamento mantido) o descanso vem do motor, com **motivos** no timer; se o motor falhar, cai no `rest_seconds` do plano. Efeitos tirados do updater do `setState` (não duplicam).
+- **Aprendizado**: `loadRestObservationsFor` carrega o histórico do atleta para todos os exercícios do treino numa consulta; o descanso realizado (`onRestRecorded`) fecha o par na série seguinte; os pares sobrevivem a retomada (salvos no progresso local) e são gravados em `rest_prescription_history` **depois** da sessão, por `insertOrQueue` (offline OK, idempotente por id) — falha nessa tabela não derruba o treino.
+- **Prescrição × realização** (`session_sets`): `prescribed_load` (sugestão do Load Intelligence, aplicada ou não), `prescribed_reps_min/max`, `prescribed_rir` (RIR da série ao ser montada — novo campo `plannedRir`), `prescribed_rest_seconds`, `actual_rest_seconds`, `rir_source='user_confirmed'`, `methodology_version='v9-rest-1'`, `prescription_reason_codes`.
+- **Bloco 19**: série adicionada durante o treino começa **vazia** (antes vinha com carga/reps preenchidas); a sugestão continua no placeholder e no botão ↳.
+- `rest-history-repo.ts`: `loadRestObservationsFor`, `toRestHistoryDbRow` (reaproveitado por `recordRestOutcome`).
+- `package.json`: `test:v9-rest` sem glob (quebrava no Windows); nova suíte `test:v9-rest-session` (26/26).
+
 ## Integração ainda pendente (não declarar como pronta)
-- **Caller do Rest Timer**: a página de execução (`treinos/[id]/executar`) ainda precisa chamar `prescribeRest(...)` para calcular `durationSeconds` + `reasonCodes` e persistir via `recordRestOutcome`. O componente está V2-ready; a fiação na página de execução é o próximo passo (edição ampla, não testável sem dispositivo).
+- Tela antiga `src/app/(app)/treinos/[id]/executar/page.tsx` **divergiu** da `app/app` (44 KB × 68 KB) e não recebeu a integração — nenhum link do app leva a ela. Decidir: remover ou redirecionar.
+- Descanso realizado = tempo até encerrar o timer. Se o timer chega a zero e o atleta descansa mais, o registro fica igual ao prescrito (subestima). Medir pelo início real da próxima série exige um botão "iniciar série" — pendente.
+- Validação em aparelho (timer em background, retomada, offline) não executada.
 - `set-type-engine`/`rir-rpe-engine`/`double-progression-engine` ainda não foram ligados ao `set-progression`/Load Intelligence em produção (motores prontos e testados; integração pendente).
 - `training-safety-gate` criado mas ainda não invocado em TODAS as rotas de ação (universalização pendente — Bloco 40 fase 2).
