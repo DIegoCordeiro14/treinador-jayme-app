@@ -158,6 +158,12 @@ export default function PlanDetailPage() {
   useEffect(() => { loadPlan(); loadExercises(); }, [planId]);
 
   async function loadPlan() {
+    // Encerra deload vencido (data local) antes de exibir as séries — V9 P1-02
+    try {
+      const n = new Date();
+      const localDate = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
+      await fetch("/api/plan-maintenance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ planId, localDate }) });
+    } catch { /* offline */ }
     const { data } = await supabase.from("workout_plans")
       .select("*, workout_days(*, workout_exercises(*, exercise:exercises(*)))")
       .eq("id", planId).single();

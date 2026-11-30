@@ -4,7 +4,8 @@
  * Componente compartilhado que consome /api/autopilot e exibe, nas três
  * camadas (DADOS → INTERPRETAÇÃO → PRESCRIÇÃO):
  *  - mode="nutrition": TDEE, calorias-alvo, macros e água recalculados
- *    automaticamente da bioimpedância mais recente (e persistidos no perfil)
+ *    da bioimpedância/peso canônico mais recentes; meta nova só é salva no
+ *    perfil quando o atleta confirma (V9)
  *  - mode="cardio": prescrição semanal progressiva por fase, ajustada
  *    pela recuperação atual
  */
@@ -42,6 +43,7 @@ interface AutopilotResponse {
   cardio: CardioPrescription | null;
   recovery?: { score: number; category: string } | null;
   persisted?: boolean;
+  pendingTargets?: { calorieTarget: { from: number | null; to: number }; waterMl: { from: number | null; to: number } } | null;
   bioUsed?: boolean;
   bioMeasuredAt?: string | null;
   error?: string;
@@ -64,6 +66,17 @@ export function AutopilotCard({ mode, embedded = false }: { mode: 'nutrition' | 
   const [data, setData] = useState<AutopilotResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [showWhy, setShowWhy] = useState(false);
+  const [applying, setApplying] = useState(false);
+
+  // Meta nova só entra no perfil quando o atleta confirma (V9). O servidor recalcula ao aplicar.
+  async function applyTargets() {
+    setApplying(true);
+    try {
+      const d = await fetch('/api/autopilot', { method: 'POST' }).then(r => r.json());
+      if (d && !d.error) setData(d);
+    } catch { /* mantém a proposta visível */ }
+    setApplying(false);
+  }
 
   useEffect(() => {
     fetch('/api/autopilot')
@@ -135,8 +148,21 @@ export function AutopilotCard({ mode, embedded = false }: { mode: 'nutrition' | 
           <p className="text-[11px] text-zinc-400">
             TMB {data.nutrition.tmbKcal}kcal · TDEE {data.nutrition.tdeeKcal}kcal (×{data.nutrition.activityFactor}) ·{' '}
             {data.nutrition.goalAdjustmentKcal === 0 ? 'manutenção' : `${data.nutrition.goalAdjustmentKcal > 0 ? '+' : ''}${data.nutrition.goalAdjustmentKcal}kcal pelo objetivo`}
-            {data.persisted ? ' · alvos atualizados no seu perfil automaticamente' : ''}
+            {data.persisted ? ' · metas salvas no seu perfil' : ''}
           </p>
+          {data.pendingTargets && (
+            <div className="rounded-lg border border-[#D4853A]/40 bg-[#D4853A]/10 p-3 space-y-2">
+              <p className="text-[12px] font-semibold text-[#E09B5A]">Nova meta calculada</p>
+              <p className="text-[11px] text-zinc-300">
+                Calorias: {data.pendingTargets.calorieTarget.from ?? '—'} → <strong>{data.pendingTargets.calorieTarget.to} kcal</strong>
+                {' · '}Água: {data.pendingTargets.waterMl.from != null ? (data.pendingTargets.waterMl.from / 1000).toFixed(1) : '—'} → <strong>{(data.pendingTargets.waterMl.to / 1000).toFixed(1)} L</strong>
+              </p>
+              <p className="text-[10px] text-zinc-500">Sua meta atual continua valendo até você aplicar.</p>
+              <button onClick={applyTargets} disabled={applying} className="w-full py-2 rounded-lg bg-[#D4853A] text-white text-[12px] font-semibold disabled:opacity-50">
+                {applying ? 'Aplicando…' : 'Aplicar nova meta'}
+              </button>
+            </div>
+          )}
         </>
       )}
 

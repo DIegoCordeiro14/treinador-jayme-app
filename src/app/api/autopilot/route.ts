@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { computeNutritionTargets, detectNutritionAdjustments, computeNutritionScore } from '@/lib/edn/nutrition-autopilot';
+import { computeNutritionTargets, detectNutritionAdjustments, computeNutritionScore, withConfirmedTarget } from '@/lib/edn/nutrition-autopilot';
 import { deriveAthleteCycle, computeTrainingDemand, recoveryNutritionAdvice, enduranceMode, simulateAdjustments, buildMoment, deriveSportProfile, type RecoveryCategory } from '@/lib/edn/nutrition-intelligence';
 import { decideNutrition } from '@/lib/edn/nutrition-decision-engine';
 import { normalizeGoal } from '@/lib/edn/nutrition-goal-map';
@@ -10,19 +10,34 @@ import { conditionNutritionAdjustment } from '@/lib/edn/nutrition-condition-adju
 import { logNutritionTelemetry } from '@/lib/edn/nutrition-telemetry';
 import { computeCardioPrescription } from '@/lib/edn/cardio-autopilot';
 import { computeRecoveryState } from '@/lib/edn/recovery-engine';
+import { computeStrengthTrend } from '@/lib/edn/strength-trend';
+import { resolveMeasurement } from '@/lib/athlete-data';
+import { collectBodyMeasurements } from '@/lib/athlete-data/athlete-measurements-repo';
 
 export const runtime = 'nodejs';
 export const maxDuration = 15;
 
 /**
- * GET /api/autopilot — V6.5 Pilares 6 e 7
+ * /api/autopilot — V6.5 Pilares 6 e 7 (V9: confirmação + peso canônico)
  *
- * Nutrição e Cardio autônomos: sempre que chamado, busca os registros MAIS
- * RECENTES (bioimpedância, perfil, plano, recuperação), recalcula TDEE,
- * calorias, macros, água e a prescrição de cardio da semana, e PERSISTE
- * calorie_target / water_target_ml no perfil — sem pedir nada ao usuário.
+ * Busca os registros MAIS RECENTES (peso canônico, bioimpedância, perfil, plano,
+ * recuperação) e recalcula TDEE, calorias, macros, água e a prescrição de cardio.
+ *
+ * GET  — somente leitura. Se o perfil ainda NÃO tem meta, grava a primeira (não
+ *        sobrescreve escolha nenhuma). Se já tem e o cálculo mudou, devolve
+ *        `pendingTargets` (proposta) sem alterar o perfil.
+ * POST — o atleta confirmou: recalcula NO SERVIDOR e grava (números do cliente
+ *        são ignorados).
  */
 export async function GET(_req: NextRequest) {
+  return handleAutopilot(false);
+}
+
+export async function POST(_req: NextRequest) {
+  return handleAutopilot(true);
+}
+
+async function handleAutopilot(applyConfirmed: boolean) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
@@ -110,8 +125,15 @@ export async function GET(_req: NextRequest) {
   const cardioKmWeek = (cardioWeek ?? []).reduce((sum, c) => sum + (c.distance_km ?? 0), 0);
   const weeklyVolumeKg = (sessions14v ?? []).reduce((sum, w) => sum + (w.total_volume_kg ?? 0), 0) / 2; // 14d -> ~semanal
 
+  // ── Peso canônico (Athlete Data Hub) — mesmo resolvedor do Athlete 360 (V9 Bloco 32) ──
+  const bodyMeas = await collectBodyMeasurements(supabase, user.id);
+  if (profile?.weight_kg != null) bodyMeas.push({ metric: 'weight', value: profile.weight_kg, source: 'profile', measuredAt: null });
+  const canonicalWeight = resolveMeasurement('weight', bodyMeas, Date.now());
+
   // ── Pilar 6: Nutrição autônoma ──────────────────────────────────────────
-  const nutrition = computeNutritionTargets({
+  const calculated = computeNutritionTargets({
+    canonicalWeightKg: canonicalWeight?.value ?? null,
+    weightIsAssumed: canonicalWeight?.source === 'profile',
     bio: bio ?? null,
     training: {
       sessionsLast7: sessions7?.length ?? null,
@@ -131,15 +153,29 @@ export async function GET(_req: NextRequest) {
     },
   });
 
-  // Persiste os alvos recalculados no perfil (fonte para o restante do app)
+  // Metas no perfil: primeira meta é gravada; mudança de meta existente só com confirmação (V9 P1-02).
   let persisted = false;
-  if (nutrition && (profile?.calorie_target !== nutrition.targetKcal || profile?.water_target_ml !== nutrition.waterMl)) {
-    const { error } = await supabase
-      .from('profiles')
-      .update({ calorie_target: nutrition.targetKcal, water_target_ml: nutrition.waterMl })
-      .eq('id', user.id);
-    persisted = !error;
+  let pendingTargets: { calorieTarget: { from: number | null; to: number }; waterMl: { from: number | null; to: number } } | null = null;
+  const changed = !!calculated && (profile?.calorie_target !== calculated.targetKcal || profile?.water_target_ml !== calculated.waterMl);
+  if (calculated && changed) {
+    const firstTarget = profile?.calorie_target == null;
+    if (firstTarget || applyConfirmed) {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ calorie_target: calculated.targetKcal, water_target_ml: calculated.waterMl })
+        .eq('id', user.id);
+      persisted = !error;
+    } else {
+      pendingTargets = {
+        calorieTarget: { from: profile?.calorie_target ?? null, to: calculated.targetKcal },
+        waterMl: { from: profile?.water_target_ml ?? null, to: calculated.waterMl },
+      };
+    }
   }
+  // Tudo daqui em diante (telas, comparação de refeições, decisão) usa a meta VIGENTE.
+  const nutrition = calculated && pendingTargets && profile?.calorie_target != null
+    ? withConfirmedTarget(calculated, profile.calorie_target, profile?.water_target_ml ?? null)
+    : calculated;
 
   // ── Pilar 7: Cardio autônomo ────────────────────────────────────────────
   const daysSince = sessions7?.[0]
@@ -186,15 +222,26 @@ export async function GET(_req: NextRequest) {
   const bfTrendPct = (bios2 && bios2.length >= 2 && bios2[0].body_fat_pct != null && bios2[1].body_fat_pct != null)
     ? Math.round((bios2[0].body_fat_pct - bios2[1].body_fat_pct) * 10) / 10
     : null;
-  // tendência de força: volume da 1ª metade vs 2ª metade dos 14d
+  // tendência de VOLUME: 1ª metade vs 2ª metade dos 14d (antes era chamada de "força" — V9 P1-03)
   const sv = sessions14v ?? [];
-  let strengthTrendPct: number | null = null;
+  let volumeTrendPct: number | null = null;
   if (sv.length >= 4) {
     const mid = Math.floor(sv.length / 2);
     const v1 = sv.slice(0, mid).reduce((a, b) => a + (b.total_volume_kg ?? 0), 0) / Math.max(1, mid);
     const v2 = sv.slice(mid).reduce((a, b) => a + (b.total_volume_kg ?? 0), 0) / Math.max(1, sv.length - mid);
-    if (v1 > 0) strengthTrendPct = Math.round(((v2 - v1) / v1) * 1000) / 10;
+    if (v1 > 0) volumeTrendPct = Math.round(((v2 - v1) / v1) * 1000) / 10;
   }
+  // tendência de FORÇA: e1RM por exercício, 30d × 30d anteriores (séries efetivas)
+  const { data: setRows } = await supabase.from('session_sets')
+    .select('exercise_id, weight_kg, reps_done, completed, set_type, session:workout_sessions!inner(started_at, user_id)')
+    .eq('session.user_id', user.id).gte('session.started_at', new Date(Date.now() - 60 * 86400000).toISOString());
+  const strengthTrendPct = computeStrengthTrend(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ((setRows ?? []) as any[])
+      .filter(r => r.completed !== false && r.exercise_id && r.session?.started_at && !['aquecimento', 'warmup', 'feeder'].includes(r.set_type))
+      .map(r => ({ exerciseId: r.exercise_id, weightKg: r.weight_kg ?? null, reps: r.reps_done ?? null, performedAtMs: new Date(r.session.started_at).getTime() })),
+    Date.now(),
+  ).strengthTrendPct;
   const loggedDays = foodDays ? new Set(foodDays.map((r: { logged_at: string }) => r.logged_at.slice(0, 10))).size : 0;
 
   const nutritionSignals = nutrition ? detectNutritionAdjustments({
@@ -230,7 +277,7 @@ export async function GET(_req: NextRequest) {
   const decision = nutrition ? decideNutrition({
     goal: canonicalGoal, periodDays: 30,
     weightTrendKg, bodyFatTrendPct: bfTrendPct, leanMassTrendKg: null,
-    strengthTrendPct, volumeTrendPct: null,
+    strengthTrendPct, volumeTrendPct,
     cardioLoad: cardioKmWeek ?? null,
     recoveryScore: adjustedRecScore, hrvTrend: 'unknown', sleepTrend: 'unknown',
     loggingAdherence, targetAdherence: null,
@@ -288,7 +335,7 @@ export async function GET(_req: NextRequest) {
     nutritionSignals,
     nutritionScore,
     intelligence,
-    nutritionTrends: { weightTrendKg, bfTrendPct, strengthTrendPct },
+    nutritionTrends: { weightTrendKg, bfTrendPct, strengthTrendPct, volumeTrendPct },
     decision,
     nutritionConfidence,
     nutritionState,
@@ -296,6 +343,8 @@ export async function GET(_req: NextRequest) {
     cardio,
     recovery,
     persisted,
+    pendingTargets,
+    weightSource: canonicalWeight?.source ?? null,
     bioUsed: !!bio,
     bioMeasuredAt: bio?.measured_at ?? null,
   });

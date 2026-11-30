@@ -110,7 +110,10 @@
     "test:cardio-reco": "tsc scripts/test-cardio-recommendation.ts src/lib/edn/cardio-recommendation.ts --outDir scripts/.tmp/crp --module commonjs --target es2019 --skipLibCheck --esModuleInterop && node scripts/.tmp/crp/scripts/test-cardio-recommendation.js",
     "test:v9-rest": "tsc scripts/test-adaptive-rest.ts src/lib/edn/adaptive-rest-engine.ts src/lib/edn/rest-response-profile.ts src/lib/edn/set-type-engine.ts src/lib/edn/rir-rpe-engine.ts src/lib/edn-methodology/index.ts --outDir scripts/.tmp/v9 --module commonjs --target es2019 --skipLibCheck --esModuleInterop && node scripts/.tmp/v9/scripts/test-adaptive-rest.js",
     "test:v9-prog-safety": "tsc scripts/test-v9-progression-safety.ts src/lib/edn/double-progression-engine.ts src/lib/edn/training-safety-gate.ts src/lib/edn/rir-rpe-engine.ts --outDir scripts/.tmp/v9ps --module commonjs --target es2019 --skipLibCheck --esModuleInterop && node scripts/.tmp/v9ps/scripts/test-v9-progression-safety.js",
-    "test:v9-rest-session": "tsc scripts/test-v9-rest-session.ts src/lib/edn/session-rest-integration.ts --outDir scripts/.tmp/v9rs --module commonjs --target es2019 --skipLibCheck --esModuleInterop && node scripts/.tmp/v9rs/scripts/test-v9-rest-session.js"
+    "test:v9-rest-session": "tsc scripts/test-v9-rest-session.ts src/lib/edn/session-rest-integration.ts --outDir scripts/.tmp/v9rs --module commonjs --target es2019 --skipLibCheck --esModuleInterop && node scripts/.tmp/v9rs/scripts/test-v9-rest-session.js",
+    "test:strength-trend": "tsc scripts/test-strength-trend.ts src/lib/edn/strength-trend.ts --outDir scripts/.tmp/st --module commonjs --target es2019 --skipLibCheck --esModuleInterop && node scripts/.tmp/st/scripts/test-strength-trend.js",
+    "test:nutrition-confirmed": "tsc scripts/test-nutrition-confirmed.ts src/lib/edn/nutrition-autopilot.ts --outDir scripts/.tmp/nc2 --module commonjs --target es2019 --skipLibCheck --esModuleInterop && node scripts/.tmp/nc2/scripts/test-nutrition-confirmed.js",
+    "test:deload-expiry": "tsc scripts/test-deload-expiry.ts src/lib/edn/deload-expiry.ts --outDir scripts/.tmp/dx --module commonjs --target es2019 --skipLibCheck --esModuleInterop && node scripts/.tmp/dx/scripts/test-deload-expiry.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.27.0",

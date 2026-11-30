@@ -202,38 +202,14 @@ export function computeNutritionTargets(input: NutritionAutopilotInput): Nutriti
   else if (phase === 'manutencao') proteinPerKg = 1.8;
   else proteinPerKg = 2.0; // hipertrofia / lean bulk
   const proteinG = Math.round(weight * proteinPerKg);
-  // Gordura: performance um pouco menor (mais carbo); demais 25%
-  const fatPct = phase === 'performance' ? 0.22 : 0.25;
-  const fatG = Math.round((targetKcal * fatPct) / 9);
-  const carbsG = Math.max(0, Math.round((targetKcal - proteinG * 4 - fatG * 9) / 4));
+  const { fatPct, fatG, carbsG } = splitMacros(targetKcal, proteinG, phase);
   explanation.push(`Proteína ${proteinG}g (${proteinPerKg}g/kg), gordura ${fatG}g (${Math.round(fatPct * 100)}% das kcal), carboidrato ${carbsG}g (restante — combustível do treino).`);
 
   // ── 5. Água ───────────────────────────────────────────────────────────────
   const waterMl = Math.round((weight * 40) / 100) * 100;
 
   // ── 6. Periodização: day types (Módulo 6) ─────────────────────────────────
-  const highCarbs = Math.round(carbsG * 1.25);
-  const restCarbs = Math.round(carbsG * 0.65);
-  const dayTypes: NutritionDayType[] = [
-    {
-      kind: 'high', label: 'Dia de Alta Performance',
-      carbsG: highCarbs, proteinG, fatG,
-      kcal: proteinG * 4 + fatG * 9 + highCarbs * 4,
-      note: 'Treino pesado/pernas ou corrida longa — abastecer performance e recuperação. Carbo concentrado ao redor do treino.',
-    },
-    {
-      kind: 'moderate', label: 'Dia Moderado',
-      carbsG, proteinG, fatG,
-      kcal: targetKcal,
-      note: 'Treino padrão — macros base da fase.',
-    },
-    {
-      kind: 'rest', label: 'Dia de Descanso',
-      carbsG: restCarbs, proteinG, fatG,
-      kcal: proteinG * 4 + fatG * 9 + restCarbs * 4,
-      note: 'Sem treino — proteína mantida elevada, demanda energética reduzida.',
-    },
-  ];
+  const dayTypes = buildDayTypes(targetKcal, proteinG, fatG, carbsG);
 
   // ── 7. Alinhamento com o treino ───────────────────────────────────────────
   let trainingAlignment: string | null = null;
@@ -286,6 +262,57 @@ export function computeNutritionTargets(input: NutritionAutopilotInput): Nutriti
     trainingAlignment,
     assumptionUsed: weightIsAssumed,
     weightConfidence,
+  };
+}
+
+// Gordura: performance um pouco menor (mais carbo); demais 25%. Carbo = restante.
+function splitMacros(targetKcal: number, proteinG: number, phase: NutritionPhase) {
+  const fatPct = phase === 'performance' ? 0.22 : 0.25;
+  const fatG = Math.round((targetKcal * fatPct) / 9);
+  const carbsG = Math.max(0, Math.round((targetKcal - proteinG * 4 - fatG * 9) / 4));
+  return { fatPct, fatG, carbsG };
+}
+
+function buildDayTypes(targetKcal: number, proteinG: number, fatG: number, carbsG: number): NutritionDayType[] {
+  const highCarbs = Math.round(carbsG * 1.25);
+  const restCarbs = Math.round(carbsG * 0.65);
+  return [
+    {
+      kind: 'high', label: 'Dia de Alta Performance',
+      carbsG: highCarbs, proteinG, fatG,
+      kcal: proteinG * 4 + fatG * 9 + highCarbs * 4,
+      note: 'Treino pesado/pernas ou corrida longa — abastecer performance e recuperação. Carbo concentrado ao redor do treino.',
+    },
+    {
+      kind: 'moderate', label: 'Dia Moderado',
+      carbsG, proteinG, fatG,
+      kcal: targetKcal,
+      note: 'Treino padrão — macros base da fase.',
+    },
+    {
+      kind: 'rest', label: 'Dia de Descanso',
+      carbsG: restCarbs, proteinG, fatG,
+      kcal: proteinG * 4 + fatG * 9 + restCarbs * 4,
+      note: 'Sem treino — proteína mantida elevada, demanda energética reduzida.',
+    },
+  ];
+}
+
+/**
+ * Metas VIGENTES quando o atleta ainda não confirmou o novo cálculo (V9): mantém a meta
+ * de calorias/água confirmada no perfil e redistribui gordura/carbo com as MESMAS regras
+ * do motor. Proteína (g/kg) não depende das kcal e é preservada.
+ */
+export function withConfirmedTarget(t: NutritionTargets, confirmedKcal: number, confirmedWaterMl: number | null): NutritionTargets {
+  const { fatG, carbsG } = splitMacros(confirmedKcal, t.proteinG, t.phase);
+  return {
+    ...t,
+    targetKcal: confirmedKcal,
+    goalAdjustmentKcal: confirmedKcal - t.tdeeKcal,
+    fatG, carbsG,
+    waterMl: confirmedWaterMl ?? t.waterMl,
+    dayTypes: buildDayTypes(confirmedKcal, t.proteinG, fatG, carbsG),
+    explanation: [...t.explanation, `Meta vigente: ${confirmedKcal}kcal (confirmada por você). O novo cálculo (${t.targetKcal}kcal) aguarda sua confirmação.`],
   };
 }
 

@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { prescribeLoads, roundToAvailableLoad, type SetPerf, type RecoveryCategory } from '@/lib/edn/load-intelligence';
 import { buildSetProfiles, profileFor, type SetHistoryRecord } from '@/lib/edn/set-progression-engine';
 import { analyzeFeedbackLoop, type SessionOutcome } from '@/lib/edn/feedback-loop-engine';
+import { isDeloadActive, parseLocalDate } from '@/lib/edn/deload-expiry';
 
 export const runtime = 'nodejs';
 export const maxDuration = 15;
@@ -36,20 +37,11 @@ export async function GET(req: NextRequest) {
     if (drop <= -20) recoveryCategory = 'critical'; else if (drop <= -10) recoveryCategory = 'low';
   }
 
-  // Janela de deload do plano: enquanto ativa, reduz a carga automaticamente.
-  const today = new Date().toISOString().slice(0, 10);
-  const deloadUntil: string | null = (day as any).plan?.deload_until ?? null;
-  const deloadActive = !!deloadUntil && deloadUntil >= today;
-  // Deload expirou → restaura séries originais e limpa as flags (autônomo).
-  if (deloadUntil && deloadUntil < today) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    for (const ex of ((day as any).workout_exercises ?? []) as any[]) {
-      if (ex.deload_active) {
-        await supabase.from('workout_exercises').update({ sets: ex.pre_deload_sets ?? ex.sets, deload_active: false, deload_load_kg: null, pre_deload_sets: null }).eq('id', ex.id);
-      }
-    }
-    await supabase.from('workout_plans').update({ deload_until: null }).eq('id', (day as any).plan_id);
-  }
+  // Janela de deload do plano: enquanto ativa, reduz a carga. SOMENTE LEITURA (V9 P1-02):
+  // o encerramento do deload vencido é feito por POST /api/plan-maintenance.
+  // Data local do aparelho (?today=YYYY-MM-DD); sem ela, cai no UTC do servidor.
+  const today = parseLocalDate(req.nextUrl.searchParams.get('today')) ?? new Date().toISOString().slice(0, 10);
+  const deloadActive = isDeloadActive((day as any).plan?.deload_until ?? null, today);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const exercises: any[] = (day as any).workout_exercises ?? [];

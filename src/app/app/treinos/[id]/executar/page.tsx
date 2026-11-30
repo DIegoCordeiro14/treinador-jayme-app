@@ -82,6 +82,11 @@ const PRECHECK_STYLE: Record<PreCheckAdjustment, { title: string; border: string
   rest:      { title: 'Descanso recomendado',      border: 'border-red-600/30',     bg: 'bg-red-600/5',     text: 'text-red-300' },
 };
 
+// Data LOCAL do aparelho (YYYY-MM-DD) — janelas de deload são por dia local, não UTC.
+function localDateStr(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 function fmtTime(s: number) {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
   if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
@@ -261,6 +266,8 @@ export default function ExecutarPage() {
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
+      // Encerra deload vencido ANTES de ler as séries (data local; falha/offline não bloqueia)
+      try { await fetch('/api/plan-maintenance', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dayId, localDate: localDateStr() }) }); } catch { /* offline */ }
       const [{ data: dayData }, { data: sessions }] = await Promise.all([
         supabase.from('workout_days').select('name, workout_exercises(*, exercise:exercises(*))').eq('id', dayId).single(),
         supabase.from('workout_sessions').select('id').eq('user_id', user.id).order('started_at', { ascending: false }).limit(10),
@@ -332,7 +339,7 @@ export default function ExecutarPage() {
 
   useEffect(() => {
     if (!dayId) return;
-    fetch(`/api/prescribe-loads?dayId=${dayId}`).then(r => r.json()).then(d => { if (d?.prescriptions) setPrescriptions(d.prescriptions); }).catch(() => {});
+    fetch(`/api/prescribe-loads?dayId=${dayId}&today=${localDateStr()}`).then(r => r.json()).then(d => { if (d?.prescriptions) setPrescriptions(d.prescriptions); }).catch(() => {});
   }, [dayId]);
 
 // (sem auto-preenchimento: as cargas só entram ao tocar em 'Preencher cargas sugeridas')

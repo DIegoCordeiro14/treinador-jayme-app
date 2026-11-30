@@ -25,6 +25,7 @@ import { buildCurrentAthleteSnapshot } from '@/lib/athlete-data/current-athlete-
 import { computeDataQuality } from '@/lib/athlete-data/data-quality-engine';
 import { detectMesocyclePhase } from '@/lib/edn/training-periodization-engine';
 import { canonicalGoal } from '@/lib/edn/goal';
+import { computeStrengthTrend } from '@/lib/edn/strength-trend';
 
 export const runtime = 'nodejs';
 export const maxDuration = 15;
@@ -54,9 +55,10 @@ async function computeAthlete360(persist: boolean) {
     supabase.from('body_weight_logs').select('log_date, weight_kg, body_fat_pct').eq('user_id', user.id).gte('log_date', new Date(now - 30 * 86400000).toISOString().slice(0, 10)).order('log_date', { ascending: true }),
     supabase.from('workout_sessions').select('started_at, total_volume_kg').eq('user_id', user.id).gte('started_at', new Date(now - 14 * 86400000).toISOString()),
     supabase.from('food_logs').select('logged_at').eq('user_id', user.id).gte('logged_at', new Date(now - 14 * 86400000).toISOString()),
-    supabase.from('cardio_sessions').select('distance_km, created_at, performed_at').eq('user_id', user.id).is('deleted_at', null).gte('created_at', new Date(now - 28 * 86400000).toISOString()),
+    // 90 dias: a carga crônica (km90) precisa da janela inteira (V9 P1-03)
+    supabase.from('cardio_sessions').select('distance_km, created_at, performed_at').eq('user_id', user.id).is('deleted_at', null).gte('created_at', new Date(now - 90 * 86400000).toISOString()),
     supabase.from('wearable_metrics').select('hrv_ms, hrv_baseline_ms, resting_hr, sleep_hours, body_battery, training_readiness, recovery_time_hours').eq('user_id', user.id).order('recorded_at', { ascending: false }).limit(1).maybeSingle(),
-    supabase.from('session_sets').select('weight_kg, reps_done, completed, session:workout_sessions!inner(started_at, user_id), exercise:exercises(muscle_group)').eq('session.user_id', user.id).gte('session.started_at', d60.toISOString()),
+    supabase.from('session_sets').select('exercise_id, weight_kg, reps_done, completed, set_type, session:workout_sessions!inner(started_at, user_id), exercise:exercises(muscle_group)').eq('session.user_id', user.id).gte('session.started_at', d60.toISOString()),
   ]);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -127,7 +129,7 @@ async function computeAthlete360(persist: boolean) {
 
   // ── Cardio fresco ─────────────────────────────────────────────────────────
   const kmIn = (d: number) => cardio28.filter((c: any) => new Date(c.performed_at || c.created_at).getTime() >= now - d * 86400000).reduce((a: number, c: any) => a + (c.distance_km ?? 0), 0);
-  const load = computeCardioLoad({ km7: kmIn(7), km28: kmIn(28), km90: kmIn(28), sessions7: cardio28.filter((c: any) => new Date(c.performed_at || c.created_at).getTime() >= now - 7 * 86400000).length });
+  const load = computeCardioLoad({ km7: kmIn(7), km28: kmIn(28), km90: kmIn(90), sessions7: cardio28.filter((c: any) => new Date(c.performed_at || c.created_at).getTime() >= now - 7 * 86400000).length });
   const cardioScore = computeCardioScore({ cardioSessions7: cardio28.filter((c: any) => new Date(c.performed_at || c.created_at).getTime() >= now - 7 * 86400000).length, loadRisk: load.risk });
 
   // ── Estado consolidado do atleta (motor central) ─────────────────────────
@@ -160,12 +162,21 @@ async function computeAthlete360(persist: boolean) {
 
   // ── Alertas proativos do Coach ────────────────────────────────────────────
   const svOrdered = [...sess14].sort((a: any, b: any) => new Date(a.started_at).getTime() - new Date(b.started_at).getTime());
-  let strengthTrendPct: number | null = null;
+  // Tendência de VOLUME (total_volume_kg por sessão, 1ª metade × 2ª metade de 14 dias).
+  // Força não é medida aqui: volume ≠ força (V9 P1-03) → strengthTrendPct fica desconhecido.
+  let volumeTrendPct: number | null = null;
+  // Força real: e1RM por exercício, 30d recentes × 30d anteriores (só séries efetivas concluídas).
+  const strengthTrendPct = computeStrengthTrend(
+    ((setsR.data ?? []) as any[])
+      .filter(r => r.completed !== false && r.exercise_id && r.session?.started_at && !['aquecimento', 'warmup', 'feeder'].includes(r.set_type))
+      .map(r => ({ exerciseId: r.exercise_id, weightKg: r.weight_kg ?? null, reps: r.reps_done ?? null, performedAtMs: new Date(r.session.started_at).getTime() })),
+    now,
+  ).strengthTrendPct;
   if (svOrdered.length >= 4) {
     const mid = Math.floor(svOrdered.length / 2);
     const v1 = svOrdered.slice(0, mid).reduce((a: number, b: any) => a + (b.total_volume_kg ?? 0), 0) / Math.max(1, mid);
     const v2 = svOrdered.slice(mid).reduce((a: number, b: any) => a + (b.total_volume_kg ?? 0), 0) / Math.max(1, svOrdered.length - mid);
-    if (v1 > 0) strengthTrendPct = Math.round(((v2 - v1) / v1) * 100);
+    if (v1 > 0) volumeTrendPct = Math.round(((v2 - v1) / v1) * 100);
   }
   const hrvDropPct = wm && wm.hrv_ms && wm.hrv_baseline_ms ? Math.round(((wm.hrv_ms - wm.hrv_baseline_ms) / wm.hrv_baseline_ms) * 100) : null;
   const goalIsCut = ['fat_loss', 'definition'].includes(canonicalGoal(profile?.main_goal));
@@ -174,7 +185,7 @@ async function computeAthlete360(persist: boolean) {
     hrvDropPct,
     nutritionScore,
     adherencePct: Math.round(Math.min(100, (loggedDays / 14) * 100)),
-    weightTrendKg, goalIsCut, strengthTrendPct, volumeTrendPct: strengthTrendPct,
+    weightTrendKg, goalIsCut, strengthTrendPct, volumeTrendPct,
     cardioLoadRisk: load.risk,
     periodDays: 30,
   });
@@ -267,7 +278,7 @@ async function computeAthlete360(persist: boolean) {
   });
 
   // ── AthleteState canônico (Bloco 2) — fonte única versionada ──────────────
-  const meso = detectMesocyclePhase({ weeksOnPlan: realFacts.weeksOnPlan, recentVolumeTrendPct: strengthTrendPct, recoveryCategory: (recovery?.category ?? 'moderate') as any, hadPrRecently: (strengthTrendPct ?? 0) >= 3 });
+  const meso = detectMesocyclePhase({ weeksOnPlan: realFacts.weeksOnPlan, recentVolumeTrendPct: volumeTrendPct, recoveryCategory: (recovery?.category ?? 'moderate') as any, hadPrRecently: (strengthTrendPct ?? 0) >= 3 });
   const state = mergeAthleteState({
     profile: { name: profile?.name ?? null, sex: profile?.gender ?? null, age: profile?.age ?? null, heightCm: profile?.height_cm ?? null, experience: (profile as any)?.experience_level ?? null, sport: (profile as any)?.athlete_sport ?? null },
     goal: { main: profile?.main_goal ?? null, aesthetic: (profile as any)?.aesthetic_goal ?? null, targetWeightKg: (profile as any)?.target_weight_kg ?? null, targetRaceDate: (profile as any)?.target_race_date ?? null },
@@ -297,7 +308,7 @@ async function computeAthlete360(persist: boolean) {
       race: { date: (profile as any)?.target_race_date ?? null, weeksAway: null, name: null },
       adherence: { training: state.training?.consistency ?? null, nutrition: nutritionScore, overall: edn360.overall },
       strengths: weakPoint.strongest ? [weakPoint.strongest.muscle] : [],
-      trends: { strengthPct: strengthTrendPct, volumePct: strengthTrendPct, weightKgPerWeek: perWeekGain, cardioAcwr },
+      trends: { strengthPct: strengthTrendPct, volumePct: volumeTrendPct, weightKgPerWeek: perWeekGain, cardioAcwr },
       nutritionToday,
       body: bodyBlock,
     });
