@@ -3,5 +3,4 @@
 -- Aditivas e nulas; não alteram dados existentes. Idempotente.
 alter table public.profiles add column if not exists weak_point text;
 alter table public.profiles add column if not exists target_protein_g integer;
--- Depois de aplicar: voltar a selecionar weak_point em src/lib/edn/athlete-context.ts e
--- acrescentar as duas colunas em scripts/v10/schema-columns.json.
+-- Aplicada pelo SQL Editor em 01/12/2026.

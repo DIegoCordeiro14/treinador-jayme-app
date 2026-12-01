@@ -21,7 +21,7 @@
 | Central do Atleta: "Perfil: Anamnese 0%" com anamnese em 90% | `/api/athlete-360` | ✅ causa: o select do perfil não trazia `profile_completion_pct` |
 | Linha do tempo do calendário sem treinos, cardio, recordes e condições | `/api/athlete-timeline` | ✅ selects pediam colunas inexistentes; consulta falhava em silêncio |
 | 8 outros selects com coluna inexistente (medidas, bioimpedância, health-sync, relatório semanal, recordes, contexto do atleta) | `scripts/v10/check-selects.mjs` + `schema-columns.json` (`npm run test:db-selects`) | ✅ 0 problemas em 362 arquivos; vira teste de regressão |
-| `profiles.weak_point` e `profiles.target_protein_g` não existem (ações do Coach "ponto fraco" e "meta de proteína" falham em silêncio) | `supabase/migrations/20261201_v10_profile_weak_point_protein.sql` | ⛔ aguardando colar no SQL Editor; depois voltar `weak_point` ao select de `athlete-context.ts` e ao `schema-columns.json` |
+| `profiles.weak_point` e `profiles.target_protein_g` não existem (ações do Coach "ponto fraco" e "meta de proteína" falham em silêncio) | `supabase/migrations/20261201_v10_profile_weak_point_protein.sql` | ✅ aplicada pelo SQL Editor (01/12); `weak_point` de volta ao contexto do atleta |
 
 | Bloco | Nome | Status | Evidência / próximo passo |
 |---|---|---|---|

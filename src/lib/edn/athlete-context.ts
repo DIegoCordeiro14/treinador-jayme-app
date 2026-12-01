@@ -215,7 +215,7 @@ export async function buildAthleteContext(userId: string): Promise<AthleteContex
     lastSessionResult,
   ] = await Promise.allSettled([
     supabase.from('profiles')
-      .select('name, age, gender, goal, experience_level, weekly_frequency, target_weight_kg, calorie_target, aesthetic_goal, main_goal') // weak_point: coluna ainda não existe (migração 20261201_v10_profile_weak_point_protein) — pedia e derrubava a consulta inteira
+      .select('name, age, gender, goal, experience_level, weekly_frequency, target_weight_kg, calorie_target, aesthetic_goal, main_goal, weak_point')
       .eq('id', userId).single(),
 
     supabase.from('bioimpedance_data')
