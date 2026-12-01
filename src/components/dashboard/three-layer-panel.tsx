@@ -124,7 +124,7 @@ export function ThreeLayerPanel() {
             <div className="space-y-2 mt-3.5">
               {prescriptions.slice(0, 3).map((p, i) => (
                 <div key={i} className="flex items-start gap-2.5">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-edn-primary text-[10px] font-black text-white shrink-0 mt-0.5">{i + 1}</span>
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-edn-primary text-[10px] font-black text-edn-on-primary shrink-0 mt-0.5">{i + 1}</span>
                   <p className="text-sm text-zinc-200 leading-relaxed">{p}</p>
                 </div>
               ))}

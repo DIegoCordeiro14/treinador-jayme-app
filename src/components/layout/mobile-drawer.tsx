@@ -107,7 +107,7 @@ export function MobileDrawer({ profile, isOpen, onClose }: MobileDrawerProps) {
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-800">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-edn-primary font-black italic text-lg text-white">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-edn-primary font-black italic text-lg text-edn-on-primary">
               E
             </div>
             <div>

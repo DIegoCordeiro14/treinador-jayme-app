@@ -207,16 +207,16 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
     const latLng: [number, number] = [lat, lng];
     if (!polylineRef.current) {
       L.polyline([latLng], { color: '#3D2010', weight: 10, opacity: 0.3, lineCap: 'round', lineJoin: 'round' }).addTo(map);
-      polylineRef.current = L.polyline([latLng], { color: '#D4853A', weight: 6, opacity: 1, lineCap: 'round', lineJoin: 'round' }).addTo(map);
+      polylineRef.current = L.polyline([latLng], { color: '#FF7A18', weight: 6, opacity: 1, lineCap: 'round', lineJoin: 'round' }).addTo(map);
     } else {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (polylineRef.current as any).addLatLng(latLng);
     }
     if (!startMarkerRef.current && isFirst) {
-      const startIcon = L.divIcon({ html: `<div style="width:14px;height:14px;border-radius:50%;background:#5A8A6A;border:2px solid white;animation:pulse-start 2s ease-in-out infinite;"></div>`, className: '', iconSize: [14, 14], iconAnchor: [7, 7] });
+      const startIcon = L.divIcon({ html: `<div style="width:14px;height:14px;border-radius:50%;background:#36C98F;border:2px solid white;animation:pulse-start 2s ease-in-out infinite;"></div>`, className: '', iconSize: [14, 14], iconAnchor: [7, 7] });
       startMarkerRef.current = L.marker(latLng, { icon: startIcon }).addTo(map);
     }
-    const currentIcon = L.divIcon({ html: `<div style="width:20px;height:20px;border-radius:50%;background:#D4853A;border:3px solid white;animation:pulse-dot 1.2s ease-in-out infinite;"></div>`, className: '', iconSize: [20, 20], iconAnchor: [10, 10] });
+    const currentIcon = L.divIcon({ html: `<div style="width:20px;height:20px;border-radius:50%;background:#FF7A18;border:3px solid white;animation:pulse-dot 1.2s ease-in-out infinite;"></div>`, className: '', iconSize: [20, 20], iconAnchor: [10, 10] });
     if (!currentMarkerRef.current) currentMarkerRef.current = L.marker(latLng, { icon: currentIcon }).addTo(map);
     else { currentMarkerRef.current.setLatLng(latLng); currentMarkerRef.current.setIcon(currentIcon); }
     map.panTo(latLng, { animate: true, duration: 0.5 });
@@ -557,8 +557,8 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
     if (replayTimerRef.current) clearInterval(replayTimerRef.current);
     setReplaying(true); setReplayPaused(false); setReplayProgress(0);
     replayIdxRef.current = 0;
-    const replayLine = L.polyline([[pts[0].lat, pts[0].lng]], { color: '#5A8A6A', weight: 6, opacity: 0.95, lineCap: 'round' }).addTo(map);
-    const icon = L.divIcon({ html: '<div style="width:18px;height:18px;border-radius:50%;background:#5A8A6A;border:3px solid white;box-shadow:0 0 0 6px rgba(90,138,106,0.35)"></div>', className: '', iconSize: [18, 18], iconAnchor: [9, 9] });
+    const replayLine = L.polyline([[pts[0].lat, pts[0].lng]], { color: '#36C98F', weight: 6, opacity: 0.95, lineCap: 'round' }).addTo(map);
+    const icon = L.divIcon({ html: '<div style="width:18px;height:18px;border-radius:50%;background:#36C98F;border:3px solid white;box-shadow:0 0 0 6px rgba(90,138,106,0.35)"></div>', className: '', iconSize: [18, 18], iconAnchor: [9, 9] });
     const marker = L.marker([pts[0].lat, pts[0].lng], { icon }).addTo(map);
     replayLineRef.current = replayLine; replayMarkerRef.current = marker;
     map.setView([pts[0].lat, pts[0].lng], Math.max(15, map.getZoom()));
@@ -638,7 +638,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
               {!replayPaused ? (
                 <button onClick={pauseReplay} className="flex-1 py-3 rounded-2xl border-2 border-white/30 text-white font-bold flex items-center justify-center gap-2"><Pause className="h-5 w-5 fill-current" /> Pausar</button>
               ) : (
-                <button onClick={resumeReplay} className="flex-1 py-3 rounded-2xl bg-edn-success text-white font-black flex items-center justify-center gap-2"><Play className="h-5 w-5 fill-current" /> Retomar</button>
+                <button onClick={resumeReplay} className="flex-1 py-3 rounded-2xl bg-edn-success text-edn-on-primary font-black flex items-center justify-center gap-2"><Play className="h-5 w-5 fill-current" /> Retomar</button>
               )}
               <button onClick={exitReplay} className="flex-1 py-3 rounded-2xl bg-zinc-800 text-zinc-200 font-bold flex items-center justify-center gap-2"><Square className="h-4 w-4" /> Encerrar</button>
             </div>
@@ -736,7 +736,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
                 <p className="text-xs text-zinc-400">{resumable.distanceKm.toFixed(2)} km · {fmtTime(resumable.elapsed)} — quer continuar de onde parou?</p>
                 <div className="flex gap-2">
                   <button onClick={discardResumable} className="flex-1 py-2 rounded-lg border border-zinc-700 text-zinc-400 text-sm hover:bg-zinc-800">Descartar</button>
-                  <button onClick={resumePersistedSession} className="flex-1 py-2 rounded-lg bg-edn-primary text-white text-sm font-semibold hover:bg-edn-primary-strong">Retomar</button>
+                  <button onClick={resumePersistedSession} className="flex-1 py-2 rounded-lg bg-edn-primary text-edn-on-primary text-sm font-semibold hover:bg-edn-primary-strong">Retomar</button>
                 </div>
               </div>
             )}

@@ -21,6 +21,8 @@ const config: Config = {
           "danger-soft": "rgb(var(--edn-danger-soft) / <alpha-value>)",
           warning: "rgb(var(--edn-warning) / <alpha-value>)",
           cardio: "rgb(var(--edn-cardio) / <alpha-value>)",
+          recovery: "rgb(var(--edn-recovery) / <alpha-value>)",
+          "on-primary": "rgb(var(--edn-on-primary) / <alpha-value>)",
         },
         // ── Coach EDN mockup: todas as paletas mapeadas para os tokens do mockup ──
         zinc: {

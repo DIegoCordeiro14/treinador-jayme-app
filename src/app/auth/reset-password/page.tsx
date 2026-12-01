@@ -122,7 +122,7 @@ export default function ResetPasswordPage() {
             <p className="text-sm text-red-400 bg-red-400/10 border border-red-400/20 rounded-lg px-3 py-2.5">{error}</p>
             <button
               onClick={() => router.push('/login')}
-              className="w-full py-2.5 rounded-lg bg-edn-primary text-white text-sm font-medium hover:bg-edn-primary-strong transition-colors"
+              className="w-full py-2.5 rounded-lg bg-edn-primary text-edn-on-primary text-sm font-medium hover:bg-edn-primary-strong transition-colors"
             >
               Voltar ao login
             </button>
@@ -169,7 +169,7 @@ export default function ResetPasswordPage() {
             <button
               type="submit"
               disabled={stage === 'saving'}
-              className="w-full py-2.5 rounded-lg bg-edn-primary text-white text-sm font-semibold hover:bg-edn-primary-strong disabled:opacity-60 transition-colors flex items-center justify-center gap-2"
+              className="w-full py-2.5 rounded-lg bg-edn-primary text-edn-on-primary text-sm font-semibold hover:bg-edn-primary-strong disabled:opacity-60 transition-colors flex items-center justify-center gap-2"
             >
               {stage === 'saving' ? <><Loader2 className="h-4 w-4 animate-spin" /> Salvando…</> : 'Salvar nova senha'}
             </button>

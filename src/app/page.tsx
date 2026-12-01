@@ -18,7 +18,7 @@ export default async function LandingPage() {
       <header className="sticky top-0 z-50 border-b border-zinc-800/60 bg-zinc-950/80 backdrop-blur-sm">
         <div className="container mx-auto max-w-6xl px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-edn-primary font-black italic text-base text-white shadow-glow-blue-sm">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-edn-primary font-black italic text-base text-edn-on-primary shadow-glow-blue-sm">
               E
             </div>
             <div>
@@ -246,7 +246,7 @@ export default async function LandingPage() {
       <footer className="border-t border-zinc-800 py-8">
         <div className="container mx-auto max-w-6xl px-4 flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <div className="flex h-6 w-6 items-center justify-center rounded bg-edn-primary font-black italic text-xs text-white">
+            <div className="flex h-6 w-6 items-center justify-center rounded bg-edn-primary font-black italic text-xs text-edn-on-primary">
               E
             </div>
             <span className="text-sm font-extrabold italic text-zinc-400">Coach EDN</span>

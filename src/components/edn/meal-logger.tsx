@@ -201,7 +201,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
 
   if (!open) return controlledOpen !== undefined ? null : (
     <div className="grid grid-cols-3 gap-2">
-      <button onClick={() => { reset(); setOpen(true); }} className="flex flex-col items-center gap-1 py-3 rounded-xl bg-edn-primary text-white text-xs font-semibold"><Camera className="h-4 w-4" />Foto</button>
+      <button onClick={() => { reset(); setOpen(true); }} className="flex flex-col items-center gap-1 py-3 rounded-xl bg-edn-primary text-edn-on-primary text-xs font-semibold"><Camera className="h-4 w-4" />Foto</button>
       <button onClick={() => { reset(); setOpen(true); setTimeout(onVoice, 300); }} className="flex flex-col items-center gap-1 py-3 rounded-xl border border-zinc-700 text-zinc-200 text-xs font-semibold"><Mic className="h-4 w-4" />Voz</button>
       <button onClick={() => { reset(); setOpen(true); }} className="flex flex-col items-center gap-1 py-3 rounded-xl border border-zinc-700 text-zinc-200 text-xs font-semibold"><Plus className="h-4 w-4" />Manual</button>
     </div>
@@ -265,7 +265,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
               return <div key={k} className="flex justify-between text-[12px]"><span className="text-zinc-400">{l}</span><span className={st==='ok'?'text-emerald-300':st==='na'?'text-zinc-500':'text-amber-300'}>{icon}</span></div>;
             })}
             {fit.messages?.length > 0 && <p className="text-[11px] text-amber-300/90 mt-1">{fit.messages.join(' ')}</p>}
-            <button onClick={() => { setOpen(false); reset(); }} className="w-full py-2.5 rounded-xl bg-edn-primary text-white font-semibold">Concluir</button>
+            <button onClick={() => { setOpen(false); reset(); }} className="w-full py-2.5 rounded-xl bg-edn-primary text-edn-on-primary font-semibold">Concluir</button>
           </div>
         ) : null}
 
@@ -288,7 +288,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
                 <button onClick={()=>setRows(x=>x.filter((_,j)=>j!==i))} className="text-zinc-500 hover:text-red-400"><Trash2 className="h-4 w-4" /></button>
               </div>
             ))}
-            <button onClick={save} disabled={busy || rows.some(r=>r.calories===0)} className="w-full py-2.5 rounded-xl bg-edn-primary text-white font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50">{busy?<Loader2 className="h-4 w-4 animate-spin" />:<CheckCircle2 className="h-4 w-4" />}Confirmar refeição</button>
+            <button onClick={save} disabled={busy || rows.some(r=>r.calories===0)} className="w-full py-2.5 rounded-xl bg-edn-primary text-edn-on-primary font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50">{busy?<Loader2 className="h-4 w-4 animate-spin" />:<CheckCircle2 className="h-4 w-4" />}Confirmar refeição</button>
           </div>
         )}
       </div>

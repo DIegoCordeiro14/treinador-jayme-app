@@ -178,7 +178,7 @@ export default function LoginPage() {
                     />
                     <div className="flex gap-2">
                       <button type="button" onClick={() => setShowReset(false)} className="flex-1 py-2 rounded-lg border border-zinc-700 text-zinc-400 text-sm hover:bg-zinc-800 transition-colors">Cancelar</button>
-                      <button type="submit" disabled={resetLoading} className="flex-1 py-2 rounded-lg bg-edn-primary text-white text-sm font-medium hover:bg-edn-primary-strong disabled:opacity-50 transition-colors">
+                      <button type="submit" disabled={resetLoading} className="flex-1 py-2 rounded-lg bg-edn-primary text-edn-on-primary text-sm font-medium hover:bg-edn-primary-strong disabled:opacity-50 transition-colors">
                         {resetLoading ? 'Enviando…' : 'Enviar link'}
                       </button>
                     </div>

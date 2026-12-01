@@ -21,7 +21,7 @@
 |---|---|---|---|
 | 01 | Frontend Audit | ✅ | `docs/FRONTEND-V10-AUDIT-01.md`; 110 capturas; 0 overflow; erros de console mapeados |
 | 02 | Product Experience References | ⬜ | |
-| 03 | EDN Design System 3.0 | 🟡 | tokens `edn-*` (variáveis CSS RGB + Tailwind com alfa); 740 classes hexadecimais trocadas em 69 arquivos; **0% de diferença visual** em 104/110 capturas (`scripts/v10/diff-shots.mjs`). Faltam: 76 usos em JS/SVG e a paleta V10 (validar contraste) |
+| 03 | EDN Design System 3.0 | ✅ | tokens `edn-*` (variáveis CSS + Tailwind com alfa) com a **paleta V10** (#FF7A18, #36C98F, #F06464, #F2B84B, #3FA7C4, #A78BFA); texto escuro sobre cores sólidas (contraste 7,25 vs 2,61 do branco); 740 classes + 78 usos em JS/SVG/Leaflet migrados; 0 cores antigas no código ativo; 106/106 testes, build OK, 0 overflow |
 | 04 | Canonical UI Components | ⬜ | |
 | 05 | Typography & Hierarchy | ⬜ | 165 textos 8–10 px |
 | 06 | Mobile-first | 🟡 | 0 overflow em 360/412/768/1280/1440; faltam 320/375/390/430/1024/1920 |

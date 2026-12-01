@@ -112,7 +112,7 @@ export function RestTimer({ durationSeconds, onComplete, onSkip, reasonCodes, on
   const seconds = remaining % 60;
 
   const urgencyColor =
-    remaining <= 10 ? "#8B5A5A" : remaining <= 30 ? "#A67C3A" : "#D4853A";
+    remaining <= 10 ? "#F06464" : remaining <= 30 ? "#F2B84B" : "#FF7A18";
 
   return (
     <div

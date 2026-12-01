@@ -57,7 +57,7 @@ export function EvolutionIntelligencePanel() {
     );
   }
 
-  const statusColor = state.status === 'positive' ? '#5A8A6A' : '#A67C3A';
+  const statusColor = state.status === 'positive' ? '#36C98F' : '#F2B84B';
   const statusLabel = state.status === 'positive' ? 'Evolução positiva' : 'Requer atenção';
   const score = state.goalProgress.score;
 
@@ -139,7 +139,7 @@ export function EvolutionIntelligencePanel() {
               <div key={m.muscle_group} className="flex items-center gap-2">
                 <span className="text-[11px] text-zinc-400 w-20 shrink-0">{MG_PT[m.muscle_group] ?? m.muscle_group}</span>
                 <div className="flex-1 h-2 rounded-full bg-zinc-800 overflow-hidden">
-                  <div className="h-full rounded-full" style={{ width: `${m.score}%`, background: m.is_weak_point ? '#C97B7B' : '#5A8A6A' }} />
+                  <div className="h-full rounded-full" style={{ width: `${m.score}%`, background: m.is_weak_point ? '#F49494' : '#36C98F' }} />
                 </div>
                 <span className={`text-[11px] font-bold w-8 text-right ${m.is_weak_point ? 'text-edn-danger-soft' : 'text-zinc-300'}`}>{m.score}</span>
                 {m.is_weak_point && <AlertTriangle className="h-3.5 w-3.5 text-edn-danger-soft shrink-0" />}

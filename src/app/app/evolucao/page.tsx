@@ -702,10 +702,10 @@ export default function EvolucaoPage() {
                         <XAxis dataKey="date" tick={{ fill: '#607D8B', fontSize: 11 }} />
                         <YAxis tick={{ fill: '#607D8B', fontSize: 11 }} domain={['auto', 'auto']} />
                         <Tooltip contentStyle={{ background: '#0D1117', border: '1px solid #2C3E4A', color: '#F0F4F6', fontSize: 12 }} />
-                        <Line type="monotone" dataKey="gordura" name="Gordura%" stroke="#D4853A" strokeWidth={2} dot={{ r: 3, fill: '#D4853A' }} connectNulls />
-                        <Line type="monotone" dataKey="musculo" name="Músculo kg" stroke="#5A8A6A" strokeWidth={2} dot={{ r: 3, fill: '#5A8A6A' }} connectNulls />
+                        <Line type="monotone" dataKey="gordura" name="Gordura%" stroke="#FF7A18" strokeWidth={2} dot={{ r: 3, fill: '#FF7A18' }} connectNulls />
+                        <Line type="monotone" dataKey="musculo" name="Músculo kg" stroke="#36C98F" strokeWidth={2} dot={{ r: 3, fill: '#36C98F' }} connectNulls />
                         {gorduraMeta !== null && (
-                          <ReferenceLine y={gorduraMeta} stroke="#D4853A" strokeDasharray="4 4" strokeOpacity={0.5} label={{ value: `Meta ${gorduraMeta?.toFixed(1)}%`, fill: '#D4853A', fontSize: 10, position: 'insideTopRight' }} />
+                          <ReferenceLine y={gorduraMeta} stroke="#FF7A18" strokeDasharray="4 4" strokeOpacity={0.5} label={{ value: `Meta ${gorduraMeta?.toFixed(1)}%`, fill: '#FF7A18', fontSize: 10, position: 'insideTopRight' }} />
                         )}
                       </LineChart>
                     </ResponsiveContainer>
@@ -718,7 +718,7 @@ export default function EvolucaoPage() {
                         <XAxis dataKey="date" tick={{ fill: '#607D8B', fontSize: 11 }} />
                         <YAxis tick={{ fill: '#607D8B', fontSize: 11 }} domain={['auto', 'auto']} />
                         <Tooltip contentStyle={{ background: '#0D1117', border: '1px solid #2C3E4A', color: '#F0F4F6', fontSize: 12 }} />
-                        <Line type="monotone" dataKey="peso" name="Peso kg" stroke="#D4853A" strokeWidth={2} dot={{ r: 3, fill: '#D4853A' }} connectNulls />
+                        <Line type="monotone" dataKey="peso" name="Peso kg" stroke="#FF7A18" strokeWidth={2} dot={{ r: 3, fill: '#FF7A18' }} connectNulls />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
@@ -750,8 +750,8 @@ export default function EvolucaoPage() {
                       <XAxis dataKey="week" tick={{ fill: '#607D8B', fontSize: 11 }} />
                       <YAxis domain={[0, 100]} tick={{ fill: '#607D8B', fontSize: 11 }} />
                       <Tooltip contentStyle={{ background: '#0D1117', border: '1px solid #2C3E4A', color: '#F0F4F6', fontSize: 12 }} />
-                      <ReferenceLine y={60} stroke="#5A8A6A" strokeDasharray="4 4" strokeOpacity={0.4} label={{ value: 'Bom', fill: '#5A8A6A', fontSize: 10, position: 'insideTopRight' }} />
-                      <Line type="monotone" dataKey="score" name="Score" stroke="#5A8A6A" strokeWidth={2} dot={{ r: 3, fill: '#5A8A6A' }} connectNulls />
+                      <ReferenceLine y={60} stroke="#36C98F" strokeDasharray="4 4" strokeOpacity={0.4} label={{ value: 'Bom', fill: '#36C98F', fontSize: 10, position: 'insideTopRight' }} />
+                      <Line type="monotone" dataKey="score" name="Score" stroke="#36C98F" strokeWidth={2} dot={{ r: 3, fill: '#36C98F' }} connectNulls />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
@@ -786,7 +786,7 @@ export default function EvolucaoPage() {
                   <XAxis dataKey="date" tick={{ fill: '#607D8B', fontSize: 11 }} />
                   <YAxis tick={{ fill: '#607D8B', fontSize: 11 }} domain={['auto', 'auto']} />
                   <Tooltip contentStyle={{ background: '#0D1117', border: '1px solid #2C3E4A', color: '#F0F4F6', fontSize: 12 }} />
-                  <Line type="monotone" dataKey="peso" stroke="#D4853A" strokeWidth={2} dot={{ r: 3, fill: '#D4853A' }} />
+                  <Line type="monotone" dataKey="peso" stroke="#FF7A18" strokeWidth={2} dot={{ r: 3, fill: '#FF7A18' }} />
                 </LineChart>
               </ResponsiveContainer>
             )}
@@ -830,7 +830,7 @@ export default function EvolucaoPage() {
                   <XAxis dataKey="date" tick={{ fill: '#607D8B', fontSize: 11 }} />
                   <YAxis tick={{ fill: '#607D8B', fontSize: 11 }} />
                   <Tooltip contentStyle={{ background: '#0D1117', border: '1px solid #2C3E4A', color: '#F0F4F6', fontSize: 12 }} />
-                  <Bar dataKey="volume" fill="#D4853A" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="volume" fill="#FF7A18" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -937,7 +937,7 @@ export default function EvolucaoPage() {
             <button
               onClick={generateReport}
               disabled={reportLoading}
-              className="w-full py-3 rounded-xl bg-edn-primary hover:bg-edn-primary disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
+              className="w-full py-3 rounded-xl bg-edn-primary hover:bg-edn-primary disabled:opacity-60 text-edn-on-primary font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
             >
               {reportLoading ? (
                 <><RefreshCw className="h-4 w-4 animate-spin" /> Gerando relatorio...</>

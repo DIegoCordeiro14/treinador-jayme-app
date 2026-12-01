@@ -90,7 +90,7 @@ export function Sidebar({ profile }: SidebarProps) {
     <aside className="hidden md:flex flex-col w-60 min-h-screen bg-zinc-950 border-r border-white/[0.07] fixed left-0 top-0 z-40">
       {/* Logo */}
       <div className="flex items-center gap-3 px-6 py-5 border-b border-zinc-800">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-edn-primary font-black italic text-lg text-white">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-edn-primary font-black italic text-lg text-edn-on-primary">
           E
         </div>
         <div>

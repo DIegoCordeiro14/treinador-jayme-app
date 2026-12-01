@@ -31,7 +31,7 @@ const ACTION_PT: Record<string, string> = {
 export function NutritionDecisionCard({ decision, state, condition }: { decision: Decision | null; state: NutritionState | null; condition: ConditionAdj | null }) {
   if (!decision) return null;
   const lvl = decision.primarySignal.level;
-  const color = lvl === 'positivo' ? '#5A8A6A' : lvl === 'atencao' ? '#A67C3A' : '#607D8B';
+  const color = lvl === 'positivo' ? '#36C98F' : lvl === 'atencao' ? '#F2B84B' : '#607D8B';
   const Icon = lvl === 'positivo' ? CheckCircle2 : lvl === 'atencao' ? AlertTriangle : Info;
 
   return (

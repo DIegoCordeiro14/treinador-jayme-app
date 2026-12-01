@@ -408,7 +408,7 @@ export default function CardioPage() {
             <p className="text-[12px] text-zinc-500 mt-2">Será removida do histórico e deixará de influenciar estatísticas, metas, evolução, nutrição e recuperação.</p>
             <div className="flex gap-2 mt-4">
               <button onClick={() => setConfirmDel(null)} className="flex-1 py-2.5 rounded-xl border border-zinc-700 text-zinc-300 font-semibold">Cancelar</button>
-              <button onClick={() => doSoftDelete(confirmDel)} className="flex-1 py-2.5 rounded-xl bg-edn-danger hover:bg-[#9B6A6A] text-white font-bold">Excluir corrida</button>
+              <button onClick={() => doSoftDelete(confirmDel)} className="flex-1 py-2.5 rounded-xl bg-edn-danger hover:bg-[#9B6A6A] text-edn-on-primary font-bold">Excluir corrida</button>
             </div>
           </div>
         </div>
@@ -712,10 +712,10 @@ export default function CardioPage() {
                   <Tooltip
                     contentStyle={{ background: '#0D1117', border: '1px solid #2C3E4A', borderRadius: 8 }}
                     labelStyle={{ color: '#D7E0E5' }}
-                    itemStyle={{ color: '#D4853A' }}
+                    itemStyle={{ color: '#FF7A18' }}
                     formatter={(v: number) => [`${v} km`, 'Distancia']}
                   />
-                  <Bar dataKey="km" fill="#D4853A" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="km" fill="#FF7A18" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
@@ -740,7 +740,7 @@ export default function CardioPage() {
                     labelStyle={{ color: '#D7E0E5' }}
                     formatter={(v: number) => [formatPace(v), 'Pace']}
                   />
-                  <Line type="monotone" dataKey="pace" stroke="#D4853A" strokeWidth={2} dot={{ fill: '#D4853A', r: 3 }} />
+                  <Line type="monotone" dataKey="pace" stroke="#FF7A18" strokeWidth={2} dot={{ fill: '#FF7A18', r: 3 }} />
                 </LineChart>
               </ResponsiveContainer>
             ) : (

@@ -10,13 +10,13 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-edn-primary text-white font-bold hover:bg-[#C47833] shadow-sm hover:shadow-glow-blue-sm",
+          "bg-edn-primary text-edn-on-primary font-bold hover:bg-edn-primary-strong shadow-sm hover:shadow-glow-blue-sm",
         outline:
           "border border-zinc-700 bg-transparent text-zinc-100 hover:bg-zinc-800 hover:border-zinc-600",
         ghost:
           "bg-transparent text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100",
         destructive:
-          "bg-red-600 text-white hover:bg-red-500",
+          "bg-edn-danger text-edn-on-primary hover:brightness-110",
         secondary:
           "bg-zinc-800 text-zinc-100 hover:bg-zinc-700 border border-zinc-700",
         link:

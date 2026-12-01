@@ -27,7 +27,7 @@ export function Header({ profile, title, onOpenDrawer }: HeaderProps) {
 
         {/* Logo / Title */}
         <Link href="/app/dashboard" className="flex items-center gap-2 absolute left-1/2 -translate-x-1/2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-edn-primary font-black italic text-sm text-white">
+          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-edn-primary font-black italic text-sm text-edn-on-primary">
             E
           </div>
           <span className="text-sm font-extrabold italic text-zinc-100">

@@ -818,7 +818,7 @@ export default function ExecutarPage() {
         ))}
       </div>
 
-      <button onClick={startWorkout} className="w-full py-4 rounded-2xl bg-edn-primary hover:bg-edn-primary text-white font-black text-lg flex items-center justify-center gap-2 transition-colors shadow-lg shadow-edn-primary/20">
+      <button onClick={startWorkout} className="w-full py-4 rounded-2xl bg-edn-primary hover:bg-edn-primary text-edn-on-primary font-black text-lg flex items-center justify-center gap-2 transition-colors shadow-lg shadow-edn-primary/20">
         <Play className="h-5 w-5 fill-current" /> Iniciar Treino
       </button>
     </div>
@@ -893,7 +893,7 @@ export default function ExecutarPage() {
       </div>
       <div className="flex gap-3">
         <button onClick={() => { clearProgress(); router.back(); }} className="flex-1 py-3.5 rounded-xl border border-zinc-700 text-zinc-400 font-semibold hover:bg-zinc-800 transition-colors">Descartar</button>
-        <button onClick={saveSession} disabled={saving} className="flex-1 py-3.5 rounded-xl bg-edn-primary hover:bg-edn-primary disabled:opacity-60 text-white font-bold flex items-center justify-center gap-2 transition-colors">
+        <button onClick={saveSession} disabled={saving} className="flex-1 py-3.5 rounded-xl bg-edn-primary hover:bg-edn-primary disabled:opacity-60 text-edn-on-primary font-bold flex items-center justify-center gap-2 transition-colors">
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <><CheckCircle2 className="h-4 w-4" /> Salvar treino</>}
         </button>
       </div>
@@ -1122,7 +1122,7 @@ export default function ExecutarPage() {
                       <input type="number" step="0.5" placeholder={sugForSet[si] ? String(sugForSet[si]!.weightKg) : "--"} value={s.weight} onChange={e => updateSet(currentIdx, si, 'weight', e.target.value)} disabled={s.completed}
                         className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-2 py-2 text-sm text-zinc-100 text-center placeholder:text-zinc-700 focus:outline-none focus:ring-1 focus:ring-edn-primary disabled:opacity-40 disabled:cursor-not-allowed transition-colors" />
                       {sugForSet[si] && !s.completed && !s.weight && (
-                        <button onClick={() => { updateSet(currentIdx, si, 'weight', String(sugForSet[si]!.weightKg)); if (!s.reps) updateSet(currentIdx, si, 'reps', String(sugForSet[si]!.reps)); }} title="Preencher sugestão desta série" className="absolute -top-1.5 -right-1.5 h-4 w-4 rounded-full bg-edn-primary text-white text-[9px] leading-none flex items-center justify-center">↳</button>
+                        <button onClick={() => { updateSet(currentIdx, si, 'weight', String(sugForSet[si]!.weightKg)); if (!s.reps) updateSet(currentIdx, si, 'reps', String(sugForSet[si]!.reps)); }} title="Preencher sugestão desta série" className="absolute -top-1.5 -right-1.5 h-4 w-4 rounded-full bg-edn-primary text-edn-on-primary text-[9px] leading-none flex items-center justify-center">↳</button>
                       )}
                     </div>
                   )}
@@ -1148,7 +1148,7 @@ export default function ExecutarPage() {
               <p className="text-[11px] text-zinc-400 mt-0.5">Aplicar só nesta sessão ou salvar no plano para as próximas?</p>
               <div className="flex gap-2 mt-2">
                 <button onClick={() => setPlanDirty(prev => { const n = new Set(prev); n.delete(currentIdx); return n; })} disabled={savingPlan} className="flex-1 py-2 rounded-lg border border-zinc-700 text-zinc-300 text-[12px] font-semibold disabled:opacity-50">Somente hoje</button>
-                <button onClick={() => saveSetConfig(currentIdx)} disabled={savingPlan} className="flex-1 py-2 rounded-lg bg-edn-primary text-white text-[12px] font-semibold disabled:opacity-50">{savingPlan ? 'Salvando…' : 'Salvar no plano'}</button>
+                <button onClick={() => saveSetConfig(currentIdx)} disabled={savingPlan} className="flex-1 py-2 rounded-lg bg-edn-primary text-edn-on-primary text-[12px] font-semibold disabled:opacity-50">{savingPlan ? 'Salvando…' : 'Salvar no plano'}</button>
               </div>
             </div>
           ) : null}
@@ -1206,7 +1206,7 @@ export default function ExecutarPage() {
                 <ChevronLeft className="h-4 w-4" /> Anterior
               </button>
             )}
-            <button onClick={nextExercise} className="flex-1 py-3.5 rounded-xl bg-edn-primary hover:bg-edn-primary text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors shadow-lg shadow-edn-primary/15">
+            <button onClick={nextExercise} className="flex-1 py-3.5 rounded-xl bg-edn-primary hover:bg-edn-primary text-edn-on-primary font-bold text-sm flex items-center justify-center gap-2 transition-colors shadow-lg shadow-edn-primary/15">
               {currentIdx < exercises.length - 1
                 ? <><span>Proximo exercicio</span><ChevronRight className="h-4 w-4" /></>
                 : <><Trophy className="h-4 w-4" /><span>Finalizar treino</span></>}

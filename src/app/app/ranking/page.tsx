@@ -125,7 +125,7 @@ export default function RankingPage() {
               <RadarChart data={radarData} margin={{ top: 12, right: 42, bottom: 12, left: 42 }} outerRadius="70%">
                 <PolarGrid stroke="#2C3E4A" />
                 <PolarAngleAxis dataKey="subject" tick={{ fill: '#9CA3AF', fontSize: 9 }} />
-                <Radar dataKey="value" stroke="#D4853A" fill="#D4853A" fillOpacity={0.2} />
+                <Radar dataKey="value" stroke="#FF7A18" fill="#FF7A18" fillOpacity={0.2} />
                 <Tooltip contentStyle={{ background: '#0D1117', border: '1px solid #2C3E4A', fontSize: 11 }} />
               </RadarChart>
             </ResponsiveContainer>

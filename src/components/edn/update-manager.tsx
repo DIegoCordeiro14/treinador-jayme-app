@@ -171,13 +171,13 @@ export function UpdateManager() {
             </div>
           )}
           {status === 'available' && (
-            <button onClick={downloadAndInstall} className="w-full py-3 rounded-xl bg-edn-primary hover:bg-edn-primary-soft text-white font-bold flex items-center justify-center gap-2"><Download className="h-4 w-4" /> Baixar e instalar</button>
+            <button onClick={downloadAndInstall} className="w-full py-3 rounded-xl bg-edn-primary hover:bg-edn-primary-soft text-edn-on-primary font-bold flex items-center justify-center gap-2"><Download className="h-4 w-4" /> Baixar e instalar</button>
           )}
           {status === 'downloading' && (
             <button disabled className="w-full py-3 rounded-xl bg-zinc-800 text-zinc-400 font-bold flex items-center justify-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Baixando…</button>
           )}
           {(status === 'downloaded' || status === 'installing') && (
-            <button onClick={() => installApk()} className="w-full py-3 rounded-xl bg-edn-success hover:opacity-90 text-white font-bold flex items-center justify-center gap-2"><Smartphone className="h-4 w-4" /> Instalar atualização</button>
+            <button onClick={() => installApk()} className="w-full py-3 rounded-xl bg-edn-success hover:opacity-90 text-edn-on-primary font-bold flex items-center justify-center gap-2"><Smartphone className="h-4 w-4" /> Instalar atualização</button>
           )}
         </div>
       )}

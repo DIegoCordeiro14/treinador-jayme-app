@@ -457,7 +457,7 @@ export const COMPLEXITY_LABELS: Record<RecommendedComplexity, string> = {
 
 export const MUSCLE_GROUP_COLORS: Record<MuscleGroup, string> = {
   chest: 'bg-[rgba(144,164,174,0.1)] text-[#8FA3AD] border-transparent',
-  back: 'bg-[#D4853A]/15 text-[#D4853A] border-transparent',
+  back: 'bg-edn-primary/15 text-edn-primary border-transparent',
   shoulders: 'bg-[rgba(144,164,174,0.1)] text-[#8FA3AD] border-transparent',
   biceps: 'bg-[rgba(144,164,174,0.1)] text-[#8FA3AD] border-transparent',
   triceps: 'bg-[rgba(144,164,174,0.1)] text-[#8FA3AD] border-transparent',

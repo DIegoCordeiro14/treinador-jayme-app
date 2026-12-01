@@ -340,7 +340,7 @@ export default function NutricaoPage() {
   return (
     <div className="space-y-5 animate-in fade-in-0 duration-300 pb-6">
 
-      <button onClick={() => setShowLogger(true)} className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-edn-primary text-white text-sm font-bold">
+      <button onClick={() => setShowLogger(true)} className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-edn-primary text-edn-on-primary text-sm font-bold">
         <span>＋ Registrar refeição</span>
       </button>
       <MealLogger controlledOpen={showLogger} onClose={() => setShowLogger(false)} onLogged={() => { setShowLogger(false); loadConsumedToday(); }} />
@@ -977,8 +977,8 @@ export default function NutricaoPage() {
                   <CartesianGrid strokeDasharray="3 3" stroke="#1C2933" />
                   <XAxis dataKey="date" tick={{ fill: '#607D8B', fontSize: 10 }} />
                   <YAxis tick={{ fill: '#607D8B', fontSize: 10 }} domain={['auto', 'auto']} />
-                  <Tooltip contentStyle={{ background: '#0D1117', border: '1px solid #2C3E4A', borderRadius: 8 }} labelStyle={{ color: '#D7E0E5' }} itemStyle={{ color: '#E09B5A' }} formatter={(v: number) => [v + ' kg', 'Peso']} />
-                  <Line type="monotone" dataKey="peso" stroke="#E09B5A" strokeWidth={2} dot={{ fill: '#E09B5A', r: 3 }} />
+                  <Tooltip contentStyle={{ background: '#0D1117', border: '1px solid #2C3E4A', borderRadius: 8 }} labelStyle={{ color: '#D7E0E5' }} itemStyle={{ color: '#FF9A4D' }} formatter={(v: number) => [v + ' kg', 'Peso']} />
+                  <Line type="monotone" dataKey="peso" stroke="#FF9A4D" strokeWidth={2} dot={{ fill: '#FF9A4D', r: 3 }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>

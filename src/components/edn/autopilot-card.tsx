@@ -158,7 +158,7 @@ export function AutopilotCard({ mode, embedded = false }: { mode: 'nutrition' | 
                 {' · '}Água: {data.pendingTargets.waterMl.from != null ? (data.pendingTargets.waterMl.from / 1000).toFixed(1) : '—'} → <strong>{(data.pendingTargets.waterMl.to / 1000).toFixed(1)} L</strong>
               </p>
               <p className="text-[10px] text-zinc-500">Sua meta atual continua valendo até você aplicar.</p>
-              <button onClick={applyTargets} disabled={applying} className="w-full py-2 rounded-lg bg-edn-primary text-white text-[12px] font-semibold disabled:opacity-50">
+              <button onClick={applyTargets} disabled={applying} className="w-full py-2 rounded-lg bg-edn-primary text-edn-on-primary text-[12px] font-semibold disabled:opacity-50">
                 {applying ? 'Aplicando…' : 'Aplicar nova meta'}
               </button>
             </div>

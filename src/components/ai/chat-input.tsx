@@ -86,7 +86,7 @@ export function ChatInput({
           className={cn(
             "flex h-11 w-11 items-center justify-center rounded-xl transition-all",
             value.trim() && !isLoading
-              ? "bg-edn-primary text-white hover:bg-[#C47833] shadow-glow-blue-sm"
+              ? "bg-edn-primary text-edn-on-primary hover:bg-[#C47833] shadow-glow-blue-sm"
               : "bg-zinc-800 text-zinc-600 cursor-not-allowed"
           )}
         >

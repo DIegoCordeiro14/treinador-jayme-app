@@ -15,7 +15,7 @@ interface Consistency {
 }
 
 const WD = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
-const COLOR: Record<HeatCell['status'], string> = { on: '#5A8A6A', partial: '#A67C3A', off: '#8B5A5A', none: '#2A2F36' };
+const COLOR: Record<HeatCell['status'], string> = { on: '#36C98F', partial: '#F2B84B', off: '#F06464', none: '#2A2F36' };
 
 function TrendIcon({ d }: { d: string }) {
   if (d === 'up') return <TrendingUp className="h-3.5 w-3.5 text-edn-success-soft" />;

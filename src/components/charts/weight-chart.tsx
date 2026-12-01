@@ -84,10 +84,10 @@ export function WeightChart({ measurements }: WeightChartProps) {
         <Line
           type="monotone"
           dataKey="weight"
-          stroke="#D4853A"
+          stroke="#FF7A18"
           strokeWidth={2}
-          dot={{ r: 3, fill: "#D4853A", strokeWidth: 0 }}
-          activeDot={{ r: 5, fill: "#D4853A" }}
+          dot={{ r: 3, fill: "#FF7A18", strokeWidth: 0 }}
+          activeDot={{ r: 5, fill: "#FF7A18" }}
         />
       </LineChart>
     </ResponsiveContainer>

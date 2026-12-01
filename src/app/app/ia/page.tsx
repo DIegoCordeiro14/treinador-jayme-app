@@ -347,7 +347,7 @@ export default function IAPage() {
                 className={cn(
                   'max-w-[80%] rounded-xl px-4 py-3 text-sm leading-relaxed',
                   msg.role === 'user'
-                    ? 'bg-edn-primary text-white rounded-br-sm'
+                    ? 'bg-edn-primary text-edn-on-primary rounded-br-sm'
                     : 'bg-zinc-800 text-zinc-100 rounded-bl-sm border border-zinc-700'
                 )}
               >

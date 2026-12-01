@@ -149,7 +149,7 @@ export default function ExerciciosPage() {
             className={cn(
               "flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-all",
               selectedMuscle === filter.key
-                ? "bg-edn-primary border-edn-primary text-white"
+                ? "bg-edn-primary border-edn-primary text-edn-on-primary"
                 : "bg-zinc-900 border-white/[0.07] text-zinc-400 hover:border-zinc-600 hover:text-zinc-300"
             )}
           >
