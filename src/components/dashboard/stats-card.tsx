@@ -30,13 +30,13 @@ export function StatsCard({ label, value, icon, trend, color = "blue", className
       className
     )}>
       <div className="flex items-center justify-between">
-        <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">{label}</span>
+        <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-widest">{label}</span>
         <div className={cn("opacity-60", accent.text)}>{icon}</div>
       </div>
 
       <div>
         <p className="text-3xl font-black italic tracking-tight leading-none text-zinc-100">{value}</p>
-        {hint && <p className="text-[11px] text-zinc-600 mt-1.5">{hint}</p>}
+        {hint && <p className="text-xs text-zinc-400 mt-1.5">{hint}</p>}
         {trend && (
           <div className="flex items-center gap-1 mt-1.5">
             {trend.value > 0 ? <TrendingUp className="h-3 w-3 text-edn-success" /> :

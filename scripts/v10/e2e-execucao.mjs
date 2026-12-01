@@ -51,7 +51,7 @@ const rest = page.getByText('Descanso', { exact: true });
 const restShown = await rest.count() > 0;
 // série 1 é aquecimento neste plano → sem timer (comportamento mantido); nas demais o descanso abre
 ok('série registrada', (await page.getByRole('button', { name: /Série 1 concluída/ }).count()) === 1);
-if (restShown) await page.getByRole('button', { name: /Encerrar descanso/ }).click();
+if (restShown) await page.getByRole('button', { name: /Pular descanso/ }).click();
 ok('cartão avança para a série 2', /Próxima série · 2 de \d+/i.test(await card.innerText()), await card.innerText());
 
 // série 2 (feeder) → deve abrir o descanso adaptativo
@@ -61,7 +61,11 @@ await page.waitForTimeout(800);
 ok('descanso adaptativo abre após série não-aquecimento', await page.getByText('Descanso', { exact: true }).count() > 0);
 const motivo = await page.getByText('Motivos').count();
 ok('timer mostra os motivos do motor', motivo > 0);
-await page.getByRole('button', { name: /Encerrar descanso/ }).click();
+const aSeguir = await page.getByText('A seguir').locator('..').innerText().catch(() => '');
+ok('timer mostra o que vem a seguir (série 3)', /Série 3/.test(aSeguir), aSeguir);
+const ajuste = page.getByRole('button', { name: 'Aumentar 30 segundos' });
+ok('ajuste +30 s com alvo ≥ 48 px', ((await ajuste.boundingBox())?.height ?? 0) >= 48);
+await page.getByRole('button', { name: /Pular descanso/ }).click();
 
 // tabela: RIR sem corte e rótulos
 const rirSelect = page.getByLabel('RIR da série 3');
@@ -72,6 +76,18 @@ ok('RIR da tabela só com o número', /^\d$/.test(optText.trim()), optText);
 // técnica recolhida por padrão
 const det = page.locator('details', { hasText: 'Técnica e demonstração' });
 ok('técnica e demonstração recolhidas', (await det.count()) === 1 && (await det.getAttribute('open')) === null);
+
+// resumo antes de salvar (Bloco 22)
+await page.getByRole('button', { name: 'Encerrar treino' }).click();
+await page.waitForTimeout(600);
+ok('resumo: finalizado e ainda não salvo', await page.getByText('ainda não salvo').count() > 0);
+ok('resumo: feeder não conta como série efetiva', /Séries efetivas\s*0/i.test(await page.locator('main').innerText()));
+let dialogMsg = '';
+page.once('dialog', d => { dialogMsg = d.message(); d.dismiss(); });
+await page.getByRole('button', { name: 'Descartar' }).click();
+await page.waitForTimeout(300);
+ok('descartar pede confirmação', /Descartar este treino\?/.test(dialogMsg), dialogMsg);
+ok('cancelar a confirmação mantém o resumo', await page.getByRole('button', { name: /Salvar treino/ }).isVisible());
 
 await page.goto(`${baseUrl}/login`, { waitUntil: 'domcontentloaded' });
 await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('edn_workout_progress_')).forEach(k => localStorage.removeItem(k)));

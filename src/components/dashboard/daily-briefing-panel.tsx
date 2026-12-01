@@ -112,15 +112,8 @@ export function DailyBriefingPanel() {
         const extras: string[] = [];
         if (r.days_since_last_workout >= 100) extras.push('💪 Nenhum treino registrado ainda — seu plano está pronto. Comece hoje!');
         else if (r.days_since_last_workout >= 3) extras.push(`⚠️ ${r.days_since_last_workout} dias sem treinar — hora de retomar.`);
-        const subScores: Record<string, number> = {
-          'Consistência': Math.min(100, Math.round((r.sessions_last_28 / Math.max(1, r.planned_sessions_last_28)) * 100)),
-          'Nutrição': state.nutrition_adherence,
-          'Cárdio': state.cardio_load,
-          'Recuperação': state.recovery_score,
-          'Progressão': state.progression_score,
-        };
-        const [weakLabel, weakScore] = Object.entries(subScores).sort((a, b) => a[1] - b[1])[0];
-        if (weakScore < 60) extras.push(`📊 Fator que mais limita seu Score ${state.edn_score}/100: ${weakLabel} (${weakScore}/100).`);
+        // V10 Bloco 74: o limitador e o EDN 360 vêm só do motor canônico (Central do Atleta, /api/athlete-360).
+        // O score antigo calculado aqui no navegador contradizia aquele número e foi retirado.
         const filtered = extras.filter(e => !briefing.highlights.some(h => h.includes(e.slice(3, 20))));
         if (filtered.length === 0 && !r.plateau_detected) return null;
         return (

@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { X, SkipForward } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { SkipForward } from "lucide-react";
 import { padZero } from "@/lib/utils";
 
 interface RestTimerProps {
@@ -12,9 +11,10 @@ interface RestTimerProps {
   // Rest Timer V2 (Bloco 16) — opcionais, retrocompatíveis.
   reasonCodes?: string[];            // "por que esse descanso"
   onRestRecorded?: (actualSeconds: number) => void; // descanso efetivamente realizado
+  nextLabel?: string | null;         // V10 Bloco 19: o que vem a seguir (série ou exercício)
 }
 
-export function RestTimer({ durationSeconds, onComplete, onSkip, reasonCodes, onRestRecorded }: RestTimerProps) {
+export function RestTimer({ durationSeconds, onComplete, onSkip, reasonCodes, onRestRecorded, nextLabel }: RestTimerProps) {
   const [remaining, setRemaining] = useState(durationSeconds);
   const [total, setTotal] = useState(durationSeconds);
   const startedAtRef = useRef<number>(Date.now());
@@ -105,80 +105,78 @@ export function RestTimer({ durationSeconds, onComplete, onSkip, reasonCodes, on
   }, [durationSeconds]);
 
   const progress = total > 0 ? ((total - remaining) / total) * 100 : 0;
-  const circumference = 2 * Math.PI * 54; // r=54
+  const R = 96; // anel maior: leitura à distância durante o descanso (V10 Bloco 19)
+  const circumference = 2 * Math.PI * R;
   const strokeDashoffset = circumference - (progress / 100) * circumference;
 
   const minutes = Math.floor(remaining / 60);
   const seconds = remaining % 60;
 
-  const urgencyColor =
-    remaining <= 10 ? "#F06464" : remaining <= 30 ? "#F2B84B" : "#FF7A18";
+  // cores do design system (tokens): perigo nos 10 s finais, atenção nos 30 s, laranja no resto
+  const urgencyColor = remaining <= 10 ? "rgb(var(--edn-danger))" : remaining <= 30 ? "rgb(var(--edn-warning))" : "rgb(var(--edn-primary))";
+  const skip = () => { reportActual(); onSkip(); };
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-zinc-950 flex flex-col items-center justify-center gap-8 animate-in fade-in-0"
+      role="dialog" aria-modal="true" aria-label="Descanso"
+      className="fixed inset-0 z-50 bg-zinc-950 flex flex-col items-center justify-center gap-6 px-6 animate-in fade-in-0"
       style={{
         paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)",
         paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1rem)",
       }}
     >
-      <div>
-        <h2 className="text-center text-xl font-bold text-zinc-100 mb-1">Descanso</h2>
-        <p className="text-center text-sm text-zinc-400">Próxima série em breve</p>
-      </div>
+      <h2 className="text-center text-lg font-bold uppercase tracking-widest text-zinc-400">Descanso</h2>
 
-      {/* Circular progress */}
-      <div className="relative flex items-center justify-center">
-        <svg width="140" height="140" className="-rotate-90">
-          <circle cx="70" cy="70" r="54" fill="none" stroke="#1C2933" strokeWidth="8" />
+      {/* Contagem */}
+      <div className="relative flex items-center justify-center" role="timer" aria-label={`${minutes} minutos e ${seconds} segundos restantes`}>
+        <svg width={2 * R + 20} height={2 * R + 20} className="-rotate-90" aria-hidden="true">
+          <circle cx={R + 10} cy={R + 10} r={R} fill="none" style={{ stroke: "rgb(var(--edn-on-primary))" }} strokeWidth="10" />
           <circle
-            cx="70" cy="70" r="54" fill="none"
-            stroke={urgencyColor} strokeWidth="8" strokeLinecap="round"
+            cx={R + 10} cy={R + 10} r={R} fill="none" strokeWidth="10" strokeLinecap="round"
             strokeDasharray={circumference} strokeDashoffset={strokeDashoffset}
-            style={{ transition: "stroke-dashoffset 1s linear, stroke 0.5s ease" }}
+            style={{ stroke: urgencyColor, transition: "stroke-dashoffset 1s linear, stroke 0.5s ease" }}
           />
         </svg>
-        <div className="absolute flex flex-col items-center">
-          <span className="text-3xl font-bold font-mono tabular-nums tracking-tight" style={{ color: urgencyColor }}>
+        <div className="absolute flex flex-col items-center" aria-hidden="true">
+          <span className="text-6xl font-bold font-mono tabular-nums tracking-tight" style={{ color: urgencyColor }}>
             {padZero(minutes)}:{padZero(seconds)}
           </span>
-          <span className="text-xs text-zinc-500 mt-1">
+          <span className="text-sm text-zinc-500 mt-1 tabular-nums">
             de {Math.floor(total / 60)}:{padZero(total % 60)}
           </span>
         </div>
       </div>
 
-      {/* Motivos da recomendação (Bloco 16) */}
+      {/* Ajuste manual (−15 s / +30 s) */}
+      <div className="flex gap-3">
+        <button type="button" onClick={() => adjust(-15)} aria-label="Diminuir 15 segundos"
+          className="min-h-[48px] min-w-[88px] rounded-xl border border-zinc-700 text-zinc-200 font-semibold tabular-nums hover:bg-zinc-800">−15 s</button>
+        <button type="button" onClick={() => adjust(30)} aria-label="Aumentar 30 segundos"
+          className="min-h-[48px] min-w-[88px] rounded-xl border border-zinc-700 text-zinc-200 font-semibold tabular-nums hover:bg-zinc-800">+30 s</button>
+      </div>
+
+      {/* O que vem a seguir */}
+      {nextLabel && (
+        <div className="w-full max-w-sm rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3">
+          <p className="text-xs text-zinc-400">A seguir</p>
+          <p className="text-base font-semibold text-zinc-100 mt-0.5">{nextLabel}</p>
+        </div>
+      )}
+
+      {/* Motivos da recomendação (motor de descanso) */}
       {reasonCodes && reasonCodes.length > 0 && (
-        <div className="max-w-xs w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2">
-          <p className="text-[11px] font-semibold text-zinc-300 mb-1">Motivos</p>
-          <ul className="text-[11px] text-zinc-500 space-y-0.5">
+        <div className="w-full max-w-sm rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3">
+          <p className="text-xs font-semibold text-zinc-300 mb-1">Motivos</p>
+          <ul className="text-xs text-zinc-400 space-y-0.5">
             {reasonCodes.slice(0, 3).map((r, i) => <li key={i}>• {r}</li>)}
           </ul>
         </div>
       )}
 
-      {/* Ajuste manual */}
-      <div className="flex gap-2">
-        <Button variant="outline" size="sm" onClick={() => adjust(30)}>+30s</Button>
-        <Button variant="outline" size="sm" onClick={() => adjust(-15)}>-15s</Button>
-      </div>
-
-      {/* Actions */}
-      <div className="flex gap-3">
-        <Button variant="outline" onClick={() => { reportActual(); onSkip(); }} className="gap-2">
-          <SkipForward className="h-4 w-4" />
-          Encerrar descanso
-        </Button>
-        <Button variant="ghost" onClick={() => { reportActual(); onSkip(); }} className="gap-2 text-zinc-500">
-          <X className="h-4 w-4" />
-          Cancelar
-        </Button>
-      </div>
-
-      <p className="text-xs text-zinc-600 max-w-xs text-center">
-        O descanso recomendado preserva a performance da próxima série. Ajuste se necessário.
-      </p>
+      <button type="button" onClick={skip}
+        className="w-full max-w-sm min-h-[56px] rounded-xl bg-zinc-800 text-zinc-100 font-bold flex items-center justify-center gap-2 hover:bg-zinc-700">
+        <SkipForward className="h-5 w-5" aria-hidden="true" /> Pular descanso
+      </button>
     </div>
   );
 }

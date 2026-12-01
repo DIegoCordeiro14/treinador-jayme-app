@@ -9,7 +9,7 @@ import { suggestProgression } from '@/lib/edn/progression-engine';
 import { evaluateAdditionalSet, type AddSetType } from '@/lib/edn/additional-set-engine';
 import {
   ChevronLeft, ChevronRight, CheckCircle2, Circle, Bot, TrendingUp,
-  Loader2, Trophy, Clock, Zap, BarChart2, ArrowLeft, Play,
+  Loader2, Trophy, Clock, ArrowLeft, Play,
   Pause, Square, PlayCircle, Info, Activity, Heart, Flame,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -23,6 +23,7 @@ import {
   type PendingRest, type RestOutcomeRow,
 } from '@/lib/edn/session-rest-integration';
 import { loadRestObservationsFor, toRestHistoryDbRow } from '@/lib/edn/rest-history-repo';
+import { summarizeWorkout } from '@/lib/ui/workout-summary';
 import type { RestObservation } from '@/lib/edn/rest-response-profile';
 
 type SetType = 'aquecimento' | 'feeder' | 'top' | 'working' | 'backoff' | 'corrective';
@@ -136,7 +137,7 @@ export default function ExecutarPage() {
   const dayId = searchParams.get('day') ?? '';
 
   const [exercises, setExercises] = useState<WorkoutExerciseWithExercise[]>([]);
-  const [restTimer, setRestTimer] = useState<{ duration: number; reasons: string[]; exIdx: number; setIdx: number } | null>(null);
+  const [restTimer, setRestTimer] = useState<{ duration: number; reasons: string[]; exIdx: number; setIdx: number; next: string | null } | null>(null);
   // Descanso adaptativo (V9 — Blocos 14/15/16): histórico do atleta + par descanso→próxima série
   const [restObservations, setRestObservations] = useState<RestObservation[]>([]);
   const pendingRestRef = useRef<PendingRest | null>(null);
@@ -552,7 +553,7 @@ export default function ExecutarPage() {
     const sets = [...cur.sets];
     sets[sIdx] = { ...sets[sIdx], completed: !prev, completedAt: !prev ? Date.now() : undefined };
 
-    let timer: { duration: number; reasons: string[] } | null = null;
+    let timer: { duration: number; reasons: string[]; next: string | null } | null = null;
     if (prev) {
       pendingRestRef.current = null; // desmarcou: descanso pendente deixa de ser comparável
     } else {
@@ -574,7 +575,13 @@ export default function ExecutarPage() {
         } catch { /* motor indisponível → descanso do plano */ }
         sets[sIdx] = { ...sets[sIdx], restPrescribedSec: duration, restReasons: reasons };
         pendingRestRef.current = pendingRestFrom(ex.exercise_id, sets[sIdx], duration);
-        timer = { duration, reasons };
+        // o que vem a seguir (V10 Bloco 19): próxima série deste exercício ou o próximo exercício
+        const nIdx = sets.findIndex((x, k) => k > sIdx && !x.completed);
+        const nxt = nIdx >= 0 ? sets[nIdx] : null;
+        const nextLabel = nxt
+          ? `Série ${nIdx + 1} · ${SET_TYPE_CONFIG[nxt.setType].label} · ${ex.reps_min}–${ex.reps_max} reps${nxt.plannedRir ? ` · RIR ${nxt.plannedRir}` : ''}`
+          : (exercises[exIdx + 1] ? `Próximo exercício: ${exercises[exIdx + 1].exercise.name}` : 'Último exercício — finalize o treino');
+        timer = { duration, reasons, next: nextLabel };
       }
     }
 
@@ -712,8 +719,6 @@ export default function ExecutarPage() {
   // Sugestão de carga/reps por série (EDN Load Intelligence), casada por tipo de série
   const sugForSet = suggestionsFor(currentIdx);
   const doneCount = st?.sets.filter(s => s.completed).length ?? 0;
-  const totalVol = exStates.reduce((a, s) => a + s.sets.reduce((b, set) => b + (set.completed ? (parseFloat(set.weight) || 0) * (parseInt(set.reps) || 0) : 0), 0), 0);
-  const doneEx = exStates.filter(s => s.sets.length > 0 && s.sets.every(s => s.completed)).length;
   const thumbnail = ex ? getYoutubeThumbnail(ex.exercise.youtube_url ?? null) : null;
 
   if (loading) return <div className="flex items-center justify-center py-20"><Loader2 className="h-7 w-7 text-edn-primary animate-spin" /></div>;
@@ -827,26 +832,64 @@ export default function ExecutarPage() {
     </div>
   );
 
-  // SUMMARY
-  if (phase === 'summary') return (
-    <div className="max-w-2xl mx-auto space-y-5 animate-in fade-in-0 duration-200">
-      <div className="flex items-center gap-3">
-        <Trophy className="h-6 w-6 text-yellow-400" />
-        <h1 className="text-xl font-bold text-zinc-100">Treino concluído!</h1>
+  // SUMMARY (V10 Bloco 22): resumo antes de salvar — só agrega o que foi registrado
+  if (phase === 'summary') {
+    const sum = summarizeWorkout(exercises.map((e, i) => ({
+      name: e.exercise.name, exerciseId: e.exercise_id,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      isometric: !!(e.exercise as any)?.is_isometric,
+      sets: exStates[i]?.sets ?? [],
+      previousBestKg: prevLoads[e.exercise_id] ?? null,
+    })));
+    const discard = () => {
+      if (sum.setsDone > 0 && !window.confirm(`Descartar este treino? As ${sum.setsDone} séries registradas serão perdidas.`)) return;
+      clearProgress(); router.back();
+    };
+    return (
+    <div className="max-w-2xl mx-auto space-y-4 pb-28 animate-in fade-in-0 duration-200">
+      <div className="flex items-center gap-3 pt-[env(safe-area-inset-top,0px)]">
+        <Trophy className="h-7 w-7 text-edn-primary shrink-0" aria-hidden="true" />
+        <div>
+          <h1 className="text-xl font-bold text-zinc-100">Treino finalizado</h1>
+          <p className="text-sm text-zinc-400">{dayName} · ainda não salvo</p>
+        </div>
       </div>
-      <div className="grid grid-cols-3 gap-3">
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
-          { label: 'Duração', value: fmtTime(elapsed), icon: <Clock className="h-4 w-4" />, color: 'text-edn-primary' },
-          { label: 'Volume', value: `${Math.round(totalVol)} kg`, icon: <BarChart2 className="h-4 w-4" />, color: 'text-green-400' },
-          { label: 'Exercícios', value: `${doneEx}/${exercises.length}`, icon: <Zap className="h-4 w-4" />, color: 'text-orange-400' },
+          { label: 'Duração', value: fmtTime(elapsed) },
+          { label: 'Séries efetivas', value: `${sum.effectiveSets}`, sub: `${sum.setsDone}/${sum.setsTotal} séries` },
+          { label: 'Volume', value: `${sum.volumeKg.toLocaleString('pt-BR')} kg` },
+          { label: 'RIR médio', value: sum.avgRir != null ? sum.avgRir.toLocaleString('pt-BR') : '—', sub: sum.avgRir == null ? 'sem séries efetivas' : 'séries efetivas' },
         ].map(s => (
-          <div key={s.label} className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 text-center">
-            <div className={cn('flex justify-center mb-1.5', s.color)}>{s.icon}</div>
-            <p className={cn('text-xl font-black', s.color)}>{s.value}</p>
-            <p className="text-[10px] text-zinc-500 mt-0.5 uppercase tracking-wider">{s.label}</p>
+          <div key={s.label} className="rounded-xl border border-zinc-800 bg-zinc-900 p-3.5">
+            <p className="text-xs text-zinc-400">{s.label}</p>
+            <p className="text-xl font-black text-zinc-100 tabular-nums mt-0.5">{s.value}</p>
+            {s.sub && <p className="text-[11px] text-zinc-500 mt-0.5">{s.sub}</p>}
           </div>
         ))}
       </div>
+
+      {sum.records.length > 0 && (
+        <div className="rounded-xl border border-edn-success/30 bg-edn-success/10 p-4">
+          <p className="text-sm font-bold text-edn-success flex items-center gap-2"><TrendingUp className="h-4 w-4" aria-hidden="true" /> Recorde de carga</p>
+          <ul className="mt-1.5 space-y-0.5">
+            {sum.records.map(r => (
+              <li key={r.name} className="text-sm text-zinc-200">{r.name}: <strong className="tabular-nums">{r.kg} kg</strong> <span className="text-zinc-400">(antes {r.previousKg} kg)</span></li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {sum.rest && (
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+          <p className="text-xs text-zinc-400">Descanso entre séries</p>
+          <p className="text-sm text-zinc-200 mt-1">
+            Média realizada <strong className="tabular-nums">{fmtTime(sum.rest.avgActualSec)}</strong> · recomendada <strong className="tabular-nums">{fmtTime(sum.rest.avgPrescribedSec)}</strong>
+            <span className="text-zinc-500"> ({sum.rest.count} {sum.rest.count === 1 ? 'descanso' : 'descansos'})</span>
+          </p>
+        </div>
+      )}
       {metrics && (metrics.avgHr || metrics.maxHr || metrics.calories) && (
         <div className="grid grid-cols-3 gap-3">
           {[
@@ -863,18 +906,24 @@ export default function ExecutarPage() {
         </div>
       )}
       <div className="rounded-xl border border-zinc-800 bg-zinc-900 overflow-hidden divide-y divide-zinc-800">
-        {exercises.map((e, i) => {
-          const s = exStates[i]; const done = s?.sets.filter(x => x.completed).length ?? 0;
-          const vol = s?.sets.reduce((a, x) => a + (x.completed ? (parseFloat(x.weight)||0)*(parseInt(x.reps)||0) : 0), 0) ?? 0;
+        <p className="px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-zinc-400">Exercícios · {sum.exercisesDone}/{sum.exercisesTotal} completos</p>
+        {sum.exercises.map((e, i) => {
+          const complete = e.setsTotal > 0 && e.setsDone === e.setsTotal;
           return (
-            <div key={e.id} className="flex items-center justify-between px-4 py-3">
-              <div className="flex items-center gap-3">
-                {done === e.sets ? <CheckCircle2 className="h-4 w-4 text-green-400 shrink-0" /> : <Circle className="h-4 w-4 text-zinc-600 shrink-0" />}
-                <p className="text-sm font-medium text-zinc-200">{e.exercise.name}</p>
+            <div key={exercises[i].id} className="flex items-center justify-between gap-3 px-4 py-3">
+              <div className="flex items-center gap-3 min-w-0">
+                {complete ? <CheckCircle2 className="h-5 w-5 text-edn-success shrink-0" aria-label="Completo" /> : <Circle className="h-5 w-5 text-zinc-600 shrink-0" aria-label="Incompleto" />}
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-zinc-100 truncate">{e.name}</p>
+                  <p className="text-xs text-zinc-400">
+                    {e.bestSet ? <>Melhor: <span className="tabular-nums">{e.bestSet.kg} kg × {e.bestSet.reps}</span></> : 'Sem série efetiva com carga'}
+                    {e.loadRecord && <span className="ml-1.5 text-edn-success font-semibold">· recorde</span>}
+                  </p>
+                </div>
               </div>
               <div className="text-right shrink-0">
-                <p className="text-xs font-semibold text-zinc-400">{done}/{e.sets} séries</p>
-                {vol > 0 && <p className="text-[10px] text-zinc-600">{Math.round(vol)} kg</p>}
+                <p className="text-xs font-semibold text-zinc-300 tabular-nums">{e.setsDone}/{e.setsTotal} séries</p>
+                {e.volumeKg > 0 && <p className="text-[11px] text-zinc-500 tabular-nums">{e.volumeKg.toLocaleString('pt-BR')} kg</p>}
               </div>
             </div>
           );
@@ -894,14 +943,18 @@ export default function ExecutarPage() {
           </select>
         )}
       </div>
-      <div className="flex gap-3">
-        <button onClick={() => { clearProgress(); router.back(); }} className="flex-1 py-3.5 rounded-xl border border-zinc-700 text-zinc-400 font-semibold hover:bg-zinc-800 transition-colors">Descartar</button>
-        <button onClick={saveSession} disabled={saving} className="flex-1 py-3.5 rounded-xl bg-edn-primary hover:bg-edn-primary disabled:opacity-60 text-edn-on-primary font-bold flex items-center justify-center gap-2 transition-colors">
-          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <><CheckCircle2 className="h-4 w-4" /> Salvar treino</>}
-        </button>
+      {/* Ações fixas no rodapé: salvar é a ação principal; descartar pede confirmação */}
+      <div className="fixed bottom-0 left-0 right-0 md:left-60 z-30 border-t border-zinc-800 bg-zinc-950/95 backdrop-blur px-4 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)]">
+        <div className="max-w-2xl mx-auto flex gap-3">
+          <button onClick={discard} disabled={saving} className="px-5 min-h-[52px] rounded-xl border border-zinc-700 text-zinc-300 font-semibold hover:bg-zinc-800 transition-colors disabled:opacity-50">Descartar</button>
+          <button onClick={saveSession} disabled={saving} className="flex-1 min-h-[52px] rounded-xl bg-edn-primary hover:bg-edn-primary-strong disabled:opacity-60 text-edn-on-primary font-bold flex items-center justify-center gap-2 transition-colors">
+            {saving ? <Loader2 className="h-5 w-5 animate-spin" aria-label="Salvando" /> : <><CheckCircle2 className="h-5 w-5" aria-hidden="true" /> Salvar treino</>}
+          </button>
+        </div>
       </div>
     </div>
-  );
+    );
+  }
 
   // ACTIVE
   return (
@@ -1292,6 +1345,7 @@ export default function ExecutarPage() {
         <RestTimer
           durationSeconds={restTimer.duration}
           reasonCodes={restTimer.reasons}
+          nextLabel={restTimer.next}
           onRestRecorded={onRestRecorded}
           onComplete={() => setRestTimer(null)}
           onSkip={() => setRestTimer(null)}

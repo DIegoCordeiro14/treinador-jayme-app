@@ -6,7 +6,7 @@
 > capture com `scripts/v10/capture.mjs` (variáveis `V10_EMAIL`, `V10_PASSWORD`, `V10_PLAN`, `V10_DAY` da conta sintética).
 > Legenda: ✅ feito e verificado · 🟡 parcial · ⬜ pendente · ⛔ bloqueado · 📱 exige aparelho físico.
 
-**Etapa atual (Bloco 75): 3 — execução do treino (Blocos 15/17) concluída. Próximo: resumo do treino (22), timer (19) e dashboard (10).**
+**Etapa atual (Bloco 75): 3 — treino (15/17/19/22) e dashboard (10/12) entregues. Próximo: cardio e nutrição (etapa 4).**
 
 ## Bloqueios de backend (fora do V10)
 | Item | Arquivo preparado | Status |
@@ -15,7 +15,9 @@
 | Completude do perfil (linha antiga) | `supabase/migrations/20261201_v10_profile_completion_row.sql` | ✅ aplicada; 0 perfis divergentes |
 | Ranking ignora preferência | `supabase/migrations/20261201_v10_ranking_respects_preference.sql` | ✅ aplicada; 0 linhas de quem saiu |
 | equipes 500: recursão na política "Team members can view membership" | `supabase/migrations/20261201_v10_team_members_recursion.sql` | ✅ aplicada pelo SQL Editor (01/12); tela sem erro |`n| 406 `user_xp` em perfil/desafios/conquistas | — | ✅ `.maybeSingle()` (sem XP ainda não é erro) |
-| EDN 360 com dois valores no dashboard | — | ⬜ investigar a origem |
+| EDN 360 com dois valores no dashboard | — | ✅ origem: score antigo calculado no navegador (`useAthleteState`); dashboard usa só o canônico |
+| briefing diz "Nenhum treino registrado ainda" com 24 treinos | `/api/daily-briefing` | ⬜ backend (fora do V10) |
+| Central do Atleta: "Perfil: Anamnese 0%" com anamnese em 90% | motor de qualidade de dados | ⬜ backend (fora do V10) |
 
 | Bloco | Nome | Status | Evidência / próximo passo |
 |---|---|---|---|
@@ -28,19 +30,19 @@
 | 07 | Adaptive App Shell | ✅ | barra inferior 5 destinos (Início, Treinos, Coach, Evolução, Mais), alvo 56 px, rótulos 11 px com acento, `aria-current`; navegação única `nav-config.ts` (grupos da spec) na barra lateral e no menu; Histórico e Condições físicas voltam ao menu; largura útil 1152/1280 px em telas largas; e2e `scripts/v10/e2e-shell.mjs` 15/15 |
 | 08 | Quick Actions | ⬜ | |
 | 09 | Active Session Bar | ✅ | `active-session-bar.tsx` + `lib/ui/active-session.ts` (17/17): treino em andamento em qualquer tela, tempo e séries, Continuar; some na execução; só lê o progresso local |
-| 10 | Operational Dashboard | ⬜ | 5,2 telas, 8 painéis |
+| 10 | Operational Dashboard | 🟡 | reordenado (hoje → indicadores com contexto → estado do atleta → detalhe recolhido); altura no celular 4729→3118 px (−34%), desktop 3509→2079 px (−41%); primeiros passos corrigidos e só quando há pendência |
 | 11 | Athlete Readiness UI | ⬜ | |
-| 12 | EDN 360 Experience | ⬜ | dois valores (bloqueio) |
+| 12 | EDN 360 Experience | 🟡 | um único EDN 360 no dashboard (o canônico de /api/athlete-360); o score antigo calculado no navegador (19 vs 45) saiu do dashboard e do briefing |
 | 13 | Training Home | ⬜ | |
 | 14 | Workout Plan Builder | ⬜ | |
 | 15 | Workout Execution Mode | ✅ | modo imersivo no celular (sem cabeçalho/barra do app); cabeçalho da sessão sempre visível com botões 44 px; cartão "Próxima série" com "Registrar série" na 1ª tela (e2e `scripts/v10/e2e-execucao.mjs` 17/17); técnica e demonstração recolhíveis |
 | 16 | Exercise Execution Card | ⬜ | |
 | 17 | Set Logger 3.0 | 🟡 | RIR por toque (0–4) no cartão; RIR da tabela só com número; teclado numérico; rótulos acessíveis em todos os campos; concluir 44 px com rótulo; registrar exige reps. Falta: desfazer com aviso, edição pós-registro |
 | 18 | Load Suggestion UI | ⬜ | |
-| 19 | Adaptive Rest Timer UI | 🟡 | motor + motivos + ±tempo já existem (V9); falta notificação 📱 |
+| 19 | Adaptive Rest Timer UI | 🟡 | anel e números maiores, "A seguir" (próxima série ou exercício), −15/+30 s com 48 px, botão único "Pular descanso", motivos do motor, cores por token; falta notificação nativa 📱 |
 | 20 | In-session Coach | ⬜ | |
 | 21 | Muscle Map | ⬜ | |
-| 22 | Workout Summary | ⬜ | |
+| 22 | Workout Summary | ✅ | `lib/ui/workout-summary.ts` (14/14): duração, séries efetivas, volume, RIR médio, descanso realizado × recomendado, recordes de carga com histórico, melhor série por exercício; "ainda não salvo"; descartar pede confirmação; ações fixas no rodapé |
 | 23–25 | Biblioteca, detalhe, comparação | ⬜ | exercícios = 9,6 telas |
 | 26–29 | Cardio | ⬜ | |
 | 30–33 | Nutrição | ⬜ | |

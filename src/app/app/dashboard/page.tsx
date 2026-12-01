@@ -39,7 +39,6 @@ import { MUSCLE_GROUP_COLORS, MUSCLE_GROUP_LABELS, GOAL_LABELS } from "@/types";
 import { DailyBriefingPanel } from "@/components/dashboard/daily-briefing-panel";
 import { AthleteCentral } from "@/components/dashboard/athlete-central";
 import { SafetyStatusCard } from "@/components/edn/safety-status-card";
-import { AthleteIntelligencePanel } from "@/components/dashboard/athlete-intelligence-panel";
 import { ThreeLayerPanel } from "@/components/dashboard/three-layer-panel";
 import type { WorkoutSession, WorkoutPlan, WorkoutDay } from "@/types";
 
@@ -147,41 +146,74 @@ export default async function DashboardPage() {
     }
   }
 
-  const recentSessions = typedSessions.slice(0, 5);
+  const recentSessions = typedSessions.slice(0, 3);
+  // Contexto dos indicadores (V10 Bloco 10): zero sem contexto não diz nada
+  const lastSessionAt = typedSessions[0]?.started_at ? parseISO(typedSessions[0].started_at) : null;
+  const daysSinceLast = lastSessionAt ? Math.floor((today.getTime() - lastSessionAt.getTime()) / 86400000) : null;
+  const lastHint = daysSinceLast == null ? "nenhum treino registrado" : daysSinceLast === 0 ? "treinou hoje" : `último treino há ${daysSinceLast} ${daysSinceLast === 1 ? "dia" : "dias"}`;
+  // "Primeiro treino" = qualquer treino já registrado (antes: só os deste mês)
+  const firstSteps = [
+    { label: "Perfil configurado", done: !!profile?.name, href: "/app/perfil" },
+    { label: "Peso registrado", done: !!latestWeightKg, href: "/app/evolucao" },
+    { label: "Plano de treino criado", done: !!typedPlan, href: "/app/treinos" },
+    { label: "Primeiro treino concluído", done: typedSessions.length > 0, href: todayWorkoutDay ? `/app/treinos/${typedPlan?.id}/executar?day=${todayWorkoutDay.id}` : "/app/treinos" },
+  ];
 
   return (
-    <div className="space-y-6 animate-in fade-in-0 duration-300">
-      <div className="flex items-center justify-between">
+    <div className="space-y-5 animate-in fade-in-0 duration-300">
+      <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-zinc-100">
-            {getGreeting(profile?.name?.split(" ")[0] ?? "atleta")} 💪
+            {getGreeting(profile?.name?.split(" ")[0] ?? "atleta")}
           </h1>
-          <p className="text-sm text-zinc-500 mt-0.5">
+          <p className="text-sm text-zinc-400 mt-0.5 first-letter:uppercase">
             {today.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}
           </p>
         </div>
         <Link href="/app/treinos">
-          <Button size="sm" className="gap-1.5">
-            <Plus className="h-3.5 w-3.5" /> Novo Treino
+          <Button size="sm" variant="outline" className="gap-1.5">
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Novo treino
           </Button>
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatsCard label="Sequência" value={`${streak} ${streak === 1 ? "dia" : "dias"}`} icon={<Flame className="h-4 w-4" />} color="orange" />
-        <StatsCard label="Volume Semanal" value={formatVolume(weeklyVolume)} icon={<BarChart2 className="h-4 w-4" />} color="blue" />
-        <StatsCard label="Treinos no Mês" value={monthlySessions.length} icon={<Calendar className="h-4 w-4" />} color="green" />
-        <StatsCard label="Peso Atual" value={latestWeightKg ? formatWeight(latestWeightKg) : "—"} icon={<Scale className="h-4 w-4" />} color="purple" />
-      </div>
-
+      {/* 1. O que fazer hoje */}
       <div className="grid md:grid-cols-2 gap-4">
         <WorkoutTodayClient plan={typedPlan} />
         <WeeklyCalendarStrip sessions={typedSessions} />
       </div>
 
-      <div className={latestBio ? "grid md:grid-cols-2 gap-4 items-start" : ""}>
-        <DailyBriefingPanel />
+      {firstSteps.some(s => !s.done) && (
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+          <p className="text-sm font-semibold text-zinc-200 mb-3 flex items-center gap-2">
+            <TrendingUp className="h-4 w-4 text-edn-primary" aria-hidden="true" /> Primeiros passos
+          </p>
+          <div className="space-y-1">
+            {firstSteps.map((step) => (
+              <Link key={step.label} href={step.href} className="flex items-center gap-3 min-h-[40px] group">
+                {step.done ? <CheckCircle2 className="h-4 w-4 text-edn-success shrink-0" aria-label="Feito" /> : <Circle className="h-4 w-4 text-zinc-500 group-hover:text-zinc-300 shrink-0 transition-colors" aria-label="Pendente" />}
+                <span className={step.done ? "text-sm text-zinc-500 line-through" : "text-sm text-zinc-200 group-hover:text-zinc-100 transition-colors"}>{step.label}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* 2. Indicadores com contexto */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <StatsCard label="Sequência" value={`${streak} ${streak === 1 ? "dia" : "dias"}`} hint={lastHint} icon={<Flame className="h-4 w-4" />} color="orange" />
+        <StatsCard label="Volume semanal" value={formatVolume(weeklyVolume)} hint={`${weeklySessions.length} ${weeklySessions.length === 1 ? "treino" : "treinos"} nesta semana`} icon={<BarChart2 className="h-4 w-4" />} color="blue" />
+        <StatsCard label="Treinos no mês" value={monthlySessions.length} hint={profile?.weekly_frequency ? `plano: ${profile.weekly_frequency}× por semana` : undefined} icon={<Calendar className="h-4 w-4" />} color="green" />
+        <StatsCard label="Peso atual" value={latestWeightKg ? formatWeight(latestWeightKg) : "—"} hint={latestWeightKg ? "medição mais recente" : "sem pesagem"} icon={<Scale className="h-4 w-4" />} color="purple" />
+      </div>
+
+      {/* 3. Estado do atleta — EDN 360 canônico (único) + briefing */}
+      <div className="grid md:grid-cols-2 gap-4 items-start">
         <AthleteCentral />
+        <DailyBriefingPanel />
+      </div>
+
+      <div className={latestBio ? "grid md:grid-cols-2 gap-4 items-start" : ""}>
         <SafetyStatusCard />
         {latestBio && (
           <div className="rounded-xl card-gradient p-5">
@@ -217,34 +249,20 @@ export default async function DashboardPage() {
         )}
       </div>
 
-      <AthleteIntelligencePanel name={profile?.name ?? undefined} />
-      <ThreeLayerPanel />
-
-      {monthlySessions.length === 0 && (
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-          <p className="text-sm font-semibold text-zinc-200 mb-3 flex items-center gap-2">
-            <TrendingUp className="h-4 w-4 text-edn-primary" /> Primeiros passos
-          </p>
-          <div className="space-y-2">
-            {[
-              { label: "Perfil configurado", done: !!profile?.name, href: "/app/perfil" },
-              { label: "Peso registrado", done: !!latestWeightKg, href: "/app/evolucao" },
-              { label: "Plano de treino criado", done: !!typedPlan, href: "/app/treinos" },
-              { label: "Primeiro treino concluído", done: monthlySessions.length > 0, href: todayWorkoutDay ? `/app/treinos/${typedPlan?.id}/executar?day=${todayWorkoutDay.id}` : "/app/treinos" },
-            ].map((step) => (
-              <Link key={step.label} href={step.href} className="flex items-center gap-3 py-1.5 group">
-                {step.done ? <CheckCircle2 className="h-4 w-4 text-green-400 shrink-0" /> : <Circle className="h-4 w-4 text-zinc-600 group-hover:text-zinc-400 shrink-0 transition-colors" />}
-                <span className={step.done ? "text-sm text-zinc-400 line-through" : "text-sm text-zinc-300 group-hover:text-zinc-100 transition-colors"}>{step.label}</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* 4. Análise detalhada — recolhida: o resumo acima já responde "o que fazer hoje" */}
+      <details className="group rounded-xl border border-zinc-800 bg-zinc-900">
+        <summary className="flex items-center gap-2 px-4 min-h-[52px] cursor-pointer list-none text-sm font-semibold text-zinc-200">
+          <Bot className="h-4 w-4 text-edn-primary" aria-hidden="true" />
+          Análise detalhada · dados, interpretação e prescrição
+          <ChevronRight className="h-4 w-4 ml-auto text-zinc-500 transition-transform group-open:rotate-90" aria-hidden="true" />
+        </summary>
+        <div className="px-3 pb-3"><ThreeLayerPanel /></div>
+      </details>
 
       {typedPlan && (
         <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="font-semibold text-zinc-100">Plano Ativo</h2>
+            <h2 className="font-semibold text-zinc-100">Plano ativo</h2>
             <Link href={`/app/treinos/${typedPlan.id}`}>
               <button className="text-xs text-edn-primary hover:text-edn-primary-soft flex items-center gap-1 transition-colors">Ver plano <ChevronRight className="h-3 w-3" /></button>
             </Link>
@@ -273,7 +291,7 @@ export default async function DashboardPage() {
       {recentSessions.length > 0 && (
         <div>
           <div className="flex items-center justify-between mb-3">
-            <h2 className="font-semibold text-zinc-100">Sessões Recentes</h2>
+            <h2 className="font-semibold text-zinc-100">Sessões recentes</h2>
             <Link href="/app/historico">
               <button className="text-xs text-edn-primary hover:text-edn-primary-soft flex items-center gap-1 transition-colors">Ver todas <ChevronRight className="h-3 w-3" /></button>
             </Link>
