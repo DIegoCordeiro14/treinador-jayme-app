@@ -381,8 +381,10 @@ export default function CardioPage() {
   const recoveryStatus = highIntensityRecent.length >= 2 ? 'Precisa descanso' : last2DaysSessions.length >= 2 ? 'Atencao' : 'Boa';
   const recoveryColor = recoveryStatus === 'Boa' ? 'text-green-400' : recoveryStatus === 'Atencao' ? 'text-yellow-400' : 'text-red-400';
 
-  const weeklyGoal = autopilotWeeklyKm ?? 20; // km — mesma meta do Cardio Autônomo EDN (autopilot)
-  const goalPct = Math.min(100, Math.round((weekKm / weeklyGoal) * 100));
+  // Meta semanal ÚNICA (V10 Bloco 26/48): a do plano de cardio (motor adaptativo ao histórico, cardio-intelligence).
+  // A do autopilot (sessões × minutos × 0,12) só entra se o plano não vier. Sem nenhuma: sem meta (antes inventava 20 km).
+  const weeklyGoal: number | null = cardioIntel?.plan?.weeklyKm?.ideal ?? autopilotWeeklyKm ?? null;
+  const goalPct = weeklyGoal ? Math.min(100, Math.round((weekKm / weeklyGoal) * 100)) : 0;
 
   if (loading) return (
     <div className="flex items-center justify-center min-h-64">
@@ -437,115 +439,6 @@ export default function CardioPage() {
           </Button>
         </div>
       </div>
-      <AutopilotCard mode="cardio" />
-
-      <CardioIntelligenceCards intel={cardioIntel} />
-
-      {/* ════ V8.13 — Evolução da corrida ════ */}
-      {cardioIntel?.evolution && cardioIntel.evolution.efficiency !== 'sem_dados' && (
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="h-5 w-5 text-edn-success" />
-            <span className="text-base font-extrabold italic text-zinc-100">Evolução da corrida</span>
-            <span className={cn('ml-auto text-[10px] px-2 py-0.5 rounded-full font-bold capitalize',
-              cardioIntel.evolution.efficiency === 'melhorando' ? 'bg-edn-success/20 text-edn-success-soft' :
-              cardioIntel.evolution.efficiency === 'piorando' ? 'bg-edn-danger/20 text-edn-danger-soft' : 'bg-black/30 text-zinc-400')}>
-              {cardioIntel.evolution.efficiency}
-            </span>
-          </div>
-          {cardioIntel.evolution.report?.positives?.length > 0 && (
-            <p className="text-[11px] text-zinc-300">✅ {cardioIntel.evolution.report.positives.join(' · ')}</p>
-          )}
-          {cardioIntel.evolution.report?.limiter && (
-            <p className="text-[11px] text-edn-primary">Limitador: {cardioIntel.evolution.report.limiter}</p>
-          )}
-          <p className="text-[11px] text-zinc-400">📌 {cardioIntel.evolution.report?.nextStrategy}</p>
-          {cardioIntel.evolution.records?.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-              {cardioIntel.evolution.records.map((r: any) => (
-                <span key={r.label} className="text-[10px] bg-black/30 border border-white/[0.06] rounded-lg px-2 py-1 text-zinc-300">🏅 {r.label}: {Math.floor(r.timeMin)}:{String(Math.round((r.timeMin % 1) * 60)).padStart(2, '0')}</span>
-              ))}
-            </div>
-          )}
-          <div>
-            <p className="text-[10px] text-zinc-500 mb-1">Próximas 4 semanas {cardioIntel.evolution.validateIncrease ? '(progressão)' : '(consolidação — sem subir carga)'}</p>
-            <div className="grid grid-cols-4 gap-2">
-              {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-              {cardioIntel.evolution.nextTargets.map((t: any) => (
-                <div key={t.week} className={cn('rounded-lg border p-2 text-center', t.type === 'deload' ? 'bg-edn-danger/10 border-edn-danger/30' : t.type === 'progressao' ? 'bg-edn-success/10 border-edn-success/25' : 'bg-black/30 border-white/[0.06]')}>
-                  <p className="text-[9px] text-zinc-500">Sem {t.week}</p>
-                  <p className="text-sm font-black italic text-zinc-100">{t.km}<span className="text-[9px] text-zinc-500">km</span></p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ════ V8 — Meu momento na corrida ════ */}
-      {cardioIntel?.moment && (
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
-          <div className="flex items-center gap-2">
-            <Activity className="h-5 w-5 text-orange-400" />
-            <span className="text-base font-extrabold italic text-zinc-100">Meu momento na corrida</span>
-            {cardioIntel.usedWearable && <span className="ml-auto text-[10px] bg-[#2C3E4A] text-[#8FA3AD] px-2 py-0.5 rounded-full font-semibold">⌚ relógio</span>}
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5"><p className="text-[10px] text-zinc-500">Nível</p><p className="text-sm font-bold text-zinc-100">{cardioIntel.moment.level}</p></div>
-            <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5"><p className="text-[10px] text-zinc-500">Forma atual</p><p className="text-sm font-bold text-edn-success">{cardioIntel.moment.form}</p></div>
-            <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5"><p className="text-[10px] text-zinc-500">Maior evolução</p><p className="text-sm font-bold text-orange-400">{cardioIntel.moment.biggestImprovement}</p></div>
-            <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5"><p className="text-[10px] text-zinc-500">Maior limitador</p><p className="text-sm font-bold text-edn-primary">{cardioIntel.moment.limiter}</p></div>
-          </div>
-          <div className="rounded-lg bg-orange-500/10 border border-orange-500/30 p-2.5">
-            <p className="text-[10px] text-zinc-500">Próximo treino sugerido</p>
-            <p className="text-sm font-bold text-zinc-100">{cardioIntel.moment.nextWorkout}</p>
-            {cardioIntel.adaptive?.adjusted && <p className="text-[11px] text-zinc-400 mt-0.5">{cardioIntel.adaptive.reason}</p>}
-          </div>
-          {cardioIntel.performance?.message && <p className="text-[11px] text-zinc-400">📈 {cardioIntel.performance.message}</p>}
-        </div>
-      )}
-
-      {/* Carga de treino + Fase de prova */}
-      {cardioIntel?.load && (
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-bold text-zinc-100 flex items-center gap-1.5"><BarChart2 className="h-4 w-4 text-orange-400" />Carga de treino</span>
-            <span className="text-sm font-black italic text-orange-400">{cardioIntel.load.score}<span className="text-[10px] text-zinc-500">/100 · {cardioIntel.load.risk}</span></span>
-          </div>
-          <div className="h-2 rounded-full bg-zinc-800 overflow-hidden mb-2"><div className="h-full rounded-full bg-gradient-to-r from-edn-success via-edn-warning to-[#C0453A]" style={{ width: `${cardioIntel.load.score}%` }} /></div>
-          <p className="text-[11px] text-zinc-400">{cardioIntel.load.note}</p>
-          <div className="flex gap-3 mt-2 text-[11px] text-zinc-500">
-            <span>7d: <strong className="text-zinc-300">{cardioIntel.volume?.km7}km</strong></span>
-            <span>28d: <strong className="text-zinc-300">{cardioIntel.volume?.km28}km</strong></span>
-            <span>ACWR: <strong className="text-zinc-300">{cardioIntel.load.acwr}</strong></span>
-          </div>
-          {cardioIntel.racePhase?.phase && (
-            <div className="mt-3 pt-3 border-t border-white/[0.06]">
-              <p className="text-[11px] text-zinc-300"><span className="font-bold text-edn-success-soft">Fase de prova: {cardioIntel.racePhase.label}</span>{cardioIntel.race?.weeks != null ? ` · faltam ${cardioIntel.race.weeks} sem.` : ''}</p>
-              <p className="text-[11px] text-zinc-500">{cardioIntel.racePhase.objective}</p>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Zonas de FC */}
-      {cardioIntel?.zones && (
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
-          <p className="text-sm font-bold text-zinc-100 mb-2 flex items-center gap-1.5"><Heart className="h-4 w-4 text-[#C0453A]" />Zonas de treino <span className="text-[10px] font-normal text-zinc-500">· FC máx {cardioIntel.zones.maxHr} ({cardioIntel.zones.source})</span></p>
-          <div className="space-y-1">
-            {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-            {cardioIntel.zones.zones.map((z: any) => (
-              <div key={z.zone} className="flex items-center justify-between text-[11px]">
-                <span className="text-zinc-300"><strong>{z.zone}</strong> · {z.label}</span>
-                <span className="text-zinc-400">{z.hrLow}–{z.hrHigh} bpm</span>
-              </div>
-            ))}
-          </div>
-          {cardioIntel.zones.source === 'estimado' && <p className="text-[10px] text-zinc-600 mt-1.5">Zonas estimadas pela idade — conecte o relógio (Health Connect) para FC real.</p>}
-        </div>
-      )}
-
       {/* ── Volume alert ─────────────────────────────────────────── */}
       {volumeAlert && (
         <div className="flex items-start gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-3.5">
@@ -557,10 +450,10 @@ export default function CardioPage() {
       {/* ── Tabs ─────────────────────────────────────────────────── */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="bg-zinc-900 border border-zinc-800 w-full">
-          <TabsTrigger value="visao-geral" className="flex-1 text-xs">Visao Geral</TabsTrigger>
-          <TabsTrigger value="evolucao" className="flex-1 text-xs">Evolucao</TabsTrigger>
+          <TabsTrigger value="visao-geral" className="flex-1 text-xs">Visão geral</TabsTrigger>
+          <TabsTrigger value="evolucao" className="flex-1 text-xs">Evolução</TabsTrigger>
           <TabsTrigger value="historico" className="flex-1 text-xs">Histórico</TabsTrigger>
-          <TabsTrigger value="projeção" className="flex-1 text-xs">Projecao</TabsTrigger>
+          <TabsTrigger value="projeção" className="flex-1 text-xs">Projeção</TabsTrigger>
         </TabsList>
 
         {/* ═══════════════════════════════════════════════════════════
@@ -574,14 +467,14 @@ export default function CardioPage() {
               <Flame className="h-5 w-5" />
               <span className="text-sm font-semibold opacity-90">Semana Atual</span>
               <span className={cn('ml-auto text-xs font-semibold px-2 py-0.5 rounded-full bg-edn-primary/15 text-edn-primary', recoveryColor === 'text-green-400' ? 'text-white' : 'text-white')}>
-                Recuperacao: {recoveryStatus}
+                Recuperação: {recoveryStatus}
               </span>
             </div>
 
             <div className="grid grid-cols-3 gap-3 mb-4">
               {[
                 { label: 'Km', value: weekKm.toFixed(1), icon: <MapPin className="h-4 w-4" /> },
-                { label: 'Sessoes', value: weekSessions.length, icon: <Activity className="h-4 w-4" /> },
+                { label: 'Sessões', value: weekSessions.length, icon: <Activity className="h-4 w-4" /> },
                 { label: 'Streak', value: `${streak}d`, icon: <Zap className="h-4 w-4" /> },
               ].map(s => (
                 <div key={s.label} className="bg-black/25 border border-white/[0.06] rounded-xl p-3 text-center">
@@ -592,25 +485,29 @@ export default function CardioPage() {
               ))}
             </div>
 
-            <div>
-              <div className="flex justify-between text-xs mb-1">
-                <span className="opacity-80">Meta semanal</span>
-                <span className="font-semibold">{weekKm.toFixed(1)} / {weeklyGoal} km ({goalPct}%)</span>
+            {weeklyGoal != null ? (
+              <div>
+                <div className="flex justify-between text-xs mb-1">
+                  <span className="opacity-80">Meta semanal (plano de cardio)</span>
+                  <span className="font-semibold tabular-nums">{weekKm.toFixed(1)} / {weeklyGoal} km ({goalPct}%)</span>
+                </div>
+                <div className="h-2 rounded-full bg-white/[0.08]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={goalPct} aria-label="Progresso da meta semanal">
+                  <div className="h-full rounded-full bg-white transition-all" style={{ width: `${goalPct}%` }} />
+                </div>
               </div>
-              <div className="h-2 rounded-full bg-white/[0.08]">
-                <div className="h-full rounded-full bg-white transition-all" style={{ width: `${goalPct}%` }} />
-              </div>
-            </div>
+            ) : (
+              <p className="text-xs opacity-80">Meta semanal ainda não definida — registre corridas para o plano calcular.</p>
+            )}
           </div>
 
           {/* Performance grid */}
           <div className="grid grid-cols-2 gap-3">
             {[
-              { label: 'Melhor Pace', value: formatPace(bestPace), sub: 'por km', icon: <Zap className="h-4 w-4" />, color: 'text-orange-400' },
-              { label: 'Pace Medio', value: formatPace(avgPace), sub: 'por km', icon: <Activity className="h-4 w-4" />, color: 'text-edn-primary' },
+              { label: 'Melhor pace', value: formatPace(bestPace), sub: 'por km', icon: <Zap className="h-4 w-4" />, color: 'text-orange-400' },
+              { label: 'Pace médio', value: formatPace(avgPace), sub: 'por km', icon: <Activity className="h-4 w-4" />, color: 'text-edn-primary' },
               { label: 'Total km', value: totalKm.toFixed(1), sub: 'acumulado', icon: <MapPin className="h-4 w-4" />, color: 'text-green-400' },
-              { label: 'Longao', value: `${longestRun.toFixed(1)} km`, sub: 'recorde pessoal', icon: <Award className="h-4 w-4" />, color: 'text-purple-400' },
-              { label: 'Tempo Total', value: formatTime(totalMin), sub: 'em atividade', icon: <Clock className="h-4 w-4" />, color: 'text-yellow-400' },
+              { label: 'Longão', value: `${longestRun.toFixed(1)} km`, sub: 'recorde pessoal', icon: <Award className="h-4 w-4" />, color: 'text-purple-400' },
+              { label: 'Tempo total', value: formatTime(totalMin), sub: 'em atividade', icon: <Clock className="h-4 w-4" />, color: 'text-yellow-400' },
               { label: 'Esta Semana', value: formatTime(weekMin), sub: `${weekKm.toFixed(1)} km`, icon: <TrendingUp className="h-4 w-4" />, color: 'text-red-400' },
             ].map(stat => (
               <div key={stat.label} className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
@@ -761,7 +658,7 @@ export default function CardioPage() {
               return (
                 <div className="grid grid-cols-3 gap-3 text-center">
                   {[
-                    { label: 'Sessoes', value: monthSessions.length },
+                    { label: 'Sessões', value: monthSessions.length },
                     { label: 'Km', value: monthKm.toFixed(1) },
                     { label: 'Tempo', value: formatTime(monthMin) },
                   ].map(s => (
@@ -875,7 +772,7 @@ export default function CardioPage() {
               <p className="font-semibold text-zinc-100">Projecao de Prova</p>
             </div>
             <p className="text-xs text-zinc-500 mb-4">
-              Baseado no seu melhor pace ({formatPace(bestPace)} /km) usando formula de Riegel
+              Baseado no seu melhor pace ({formatPace(bestPace)} /km) usando a fórmula de Riegel
             </p>
 
             <div className="flex gap-2 mb-5">
@@ -920,7 +817,7 @@ export default function CardioPage() {
                   <p className="text-xs text-zinc-400">
                     {goalKm <= longestRun
                       ? 'Você ja tem base para esta distancia! Foque no pace.'
-                      : `Aumentar seu longao atual de ${longestRun.toFixed(1)} km gradualmente (regra de 10%/semana).`}
+                      : `Aumentar seu longão atual de ${longestRun.toFixed(1)} km gradualmente (progressão gradual, sem regra fixa garantida).`}
                   </p>
                 </div>
               </div>
@@ -951,6 +848,127 @@ export default function CardioPage() {
           </div>
         </TabsContent>
       </Tabs>
+
+      {/* V10 Bloco 26: plano e análises recolhidos — a visão da semana e o histórico vêm primeiro */}
+      <details className="group rounded-xl border border-zinc-800 bg-zinc-900">
+        <summary className="flex items-center gap-2 px-4 min-h-[52px] cursor-pointer list-none text-sm font-semibold text-zinc-200">
+          <Activity className="h-4 w-4 text-edn-primary" aria-hidden="true" />
+          Plano e inteligência de corrida
+          {weeklyGoal != null && <span className="ml-1 text-xs font-normal text-zinc-400">· meta {weeklyGoal} km/semana</span>}
+          <ChevronRight className="h-4 w-4 ml-auto text-zinc-500 transition-transform group-open:rotate-90" aria-hidden="true" />
+        </summary>
+        <div className="space-y-5 px-3 pb-3">
+      <AutopilotCard mode="cardio" weeklyKmOverride={cardioIntel?.plan?.weeklyKm?.ideal ?? null} />
+
+      <CardioIntelligenceCards intel={cardioIntel} />
+
+      {/* ════ V8.13 — Evolução da corrida ════ */}
+      {cardioIntel?.evolution && cardioIntel.evolution.efficiency !== 'sem_dados' && (
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <TrendingUp className="h-5 w-5 text-edn-success" />
+            <span className="text-base font-extrabold italic text-zinc-100">Evolução da corrida</span>
+            <span className={cn('ml-auto text-[10px] px-2 py-0.5 rounded-full font-bold capitalize',
+              cardioIntel.evolution.efficiency === 'melhorando' ? 'bg-edn-success/20 text-edn-success-soft' :
+              cardioIntel.evolution.efficiency === 'piorando' ? 'bg-edn-danger/20 text-edn-danger-soft' : 'bg-black/30 text-zinc-400')}>
+              {cardioIntel.evolution.efficiency}
+            </span>
+          </div>
+          {cardioIntel.evolution.report?.positives?.length > 0 && (
+            <p className="text-[11px] text-zinc-300">✅ {cardioIntel.evolution.report.positives.join(' · ')}</p>
+          )}
+          {cardioIntel.evolution.report?.limiter && (
+            <p className="text-[11px] text-edn-primary">Limitador: {cardioIntel.evolution.report.limiter}</p>
+          )}
+          <p className="text-[11px] text-zinc-400">📌 {cardioIntel.evolution.report?.nextStrategy}</p>
+          {cardioIntel.evolution.records?.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+              {cardioIntel.evolution.records.map((r: any) => (
+                <span key={r.label} className="text-[10px] bg-black/30 border border-white/[0.06] rounded-lg px-2 py-1 text-zinc-300">🏅 {r.label}: {Math.floor(r.timeMin)}:{String(Math.round((r.timeMin % 1) * 60)).padStart(2, '0')}</span>
+              ))}
+            </div>
+          )}
+          <div>
+            <p className="text-[10px] text-zinc-500 mb-1">Próximas 4 semanas {cardioIntel.evolution.validateIncrease ? '(progressão)' : '(consolidação — sem subir carga)'}</p>
+            <div className="grid grid-cols-4 gap-2">
+              {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+              {cardioIntel.evolution.nextTargets.map((t: any) => (
+                <div key={t.week} className={cn('rounded-lg border p-2 text-center', t.type === 'deload' ? 'bg-edn-danger/10 border-edn-danger/30' : t.type === 'progressao' ? 'bg-edn-success/10 border-edn-success/25' : 'bg-black/30 border-white/[0.06]')}>
+                  <p className="text-[9px] text-zinc-500">Sem {t.week}</p>
+                  <p className="text-sm font-black italic text-zinc-100">{t.km}<span className="text-[9px] text-zinc-500">km</span></p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ════ V8 — Meu momento na corrida ════ */}
+      {cardioIntel?.moment && (
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <Activity className="h-5 w-5 text-orange-400" />
+            <span className="text-base font-extrabold italic text-zinc-100">Meu momento na corrida</span>
+            {cardioIntel.usedWearable && <span className="ml-auto text-[10px] bg-[#2C3E4A] text-[#8FA3AD] px-2 py-0.5 rounded-full font-semibold">⌚ relógio</span>}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5"><p className="text-[10px] text-zinc-500">Nível</p><p className="text-sm font-bold text-zinc-100">{cardioIntel.moment.level}</p></div>
+            <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5"><p className="text-[10px] text-zinc-500">Forma atual</p><p className="text-sm font-bold text-edn-success">{cardioIntel.moment.form}</p></div>
+            <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5"><p className="text-[10px] text-zinc-500">Maior evolução</p><p className="text-sm font-bold text-orange-400">{cardioIntel.moment.biggestImprovement}</p></div>
+            <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5"><p className="text-[10px] text-zinc-500">Maior limitador</p><p className="text-sm font-bold text-edn-primary">{cardioIntel.moment.limiter}</p></div>
+          </div>
+          <div className="rounded-lg bg-orange-500/10 border border-orange-500/30 p-2.5">
+            <p className="text-[10px] text-zinc-500">Próximo treino sugerido</p>
+            <p className="text-sm font-bold text-zinc-100">{cardioIntel.moment.nextWorkout}</p>
+            {cardioIntel.adaptive?.adjusted && <p className="text-[11px] text-zinc-400 mt-0.5">{cardioIntel.adaptive.reason}</p>}
+          </div>
+          {cardioIntel.performance?.message && <p className="text-[11px] text-zinc-400">📈 {cardioIntel.performance.message}</p>}
+        </div>
+      )}
+
+      {/* Carga de treino + Fase de prova */}
+      {cardioIntel?.load && (
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm font-bold text-zinc-100 flex items-center gap-1.5"><BarChart2 className="h-4 w-4 text-orange-400" />Carga de treino</span>
+            <span className="text-sm font-black italic text-orange-400">{cardioIntel.load.score}<span className="text-[10px] text-zinc-500">/100 · {cardioIntel.load.risk}</span></span>
+          </div>
+          <div className="h-2 rounded-full bg-zinc-800 overflow-hidden mb-2"><div className="h-full rounded-full bg-gradient-to-r from-edn-success via-edn-warning to-[#C0453A]" style={{ width: `${cardioIntel.load.score}%` }} /></div>
+          <p className="text-[11px] text-zinc-400">{cardioIntel.load.note}</p>
+          <div className="flex gap-3 mt-2 text-[11px] text-zinc-500">
+            <span>7d: <strong className="text-zinc-300">{cardioIntel.volume?.km7}km</strong></span>
+            <span>28d: <strong className="text-zinc-300">{cardioIntel.volume?.km28}km</strong></span>
+            <span>ACWR: <strong className="text-zinc-300">{cardioIntel.load.acwr}</strong></span>
+          </div>
+          {cardioIntel.racePhase?.phase && (
+            <div className="mt-3 pt-3 border-t border-white/[0.06]">
+              <p className="text-[11px] text-zinc-300"><span className="font-bold text-edn-success-soft">Fase de prova: {cardioIntel.racePhase.label}</span>{cardioIntel.race?.weeks != null ? ` · faltam ${cardioIntel.race.weeks} sem.` : ''}</p>
+              <p className="text-[11px] text-zinc-500">{cardioIntel.racePhase.objective}</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Zonas de FC */}
+      {cardioIntel?.zones && (
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
+          <p className="text-sm font-bold text-zinc-100 mb-2 flex items-center gap-1.5"><Heart className="h-4 w-4 text-[#C0453A]" />Zonas de treino <span className="text-[10px] font-normal text-zinc-500">· FC máx {cardioIntel.zones.maxHr} ({cardioIntel.zones.source})</span></p>
+          <div className="space-y-1">
+            {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+            {cardioIntel.zones.zones.map((z: any) => (
+              <div key={z.zone} className="flex items-center justify-between text-[11px]">
+                <span className="text-zinc-300"><strong>{z.zone}</strong> · {z.label}</span>
+                <span className="text-zinc-400">{z.hrLow}–{z.hrHigh} bpm</span>
+              </div>
+            ))}
+          </div>
+          {cardioIntel.zones.source === 'estimado' && <p className="text-[10px] text-zinc-600 mt-1.5">Zonas estimadas pela idade — conecte o relógio (Health Connect) para FC real.</p>}
+        </div>
+      )}
+
+        </div>
+      </details>
 
       {/* ── Log modal ────────────────────────────────────────────── */}
       {showImport && (
@@ -1032,7 +1050,7 @@ export default function CardioPage() {
               <div className="grid grid-cols-2 gap-3">
                 {[
                   { key: 'duration_min', label: 'Tempo (min)', placeholder: '30', type: 'number' },
-                  { key: 'distance_km', label: 'Distancia (km)', placeholder: '5.0', type: 'number' },
+                  { key: 'distance_km', label: 'Distância (km)', placeholder: '5.0', type: 'number' },
                   { key: 'avg_heart_rate', label: 'FC Media (bpm)', placeholder: '155', type: 'number' },
                   { key: 'max_heart_rate', label: 'FC Max (bpm)', placeholder: '180', type: 'number' },
                   { key: 'cadence_spm', label: 'Cadencia (spm)', placeholder: '170', type: 'number' },

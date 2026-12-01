@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Camera, Mic, Plus, Search, Loader2, X, Trash2, CheckCircle2, UtensilsCrossed } from 'lucide-react';
 import { calculateMeal, compareToTargets, type MealItemInput } from '@/lib/edn/nutrition-calculation-engine';
 import { newId, insertOrQueue } from '@/lib/offline-queue';
+import { localDateISO } from '@/lib/ui/local-date';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Food = any;
@@ -161,7 +162,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
     }
 
     const nowIso = new Date().toISOString();
-    const logDate = nowIso.slice(0, 10);
+    const logDate = localDateISO(); // dia LOCAL da refeição (em UTC, o jantar das 22h caía no dia seguinte)
     const foodRows = calc.items.map((it, idx) => ({
       id: newId(), user_id: user.id, logged_at: nowIso, log_date: logDate, meal, food_id: rows[idx]?.food_id ?? null,
       name: it.name, quantity: it.quantity, unit: it.unit, preparation: it.preparation,

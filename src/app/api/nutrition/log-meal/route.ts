@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { nutritionErrorPayload } from '@/lib/edn/nutrition-error-handler';
 import { calculateMeal, type MealItemInput } from '@/lib/edn/nutrition-calculation-engine';
+import { parseLocalDate } from '@/lib/edn/deload-expiry';
 
 export const runtime = 'nodejs';
 export const maxDuration = 20;
@@ -16,7 +17,7 @@ export async function POST(req: NextRequest) { try {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-  const body = await req.json() as { meal?: string; source?: string; photoBase64?: string; photoType?: string; items?: Array<Record<string, unknown>> };
+  const body = await req.json() as { meal?: string; source?: string; photoBase64?: string; photoType?: string; items?: Array<Record<string, unknown>>; localDate?: string };
   const rawItems = body.items ?? [];
   if (!rawItems.length) return Response.json({ error: 'Nenhum item para registrar.' }, { status: 400 });
 
@@ -44,7 +45,8 @@ export async function POST(req: NextRequest) { try {
   }
 
   const nowIso = new Date().toISOString();
-  const logDate = nowIso.slice(0, 10);
+  // dia LOCAL enviado pelo app (validado); sem ele, cai no UTC do servidor
+  const logDate = parseLocalDate(body.localDate) ?? nowIso.slice(0, 10);
   const rows = calc.items.map((it, idx) => ({
     user_id: user.id, logged_at: nowIso, log_date: logDate, meal: body.meal ?? 'outro',
     food_id: (rawItems[idx]?.food_id as string) ?? null, name: it.name, quantity: it.quantity, unit: it.unit, preparation: it.preparation,

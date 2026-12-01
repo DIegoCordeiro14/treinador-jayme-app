@@ -5,7 +5,7 @@ import {
   Utensils, Apple, Zap, Droplets, Clock, CheckCircle2, Sparkles,
   RefreshCw, ChevronDown, ChevronUp, TrendingUp, TrendingDown,
   AlertTriangle, Target, Scale, Activity, BarChart2, Plus, X,
-  Flame, Info, ArrowRight, Award, Brain, Heart,
+  Flame, Info, ArrowRight, Award, Brain, Heart, ChevronRight,
 } from 'lucide-react';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -26,6 +26,7 @@ import { MetabolicCalibrationCard } from '@/components/edn/metabolic-calibration
 import { NutritionDecisionCard } from '@/components/edn/nutrition-decision-card';
 import { format, subDays, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { localDateISO } from '@/lib/ui/local-date';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface NutritionPlan {
@@ -107,7 +108,7 @@ export default function NutricaoPage() {
   const loadConsumedToday = useCallback(async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDateISO(); // dia local (o mesmo que o registro de refeição grava)
     const { data } = await supabase.from('food_logs').select('calories_kcal, protein_g, carbs_g, fat_g').eq('user_id', user.id).eq('log_date', today);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const rows = (data ?? []) as any[];
@@ -340,32 +341,60 @@ export default function NutricaoPage() {
   return (
     <div className="space-y-5 animate-in fade-in-0 duration-300 pb-6">
 
-      <button onClick={() => setShowLogger(true)} className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-edn-primary text-edn-on-primary text-sm font-bold">
-        <span>＋ Registrar refeição</span>
-      </button>
+      {/* ── Header ──────────────────────────────────────────────── */}
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-zinc-100">Nutrição</h1>
+          <p className="text-sm text-zinc-400 mt-0.5">Metas do dia, registro e análise</p>
+        </div>
+        <Button size="sm" variant="outline" onClick={() => setShowWeightModal(true)} className="gap-1.5">
+          <Scale className="h-3.5 w-3.5" aria-hidden="true" /> Peso
+        </Button>
+      </div>
+
+      {/* ── Hoje: consumido × meta (V10 Bloco 30) — a pergunta principal da tela ── */}
+      {(() => {
+        const tK = autoNutri?.targetKcal ?? smartMacros?.target_calories ?? null;
+        const tP = autoNutri?.proteinG ?? smartMacros?.protein_g ?? null;
+        const tC = autoNutri?.carbsG ?? smartMacros?.carbs_g ?? null;
+        const tF = autoNutri?.fatG ?? smartMacros?.fat_g ?? null;
+        const c = consumedToday ?? { kcal: 0, p: 0, c: 0, f: 0 };
+        const prog = (v: number, t: number | null) => (t ? Math.min(100, Math.round((v / t) * 100)) : 0);
+        const restante = tK != null ? Math.round(tK - c.kcal) : null;
+        return (
+          <section aria-label="Hoje" className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-4">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">Hoje</p>
+                <p className="text-3xl font-black text-zinc-100 tabular-nums mt-1">
+                  {c.kcal.toLocaleString('pt-BR')}<span className="text-base font-semibold text-zinc-400"> {tK != null ? `/ ${Math.round(tK).toLocaleString('pt-BR')} kcal` : 'kcal'}</span>
+                </p>
+                <p className="text-sm text-zinc-400 mt-0.5">
+                  {restante == null ? 'Meta ainda não definida' : restante >= 0 ? `Faltam ${restante.toLocaleString('pt-BR')} kcal` : `${Math.abs(restante).toLocaleString('pt-BR')} kcal acima da meta`}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap justify-around gap-y-3">
+              <MacroRing pct={prog(c.kcal, tK)} color="text-edn-primary" label="Calorias" labelColor="text-edn-primary" value={tK != null ? `${c.kcal} / ${Math.round(tK)}` : `${c.kcal} kcal`} />
+              <MacroRing pct={prog(c.p, tP)} color="text-edn-success" label="Proteína" labelColor="text-edn-success" value={tP != null ? `${c.p} / ${tP} g` : `${c.p} g`} />
+              <MacroRing pct={prog(c.c, tC)} color="text-edn-warning" label="Carbo" labelColor="text-edn-warning" value={tC != null ? `${c.c} / ${tC} g` : `${c.c} g`} />
+              <MacroRing pct={prog(c.f, tF)} color="text-edn-danger" label="Gordura" labelColor="text-edn-danger" value={tF != null ? `${c.f} / ${tF} g` : `${c.f} g`} />
+            </div>
+            <button onClick={() => setShowLogger(true)} className="w-full flex items-center justify-center gap-2 min-h-[52px] rounded-xl bg-edn-primary text-edn-on-primary text-base font-bold hover:bg-edn-primary-strong">
+              <span aria-hidden="true">＋</span> Registrar refeição
+            </button>
+          </section>
+        );
+      })()}
       <MealLogger controlledOpen={showLogger} onClose={() => setShowLogger(false)} onLogged={() => { setShowLogger(false); loadConsumedToday(); }} />
 
       <NutritionDecisionCard decision={nutriDecision} state={nutriStateObj} condition={nutriCondition} />
-
-
-      {/* ── Header ──────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-zinc-100">Nutrição</h1>
-          <p className="text-sm text-zinc-500 mt-0.5">Nutricionista IA da Escola dos Naturais</p>
-        </div>
-        <div className="flex gap-2">
-          <Button size="sm" variant="outline" onClick={() => setShowWeightModal(true)} className="gap-1.5">
-            <Scale className="h-3.5 w-3.5" /> Peso
-          </Button>
-        </div>
-      </div>
       {/* ════ Plano Nutricional EDN — card único ════ */}
       <div className={cn('rounded-2xl bg-gradient-to-br p-4 text-zinc-100', gradientClass)}>
         {/* Cabeçalho */}
         <div className="flex flex-wrap items-center gap-2 mb-3">
           <Utensils className="h-5 w-5 text-edn-primary" />
-          <span className="text-base font-extrabold italic">Plano Nutricional EDN</span>
+          <span className="text-base font-extrabold italic">Plano nutricional</span>
           <div className="ml-auto flex flex-wrap gap-1.5 justify-end">
             {autoNutri?.phaseLabel && <span className="text-[10px] bg-edn-success/20 text-edn-success-soft px-2 py-0.5 rounded-full font-bold">Fase: {autoNutri.phaseLabel}</span>}
             {nutriConfidence && (
@@ -413,11 +442,6 @@ export default function NutricaoPage() {
                       ? <>TMB {autoNutri.tmbKcal} kcal · TDEE {autoNutri.tdeeKcal} kcal (×{autoNutri.activityFactor}) · {autoNutri.goalAdjustmentKcal === 0 ? 'manutenção' : `${autoNutri.goalAdjustmentKcal > 0 ? '+' : ''}${autoNutri.goalAdjustmentKcal} kcal pelo objetivo`}</>
                       : <>TDEE estimado: {tdee ?? '—'} kcal</>}
                   </p>
-                  {consumedToday && (
-                    <p className="text-[11px] text-edn-primary-soft font-semibold mt-1">
-                      Consumido hoje: {consumedToday.kcal}{targetKcal ? ` / ${Math.round(targetKcal)}` : ''} kcal · {consumedToday.p}g P · {consumedToday.c}g C · {consumedToday.f}g G
-                    </p>
-                  )}
                   {((autoNutri?.whyThisPlan && autoNutri.whyThisPlan.length > 0) || (autoNutri?.explanation && autoNutri.explanation.length > 0)) && (
                     <button onClick={() => setShowWhy(v => !v)} className="mt-2 text-[11px] text-edn-primary hover:text-edn-primary-soft flex items-center gap-1">
                       <ChevronDown className={cn('h-3 w-3 transition-transform', showWhy && 'rotate-180')} />
@@ -448,21 +472,21 @@ export default function NutricaoPage() {
                 </div>
               )}
 
-              {/* Anéis por ordem de importância: Calorias > Proteína > Carbo > Gordura > Água */}
-              <div className="flex flex-wrap justify-around gap-y-3 pt-1">
-                <MacroRing pct={tdee && targetKcal ? Math.round((targetKcal / tdee) * 100) : 100} color="text-edn-primary" label="Calorias" labelColor="text-edn-primary" value={targetKcal ? `${targetKcal} kcal` : undefined} />
-                <MacroRing pct={pPct} color="text-edn-success" label="Proteína" labelColor="text-edn-success" value={proteinG != null ? `${proteinG}g${autoNutri ? ` · ${autoNutri.proteinGPerKg}g/kg` : ''}` : undefined} />
-                <MacroRing pct={cPct} color="text-edn-warning" label="Carbo" labelColor="text-edn-warning" value={carbsG != null ? `${carbsG}g` : undefined} />
-                <MacroRing pct={fPct} color="text-edn-danger" label="Gordura" labelColor="text-edn-danger" value={fatG != null ? `${fatG}g` : undefined} />
-                {waterL && (
-                  <div className="flex flex-col items-center gap-1.5">
-                    <div className="relative w-16 h-16 flex items-center justify-center rounded-full border-[6px] border-[#2C3E4A]">
-                      <span className="text-xs font-bold text-zinc-100">{waterL}L</span>
-                    </div>
-                    <span className="text-[11px] font-bold text-[#8FA3AD]">Água</span>
-                    <span className="text-[10px] text-zinc-500">por dia</span>
+              {/* Metas do dia (o progresso de consumo fica no card "Hoje"; antes os anéis daqui mostravam
+                  a distribuição dos macros e eram confundidos com consumo) */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                {[
+                  { label: 'Proteína', value: proteinG != null ? `${proteinG} g` : '—', sub: autoNutri ? `${autoNutri.proteinGPerKg} g/kg · ${pPct}% das kcal` : `${pPct}% das kcal`, color: 'text-edn-success' },
+                  { label: 'Carboidrato', value: carbsG != null ? `${carbsG} g` : '—', sub: `${cPct}% das kcal`, color: 'text-edn-warning' },
+                  { label: 'Gordura', value: fatG != null ? `${fatG} g` : '—', sub: `${fPct}% das kcal`, color: 'text-edn-danger' },
+                  { label: 'Água', value: waterL ? `${waterL} L` : '—', sub: 'por dia', color: 'text-edn-cardio' },
+                ].map(m => (
+                  <div key={m.label} className="rounded-lg bg-black/25 border border-white/[0.06] p-2.5">
+                    <p className={cn('text-xs font-semibold', m.color)}>{m.label}</p>
+                    <p className="text-lg font-bold text-zinc-100 tabular-nums">{m.value}</p>
+                    <p className="text-[11px] text-zinc-400">{m.sub}</p>
                   </div>
-                )}
+                ))}
               </div>
 
               {/* Day types — periodização nutricional */}
@@ -525,6 +549,14 @@ export default function NutricaoPage() {
         })()}
       </div>
 
+      {/* V10 Bloco 33: análises recolhidas — o card "Hoje" e a decisão respondem o essencial */}
+      <details className="group rounded-xl border border-zinc-800 bg-zinc-900">
+        <summary className="flex items-center gap-2 px-4 min-h-[52px] cursor-pointer list-none text-sm font-semibold text-zinc-200">
+          <Activity className="h-4 w-4 text-edn-success" aria-hidden="true" />
+          Análise nutricional · momento, demanda e simulador
+          <ChevronRight className="h-4 w-4 ml-auto text-zinc-500 transition-transform group-open:rotate-90" aria-hidden="true" />
+        </summary>
+        <div className="space-y-5 px-3 pb-3">
       {/* ════ V7.2 — Seu momento atual ════ */}
       {intel?.moment && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
@@ -543,14 +575,8 @@ export default function NutricaoPage() {
               <p className="text-[10px] text-zinc-500">Score · Evolução</p>
               <p className="text-sm font-bold text-edn-success">{intel.moment.score} · {intel.moment.evolution}</p>
             </div>
-            <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5">
-              <p className="text-[10px] text-zinc-500">Principal limitador</p>
-              <p className="text-sm font-bold text-edn-primary">{intel.moment.limiter}</p>
-            </div>
-            <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5">
-              <p className="text-[10px] text-zinc-500">Próxima ação</p>
-              <p className="text-[12px] font-semibold text-zinc-200 leading-tight">{intel.moment.nextAction}</p>
-            </div>
+            {/* limitador e próxima ação ficam só no card "Decisão nutricional" (diagnóstico único) —
+                aqui repetiam um limitador diferente (V10) */}
           </div>
           {intel.sport?.agentLabel && <p className="text-[11px] text-edn-success-soft font-semibold">🏅 {intel.sport.agentLabel}</p>}
           {intel.cycle?.objective && <p className="text-[11px] text-zinc-400">🎯 {intel.cycle.objective} · <span className="text-zinc-500">{intel.cycle.priority}</span></p>}
@@ -646,11 +672,13 @@ export default function NutricaoPage() {
         </div>
       )}
 
+        </div>
+      </details>
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="bg-zinc-900 border border-zinc-800 w-full">
           <TabsTrigger value="coach" className="flex-1 text-xs gap-1"><Brain className="h-3 w-3" />Coach IA</TabsTrigger>
           <TabsTrigger value="plano" className="flex-1 text-xs gap-1"><Utensils className="h-3 w-3" />Plano</TabsTrigger>
-          <TabsTrigger value="evolucao" className="flex-1 text-xs gap-1"><TrendingUp className="h-3 w-3" />Evolucao</TabsTrigger>
+          <TabsTrigger value="evolucao" className="flex-1 text-xs gap-1"><TrendingUp className="h-3 w-3" />Evolução</TabsTrigger>
           <TabsTrigger value="timing" className="flex-1 text-xs gap-1"><Clock className="h-3 w-3" />Timing</TabsTrigger>
         </TabsList>
 

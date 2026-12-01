@@ -62,7 +62,8 @@ const INTENSITY_LABELS: Record<string, string> = {
   intervalado_leve: 'Intervalado leve',
 };
 
-export function AutopilotCard({ mode, embedded = false }: { mode: 'nutrition' | 'cardio'; embedded?: boolean }) {
+// weeklyKmOverride: meta semanal canônica (plano de cardio). Evita duas metas diferentes na mesma tela (V10 Bloco 26).
+export function AutopilotCard({ mode, embedded = false, weeklyKmOverride = null }: { mode: 'nutrition' | 'cardio'; embedded?: boolean; weeklyKmOverride?: number | null }) {
   const [data, setData] = useState<AutopilotResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [showWhy, setShowWhy] = useState(false);
@@ -173,7 +174,7 @@ export function AutopilotCard({ mode, embedded = false }: { mode: 'nutrition' | 
             {[
               { label: 'Sessões/semana', value: `${data.cardio.sessionsPerWeek}x`, icon: <HeartPulse className="h-3.5 w-3.5" />, color: 'text-red-400' },
               { label: 'Duração', value: `${data.cardio.minutesPerSession}min`, icon: <Activity className="h-3.5 w-3.5" />, color: 'text-blue-400' },
-              { label: 'Meta semanal', value: `${data.cardio.weeklyTargetKm}km`, icon: <Flame className="h-3.5 w-3.5" />, color: 'text-orange-400' },
+              { label: weeklyKmOverride != null ? 'Meta semanal (plano)' : 'Meta semanal', value: `${weeklyKmOverride ?? data.cardio.weeklyTargetKm}km`, icon: <Flame className="h-3.5 w-3.5" />, color: 'text-orange-400' },
             ].map(m => (
               <div key={m.label} className="rounded-lg bg-zinc-900/80 border border-zinc-800 p-2.5 text-center">
                 <div className={cn('flex justify-center mb-1', m.color)}>{m.icon}</div>

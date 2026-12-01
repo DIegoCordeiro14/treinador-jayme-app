@@ -6,7 +6,7 @@
 > capture com `scripts/v10/capture.mjs` (variáveis `V10_EMAIL`, `V10_PASSWORD`, `V10_PLAN`, `V10_DAY` da conta sintética).
 > Legenda: ✅ feito e verificado · 🟡 parcial · ⬜ pendente · ⛔ bloqueado · 📱 exige aparelho físico.
 
-**Etapa atual (Bloco 75): 3 — treino (15/17/19/22) e dashboard (10/12) entregues. Próximo: cardio e nutrição (etapa 4).**
+**Etapa atual (Bloco 75): 4 — dashboard, cardio e nutrição entregues. Próximo: etapa 5 (evolução, Coach, calendário, perfil, dados).**
 
 ## Bloqueios de backend (fora do V10)
 | Item | Arquivo preparado | Status |
@@ -44,8 +44,10 @@
 | 21 | Muscle Map | ⬜ | |
 | 22 | Workout Summary | ✅ | `lib/ui/workout-summary.ts` (14/14): duração, séries efetivas, volume, RIR médio, descanso realizado × recomendado, recordes de carga com histórico, melhor série por exercício; "ainda não salvo"; descartar pede confirmação; ações fixas no rodapé |
 | 23–25 | Biblioteca, detalhe, comparação | ⬜ | exercícios = 9,6 telas |
-| 26–29 | Cardio | ⬜ | |
-| 30–33 | Nutrição | ⬜ | |
+| 26 | Cardio Home | 🟡 | semana e histórico primeiro; plano e análises recolhidos; **meta semanal única** (a do plano de cardio, adaptativa ao histórico) no resumo, na semana e no Cardio Autônomo — antes 13 km × 2 km na mesma tela; sem meta não inventa 20 km; abas com acento; altura no celular −58% |
+| 27–29 | Running tracker, detalhe, analytics | ⬜ | |
+| 30 | Nutrition Dashboard | 🟡 | card "Hoje": consumido / meta, quanto falta, anéis de progresso do dia (antes mostravam distribuição dos macros e eram lidos como consumo), "Registrar refeição" na 1ª tela; **dia local** no registro e na consulta (em UTC o jantar das 22h caía no dia seguinte); um único "principal limitador"; subtítulo sem falar pela EDN |
+| 31–33 | Logger, revisão, tendência | ⬜ | |
 | 34–38 | Evolução | ⬜ | |
 | 39–42 | Coach | ⬜ | |
 | 43–46 | Calendário, perfil, dados | ⬜ | |
