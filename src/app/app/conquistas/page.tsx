@@ -51,7 +51,7 @@ export default function ConquistasPage() {
       if (!user) return;
 
       const [{ data: xp }, { data: achievements }, { data: logs }] = await Promise.all([
-        supabase.from('user_xp').select('*').eq('user_id', user.id).single(),
+        supabase.from('user_xp').select('*').eq('user_id', user.id).maybeSingle(),
         supabase.from('achievements').select('*').eq('user_id', user.id),
         supabase.from('xp_logs').select('*').eq('user_id', user.id).order('earned_at', { ascending: false }).limit(20),
       ]);

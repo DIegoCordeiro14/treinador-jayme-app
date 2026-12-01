@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
       { data: bioData },
       { data: existingChallenges },
     ] = await Promise.all([
-      supabase.from('user_xp').select('xp_total, level').eq('user_id', user.id).single(),
+      supabase.from('user_xp').select('xp_total, level').eq('user_id', user.id).maybeSingle(),
       supabase.from('workout_plans').select('goal, days_per_week').eq('user_id', user.id).eq('is_active', true).maybeSingle(),
       supabase.from('workout_sessions')
         .select('started_at, total_volume_kg')

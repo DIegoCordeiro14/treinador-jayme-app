@@ -130,7 +130,7 @@ export default function PerfilPage() {
 
       const [{ data: prof }, { data: xpData }, { data: bio }, { data: exList }] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', user.id).single(),
-        supabase.from('user_xp').select('xp_total, level').eq('user_id', user.id).single(),
+        supabase.from('user_xp').select('xp_total, level').eq('user_id', user.id).maybeSingle(),
         supabase.from('bioimpedance_data').select('weight_kg, body_fat_pct, skeletal_muscle_mass_kg, basal_metabolic_rate_kcal, measured_at').eq('user_id', user.id).order('measured_at', { ascending: false }).limit(1).maybeSingle(),
         supabase.from('exercises').select('id, name, muscle_group').order('name'),
       ]);

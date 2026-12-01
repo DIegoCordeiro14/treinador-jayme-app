@@ -64,7 +64,7 @@ export default function DesafiosPage() {
     if (!user) return;
 
     const [{ data: xp }, { data: challenges }, { data: sessions }] = await Promise.all([
-      supabase.from('user_xp').select('level').eq('user_id', user.id).single(),
+      supabase.from('user_xp').select('level').eq('user_id', user.id).maybeSingle(),
       supabase.from('challenges').select('*').eq('is_active', true).order('end_date', { ascending: true }),
       supabase.from('workout_sessions')
         .select('started_at, total_volume_kg')
@@ -155,7 +155,7 @@ export default function DesafiosPage() {
           user_id: userId, xp_earned: challenge.xp_reward,
           reason: 'Desafio concluido: ' + challenge.title,
         }),
-        supabase.from('user_xp').select('xp_total').eq('user_id', userId).single().then(({ data }) => {
+        supabase.from('user_xp').select('xp_total').eq('user_id', userId).maybeSingle().then(({ data }) => {
           if (data) supabase.from('user_xp').update({ xp_total: (data.xp_total ?? 0) + challenge.xp_reward }).eq('user_id', userId).then(() => {});
         }),
       ]);

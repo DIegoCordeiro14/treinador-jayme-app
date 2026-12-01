@@ -64,6 +64,8 @@ for (const vp of VIEWPORTS) {
     if (r.includes('/executar')) {
       const start = page.getByRole('button', { name: /iniciar treino/i });
       if (await start.count()) { await start.first().click(); await shoot(r, '__ativo'); }
+      // a execução salva o progresso ao ser desmontada: sai da tela ANTES de limpar
+      await page.goto(`${baseUrl}/login`, { waitUntil: 'domcontentloaded' }).catch(() => {});
       await page.evaluate(() => { try { Object.keys(localStorage).filter(k => k.startsWith('edn_workout_progress_')).forEach(k => localStorage.removeItem(k)); } catch {} });
     }
   }

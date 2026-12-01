@@ -6,7 +6,7 @@
 > capture com `scripts/v10/capture.mjs` (variáveis `V10_EMAIL`, `V10_PASSWORD`, `V10_PLAN`, `V10_DAY` da conta sintética).
 > Legenda: ✅ feito e verificado · 🟡 parcial · ⬜ pendente · ⛔ bloqueado · 📱 exige aparelho físico.
 
-**Etapa atual (Bloco 75): 2 — tokens (feito, sem mudança visual) → primitives e shell.**
+**Etapa atual (Bloco 75): 2 — tokens + paleta V10 + shell concluídos (no ar após o push). Próxima: 3 — execução do treino focada na próxima série.**
 
 ## Bloqueios de backend (fora do V10)
 | Item | Arquivo preparado | Status |
@@ -14,7 +14,7 @@
 | Privacidade P0 (perfil/feed/funções) | `supabase/migrations/20261201_v9_p0_privacy_rls.sql` | ✅ aplicada pelo SQL Editor (01/12); RLS testado (logado vê 1 perfil; anon vê 0 feed/ranking/perfis); código no `main` |
 | Completude do perfil (linha antiga) | `supabase/migrations/20261201_v10_profile_completion_row.sql` | ✅ aplicada; 0 perfis divergentes |
 | Ranking ignora preferência | `supabase/migrations/20261201_v10_ranking_respects_preference.sql` | ✅ aplicada; 0 linhas de quem saiu |
-| equipes 500 (`teams`/`team_members`); 406 `user_xp` em perfil/desafios/conquistas | — | ⬜ 406 = `.single()` sem linha (frontend, V10); 500 = banco, investigar |
+| equipes 500: recursão na política "Team members can view membership" | `supabase/migrations/20261201_v10_team_members_recursion.sql` | ⛔ escrita recusada na permissão — colar a linha no SQL Editor |`n| 406 `user_xp` em perfil/desafios/conquistas | — | ✅ `.maybeSingle()` (sem XP ainda não é erro) |
 | EDN 360 com dois valores no dashboard | — | ⬜ investigar a origem |
 
 | Bloco | Nome | Status | Evidência / próximo passo |
@@ -25,9 +25,9 @@
 | 04 | Canonical UI Components | ⬜ | |
 | 05 | Typography & Hierarchy | ⬜ | 165 textos 8–10 px |
 | 06 | Mobile-first | 🟡 | 0 overflow em 360/412/768/1280/1440; faltam 320/375/390/430/1024/1920 |
-| 07 | Adaptive App Shell | ⬜ | 6 abas → 5 + Mais; conteúdo desktop 1024 px |
+| 07 | Adaptive App Shell | ✅ | barra inferior 5 destinos (Início, Treinos, Coach, Evolução, Mais), alvo 56 px, rótulos 11 px com acento, `aria-current`; navegação única `nav-config.ts` (grupos da spec) na barra lateral e no menu; Histórico e Condições físicas voltam ao menu; largura útil 1152/1280 px em telas largas; e2e `scripts/v10/e2e-shell.mjs` 15/15 |
 | 08 | Quick Actions | ⬜ | |
-| 09 | Active Session Bar | ⬜ | |
+| 09 | Active Session Bar | ✅ | `active-session-bar.tsx` + `lib/ui/active-session.ts` (17/17): treino em andamento em qualquer tela, tempo e séries, Continuar; some na execução; só lê o progresso local |
 | 10 | Operational Dashboard | ⬜ | 5,2 telas, 8 painéis |
 | 11 | Athlete Readiness UI | ⬜ | |
 | 12 | EDN 360 Experience | ⬜ | dois valores (bloqueio) |

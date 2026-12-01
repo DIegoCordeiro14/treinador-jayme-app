@@ -479,10 +479,13 @@ export default function ExecutarPage() {
         startedAt: startedAt.current.toISOString(),
         exStates,
         restOutcomes: restOutcomesRef.current,
+        // usados pela barra de sessão ativa (V10, Bloco 09) fora desta tela
+        dayName, savedAt: Date.now(),
       }));
+      window.dispatchEvent(new Event('edn-workout-progress'));
     } catch { /* ignore */ }
   };
-  const clearProgress = () => { try { localStorage.removeItem(storageKey); } catch { /* ignore */ } };
+  const clearProgress = () => { try { localStorage.removeItem(storageKey); window.dispatchEvent(new Event('edn-workout-progress')); } catch { /* ignore */ } };
   syncElapsedRef.current = syncElapsed;
   setCountingRef.current = setCounting;
   saveProgressRef.current = saveProgress;
