@@ -283,8 +283,8 @@ export default function TreinosPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-zinc-100">Treinos</h1>
-          <p className="text-sm text-zinc-500 mt-0.5">Seus planos de treino</p>
+          <h1 className="text-2xl md:text-3xl font-extrabold italic tracking-tight text-zinc-100">Treinos</h1>
+          <p className="text-sm text-zinc-400 mt-0.5">Seu plano, sua progressão.</p>
         </div>
         <Button onClick={openDialog} className="gap-2">
           <Plus className="h-4 w-4" />
@@ -313,100 +313,124 @@ export default function TreinosPage() {
         </div>
       )}
 
-      {/* Plans list */}
+      {/* Plano ativo em primeiro plano (APEX V14 · J07) */}
       {plans.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-zinc-700 bg-zinc-900/50 p-12 text-center">
-          <Dumbbell className="h-12 w-12 text-zinc-600 mx-auto mb-4" />
-          <h3 className="font-semibold text-zinc-300 mb-2">Nenhum plano criado</h3>
-          <p className="text-sm text-zinc-500 mb-5">
-            Crie seu primeiro plano de treino e comece a registrar sua progressão
-          </p>
-          <Button onClick={openDialog} className="gap-2">
-            <Plus className="h-4 w-4" />
-            Criar primeiro plano
-          </Button>
+        <div className="rounded-xl border border-dashed border-zinc-700 bg-zinc-900/50 p-10 text-center">
+          <Dumbbell className="h-12 w-12 text-zinc-600 mx-auto mb-4" aria-hidden="true" />
+          <h2 className="font-semibold text-zinc-200 mb-2">Você ainda não tem um plano</h2>
+          <p className="text-sm text-zinc-500 mb-5">Crie um plano a partir da sua anamnese ou importe a ficha que você já usa (foto, PDF ou texto).</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button onClick={openDialog} className="gap-2"><Plus className="h-4 w-4" aria-hidden="true" />Criar plano</Button>
+            <Link href="/app/treinos/importar"><Button variant="outline" className="gap-2">Importar ficha</Button></Link>
+          </div>
           {bioInfo && (
-            <p className="text-xs text-edn-primary mt-3 flex items-center justify-center gap-1">
-              <Sparkles className="h-3 w-3" />
-              A IA vai montar o treino ideal com base no seu perfil e bioimpedância
-            </p>
+            <p className="text-xs text-edn-primary mt-3 flex items-center justify-center gap-1"><Sparkles className="h-3 w-3" aria-hidden="true" />O gerador usa seu perfil e a bioimpedância</p>
           )}
         </div>
-      ) : (
-        <div className="space-y-3">
-          {plans.map((plan) => {
-            const totalExercises =
-              plan.workout_days?.reduce(
-                (sum, day) => sum + (day.workout_exercises?.length ?? 0),
-                0
-              ) ?? 0;
-
-            return (
-              <div
-                key={plan.id}
-                className={plan.is_active
-                  ? "rounded-2xl border border-edn-primary/25 bg-gradient-to-br from-edn-primary/10 to-edn-primary/[0.03] transition-all group"
-                  : "rounded-2xl border border-zinc-800 bg-zinc-900 hover:border-zinc-700 transition-all group"}
-              >
-                <div className="flex items-start justify-between p-5 gap-4">
-                  <div className="flex-1 min-w-0">
-                    {plan.is_active && (
-                      <p className="text-[10px] font-extrabold uppercase tracking-[0.1em] text-edn-primary mb-1">Plano Ativo</p>
-                    )}
-                    <div className="flex items-center gap-2 mb-2">
-                      <h3 className="font-extrabold italic text-lg text-zinc-100 truncate">{plan.name}</h3>
-                      {plan.is_active && (
-                        <Badge variant="default" className="text-[10px] gap-1 py-0.5">
-                          <CheckCircle2 className="h-2.5 w-2.5" />
-                          Ativo
-                        </Badge>
-                      )}
+      ) : (() => {
+        const active = plans.find((p) => p.is_active) ?? null;
+        const days = active?.workout_days ? [...active.workout_days].sort((x, y) => x.order_index - y.order_index) : [];
+        const sched = (active as unknown as { schedule_config?: { pattern?: number[]; day_assignments?: Record<string, string> } | null } | null)?.schedule_config;
+        const wd = new Date().getDay(); const ednDay = wd === 0 ? 7 : wd;
+        const norm = (x: string) => x.toLowerCase().trim();
+        let today: (typeof days)[number] | null = null;
+        if (active && days.length) {
+          if (sched?.pattern?.length) {
+            if (sched.pattern.includes(ednDay)) {
+              const label = sched.day_assignments?.[String(ednDay)] ?? null;
+              today = (label ? days.find((d) => norm(d.name) === norm(label) || norm(d.name).includes(norm(label)) || norm(label).includes(norm(d.name))) : null) ?? days[[...sched.pattern].sort((p, q) => p - q).indexOf(ednDay) % days.length] ?? null;
+            }
+          } else today = days.find((d) => d.day_of_week === wd) ?? null;
+        }
+        return (
+          <div className="grid lg:grid-cols-[minmax(0,1.5fr)_minmax(300px,1fr)] gap-4 items-start">
+            <div className="space-y-4 min-w-0">
+              {active ? (
+                <div className="rounded-2xl border border-edn-primary/30 bg-gradient-to-br from-edn-primary/10 to-transparent p-5">
+                  <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-edn-primary">Plano ativo · {GOAL_LABELS[active.goal as keyof typeof GOAL_LABELS] ?? active.goal} · {active.days_per_week}× por semana</p>
+                  <h2 className="mt-1 text-xl font-extrabold italic text-zinc-100">{active.name}</h2>
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-black/25 p-4">
+                    <div className="min-w-0">
+                      <p className="text-xs text-zinc-400">Hoje</p>
+                      <p className="text-lg font-bold text-zinc-100">{today ? today.name : "Descanso"}</p>
+                      <p className="text-xs text-zinc-500">{today ? `${today.workout_exercises?.length ?? 0} exercícios` : "Sem treino de força programado para hoje"}</p>
                     </div>
-                    {plan.description && (
-                      <p className="text-sm text-zinc-400 mb-3 line-clamp-2">
-                        {plan.description}
-                      </p>
-                    )}
-                    <div className="grid grid-cols-2 gap-2 mt-1">
-                      <div className="rounded-lg bg-black/20 py-2.5 px-2 text-center">
-                        <p className="text-xl font-black text-edn-primary leading-none">{plan.days_per_week}</p>
-                        <p className="text-[10px] text-zinc-500 mt-1">dias/sem</p>
-                      </div>
-                      <div className="rounded-lg bg-black/20 py-2.5 px-2 text-center">
-                        <p className="text-xl font-black text-edn-primary leading-none">{totalExercises}</p>
-                        <p className="text-[10px] text-zinc-500 mt-1">exercícios</p>
-                      </div>
-                    </div>
-                    <div className="mt-2 rounded-lg bg-black/20 px-3 py-2 flex items-center justify-between gap-2">
-                      <span className="text-[10px] uppercase tracking-wide text-zinc-500 shrink-0">Objetivo</span>
-                      <span className="text-sm font-black text-edn-primary text-right">{GOAL_LABELS[plan.goal as keyof typeof GOAL_LABELS] ?? plan.goal}</span>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col gap-2 shrink-0">
-                    <Link href={`/app/treinos/${plan.id}`}>
-                      <Button variant="outline" size="sm" className="gap-1.5">
-                        Ver plano
-                        <ChevronRight className="h-3 w-3" />
-                      </Button>
-                    </Link>
-                    {!plan.is_active && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setActivePlan(plan.id)}
-                        className="text-xs text-zinc-500 hover:text-zinc-300"
-                      >
-                        Ativar
-                      </Button>
+                    {today && (
+                      <Link href={`/app/treinos/${active.id}/executar?day=${today.id}`}>
+                        <Button size="lg" className="gap-2 min-h-[52px]"><Dumbbell className="h-4 w-4" aria-hidden="true" />Iniciar</Button>
+                      </Link>
                     )}
                   </div>
                 </div>
+              ) : (
+                <div className="rounded-xl border border-edn-warning/30 bg-edn-warning/5 p-4 text-sm text-zinc-200" role="note">Nenhum plano está ativo. Escolha um em “Meus planos”.</div>
+              )}
+
+              {active && days.length > 0 && (
+                <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
+                  <div className="flex items-center justify-between mb-2">
+                    <h2 className="text-sm font-bold text-zinc-100">Dias do plano</h2>
+                    <Link href={`/app/treinos/${active.id}`} className="text-xs text-edn-primary min-h-[32px] inline-flex items-center gap-1">Editar plano <ChevronRight className="h-3 w-3" aria-hidden="true" /></Link>
+                  </div>
+                  <ul className="divide-y divide-zinc-800">
+                    {days.map((d) => (
+                      <li key={d.id} className="flex items-center gap-3 py-2.5 min-h-[52px]">
+                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-black ${today?.id === d.id ? "bg-edn-primary text-edn-on-primary" : "bg-zinc-800 text-zinc-300"}`}>{d.name.trim().charAt(0).toUpperCase()}</span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold text-zinc-100">{d.name}</p>
+                          <p className="text-xs text-zinc-500">{d.workout_exercises?.length ?? 0} exercícios{today?.id === d.id ? " · hoje" : ""}</p>
+                        </div>
+                        <Link href={`/app/treinos/${active.id}/executar?day=${d.id}`} aria-label={`Treinar ${d.name}`} className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:bg-zinc-800 min-h-[36px] inline-flex items-center">Treinar</Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-4 min-w-0">
+              <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
+                <h2 className="text-sm font-bold text-zinc-100 mb-2">Meus planos</h2>
+                <ul className="divide-y divide-zinc-800">
+                  {plans.map((plan) => {
+                    const total = plan.workout_days?.reduce((sum, day) => sum + (day.workout_exercises?.length ?? 0), 0) ?? 0;
+                    return (
+                      <li key={plan.id} className="flex items-center gap-3 py-2.5 min-h-[52px]">
+                        <div className="min-w-0 flex-1">
+                          <Link href={`/app/treinos/${plan.id}`} className="block truncate text-sm font-semibold text-zinc-100 hover:underline">{plan.name}</Link>
+                          <p className="text-xs text-zinc-500">{plan.days_per_week} dias · {total} exercícios</p>
+                        </div>
+                        {plan.is_active ? (
+                          <Badge variant="default" className="text-[11px] gap-1 py-0.5"><CheckCircle2 className="h-3 w-3" aria-hidden="true" />Ativo</Badge>
+                        ) : (
+                          <Button variant="outline" size="sm" onClick={() => setActivePlan(plan.id)} className="min-h-[36px]">Ativar</Button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
-            );
-          })}
-        </div>
-      )}
+              <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
+                <h2 className="text-sm font-bold text-zinc-100 mb-1">Mais</h2>
+                {[
+                  { href: "/app/treinos/importar", t: "Importar ficha de treino", s: "Foto, PDF ou texto, com revisão" },
+                  { href: "/app/evolucao", t: "Volume e progressão", s: "Séries por músculo e recordes" },
+                  { href: "/app/historico", t: "Histórico de sessões", s: "Treinos concluídos" },
+                  { href: "/app/exercicios", t: "Biblioteca de exercícios", s: "Técnica e demonstrações" },
+                ].map((x) => (
+                  <Link key={x.href} href={x.href} className="flex items-center gap-3 border-b border-zinc-800 py-2.5 last:border-0 min-h-[52px] group">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-zinc-100 group-hover:underline">{x.t}</p>
+                      <p className="text-xs text-zinc-500">{x.s}</p>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-zinc-500" aria-hidden="true" />
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Create plan dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

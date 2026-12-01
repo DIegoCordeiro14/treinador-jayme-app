@@ -33,6 +33,7 @@ const RunDetailModal = dynamic(() => import('@/components/cardio/run-detail-moda
 import type { RunDetail } from '@/components/cardio/run-detail-modal';
 import { fetchWatchRuns, runIntensity, type WatchRun } from '@/lib/wearables/import-runs';
 import { onAppOpenHealthTasks } from '@/lib/wearables/enrichment-queue';
+import { getJSON } from '@/lib/ui/fetch-cache';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface CardioSession {
@@ -178,7 +179,7 @@ export default function CardioPage() {
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
     fetch('/api/cardio-intelligence').then(r => r.json()).then(d => { if (d && !d.error) setCardioIntel(d); }).catch(() => {});
-    fetch('/api/autopilot').then(r => r.json()).then(d => { const km = d?.cardio?.weeklyTargetKm; if (typeof km === 'number' && km > 0) setAutopilotWeeklyKm(km); }).catch(() => {});
+    getJSON('/api/autopilot').then(d => { const km = d?.cardio?.weeklyTargetKm; if (typeof km === 'number' && km > 0) setAutopilotWeeklyKm(km); }).catch(() => {});
   }, []);
 
   // Native Data Bridge: sincroniza histórico do relógio e processa a fila de enriquecimento
@@ -473,7 +474,7 @@ export default function CardioPage() {
 
             <div className="grid grid-cols-3 gap-3 mb-4">
               {[
-                { label: 'Km', value: weekKm.toFixed(1), icon: <MapPin className="h-4 w-4" /> },
+                { label: 'Km', value: weekKm.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }), icon: <MapPin className="h-4 w-4" /> },
                 { label: 'Sessões', value: weekSessions.length, icon: <Activity className="h-4 w-4" /> },
                 { label: 'Streak', value: `${streak}d`, icon: <Zap className="h-4 w-4" /> },
               ].map(s => (
@@ -489,7 +490,7 @@ export default function CardioPage() {
               <div>
                 <div className="flex justify-between text-xs mb-1">
                   <span className="opacity-80">Meta semanal (plano de cardio)</span>
-                  <span className="font-semibold tabular-nums">{weekKm.toFixed(1)} / {weeklyGoal} km ({goalPct}%)</span>
+                  <span className="font-semibold tabular-nums">{weekKm.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / {weeklyGoal} km ({goalPct}%)</span>
                 </div>
                 <div className="h-2 rounded-full bg-white/[0.08]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={goalPct} aria-label="Progresso da meta semanal">
                   <div className="h-full rounded-full bg-white transition-all" style={{ width: `${goalPct}%` }} />
@@ -505,10 +506,10 @@ export default function CardioPage() {
             {[
               { label: 'Melhor pace', value: formatPace(bestPace), sub: 'por km', icon: <Zap className="h-4 w-4" />, color: 'text-orange-400' },
               { label: 'Pace médio', value: formatPace(avgPace), sub: 'por km', icon: <Activity className="h-4 w-4" />, color: 'text-edn-primary' },
-              { label: 'Total km', value: totalKm.toFixed(1), sub: 'acumulado', icon: <MapPin className="h-4 w-4" />, color: 'text-green-400' },
-              { label: 'Longão', value: `${longestRun.toFixed(1)} km`, sub: 'recorde pessoal', icon: <Award className="h-4 w-4" />, color: 'text-purple-400' },
+              { label: 'Total km', value: totalKm.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }), sub: 'acumulado', icon: <MapPin className="h-4 w-4" />, color: 'text-green-400' },
+              { label: 'Longão', value: `${longestRun.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km`, sub: 'recorde pessoal', icon: <Award className="h-4 w-4" />, color: 'text-purple-400' },
               { label: 'Tempo total', value: formatTime(totalMin), sub: 'em atividade', icon: <Clock className="h-4 w-4" />, color: 'text-yellow-400' },
-              { label: 'Esta Semana', value: formatTime(weekMin), sub: `${weekKm.toFixed(1)} km`, icon: <TrendingUp className="h-4 w-4" />, color: 'text-red-400' },
+              { label: 'Esta Semana', value: formatTime(weekMin), sub: `${weekKm.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km`, icon: <TrendingUp className="h-4 w-4" />, color: 'text-red-400' },
             ].map(stat => (
               <div key={stat.label} className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
                 <div className={cn('mb-1', stat.color)}>{stat.icon}</div>
@@ -625,7 +626,7 @@ export default function CardioPage() {
 
           {/* Pace trend */}
           <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-            <p className="text-sm font-semibold text-zinc-200 mb-1">Evolucao do Pace</p>
+            <p className="text-sm font-semibold text-zinc-200 mb-1">Evolução do pace</p>
             <p className="text-xs text-zinc-500 mb-4">Ultimas corridas (min/km)</p>
             {paceData.length >= 2 ? (
               <ResponsiveContainer width="100%" height={160}>
@@ -660,7 +661,7 @@ export default function CardioPage() {
                 <div className="grid grid-cols-3 gap-3 text-center">
                   {[
                     { label: 'Sessões', value: monthSessions.length },
-                    { label: 'Km', value: monthKm.toFixed(1) },
+                    { label: 'Km', value: monthKm.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) },
                     { label: 'Tempo', value: formatTime(monthMin) },
                   ].map(s => (
                     <div key={s.label} className="bg-zinc-800 rounded-lg p-3">
@@ -818,7 +819,7 @@ export default function CardioPage() {
                   <p className="text-xs text-zinc-400">
                     {goalKm <= longestRun
                       ? 'Você ja tem base para esta distancia! Foque no pace.'
-                      : `Aumentar seu longão atual de ${longestRun.toFixed(1)} km gradualmente (progressão gradual, sem regra fixa garantida).`}
+                      : `Aumentar seu longão atual de ${longestRun.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km gradualmente (progressão gradual, sem regra fixa garantida).`}
                   </p>
                 </div>
               </div>
@@ -1005,7 +1006,7 @@ export default function CardioPage() {
                           {run.coordinates.length > 1 ? <span className="flex items-center gap-1 text-[10px] text-edn-primary"><MapPin className="h-3 w-3" />rota</span> : run.usesGps ? <span className="text-[10px] text-zinc-500">sem rota</span> : null}
                         </div>
                         <p className="text-xs text-zinc-500 mt-0.5">{format(parseISO(run.startedAt), "dd 'de' MMM · HH:mm", { locale: ptBR })}</p>
-                        <p className="text-xs text-zinc-400 mt-0.5">{run.distanceKm > 0 ? `${run.distanceKm.toFixed(2)} km · ` : ''}{run.durationMin} min{run.avgHr ? ` · ${run.avgHr} bpm` : ''}</p>
+                        <p className="text-xs text-zinc-400 mt-0.5">{run.distanceKm > 0 ? `${run.distanceKm.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km · ` : ''}{run.durationMin} min{run.avgHr ? ` · ${run.avgHr} bpm` : ''}</p>
                       </div>
                       {importedStamps.has(run.startedAt) ? (
                         <span className="shrink-0 text-[11px] text-edn-success font-semibold">já importada</span>

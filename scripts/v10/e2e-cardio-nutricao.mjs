@@ -32,7 +32,7 @@ await p.goto(`${baseUrl}/app/cardio`, { waitUntil: 'networkidle' }); await p.wai
 const det = p.locator('details', { hasText: 'Plano e inteligência de corrida' });
 ok('cardio: plano e análises recolhidos', (await det.count()) === 1 && (await det.getAttribute('open')) === null);
 const cTxt = (await p.locator('main').innerText()).replace(/\s+/g, ' ');
-const semana = cTxt.match(/Meta semanal \(plano de cardio\) [\d.]+ \/ (\d+) km/);
+const semana = cTxt.match(/Meta semanal \(plano de cardio\) [\d.,]+ \/ (\d+) km/);
 const resumo = cTxt.match(/meta (\d+) km\/semana/);
 ok('cardio: semana atual usa a meta do plano', !!semana, cTxt.match(/Meta semanal[^%]{0,60}/)?.[0]);
 ok('cardio: meta do título = meta da semana', semana && resumo && semana[1] === resumo[1], `${semana?.[1]} vs ${resumo?.[1]}`);

@@ -70,7 +70,7 @@ export function ProjectionCompare({ currentWeightKg, currentBfPct, weeklyWeightD
                   <p className="text-sm font-semibold text-zinc-100">{sc.label}</p>
                   <span className={cn('text-sm font-bold', better ? 'text-green-400' : 'text-edn-primary')}>{sc.projected}kg</span>
                 </div>
-                {better && <p className="text-xs text-green-300">{Math.abs(delta).toFixed(1)}kg a menos vs trajetória atual em {hz} dias</p>}
+                {better && <p className="text-xs text-green-300">{Math.abs(delta).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}kg a menos vs trajetória atual em {hz} dias</p>}
                 <p className="text-xs text-zinc-400">{sc.desc}</p>
                 {sc.type === 'reduce_calories' && <ReduceCaloriesCard onApplied={() => setApplied(sc.type)} />}
                 {sc.type === 'apply_deload' && <ApplyDeloadCard onApplied={() => setApplied(sc.type)} />}

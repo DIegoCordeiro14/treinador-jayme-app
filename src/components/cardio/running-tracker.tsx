@@ -541,8 +541,8 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
     if (result === 'error') { toast.error('Erro ao salvar corrida'); setStatus('finished'); return; }
     void releaseWakeLock();
     await cleanupSession();
-    if (result === 'queued') toast.success(`Corrida salva offline (${km.toFixed(2)} km) — será enviada ao reconectar.`);
-    else { toast.success(`Corrida salva! ${km.toFixed(2)} km em ${fmtTime(elapsedRef.current)}`); flushQueue(supabase).catch(() => {}); }
+    if (result === 'queued') toast.success(`Corrida salva offline (${km.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km) — será enviada ao reconectar.`);
+    else { toast.success(`Corrida salva! ${km.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km em ${fmtTime(elapsedRef.current)}`); flushQueue(supabase).catch(() => {}); }
     onSaved();
     setStatus('saved');
   }
@@ -628,7 +628,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
           <div className="pointer-events-auto bg-gradient-to-b from-black/85 to-transparent px-5 pt-5 pb-10 flex items-start justify-between">
             <div>
               <p className="text-[11px] font-bold text-edn-success uppercase tracking-widest">Replay da rota</p>
-              <p className="text-zinc-200 text-sm mt-0.5">{distance.toFixed(2)} km · {fmtTime(elapsed)}</p>
+              <p className="text-zinc-200 text-sm mt-0.5">{distance.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km · {fmtTime(elapsed)}</p>
             </div>
             <button onClick={exitReplay} className="flex items-center gap-1.5 rounded-full bg-black/60 backdrop-blur-sm px-3 py-2 text-sm text-white"><X className="h-4 w-4" /> Sair</button>
           </div>
@@ -685,7 +685,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
         {(status === 'running' || status === 'paused' || status === 'acquiring') && (
           <div className="absolute top-4 left-4 z-10 flex flex-col gap-0.5 rounded-xl bg-black/75 backdrop-blur-sm px-3 py-2.5 shadow">
             <p className="text-orange-400 text-2xl font-black tabular-nums leading-none">{fmtTime(elapsed)}</p>
-            <p className="text-zinc-200 text-sm font-bold tabular-nums">{distance.toFixed(2)} km</p>
+            <p className="text-zinc-200 text-sm font-bold tabular-nums">{distance.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km</p>
             <p className="text-zinc-500 text-xs tabular-nums">{paceInstant} /km · agora</p>
             {status === 'paused' && <span className="text-[10px] text-yellow-400 font-semibold uppercase tracking-wider mt-0.5">⏸ Pausado</span>}
             {gpsAccuracy !== null && status === 'running' && (
@@ -701,7 +701,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
             <div className="text-center py-2">
               <CheckCircle2 className="h-10 w-10 text-edn-success mx-auto mb-2" />
               <p className="text-lg font-black text-zinc-100">Corrida salva!</p>
-              <p className="text-sm text-zinc-400 mt-0.5">{distance.toFixed(2)} km · {fmtTime(elapsed)}{avgBpm ? ` · ${Math.round(Number(avgBpm))} bpm` : ''}</p>
+              <p className="text-sm text-zinc-400 mt-0.5">{distance.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km · {fmtTime(elapsed)}{avgBpm ? ` · ${Math.round(Number(avgBpm))} bpm` : ''}</p>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <a href="/app/feed" className="py-3.5 rounded-2xl bg-orange-500 hover:bg-orange-400 text-edn-on-primary font-bold flex items-center justify-center gap-2"><Rss className="h-4 w-4" /> Ver no Feed</a>
@@ -733,7 +733,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
             {status === 'idle' && resumable && (
               <div className="rounded-2xl border border-edn-primary/40 bg-edn-primary/[0.08] p-3 space-y-2">
                 <p className="text-sm text-zinc-200 font-semibold">Corrida não finalizada encontrada</p>
-                <p className="text-xs text-zinc-400">{resumable.distanceKm.toFixed(2)} km · {fmtTime(resumable.elapsed)} — quer continuar de onde parou?</p>
+                <p className="text-xs text-zinc-400">{resumable.distanceKm.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km · {fmtTime(resumable.elapsed)} — quer continuar de onde parou?</p>
                 <div className="flex gap-2">
                   <button onClick={discardResumable} className="flex-1 py-2 rounded-lg border border-zinc-700 text-zinc-400 text-sm hover:bg-zinc-800">Descartar</button>
                   <button onClick={resumePersistedSession} className="flex-1 py-2 rounded-lg bg-edn-primary text-edn-on-primary text-sm font-semibold hover:bg-edn-primary-strong">Retomar</button>
@@ -777,10 +777,10 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
               <p className="text-xs font-bold text-zinc-500 uppercase tracking-widest mb-3">Resumo da corrida</p>
               <div className="grid grid-cols-2 gap-2.5">
                 {[
-                  { label: 'Distância', value: `${distance.toFixed(2)} km`, color: 'text-orange-400' },
+                  { label: 'Distância', value: `${distance.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km`, color: 'text-orange-400' },
                   { label: 'Tempo total', value: fmtTime(elapsed), color: 'text-zinc-100' },
                   { label: 'Pace médio', value: `${paceAvg} /km`, color: 'text-zinc-100' },
-                  { label: 'Vel. máx', value: `${maxSpeedRef.current.toFixed(1)} km/h`, color: 'text-zinc-100' },
+                  { label: 'Vel. máx', value: `${maxSpeedRef.current.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km/h`, color: 'text-zinc-100' },
                   { label: 'Calorias est.', value: cals > 0 ? `~${cals} kcal` : '—', color: 'text-zinc-100' },
                   { label: 'Pontos GPS', value: `${pointsRef.current.length}`, color: 'text-zinc-100' },
                 ].map((item) => (
@@ -814,8 +814,8 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
                   <span className="text-zinc-500">Pontos válidos</span><span className="text-zinc-300 text-right tabular-nums">{gpsQuality.valid}</span>
                   <span className="text-zinc-500">Pontos descartados</span><span className="text-zinc-300 text-right tabular-nums">{gpsQuality.discarded}</span>
                   <span className="text-zinc-500">GPS spikes corrigidos</span><span className="text-zinc-300 text-right tabular-nums">{gpsQuality.spikes}</span>
-                  <span className="text-zinc-500">Distância bruta</span><span className="text-zinc-300 text-right tabular-nums">{gpsQuality.rawKm.toFixed(2)} km</span>
-                  <span className="text-zinc-500">Distância corrigida</span><span className="text-zinc-100 font-semibold text-right tabular-nums">{distance.toFixed(2)} km</span>
+                  <span className="text-zinc-500">Distância bruta</span><span className="text-zinc-300 text-right tabular-nums">{gpsQuality.rawKm.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km</span>
+                  <span className="text-zinc-500">Distância corrigida</span><span className="text-zinc-100 font-semibold text-right tabular-nums">{distance.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km</span>
                 </div>
               </div>
             )}

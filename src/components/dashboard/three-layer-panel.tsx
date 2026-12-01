@@ -55,7 +55,7 @@ export function ThreeLayerPanel() {
   if (r.weight_trend_14d != null) {
     dataPoints.push({
       label: 'Peso (14d)',
-      value: `${r.weight_trend_14d > 0 ? '+' : ''}${r.weight_trend_14d.toFixed(1)} kg`,
+      value: `${r.weight_trend_14d > 0 ? '+' : ''}${r.weight_trend_14d.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`,
       icon: r.weight_trend_14d < -0.2 ? <TrendingDown className="h-3.5 w-3.5" /> : r.weight_trend_14d > 0.2 ? <TrendingUp className="h-3.5 w-3.5" /> : <Minus className="h-3.5 w-3.5" />,
     });
   }

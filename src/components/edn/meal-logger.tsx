@@ -6,6 +6,7 @@ import { Camera, Mic, Plus, Search, Loader2, X, Trash2, CheckCircle2, UtensilsCr
 import { calculateMeal, compareToTargets, type MealItemInput } from '@/lib/edn/nutrition-calculation-engine';
 import { newId, insertOrQueue } from '@/lib/offline-queue';
 import { localDateISO } from '@/lib/ui/local-date';
+import { getJSON } from '@/lib/ui/fetch-cache';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Food = any;
@@ -226,7 +227,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
         protein: all.reduce((a, r) => a + (r.protein_g ?? 0), 0) + (res === 'queued' ? calc.totals.protein_g : 0),
         carbs: all.reduce((a, r) => a + (r.carbs_g ?? 0), 0) + (res === 'queued' ? calc.totals.carbs_g : 0),
         fat: all.reduce((a, r) => a + (r.fat_g ?? 0), 0) + (res === 'queued' ? calc.totals.fat_g : 0) };
-      const ad = await fetch('/api/autopilot').then(r => r.json()).catch(() => null);
+      const ad = await getJSON('/api/autopilot').catch(() => null);
       const t = ad?.targets ?? ad?.nutrition ?? {};
       const cmp = compareToTargets(consumed, { kcal: t.targetKcal ?? t.target_calories ?? null, protein: t.proteinG ?? t.protein_g ?? null, carbs: t.carbsG ?? t.carbs_g ?? null, fat: t.fatG ?? t.fat_g ?? null });
       setFit({ totals: calc.totals, status: cmp.status, messages: cmp.messages });

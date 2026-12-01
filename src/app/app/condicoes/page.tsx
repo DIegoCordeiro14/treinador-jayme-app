@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { ShieldCheck, Plus, Upload, Trash2, Loader2, AlertTriangle, CheckCircle2, FileText, X } from 'lucide-react';
 import { REGION_LABEL, SIDE_LABEL, STATUS_LABEL, type BodyRegion, type Side, type ConditionStatus, type ConditionType } from '@/lib/edn/condition-mapping';
 import { evaluateExerciseSafety, detectRecurringDiscomfort } from '@/lib/edn/physical-condition-engine';
+import { MedicalExams } from '@/components/edn/medical-exams';
 
 interface Condition {
   id: string; body_region: BodyRegion; side: Side; status: ConditionStatus; condition_type: ConditionType;
@@ -207,6 +208,8 @@ export default function ConditionsPage() {
           </section>
         );
       })()}
+
+      <MedicalExams />
 
       {showForm && (
         <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/70 p-3">

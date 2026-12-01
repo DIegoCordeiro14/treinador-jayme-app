@@ -105,6 +105,19 @@ Considere estas restrições ANTES de recomendar treino/cardio. Para alterar res
       }
     } catch { /* */ }
 
+    // ── Check-in de prontidão informado pelo atleta (APEX V14 · M-20) ───────────
+    try {
+      const since = new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10);
+      const { data: ck, error: ckErr } = await supabase.from('readiness_checkins')
+        .select('checkin_date, sleep_quality, energy, soreness, discomfort_region').eq('user_id', user.id).gte('checkin_date', since)
+        .order('created_at', { ascending: false }).limit(3);
+      if (!ckErr && ck?.length) {
+        const L = (v: number | null, o: [string, string, string]) => (v ? o[v - 1] : '—');
+        conditionsStr += `\n[CHECK-IN DO ATLETA (autorrelato, últimos 3 dias)]\n${ck.map((c: { checkin_date: string; sleep_quality: number | null; energy: number | null; soreness: number | null; discomfort_region: string | null }) =>
+          `- ${c.checkin_date}: sono ${L(c.sleep_quality, ['ruim', 'ok', 'bom'])}, energia ${L(c.energy, ['baixa', 'normal', 'alta'])}, dor muscular ${L(c.soreness, ['forte', 'leve', 'nenhuma'])}${c.discomfort_region ? `, desconforto: ${c.discomfort_region}` : ''}`).join('\n')}\nConsidere como percepção do atleta; não substitui a prontidão calculada.`;
+      }
+    } catch { /* tabela pode não existir ainda */ }
+
     // ── Endurance Coach: injeta resumo determinístico da corrida ──────────────
     let enduranceStr = '';
     if (detectedAgent === 'performance') {

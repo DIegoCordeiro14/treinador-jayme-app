@@ -245,8 +245,8 @@ export default function RunDetailModal({ run, onClose }: Props) {
       drawPanel(ctx, run, W, H, MAP_H);
       const blob = await canvasToBlob(canvas, 'image/png');
       if (!blob) { toast.error('Falha ao gerar imagem'); return; }
-      const stats = `${run.distanceKm.toFixed(2)} km · ${fmtDur(run.durationMin)} · ${run.paceLabel}/km`;
-      const r = await saveOrShare(blob, `corrida-${run.distanceKm.toFixed(2)}km.png`, 'image/png', stats);
+      const stats = `${run.distanceKm.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km · ${fmtDur(run.durationMin)} · ${run.paceLabel}/km`;
+      const r = await saveOrShare(blob, `corrida-${run.distanceKm.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}km.png`, 'image/png', stats);
       toast.success(r === 'saved' ? 'Imagem salva!' : r === 'downloaded' ? 'Imagem baixada!' : 'Imagem pronta — escolha onde postar 🔥');
     } catch { toast.error('Erro ao exportar'); } finally { setExporting(false); }
   }, [pts, hasRoute, run]);
@@ -300,8 +300,8 @@ export default function RunDetailModal({ run, onClose }: Props) {
       });
       const blob = await done;
       const ext = (rec.mimeType || '').includes('mp4') ? 'mp4' : 'webm';
-      const stats = `${run.distanceKm.toFixed(2)} km · ${fmtDur(run.durationMin)} · ${run.paceLabel}/km`;
-      const r = await saveOrShare(blob, `corrida-${run.distanceKm.toFixed(2)}km.${ext}`, blob.type || 'video/webm', stats);
+      const stats = `${run.distanceKm.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km · ${fmtDur(run.durationMin)} · ${run.paceLabel}/km`;
+      const r = await saveOrShare(blob, `corrida-${run.distanceKm.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}km.${ext}`, blob.type || 'video/webm', stats);
       toast.success(r === 'saved' ? 'Vídeo salvo!' : r === 'downloaded' ? 'Vídeo baixado!' : 'Vídeo pronto — escolha onde postar 🔥');
     } catch { toast.error('Erro ao gerar o vídeo'); } finally { setRecording(false); }
   }, [pts, hasRoute, run]);
@@ -310,7 +310,7 @@ export default function RunDetailModal({ run, onClose }: Props) {
     <div className="fixed inset-0 z-50 flex flex-col bg-zinc-950" style={{ paddingTop: 'env(safe-area-inset-top,0px)' }}>
       <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
         <div>
-          <p className="text-sm font-bold text-zinc-100">{run.distanceKm.toFixed(2)} km · {fmtDur(run.durationMin)}</p>
+          <p className="text-sm font-bold text-zinc-100">{run.distanceKm.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km · {fmtDur(run.durationMin)}</p>
           <p className="text-xs text-zinc-500">{run.dateLabel} · {run.paceLabel}/km</p>
         </div>
         <button onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-900 text-zinc-300"><X className="h-4 w-4" /></button>

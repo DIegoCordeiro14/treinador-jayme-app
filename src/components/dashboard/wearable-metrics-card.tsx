@@ -45,7 +45,7 @@ export function WearableMetricsCard() {
     { show: m.steps != null, icon: <Footprints className="h-4 w-4" />, label: 'Passos', value: m.steps?.toLocaleString('pt-BR'), color: 'text-edn-primary' },
     { show: m.calories_kcal != null, icon: <Flame className="h-4 w-4" />, label: 'Calorias', value: `${m.calories_kcal} kcal`, color: 'text-orange-400' },
     { show: m.resting_hr != null, icon: <HeartPulse className="h-4 w-4" />, label: 'FC repouso', value: `${Math.round(Number(m.resting_hr))} bpm`, color: 'text-[#C0453A]' },
-    { show: m.distance_km != null && Number(m.distance_km) > 0, icon: <MapPin className="h-4 w-4" />, label: 'Distância', value: `${Number(m.distance_km).toFixed(1)} km`, color: 'text-edn-success' },
+    { show: m.distance_km != null && Number(m.distance_km) > 0, icon: <MapPin className="h-4 w-4" />, label: 'Distância', value: `${Number(m.distance_km).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km`, color: 'text-edn-success' },
   ].filter((i) => i.show);
 
   if (items.length === 0) return null;
@@ -74,7 +74,7 @@ export function WearableMetricsCard() {
       </div>
       {(m.sleep_hours != null || m.hrv_ms != null) && (
         <div className="flex gap-4 mt-3 text-[11px] text-zinc-500">
-          {m.sleep_hours != null && <span>Sono: <strong className="text-zinc-300">{Number(m.sleep_hours).toFixed(1)}h</strong></span>}
+          {m.sleep_hours != null && <span>Sono: <strong className="text-zinc-300">{Number(m.sleep_hours).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}h</strong></span>}
           {m.hrv_ms != null && <span>HRV: <strong className="text-zinc-300">{Math.round(Number(m.hrv_ms))}ms</strong></span>}
         </div>
       )}

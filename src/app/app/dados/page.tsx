@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Database, CheckCircle2, Clock, TriangleAlert } from 'lucide-react';
 import { METRIC_CATALOG, type MetricKey } from '@/lib/athlete-data/metric-catalog';
+import { getJSON } from '@/lib/ui/fetch-cache';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Cell = { value: number | null; unit: string; source: string | null; measuredAt: string | null; confidence: string; ageDays: number | null; isStale: boolean };
@@ -48,7 +49,7 @@ export default function DadosPage() {
       }
     } catch { /* */ } finally { setBusy(null); }
   };
-  const load = () => fetch('/api/current-snapshot').then((r) => r.json()).then((d) => { setSnap(d.snapshot ?? null); setQuality(d.quality ?? null); }).catch(() => {}).finally(() => setLoading(false));
+  const load = () => getJSON('/api/current-snapshot').then((d) => { setSnap(d.snapshot ?? null); setQuality(d.quality ?? null); }).catch(() => {}).finally(() => setLoading(false));
   useEffect(() => {
     load();
     const onEv = () => load();

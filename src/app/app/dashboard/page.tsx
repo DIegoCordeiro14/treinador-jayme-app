@@ -159,28 +159,57 @@ export default async function DashboardPage() {
     { label: "Primeiro treino concluído", done: typedSessions.length > 0, href: todayWorkoutDay ? `/app/treinos/${typedPlan?.id}/executar?day=${todayWorkoutDay.id}` : "/app/treinos" },
   ];
 
+  // ── Indicadores do mockup J04 (APEX V14): sono, nutrição de hoje, cardio da semana ──
+  const tz = "America/Sao_Paulo";
+  const todayLocal = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(today);
+  const [{ data: foodToday }, { data: sleepRow }, { data: cardioWeek }] = await Promise.all([
+    supabase.from("food_logs").select("calories_kcal, protein_g").eq("user_id", user.id).eq("log_date", todayLocal),
+    supabase.from("wearable_metrics").select("sleep_hours, recorded_at, source").eq("user_id", user.id).not("sleep_hours", "is", null).order("recorded_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("cardio_sessions").select("distance_km, performed_at, created_at").eq("user_id", user.id).is("deleted_at", null).or(`performed_at.gte.${weekStart.toISOString()},and(performed_at.is.null,created_at.gte.${weekStart.toISOString()})`),
+  ]);
+  const kcalToday = Math.round((foodToday ?? []).reduce((acc, r) => acc + (r.calories_kcal ?? 0), 0));
+  const protToday = Math.round((foodToday ?? []).reduce((acc, r) => acc + (r.protein_g ?? 0), 0));
+  const kcalTarget = (profile as { calorie_target?: number | null } | null)?.calorie_target ?? null;
+  const kmWeek = Math.round((cardioWeek ?? []).reduce((acc, r) => acc + Number(r.distance_km ?? 0), 0) * 10) / 10;
+  const ago = (iso?: string | null) => { if (!iso) return ""; const d = Math.floor((today.getTime() - new Date(iso).getTime()) / 86400000); return d <= 0 ? "hoje" : d === 1 ? "ontem" : `há ${d} dias`; };
+  const weightSource = (() => {
+    const c: { src: string; t: number; iso: string }[] = [];
+    if (latestBioWeight?.weight_kg != null) c.push({ src: "Bioimpedância", t: new Date(latestBioWeight.measured_at).getTime(), iso: latestBioWeight.measured_at });
+    if (latestMeasurement?.weight_kg != null) c.push({ src: "Medidas", t: new Date(latestMeasurement.date).getTime(), iso: latestMeasurement.date });
+    if (latestWeightLog?.weight_kg != null) c.push({ src: "Registro de peso", t: new Date(latestWeightLog.log_date).getTime(), iso: latestWeightLog.log_date });
+    const top = c.sort((x, y) => y.t - x.t)[0];
+    return top ? `${top.src} · ${ago(top.iso)}` : undefined;
+  })();
+  const startHref = typedPlan && todayWorkoutDay ? `/app/treinos/${typedPlan.id}/executar?day=${todayWorkoutDay.id}` : "/app/treinos";
+  const fmt1 = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+
   return (
     <div className="space-y-5 animate-in fade-in-0 duration-300">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-zinc-100">
-            {getGreeting(profile?.name?.split(" ")[0] ?? "atleta")}
+      {/* Cabeçalho: o que é hoje + ação principal (J04) */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-zinc-500 first-letter:uppercase">
+            {getGreeting(profile?.name?.split(" ")[0] ?? "atleta").replace("!", "")} · {today.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: tz })}
+          </p>
+          <h1 className="mt-1 text-2xl md:text-3xl font-extrabold italic tracking-tight text-zinc-100">
+            {typedPlan ? (todayWorkoutDay ? `Hoje: ${todayWorkoutDay.name}` : "Hoje: descanso") : "Vamos montar seu plano"}
           </h1>
-          <p className="text-sm text-zinc-400 mt-0.5 first-letter:uppercase">
-            {today.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}
+          <p className="text-sm text-zinc-400 mt-0.5">
+            {typedPlan ? (todayWorkoutDay ? `${typedPlan.name} · ${lastHint}` : `Sem treino de força programado · ${lastHint}`) : "Crie ou importe um plano para começar a registrar."}
           </p>
         </div>
-        <Link href="/app/treinos">
-          <Button size="sm" variant="outline" className="gap-1.5">
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Novo treino
-          </Button>
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          {typedPlan && todayWorkoutDay && (
+            <Link href={startHref}><Button size="lg" className="gap-2 min-h-[52px]"><Dumbbell className="h-4 w-4" aria-hidden="true" />Iniciar treino</Button></Link>
+          )}
+          <Link href="/app/treinos"><Button variant="outline" className="gap-1.5 min-h-[44px]"><Plus className="h-3.5 w-3.5" aria-hidden="true" />{typedPlan ? "Ver plano" : "Criar plano"}</Button></Link>
+        </div>
       </div>
 
-      {/* 1. O que fazer hoje */}
-      <div className="grid md:grid-cols-2 gap-4">
-        <WorkoutTodayClient plan={typedPlan} />
-        <WeeklyCalendarStrip sessions={typedSessions} />
+      <div className="flex flex-wrap gap-2" aria-label="Resumo de treino">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-edn-primary/10 px-3 py-1 text-xs font-semibold text-edn-primary"><Flame className="h-3.5 w-3.5" aria-hidden="true" />Sequência: {streak} {streak === 1 ? "dia" : "dias"}</span>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 px-3 py-1 text-xs font-semibold text-zinc-300"><BarChart2 className="h-3.5 w-3.5" aria-hidden="true" />Volume semanal: {formatVolume(weeklyVolume)}</span>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 px-3 py-1 text-xs font-semibold text-zinc-300"><Calendar className="h-3.5 w-3.5" aria-hidden="true" />Treinos no mês: {monthlySessions.length}{profile?.weekly_frequency ? ` · plano ${profile.weekly_frequency}×/sem` : ""}</span>
       </div>
 
       {firstSteps.some(s => !s.done) && (
@@ -199,37 +228,43 @@ export default async function DashboardPage() {
         </div>
       )}
 
-      {/* 2. Indicadores com contexto */}
+      {/* Indicadores com proveniência (J04) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatsCard label="Sequência" value={`${streak} ${streak === 1 ? "dia" : "dias"}`} hint={lastHint} icon={<Flame className="h-4 w-4" />} color="orange" />
-        <StatsCard label="Volume semanal" value={formatVolume(weeklyVolume)} hint={`${weeklySessions.length} ${weeklySessions.length === 1 ? "treino" : "treinos"} nesta semana`} icon={<BarChart2 className="h-4 w-4" />} color="blue" />
-        <StatsCard label="Treinos no mês" value={monthlySessions.length} hint={profile?.weekly_frequency ? `plano: ${profile.weekly_frequency}× por semana` : undefined} icon={<Calendar className="h-4 w-4" />} color="green" />
-        <StatsCard label="Peso atual" value={latestWeightKg ? formatWeight(latestWeightKg) : "—"} hint={latestWeightKg ? "medição mais recente" : "sem pesagem"} icon={<Scale className="h-4 w-4" />} color="purple" />
+        <StatsCard label="Peso" value={latestWeightKg ? formatWeight(latestWeightKg) : "—"} hint={latestWeightKg ? "medição mais recente" : "sem pesagem"} source={weightSource} icon={<Scale className="h-4 w-4" />} color="purple" />
+        <StatsCard label="Sono" value={sleepRow?.sleep_hours != null ? `${fmt1(Number(sleepRow.sleep_hours))} h` : "—"} hint={sleepRow?.sleep_hours != null ? "última noite registrada" : "sem relógio conectado"} source={sleepRow?.recorded_at ? `Relógio · ${ago(sleepRow.recorded_at)}` : undefined} icon={<Clock className="h-4 w-4" />} color="purple" />
+        <StatsCard label="Nutrição hoje" value={kcalToday ? `${kcalToday.toLocaleString("pt-BR")} kcal` : "—"} hint={kcalTarget ? `meta ${kcalTarget.toLocaleString("pt-BR")} kcal · ${protToday} g proteína` : kcalToday ? `${protToday} g proteína` : "nada registrado hoje"} progress={kcalTarget && kcalToday ? Math.min(100, Math.round((kcalToday / kcalTarget) * 100)) : undefined} icon={<TrendingUp className="h-4 w-4" />} color="nutrition" />
+        <StatsCard label="Cardio da semana" value={kmWeek ? `${fmt1(kmWeek)} km` : "—"} hint={kmWeek ? "desde segunda-feira" : "nenhuma atividade na semana"} icon={<Flame className="h-4 w-4" />} color="cardio" />
       </div>
 
-      {/* 3. Estado do atleta — EDN 360 canônico (único) + briefing */}
-      <div className="grid md:grid-cols-2 gap-4 items-start">
-        <AthleteCentral />
-        <DailyBriefingPanel />
+      {/* Duas colunas: hoje e semana | estado do atleta (J04) */}
+      <div className="grid lg:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)] gap-4 items-start">
+        <div className="space-y-4 min-w-0">
+          <WorkoutTodayClient plan={typedPlan} />
+          <WeeklyCalendarStrip sessions={typedSessions} />
+        </div>
+        <div className="space-y-4 min-w-0">
+          <AthleteCentral />
+          <DailyBriefingPanel />
+        </div>
       </div>
 
       <div className={latestBio ? "grid md:grid-cols-2 gap-4 items-start" : ""}>
         <SafetyStatusCard />
         {latestBio && (
           <div className="rounded-xl card-gradient p-5">
-            <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-3.5">Composição Corporal</p>
+            <p className="text-[11px] font-bold text-zinc-500 uppercase tracking-widest mb-3.5">Composição corporal</p>
             <div className="grid grid-cols-3 gap-3 mb-3.5">
               <div className="text-center py-2.5 px-2 rounded-lg bg-white/[0.03]">
-                <p className="text-lg font-extrabold italic text-zinc-100">{latestBio.weight_kg ?? "—"}</p>
-                <p className="text-[10px] text-zinc-500 mt-0.5">PESO (KG)</p>
+                <p className="text-lg font-extrabold italic text-zinc-100">{latestBio.weight_kg != null ? fmt1(Number(latestBio.weight_kg)) : "—"}</p>
+                <p className="text-[11px] text-zinc-500 mt-0.5">Peso (kg)</p>
               </div>
               <div className="text-center py-2.5 px-2 rounded-lg bg-white/[0.03]">
-                <p className="text-lg font-extrabold italic text-edn-danger">{latestBio.body_fat_pct != null ? `${latestBio.body_fat_pct}%` : "—"}</p>
-                <p className="text-[10px] text-zinc-500 mt-0.5">GORDURA</p>
+                <p className="text-lg font-extrabold italic text-zinc-100">{latestBio.body_fat_pct != null ? `${fmt1(Number(latestBio.body_fat_pct))}%` : "—"}</p>
+                <p className="text-[11px] text-zinc-500 mt-0.5">Gordura</p>
               </div>
               <div className="text-center py-2.5 px-2 rounded-lg bg-white/[0.03]">
-                <p className="text-lg font-extrabold italic text-edn-success">{latestBio.skeletal_muscle_mass_kg ?? latestBio.lean_mass_kg ?? "—"}</p>
-                <p className="text-[10px] text-zinc-500 mt-0.5">MÚSCULO (KG)</p>
+                <p className="text-lg font-extrabold italic text-edn-success">{latestBio.skeletal_muscle_mass_kg != null ? fmt1(Number(latestBio.skeletal_muscle_mass_kg)) : "—"}</p>
+                <p className="text-[11px] text-zinc-500 mt-0.5">Músculo esquelético (kg)</p>
               </div>
             </div>
             {latestBio.bmi != null && (
@@ -237,7 +272,7 @@ export default async function DashboardPage() {
                 <div className="flex justify-between text-[11px] mb-1.5">
                   <span className="text-zinc-400">IMC</span>
                   <span className={latestBio.bmi >= 25 ? "text-edn-warning font-semibold" : "text-edn-success font-semibold"}>
-                    {latestBio.bmi} — {latestBio.bmi >= 30 ? "Alto" : latestBio.bmi >= 25 ? "Acima" : "Normal"}
+                    {fmt1(Number(latestBio.bmi))} — {latestBio.bmi >= 30 ? "Alto" : latestBio.bmi >= 25 ? "Acima" : "Normal"}
                   </span>
                 </div>
                 <div className="h-2 rounded-full bg-white/[0.06] overflow-hidden">
@@ -249,74 +284,59 @@ export default async function DashboardPage() {
         )}
       </div>
 
-      {/* 4. Análise detalhada — recolhida: o resumo acima já responde "o que fazer hoje" */}
+      {/* Detalhe recolhido: plano, sessões e análise completa */}
+      <details className="group rounded-xl border border-zinc-800 bg-zinc-900">
+        <summary className="flex items-center gap-2 px-4 min-h-[52px] cursor-pointer list-none text-sm font-semibold text-zinc-200">
+          <Dumbbell className="h-4 w-4 text-edn-primary" aria-hidden="true" />
+          Plano ativo e sessões recentes
+          <ChevronRight className="h-4 w-4 ml-auto text-zinc-500 transition-transform group-open:rotate-90" aria-hidden="true" />
+        </summary>
+        <div className="px-4 pb-4 space-y-4">
+          {typedPlan ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-semibold text-zinc-200">{typedPlan.name}</p>
+                <Link href={`/app/treinos/${typedPlan.id}`} className="text-xs text-edn-primary hover:text-edn-primary-soft flex items-center gap-1 min-h-[32px]">Ver plano <ChevronRight className="h-3 w-3" aria-hidden="true" /></Link>
+              </div>
+              {typedPlan.description && <p className="text-sm text-zinc-400">{typedPlan.description}</p>}
+              <div className="flex flex-wrap gap-2">
+                <Badge variant="secondary">{typedPlan.days_per_week}× por semana</Badge>
+                <Badge variant="outline">{GOAL_LABELS[typedPlan.goal as keyof typeof GOAL_LABELS] ?? typedPlan.goal}</Badge>
+                <Badge variant="outline">{typedPlan.workout_days?.length ?? 0} divisões</Badge>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-zinc-500">Nenhum plano ativo. <Link href="/app/treinos" className="text-edn-primary underline">Criar plano</Link></p>
+          )}
+          {recentSessions.length > 0 && (
+            <div className="space-y-2">
+              {recentSessions.map((session) => (
+                <div key={session.id} className="flex items-center gap-3 rounded-lg border border-zinc-800 bg-zinc-950/40 p-3">
+                  <Dumbbell className="h-4 w-4 text-zinc-500 shrink-0" aria-hidden="true" />
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-zinc-100 text-sm truncate">{session.workout_day?.name ?? "Treino livre"}</p>
+                    <p className="text-xs text-zinc-500">{new Date(session.started_at).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "short", timeZone: tz })}</p>
+                  </div>
+                  <div className="text-right text-xs text-zinc-400 shrink-0">
+                    {session.duration_seconds ? <p>{formatDuration(session.duration_seconds)}</p> : null}
+                    {session.total_volume_kg > 0 && <p className="text-zinc-500">{formatVolume(session.total_volume_kg)}</p>}
+                  </div>
+                </div>
+              ))}
+              <Link href="/app/historico" className="inline-flex items-center gap-1 text-xs text-edn-primary min-h-[32px]">Ver todas <ChevronRight className="h-3 w-3" aria-hidden="true" /></Link>
+            </div>
+          )}
+        </div>
+      </details>
+
       <details className="group rounded-xl border border-zinc-800 bg-zinc-900">
         <summary className="flex items-center gap-2 px-4 min-h-[52px] cursor-pointer list-none text-sm font-semibold text-zinc-200">
           <Bot className="h-4 w-4 text-edn-primary" aria-hidden="true" />
-          Análise detalhada · dados, interpretação e prescrição
+          Análise detalhada · estado, hoje e tendência
           <ChevronRight className="h-4 w-4 ml-auto text-zinc-500 transition-transform group-open:rotate-90" aria-hidden="true" />
         </summary>
         <div className="px-3 pb-3"><ThreeLayerPanel /></div>
       </details>
-
-      {typedPlan && (
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-semibold text-zinc-100">Plano ativo</h2>
-            <Link href={`/app/treinos/${typedPlan.id}`}>
-              <button className="text-xs text-edn-primary hover:text-edn-primary-soft flex items-center gap-1 transition-colors">Ver plano <ChevronRight className="h-3 w-3" /></button>
-            </Link>
-          </div>
-          <div className="space-y-2">
-            <p className="font-semibold text-zinc-200">{typedPlan.name}</p>
-            {typedPlan.description && <p className="text-sm text-zinc-400">{typedPlan.description}</p>}
-            <div className="flex flex-wrap gap-2 mt-2">
-              <Badge variant="secondary">{typedPlan.days_per_week}x por semana</Badge>
-              <Badge variant="outline">{GOAL_LABELS[typedPlan.goal as keyof typeof GOAL_LABELS] ?? typedPlan.goal}</Badge>
-              <Badge variant="outline">{typedPlan.workout_days?.length ?? 0} divisões</Badge>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {!typedPlan && (
-        <div className="rounded-xl border border-dashed border-zinc-700 bg-zinc-900/50 p-8 text-center">
-          <Dumbbell className="h-10 w-10 text-zinc-600 mx-auto mb-3" />
-          <h3 className="font-semibold text-zinc-300 mb-1">Nenhum plano ativo</h3>
-          <p className="text-sm text-zinc-500 mb-4">Crie seu primeiro plano de treino para começar a registrar suas sessões</p>
-          <Link href="/app/treinos"><Button size="sm">Criar plano de treino</Button></Link>
-        </div>
-      )}
-
-      {recentSessions.length > 0 && (
-        <div>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="font-semibold text-zinc-100">Sessões recentes</h2>
-            <Link href="/app/historico">
-              <button className="text-xs text-edn-primary hover:text-edn-primary-soft flex items-center gap-1 transition-colors">Ver todas <ChevronRight className="h-3 w-3" /></button>
-            </Link>
-          </div>
-          <div className="space-y-2">
-            {recentSessions.map((session) => (
-              <div key={session.id} className="flex items-center gap-4 rounded-lg border border-zinc-800 bg-zinc-900 p-4 hover:border-zinc-700 transition-colors">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-zinc-800">
-                  <Dumbbell className="h-4.5 w-4.5 text-zinc-400" size={18} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-medium text-zinc-100 text-sm">{session.workout_day?.name ?? "Treino livre"}</p>
-                  <p className="text-xs text-zinc-500">{new Date(session.started_at).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "short" })}</p>
-                </div>
-                <div className="flex flex-col items-end gap-1 shrink-0">
-                  {session.duration_seconds && (
-                    <div className="flex items-center gap-1 text-xs text-zinc-400"><Clock className="h-3 w-3" />{formatDuration(session.duration_seconds)}</div>
-                  )}
-                  {session.total_volume_kg > 0 && <span className="text-xs text-zinc-500">{formatWeight(session.total_volume_kg)}</span>}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

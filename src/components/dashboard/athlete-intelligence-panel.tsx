@@ -78,9 +78,9 @@ function ProactiveBriefing({ name }: { name?: string }) {
 
   if (r.weight_trend_14d !== null) {
     const delta = r.weight_trend_14d;
-    if (delta < -0.3) highlights.push(`📉 Peso caiu ${Math.abs(delta).toFixed(1)}kg em 14 dias — déficit no alvo.`);
-    else if (delta > 0.3) highlights.push(`📈 Peso subiu ${delta.toFixed(1)}kg em 14 dias.`);
-    else highlights.push(`⚖️ Peso estável (±${Math.abs(delta).toFixed(1)}kg) nos últimos 14 dias.`);
+    if (delta < -0.3) highlights.push(`📉 Peso caiu ${Math.abs(delta).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}kg em 14 dias — déficit no alvo.`);
+    else if (delta > 0.3) highlights.push(`📈 Peso subiu ${delta.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}kg em 14 dias.`);
+    else highlights.push(`⚖️ Peso estável (±${Math.abs(delta).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}kg) nos últimos 14 dias.`);
   }
 
   if (r.plateau_detected) {

@@ -257,7 +257,7 @@ function ProjecoesTab() {
             : Math.abs(trend7d) < 0.1
             ? 'Peso estável — sem variação significativa nos últimos 14 dias.'
             : trend7d < 0
-            ? `Perda de ~${Math.abs(trend7d * 2).toFixed(1)}kg/semana. ${Math.abs(trend7d * 2) > 0.7 ? 'Ritmo acelerado — verifique proteína.' : 'Ritmo sustentável.'}`
+            ? `Perda de ~${Math.abs(trend7d * 2).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}kg/semana. ${Math.abs(trend7d * 2) > 0.7 ? 'Ritmo acelerado — verifique proteína.' : 'Ritmo sustentável.'}`
             : `Ganho de ~${(trend7d * 2).toFixed(2)}kg/semana.`}
         </p>
       </div>
@@ -515,6 +515,8 @@ export default function EvolucaoPage() {
   const weightDelta = latest?.weight_kg && prev?.weight_kg ? latest.weight_kg - prev.weight_kg : null;
   const totalVolume = sessions.reduce((s, sess) => s + (sess.total_volume_kg ?? 0), 0);
   // M-14: comparar quaisquer duas avaliações (padrão: a mais recente × a anterior)
+  const newestBio = bioList[0] ?? null;
+  const br1 = (v: number) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
   const latestBio = bioList[Math.min(bioA, Math.max(0, bioList.length - 1))] ?? null;
   const prevBio = bioB >= 0 && bioB !== bioA ? (bioList[bioB] ?? null) : null;
   const bioDeviceDiffers = !!(latestBio && prevBio && (latestBio.source ?? '').trim().toLowerCase() !== (prevBio.source ?? '').trim().toLowerCase());
@@ -572,20 +574,21 @@ export default function EvolucaoPage() {
       {/* Stats row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
-          { label: 'Peso', value: latestBio?.weight_kg ? `${latestBio.weight_kg}kg` : latest?.weight_kg ? `${latest.weight_kg}kg` : '—', delta: weightDelta, icon: <Scale className="h-4 w-4" />, color: 'text-edn-primary' },
-          { label: 'Gordura', value: latestBio?.body_fat_pct ? `${latestBio.body_fat_pct}%` : latest?.body_fat_pct ? `${latest.body_fat_pct}%` : '—', icon: <TrendingUp className="h-4 w-4" />, color: 'text-orange-400' },
-          { label: 'Músculo', value: latestBio?.skeletal_muscle_mass_kg ? `${latestBio.skeletal_muscle_mass_kg}kg` : '—', icon: <Dumbbell className="h-4 w-4" />, color: 'text-green-400' },
-          { label: 'Sessões', value: sessions.length, icon: <BarChart2 className="h-4 w-4" />, color: 'text-purple-400' },
+          { label: 'Peso', value: newestBio?.weight_kg ? `${br1(newestBio.weight_kg)} kg` : latest?.weight_kg ? `${br1(latest.weight_kg)} kg` : '—', source: newestBio?.weight_kg ? `Bioimpedância · ${format(parseISO(newestBio.measured_at), 'dd/MM')}` : latest?.weight_kg ? 'Medidas' : undefined, delta: weightDelta, icon: <Scale className="h-4 w-4" />, color: 'text-edn-primary' },
+          { label: 'Gordura', value: newestBio?.body_fat_pct ? `${br1(newestBio.body_fat_pct)}%` : latest?.body_fat_pct ? `${br1(latest.body_fat_pct)}%` : '—', source: newestBio?.body_fat_pct ? `Bioimpedância · ${format(parseISO(newestBio.measured_at), 'dd/MM')}` : undefined, icon: <TrendingUp className="h-4 w-4" />, color: 'text-orange-400' },
+          { label: 'Músculo esquelético', value: newestBio?.skeletal_muscle_mass_kg ? `${br1(newestBio.skeletal_muscle_mass_kg)} kg` : '—', source: newestBio?.skeletal_muscle_mass_kg ? `Bioimpedância · ${format(parseISO(newestBio.measured_at), 'dd/MM')}` : undefined, icon: <Dumbbell className="h-4 w-4" />, color: 'text-green-400' },
+          { label: 'Sessões', value: sessions.length, source: 'últimas 90', icon: <BarChart2 className="h-4 w-4" />, color: 'text-purple-400' },
         ].map((stat) => (
           <div key={stat.label} className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
             <div className={cn('mb-2', stat.color)}>{stat.icon}</div>
             <p className="text-xl font-bold text-zinc-100">{stat.value}</p>
             <p className="text-xs text-zinc-500 mt-0.5">{stat.label}</p>
-            {stat.delta !== undefined && stat.delta !== null && (
-              <p className={cn('text-xs mt-1 font-medium', stat.delta > 0 ? 'text-red-400' : 'text-green-400')}>
-                {stat.delta > 0 ? '+' : ''}{stat.delta.toFixed(1)}kg
+            {'delta' in stat && stat.delta !== undefined && stat.delta !== null && (
+              <p className="text-xs mt-1 font-medium text-zinc-300">
+                {stat.delta > 0 ? '▲ +' : '▼ '}{stat.delta.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg
               </p>
             )}
+            {'source' in stat && stat.source && <p className="mt-2 border-t border-zinc-800 pt-1.5 text-[11px] text-zinc-500">{stat.source}</p>}
           </div>
         ))}
       </div>
@@ -1064,7 +1067,7 @@ export default function EvolucaoPage() {
               </div>
 
               <div className="space-y-3">
-                <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wide">Sugestoes de Evolucao</p>
+                <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wide">Sugestões de evolução</p>
                 {(report.suggestions ?? []).map((s: any, i: number) => {
                   const ps = s.priority === 'alta' ? 'border-red-500/40 bg-red-500/5' : s.priority === 'media' ? 'border-yellow-500/40 bg-yellow-500/5' : 'border-edn-primary/40 bg-edn-primary/5';
                   const pb = s.priority === 'alta' ? 'text-red-400 bg-red-500/10' : s.priority === 'media' ? 'text-yellow-400 bg-yellow-500/10' : 'text-edn-primary bg-edn-primary/10';

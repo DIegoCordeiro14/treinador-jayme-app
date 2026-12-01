@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { subscribeAthleteRealtime } from '@/lib/athlete-data';
 import { Activity, AlertTriangle, ArrowRight, Dumbbell, Brain } from 'lucide-react';
+import { getJSON } from '@/lib/ui/fetch-cache';
 
 interface Edn360 {
   overall: number;
@@ -40,7 +41,7 @@ export function AthleteCentral() {
   const [dataHealth, setDataHealth] = useState<any>(null);
 
   useEffect(() => {
-    const loadState = () => fetch('/api/athlete-360').then(r => r.json()).then(d => {
+    const loadState = () => getJSON('/api/athlete-360').then(d => {
       if (d && !d.error) { setEdn(d.edn360 ?? null); setWp(d.weakPoint ?? null); setAos(d.aos ?? null); setSession(d.session ?? null); setAlertU(d.alertsUnified ?? null); setSv2(d.stateV2 ?? null); setNba(d.nextBestAction ?? null); setDataHealth(d.dataHealth ?? null); }
     }).catch(() => {});
     loadState();
@@ -64,7 +65,7 @@ export function AthleteCentral() {
         fetch('/api/athlete-360', { method: 'POST' }).then(() => { try { localStorage.setItem('edn:last-snapshot', today); } catch { /* */ } }).catch(() => {});
       }
     } catch { /* SSR-safe */ }
-    fetch('/api/daily-briefing').then(r => r.json()).then(d => {
+    getJSON('/api/daily-briefing').then(d => {
       const line = d?.alert || d?.todayAction || (Array.isArray(d?.highlights) ? d.highlights[0] : null);
       if (line) setBriefLine(String(line).replace(/\*\*(.*?)\*\*/g, '$1'));
     }).catch(() => {});

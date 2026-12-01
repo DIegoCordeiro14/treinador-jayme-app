@@ -87,6 +87,7 @@ Retorne APENAS JSON válido, sem markdown:
     return Response.json({ plan: parsed, matchStats: { matched, total }, repsFlags });
   } catch (err: any) {
     console.error('[extract-workout] error:', err);
-    return Response.json({ error: err?.message ?? 'Erro interno' }, { status: 500 });
+    console.error('[extract-workout]', err?.message);
+    return Response.json({ error: 'Não foi possível ler a ficha agora. Tente outra foto ou cole o texto.' }, { status: 500 });
   }
 }

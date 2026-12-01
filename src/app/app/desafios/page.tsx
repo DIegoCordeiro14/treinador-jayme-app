@@ -187,7 +187,7 @@ export default function DesafiosPage() {
     if (!user) return;
     const { error } = await supabase.from('challenge_participants').insert({ challenge_id: challengeId, user_id: user.id });
     if (error) { toast.error('Erro ao entrar no desafio'); return; }
-    toast.success('Voce entrou no desafio!');
+    toast.success('Você entrou no desafio!');
     load();
   }
 

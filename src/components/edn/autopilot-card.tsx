@@ -12,6 +12,7 @@
 import { useEffect, useState } from 'react';
 import { Sparkles, Flame, Beef, Wheat, Droplets, HeartPulse, Loader2, ChevronDown, ChevronUp, Activity } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { getJSON, invalidateJSON } from '@/lib/ui/fetch-cache';
 
 interface NutritionTargets {
   tmbKcal: number;
@@ -74,14 +75,14 @@ export function AutopilotCard({ mode, embedded = false, weeklyKmOverride = null 
     setApplying(true);
     try {
       const d = await fetch('/api/autopilot', { method: 'POST' }).then(r => r.json());
+      invalidateJSON('/api/autopilot');
       if (d && !d.error) setData(d);
     } catch { /* mantém a proposta visível */ }
     setApplying(false);
   }
 
   useEffect(() => {
-    fetch('/api/autopilot')
-      .then(r => r.json())
+    getJSON('/api/autopilot')
       .then(d => setData(d))
       .catch(() => setData(null))
       .finally(() => setLoading(false));

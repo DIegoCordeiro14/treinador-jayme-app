@@ -36,7 +36,7 @@ function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
       <p className="text-zinc-400 mb-1">{label}</p>
       {payload.map((p) => (
         <p key={p.name} style={{ color: p.color }} className="font-semibold">
-          {p.value.toFixed(1)} kg
+          {p.value.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg
         </p>
       ))}
     </div>

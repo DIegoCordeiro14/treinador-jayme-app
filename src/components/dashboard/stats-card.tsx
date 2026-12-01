@@ -7,10 +7,12 @@ interface StatsCardProps {
   value: string | number;
   icon: ReactNode;
   trend?: { value: number; label: string; positive: boolean; };
-  color?: "blue" | "green" | "orange" | "purple" | "red";
+  color?: "blue" | "green" | "orange" | "purple" | "red" | "cardio" | "nutrition";
   className?: string;
   progress?: number; // 0-100 for progress bar
   hint?: string;
+  /** proveniência (APEX V14): fonte · quando */
+  source?: string;
 }
 
 const accentMap = {
@@ -19,9 +21,11 @@ const accentMap = {
   green:  { bar: "bg-edn-success",     text: "text-edn-success",   border: "border-l-edn-success" },
   purple: { bar: "bg-purple-500/70", text: "text-purple-400",   border: "border-l-purple-500/70" },
   red:    { bar: "bg-edn-danger",     text: "text-edn-danger",   border: "border-l-edn-danger" },
+  cardio: { bar: "bg-edn-cardio",     text: "text-edn-cardio",   border: "border-l-edn-cardio" },
+  nutrition: { bar: "bg-teal-500",    text: "text-teal-400",     border: "border-l-teal-500" },
 };
 
-export function StatsCard({ label, value, icon, trend, color = "blue", className, progress, hint }: StatsCardProps) {
+export function StatsCard({ label, value, icon, trend, color = "blue", className, progress, hint, source }: StatsCardProps) {
   const accent = accentMap[color];
   return (
     <div className={cn(
@@ -37,6 +41,7 @@ export function StatsCard({ label, value, icon, trend, color = "blue", className
       <div>
         <p className="text-3xl font-black italic tracking-tight leading-none text-zinc-100">{value}</p>
         {hint && <p className="text-xs text-zinc-400 mt-1.5">{hint}</p>}
+        {source && <p className="mt-2 border-t border-zinc-800 pt-2 text-[11px] text-zinc-500">{source}</p>}
         {trend && (
           <div className="flex items-center gap-1 mt-1.5">
             {trend.value > 0 ? <TrendingUp className="h-3 w-3 text-edn-success" /> :

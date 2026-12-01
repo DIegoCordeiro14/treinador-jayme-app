@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ExerciseMediaPlayer } from '@/components/workout/exercise-media-player';
+import { ReadinessCheckin } from '@/components/workout/readiness-checkin';
 import type { WorkoutExerciseWithExercise } from '@/types';
 import { RestTimer } from '@/components/workout/rest-timer';
 import { fetchWorkoutMetrics, fetchLiveHr, fetchHrSamples, type WorkoutMetrics } from '@/lib/wearables/workout-metrics';
@@ -722,7 +723,7 @@ export default function ExecutarPage() {
   if (phase === 'warmup') return (
     <div className="max-w-2xl mx-auto space-y-5 animate-in fade-in-0 duration-200">
       <div className="flex items-center gap-3">
-        <button onClick={() => router.back()} className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-zinc-800 text-zinc-400">
+        <button onClick={() => router.back()} aria-label="Voltar" className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-zinc-800 text-zinc-400">
           <ArrowLeft className="h-4 w-4" />
         </button>
         <div>
@@ -777,6 +778,8 @@ export default function ExecutarPage() {
         );
       })()}
 
+      <ReadinessCheckin />
+
       {/* RIR reminder */}
       <div className="rounded-xl border border-yellow-600/25 bg-yellow-600/5 p-4 space-y-3">
         <div className="flex items-center gap-2">
@@ -784,14 +787,14 @@ export default function ExecutarPage() {
           <p className="text-sm font-bold text-yellow-300">Lembrete: o que é RIR?</p>
         </div>
         <p className="text-xs text-zinc-400 leading-relaxed">
-          <span className="font-semibold text-zinc-300">RIR = Repetições em Recâmara</span> — o numero de reps que voce ainda conseguiria fazer, mas <em>nao fez</em>.
-          Controlar o RIR e o que separa o treino inteligente (EDN) do treino ao acaso.
+          <span className="font-semibold text-zinc-300">RIR = Repetições em Recâmara</span> — o número de repetições que você ainda conseguiria fazer, mas <em>não fez</em>.
+          Controlar o RIR é o que separa o treino inteligente (EDN) do treino ao acaso.
         </p>
         <div className="grid grid-cols-3 gap-2 text-center text-xs">
           <div className="rounded-lg bg-zinc-800/80 p-2.5">
             <p className="font-black text-red-400 text-base">RIR 0</p>
             <p className="text-zinc-500 mt-0.5">Falha total</p>
-            <p className="text-zinc-600 text-[10px]">nao sobrou nada</p>
+            <p className="text-zinc-600 text-[10px]">não sobrou nada</p>
           </div>
           <div className="rounded-lg bg-zinc-800/80 p-2.5 ring-1 ring-yellow-500/40">
             <p className="font-black text-yellow-400 text-base">RIR 2</p>

@@ -14,6 +14,7 @@ import { ptBR } from 'date-fns/locale';
 import { cn, formatVolume } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
+import { getJSON } from '@/lib/ui/fetch-cache';
 
 interface SessionDay { date: string; session_count: number; total_volume_kg: number; finished: boolean; }
 interface CardioConfig {
@@ -128,7 +129,7 @@ export default function CalendarioPage() {
 
   useEffect(() => { loadData(); }, [currentMonth]);
   useEffect(() => {
-    fetch('/api/athlete-360').then(r => r.json()).then(d => { const c = d?.stateV2?.recovery?.category; if (c) setRecCat(c); }).catch(() => {});
+    getJSON('/api/athlete-360').then(d => { const c = d?.stateV2?.recovery?.category; if (c) setRecCat(c); }).catch(() => {});
     const loadTimeline = () => fetch('/api/athlete-timeline?days=45').then(r => r.json()).then(d => { if (d && !d.error) setTimeline({ events: d.events ?? [], interference: d.interference ?? [] }); }).catch(() => {});
     loadTimeline();
     const onEv = () => { loadTimeline(); loadData(); };
@@ -429,7 +430,7 @@ export default function CalendarioPage() {
               {selectedCardio.map((c: Record<string, unknown>) => {
                 const km = c.distance_km != null ? Number(c.distance_km) : null;
                 const kcal = c.calories_burned != null ? Math.round(Number(c.calories_burned)) : null;
-                const kmStr = km != null && km > 0 ? `${km % 1 === 0 ? km.toFixed(0) : km.toFixed(2)}km` : null;
+                const kmStr = km != null && km > 0 ? `${km % 1 === 0 ? km.toFixed(0) : km.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}km` : null;
                 const label = [(c.type as string) ?? 'Cárdio', kmStr].filter(Boolean).join(' ');
                 return (
                   <div key={c.id as string} className="flex items-center gap-3 text-sm">

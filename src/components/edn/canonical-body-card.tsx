@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from 'react';
 import { Scale, Info } from 'lucide-react';
+import { getJSON } from '@/lib/ui/fetch-cache';
 
 interface Prov { value: number; source: string; measuredAtISO: string | null; confidence: string; ageDays: number | null; }
 interface BodyState {
@@ -28,7 +29,7 @@ export function CanonicalBodyCard() {
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     let alive = true;
-    fetch('/api/body-state').then(r => r.json()).then(d => { if (alive) setS(d?.bodyState ?? null); })
+    getJSON('/api/body-state').then(d => { if (alive) setS(d?.bodyState ?? null); })
       .catch(() => {}).finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, []);

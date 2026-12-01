@@ -28,6 +28,7 @@ import { NutritionDecisionCard } from '@/components/edn/nutrition-decision-card'
 import { format, subDays, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { localDateISO } from '@/lib/ui/local-date';
+import { getJSON, invalidateJSON } from '@/lib/ui/fetch-cache';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface NutritionPlan {
@@ -164,7 +165,7 @@ export default function NutricaoPage() {
     loadAutopilot();
   }
   const loadAutopilot = useCallback(() => {
-    return fetch('/api/autopilot').then(r => r.json()).then(d => {
+    return getJSON('/api/autopilot').then(d => {
       setAutoNutri(d?.nutrition ?? null);
       setNutriScore(d?.nutritionScore ?? null);
       setNutriSignals(d?.nutritionSignals ?? []);
@@ -223,6 +224,7 @@ export default function NutricaoPage() {
     setGenerating(true);
     try {
       const res = await fetch('/api/generate-nutrition', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan_id: activePlanId }) });
+      invalidateJSON('/api/autopilot');
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       setPlan(data.nutrition);
@@ -1001,7 +1003,7 @@ export default function NutricaoPage() {
           {/* Weight chart */}
           {weightChartData.length >= 2 ? (
             <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-              <p className="text-sm font-semibold text-zinc-200 mb-1">Evolucao do Peso</p>
+              <p className="text-sm font-semibold text-zinc-200 mb-1">Evolução do peso</p>
               <p className="text-xs text-zinc-500 mb-4">Ultimas {weightChartData.length} medicoes</p>
               <ResponsiveContainer width="100%" height={160}>
                 <LineChart data={weightChartData} margin={{ left: -20, right: 4 }}>

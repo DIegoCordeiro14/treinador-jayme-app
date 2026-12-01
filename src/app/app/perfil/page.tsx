@@ -15,6 +15,7 @@ import { useRouter } from 'next/navigation';
 import { xpProgress } from '@/lib/edn/progression';
 import { setTrainingReminder } from '@/lib/native/notifications';
 import type { Profile, GenderType, MuscleGroup } from '@/types';
+import { getJSON } from '@/lib/ui/fetch-cache';
 import {
   MAIN_GOAL_LABELS, AESTHETIC_GOAL_LABELS_MALE, AESTHETIC_GOAL_LABELS_FEMALE,
   EXPERIENCE_LABELS, MUSCLE_GROUP_LABELS, EQUIPMENT_LABELS,
@@ -204,7 +205,7 @@ export default function PerfilPage() {
       // Peso canônico (fonte única): o campo editável reflete o MESMO valor que
       // Dashboard/Evolução exibem, evitando divergência entre abas.
       try {
-        const bs = await fetch('/api/body-state').then((r) => r.json()).catch(() => null);
+        const bs = await getJSON('/api/body-state').catch(() => null);
         const canonical = bs?.bodyState?.currentWeightKg?.value;
         if (canonical != null) setForm((f) => ({ ...f, weight_kg: String(canonical) }));
       } catch { /* best-effort */ }

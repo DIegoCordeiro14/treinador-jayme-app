@@ -11,6 +11,7 @@ import type { AIMessage } from '@/lib/ai-coach';
 import { detectAgent, AGENT_CONFIGS, type AgentType } from '@/lib/ai-coach/agents';
 import { MarkdownText } from '@/components/ai/markdown-text';
 import { ActionProposals, type CoachProposal } from '@/components/ai/action-proposals';
+import { getJSON } from '@/lib/ui/fetch-cache';
 
 const QUICK_PROMPTS = [
   { icon: '💪', label: 'Analisar meu treino', prompt: 'Analise meu histórico de treino recente e diga o que posso melhorar segundo a metodologia EDN.' },
@@ -62,8 +63,8 @@ export default function IAPage() {
 
   useEffect(() => {
     loadConversations();
-    fetch('/api/athlete-360').then(r => r.json()).then(d => { if (d && !d.error) setCentral(d); }).catch(() => {});
-    fetch('/api/daily-briefing').then(r => r.json()).then(d => { if (d && !d.error) setBrief(d); }).catch(() => {});
+    getJSON('/api/athlete-360').then(d => { if (d && !d.error) setCentral(d); }).catch(() => {});
+    getJSON('/api/daily-briefing').then(d => { if (d && !d.error) setBrief(d); }).catch(() => {});
   }, []);
 
   // Prompt pré-preenchido vindo de outra tela (?ask=...) — envia uma vez

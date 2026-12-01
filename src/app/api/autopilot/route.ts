@@ -48,6 +48,12 @@ async function handleAutopilot(applyConfirmed: boolean) {
   const d7 = new Date(Date.now() - 7 * 86400000);
 
   const d30 = new Date(Date.now() - 30 * 86400000);
+  // APEX V14 · M-19: consultas independentes disparadas em paralelo (antes eram sequenciais)
+  const bodyMeasP = collectBodyMeasurements(supabase, user.id);
+  const setRowsP = supabase.from('session_sets')
+    .select('exercise_id, weight_kg, reps_done, completed, set_type, session:workout_sessions!inner(started_at, user_id)')
+    .eq('session.user_id', user.id).gte('session.started_at', new Date(Date.now() - 60 * 86400000).toISOString());
+  const pcRowsP = supabase.from('physical_conditions').select('status, active, body_region').eq('user_id', user.id).eq('active', true);
   const [{ data: profile }, { data: bio }, { data: plan }, { data: sessions7 }, { data: cardioWeek }, { data: weightLogs30 }, { data: bios2 }, { data: sessions14v }, { data: foodDays }, { data: wearable }] = await Promise.all([
     supabase
       .from('profiles')
@@ -126,7 +132,7 @@ async function handleAutopilot(applyConfirmed: boolean) {
   const weeklyVolumeKg = (sessions14v ?? []).reduce((sum, w) => sum + (w.total_volume_kg ?? 0), 0) / 2; // 14d -> ~semanal
 
   // ── Peso canônico (Athlete Data Hub) — mesmo resolvedor do Athlete 360 (V9 Bloco 32) ──
-  const bodyMeas = await collectBodyMeasurements(supabase, user.id);
+  const bodyMeas = await bodyMeasP;
   if (profile?.weight_kg != null) bodyMeas.push({ metric: 'weight', value: profile.weight_kg, source: 'profile', measuredAt: null });
   const canonicalWeight = resolveMeasurement('weight', bodyMeas, Date.now());
 
@@ -232,9 +238,7 @@ async function handleAutopilot(applyConfirmed: boolean) {
     if (v1 > 0) volumeTrendPct = Math.round(((v2 - v1) / v1) * 1000) / 10;
   }
   // tendência de FORÇA: e1RM por exercício, 30d × 30d anteriores (séries efetivas)
-  const { data: setRows } = await supabase.from('session_sets')
-    .select('exercise_id, weight_kg, reps_done, completed, set_type, session:workout_sessions!inner(started_at, user_id)')
-    .eq('session.user_id', user.id).gte('session.started_at', new Date(Date.now() - 60 * 86400000).toISOString());
+  const { data: setRows } = await setRowsP;
   const strengthTrendPct = computeStrengthTrend(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ((setRows ?? []) as any[])
@@ -262,7 +266,7 @@ async function handleAutopilot(applyConfirmed: boolean) {
   const recScore = recovery?.score ?? (recovery?.category === 'low' || recovery?.category === 'critical' ? 35 : recovery?.category === 'moderate' ? 55 : 72);
   // §16: condição física ativa reduz treino → conter agressividade do déficit.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: pcRows } = await supabase.from('physical_conditions').select('status, active, body_region').eq('user_id', user.id).eq('active', true);
+  const { data: pcRows } = await pcRowsP;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const conditionAdj = conditionNutritionAdjustment(((pcRows ?? []) as any[]).map((c) => ({ status: c.status, active: c.active !== false, bodyRegion: c.body_region })));
   const adjustedRecScore = Math.max(0, recScore - conditionAdj.recoveryScorePenalty);
