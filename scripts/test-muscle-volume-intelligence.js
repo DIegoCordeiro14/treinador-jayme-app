@@ -8,9 +8,9 @@ const plans = planMuscleVolume({
   experience:'intermediate',
   muscles:[
     m('chest', 6, 1),   // abaixo do MEV(10)
-    m('back', 15, 2),   // ótimo/perto MAV(18)
-    m('legs', 24, 3),   // perto do MRV(25)
-    m('biceps', 22, 3), // acima do MRV(20)
+    m('back', 15, 2),   // ótimo/perto MAV(16)
+    m('legs', 17, 3),   // near_mrv (curso: mav 16, mrv 18)
+    m('biceps', 20, 3), // acima do MRV(18)
     m('shoulders', 12, 2),
   ],
   weakPoints:['shoulders'],

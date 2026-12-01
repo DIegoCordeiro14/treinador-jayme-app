@@ -23,11 +23,14 @@ ok(m.deloadSignal(prog).recommended === false, 'progredindo -> deload não recom
 // histórico curto -> não recomendado
 ok(m.deloadSignal([S(1,80,8,2,'top')]).recommended === false, 'histórico curto -> não recomendado');
 
-// computeExerciseDeload: carga -12% arredondada a 2.5, séries *0.6
-const d = m.computeExerciseDeload(hist, 4, 6, 12);
+// computeExerciseDeload — TR-16 (curso EDN): intermediário/avançado MANTÉM a carga e
+// reduz ~50% o volume; iniciante reduz ~10% a carga e MANTÉM as séries.
+const d = m.computeExerciseDeload(hist, 4, 6, 12); // default = intermediário
 ok(d.fromTopKg === 100, 'deload fromTop 100');
-ok(d.deloadLoadKg === 87.5 || d.deloadLoadKg === 90, 'carga deload ~88kg (' + d.deloadLoadKg + ')'); // 100*0.88=88 -> round 2.5 = 87.5
-ok(d.deloadSets === 2, 'séries deload 4*0.6->2');
+ok(d.deloadLoadKg === 100, 'intermediário/avançado mantém a carga (' + d.deloadLoadKg + ')');
+ok(d.deloadSets === 2, 'intermediário reduz volume 4->2 (-50%)');
+const dBeg = m.computeExerciseDeload(hist, 4, 6, 12, { experience: 'beginner' });
+ok(dBeg.deloadLoadKg === 90 && dBeg.deloadSets === 4, 'iniciante: carga -10% (90) mantendo as 4 séries');
 ok(d.deloadReps >= 6 && d.deloadReps <= 12, 'reps deload dentro da faixa');
 ok(d.confidence > 0 && d.confidence <= 1, 'confiança 0..1');
 

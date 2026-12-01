@@ -30,7 +30,7 @@ ok('lombar => remo com cautela/restrito', lumbar.modalities.find(m=>m.modality==
 
 // sem condições => tudo compatível
 const none=planCardioSafety([]);
-ok('sem condições => sem restrição', !none.hasRestriction && none.safestAlternatives.length===6);
+ok('sem condições => sem restrição', !none.hasRestriction && none.safestAlternatives.length===8);
 // condição inativa ignorada
 ok('inativa ignorada', !planCardioSafety([{bodyRegion:'joelho',status:'rehab',active:false}]).hasRestriction);
 ok('disclaimer clínico', /profissional de saúde/i.test(knee.disclaimer));

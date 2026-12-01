@@ -71,15 +71,17 @@ export const STATUS_LABEL: Record<ConditionStatus, string> = {
 
 /** Normaliza strings livres para BodyRegion (usado ao interpretar documentos). */
 export function normalizeRegion(raw: string | null | undefined): BodyRegion {
-  const r = (raw ?? '').toLowerCase();
+  // Remove acentos antes de casar: o \b do JS não funciona bem ao redor de letras
+  // acentuadas (ex.: "pé" não casava \bpé\b). Deaccentar torna o casamento robusto.
+  const r = (raw ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   if (/ombro|shoulder|manguito|deltoid/.test(r)) return 'shoulder';
   if (/cotovel|elbow|epicondil/.test(r)) return 'elbow';
   if (/punho|wrist|carpo/.test(r)) return 'wrist';
-  if (/coluna|lombar|spine|vertebr|hérnia|disco|cervical/.test(r)) return 'spine';
+  if (/coluna|lombar|spine|vertebr|hernia|disco|cervical/.test(r)) return 'spine';
   if (/quadril|hip|coxofemoral/.test(r)) return 'hip';
   if (/joelho|knee|lca|menisco|patela|ligamento cruzado/.test(r)) return 'knee';
   if (/tornozelo|ankle/.test(r)) return 'ankle';
-  if (/\bpé\b|\bpe\b|foot|calcâneo|fascite/.test(r)) return 'foot';
+  if (/\bpe\b|\bpes\b|foot|calcaneo|fascite|planta do pe/.test(r)) return 'foot';
   return 'other';
 }
 
