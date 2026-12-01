@@ -6,7 +6,7 @@
 > capture com `scripts/v10/capture.mjs` (variáveis `V10_EMAIL`, `V10_PASSWORD`, `V10_PLAN`, `V10_DAY` da conta sintética).
 > Legenda: ✅ feito e verificado · 🟡 parcial · ⬜ pendente · ⛔ bloqueado · 📱 exige aparelho físico.
 
-**Etapa atual (Bloco 75): 2 — tokens + paleta V10 + shell concluídos (no ar após o push). Próxima: 3 — execução do treino focada na próxima série.**
+**Etapa atual (Bloco 75): 3 — execução do treino (Blocos 15/17) concluída. Próximo: resumo do treino (22), timer (19) e dashboard (10).**
 
 ## Bloqueios de backend (fora do V10)
 | Item | Arquivo preparado | Status |
@@ -14,7 +14,7 @@
 | Privacidade P0 (perfil/feed/funções) | `supabase/migrations/20261201_v9_p0_privacy_rls.sql` | ✅ aplicada pelo SQL Editor (01/12); RLS testado (logado vê 1 perfil; anon vê 0 feed/ranking/perfis); código no `main` |
 | Completude do perfil (linha antiga) | `supabase/migrations/20261201_v10_profile_completion_row.sql` | ✅ aplicada; 0 perfis divergentes |
 | Ranking ignora preferência | `supabase/migrations/20261201_v10_ranking_respects_preference.sql` | ✅ aplicada; 0 linhas de quem saiu |
-| equipes 500: recursão na política "Team members can view membership" | `supabase/migrations/20261201_v10_team_members_recursion.sql` | ⛔ escrita recusada na permissão — colar a linha no SQL Editor |`n| 406 `user_xp` em perfil/desafios/conquistas | — | ✅ `.maybeSingle()` (sem XP ainda não é erro) |
+| equipes 500: recursão na política "Team members can view membership" | `supabase/migrations/20261201_v10_team_members_recursion.sql` | ✅ aplicada pelo SQL Editor (01/12); tela sem erro |`n| 406 `user_xp` em perfil/desafios/conquistas | — | ✅ `.maybeSingle()` (sem XP ainda não é erro) |
 | EDN 360 com dois valores no dashboard | — | ⬜ investigar a origem |
 
 | Bloco | Nome | Status | Evidência / próximo passo |
@@ -33,9 +33,9 @@
 | 12 | EDN 360 Experience | ⬜ | dois valores (bloqueio) |
 | 13 | Training Home | ⬜ | |
 | 14 | Workout Plan Builder | ⬜ | |
-| 15 | Workout Execution Mode | ⬜ | séries abaixo da dobra |
+| 15 | Workout Execution Mode | ✅ | modo imersivo no celular (sem cabeçalho/barra do app); cabeçalho da sessão sempre visível com botões 44 px; cartão "Próxima série" com "Registrar série" na 1ª tela (e2e `scripts/v10/e2e-execucao.mjs` 17/17); técnica e demonstração recolhíveis |
 | 16 | Exercise Execution Card | ⬜ | |
-| 17 | Set Logger 3.0 | ⬜ | RIR cortado; concluir = círculo sem rótulo |
+| 17 | Set Logger 3.0 | 🟡 | RIR por toque (0–4) no cartão; RIR da tabela só com número; teclado numérico; rótulos acessíveis em todos os campos; concluir 44 px com rótulo; registrar exige reps. Falta: desfazer com aviso, edição pós-registro |
 | 18 | Load Suggestion UI | ⬜ | |
 | 19 | Adaptive Rest Timer UI | 🟡 | motor + motivos + ±tempo já existem (V9); falta notificação 📱 |
 | 20 | In-session Coach | ⬜ | |

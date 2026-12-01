@@ -727,7 +727,7 @@ export default function ExecutarPage() {
         </button>
         <div>
           <h1 className="text-xl font-bold text-zinc-100">{dayName}</h1>
-          <p className="text-sm text-zinc-500">{exercises.length} exercicios · {exercises.reduce((a, e) => a + e.sets, 0)} series</p>
+          <p className="text-sm text-zinc-500">{exercises.length} exercícios · {exercises.reduce((a, e) => a + e.sets, 0)} séries</p>
         </div>
       </div>
 
@@ -781,10 +781,10 @@ export default function ExecutarPage() {
       <div className="rounded-xl border border-yellow-600/25 bg-yellow-600/5 p-4 space-y-3">
         <div className="flex items-center gap-2">
           <Info className="h-4 w-4 text-yellow-400 shrink-0" />
-          <p className="text-sm font-bold text-yellow-300">Lembrete: o que e RIR?</p>
+          <p className="text-sm font-bold text-yellow-300">Lembrete: o que é RIR?</p>
         </div>
         <p className="text-xs text-zinc-400 leading-relaxed">
-          <span className="font-semibold text-zinc-300">RIR = Repeticoes em Recamara</span> — o numero de reps que voce ainda conseguiria fazer, mas <em>nao fez</em>.
+          <span className="font-semibold text-zinc-300">RIR = Repetições em Recâmara</span> — o numero de reps que voce ainda conseguiria fazer, mas <em>nao fez</em>.
           Controlar o RIR e o que separa o treino inteligente (EDN) do treino ao acaso.
         </p>
         <div className="grid grid-cols-3 gap-2 text-center text-xs">
@@ -832,13 +832,13 @@ export default function ExecutarPage() {
     <div className="max-w-2xl mx-auto space-y-5 animate-in fade-in-0 duration-200">
       <div className="flex items-center gap-3">
         <Trophy className="h-6 w-6 text-yellow-400" />
-        <h1 className="text-xl font-bold text-zinc-100">Treino concluido!</h1>
+        <h1 className="text-xl font-bold text-zinc-100">Treino concluído!</h1>
       </div>
       <div className="grid grid-cols-3 gap-3">
         {[
-          { label: 'Duracao', value: fmtTime(elapsed), icon: <Clock className="h-4 w-4" />, color: 'text-edn-primary' },
+          { label: 'Duração', value: fmtTime(elapsed), icon: <Clock className="h-4 w-4" />, color: 'text-edn-primary' },
           { label: 'Volume', value: `${Math.round(totalVol)} kg`, icon: <BarChart2 className="h-4 w-4" />, color: 'text-green-400' },
-          { label: 'Exercicios', value: `${doneEx}/${exercises.length}`, icon: <Zap className="h-4 w-4" />, color: 'text-orange-400' },
+          { label: 'Exercícios', value: `${doneEx}/${exercises.length}`, icon: <Zap className="h-4 w-4" />, color: 'text-orange-400' },
         ].map(s => (
           <div key={s.label} className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 text-center">
             <div className={cn('flex justify-center mb-1.5', s.color)}>{s.icon}</div>
@@ -850,8 +850,8 @@ export default function ExecutarPage() {
       {metrics && (metrics.avgHr || metrics.maxHr || metrics.calories) && (
         <div className="grid grid-cols-3 gap-3">
           {[
-            { label: 'FC media', value: metrics.avgHr ? `${metrics.avgHr}` : '—', icon: <Heart className="h-4 w-4" />, color: 'text-red-400' },
-            { label: 'FC max', value: metrics.maxHr ? `${metrics.maxHr}` : '—', icon: <Heart className="h-4 w-4" />, color: 'text-red-400' },
+            { label: 'FC média', value: metrics.avgHr ? `${metrics.avgHr}` : '—', icon: <Heart className="h-4 w-4" />, color: 'text-red-400' },
+            { label: 'FC máx', value: metrics.maxHr ? `${metrics.maxHr}` : '—', icon: <Heart className="h-4 w-4" />, color: 'text-red-400' },
             { label: 'Calorias', value: metrics.calories ? `${metrics.calories}` : '—', icon: <Flame className="h-4 w-4" />, color: 'text-orange-400' },
           ].map(s2 => (
             <div key={s2.label} className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 text-center">
@@ -873,7 +873,7 @@ export default function ExecutarPage() {
                 <p className="text-sm font-medium text-zinc-200">{e.exercise.name}</p>
               </div>
               <div className="text-right shrink-0">
-                <p className="text-xs font-semibold text-zinc-400">{done}/{e.sets} series</p>
+                <p className="text-xs font-semibold text-zinc-400">{done}/{e.sets} séries</p>
                 {vol > 0 && <p className="text-[10px] text-zinc-600">{Math.round(vol)} kg</p>}
               </div>
             </div>
@@ -908,46 +908,51 @@ export default function ExecutarPage() {
     <div className="max-w-2xl mx-auto space-y-4 animate-in fade-in-0 duration-200">
 
       {/* Sticky header */}
-      <div className="sticky top-0 z-20 bg-zinc-950/95 backdrop-blur-sm -mx-4 px-4 -mt-8 pt-5 pb-3 border-b border-zinc-800/60 md:-mx-8 md:px-8">
+      {/* Cabeçalho da sessão (V10 Bloco 15). No celular o app esconde o próprio cabeçalho durante a
+          execução (modo imersivo), então este fica sempre visível; respeita a área segura do topo. */}
+      <div className="sticky top-0 z-20 bg-zinc-950/95 backdrop-blur-sm -mx-4 px-4 -mt-8 pt-[calc(env(safe-area-inset-top,0px)+0.75rem)] pb-3 border-b border-zinc-800/60 md:-mx-6 md:px-6">
         <div className="flex items-center justify-between mb-2.5">
-          <div className="flex items-center gap-2.5">
-            <button onClick={() => router.back()} className="text-zinc-500 hover:text-zinc-300">
-              <ArrowLeft className="h-4 w-4" />
+          <div className="flex items-center gap-1.5 min-w-0">
+            <button onClick={() => router.back()} aria-label="Voltar" className="flex h-11 w-11 -ml-2 shrink-0 items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-100">
+              <ArrowLeft className="h-5 w-5" />
             </button>
-            <div>
-              <p className="text-sm font-bold text-zinc-100 leading-none">{dayName}</p>
-              <p className="text-[11px] text-zinc-500 mt-0.5">Exercicio {currentIdx + 1} de {exercises.length}</p>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-zinc-100 leading-tight truncate">{dayName}</p>
+              <p className="text-xs text-zinc-400 mt-0.5">Exercício {currentIdx + 1} de {exercises.length}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 text-zinc-300 mr-1">
-              <Clock className={cn('h-3.5 w-3.5', isPaused ? 'text-yellow-500' : 'text-zinc-500')} />
-              <span className={cn('font-mono font-bold text-sm tabular-nums', isPaused && 'text-yellow-400')}>{fmtTime(elapsed)}</span>
-              {liveHr != null && (<span className="flex items-center gap-1 ml-2 text-red-400"><Heart className="h-3.5 w-3.5 fill-current" /><span className="font-mono font-bold text-sm tabular-nums">{liveHr}</span></span>)}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1.5 text-zinc-200 mr-1" aria-label={`Tempo de treino ${fmtTime(elapsed)}`}>
+              <Clock className={cn('h-4 w-4', isPaused ? 'text-edn-warning' : 'text-zinc-500')} aria-hidden="true" />
+              <span className={cn('font-mono font-bold text-base tabular-nums', isPaused ? 'text-edn-warning' : 'text-edn-primary')}>{fmtTime(elapsed)}</span>
+              {liveHr != null && (<span className="flex items-center gap-1 ml-1.5 text-edn-danger"><Heart className="h-3.5 w-3.5 fill-current" aria-hidden="true" /><span className="font-mono font-bold text-sm tabular-nums">{liveHr}</span></span>)}
             </div>
             {!isPaused ? (
-              <button onClick={pauseWorkout} title="Pausar" className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-800 hover:bg-zinc-700 text-yellow-400 transition-colors">
-                <Pause className="h-3.5 w-3.5" />
+              <button onClick={pauseWorkout} aria-label="Pausar treino" className="flex h-11 w-11 items-center justify-center rounded-xl bg-zinc-800 hover:bg-zinc-700 text-edn-warning transition-colors">
+                <Pause className="h-4 w-4" />
               </button>
             ) : (
-              <button onClick={resumeWorkout} title="Retomar" className="flex h-8 w-8 items-center justify-center rounded-lg bg-yellow-500/15 hover:bg-yellow-500/25 text-yellow-400 transition-colors">
-                <PlayCircle className="h-3.5 w-3.5" />
+              <button onClick={resumeWorkout} aria-label="Retomar treino" className="flex h-11 w-11 items-center justify-center rounded-xl bg-edn-warning/15 hover:bg-edn-warning/25 text-edn-warning transition-colors">
+                <PlayCircle className="h-4 w-4" />
               </button>
             )}
-            <button onClick={endWorkout} title="Encerrar treino" className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-800 hover:bg-red-500/20 text-zinc-500 hover:text-red-400 transition-colors">
-              <Square className="h-3.5 w-3.5" />
+            <button onClick={endWorkout} aria-label="Encerrar treino" className="flex h-11 w-11 items-center justify-center rounded-xl bg-zinc-800 hover:bg-edn-danger/20 text-zinc-400 hover:text-edn-danger transition-colors">
+              <Square className="h-4 w-4" />
             </button>
           </div>
         </div>
-        <div className="flex gap-1">
-          {exercises.map((_, i) => {
+        <div className="flex gap-1" role="tablist" aria-label="Exercícios do treino">
+          {exercises.map((e, i) => {
             const isDone = exStates[i]?.sets.length > 0 && exStates[i]?.sets.every(s => s.completed);
             return (
-              <button key={i} onClick={() => goTo(i)} className={cn('flex-1 h-1.5 rounded-full transition-all', {
-                'bg-edn-primary': i === currentIdx,
-                'bg-green-500': isDone && i !== currentIdx,
-                'bg-zinc-700 hover:bg-zinc-600': !isDone && i !== currentIdx,
-              })} />
+              <button key={i} onClick={() => goTo(i)} role="tab" aria-selected={i === currentIdx} aria-label={`${i + 1}. ${e.exercise.name}${isDone ? ' (concluído)' : ''}`}
+                className="flex-1 py-2 -my-2 group">
+                <span className={cn('block h-1.5 rounded-full transition-all', {
+                  'bg-edn-primary': i === currentIdx,
+                  'bg-edn-success': isDone && i !== currentIdx,
+                  'bg-zinc-700 group-hover:bg-zinc-600': !isDone && i !== currentIdx,
+                })} />
+              </button>
             );
           })}
         </div>
@@ -1031,55 +1036,72 @@ export default function ExecutarPage() {
             );
           })()}
 
-          {/* Exercise video thumbnail */}
-          {thumbnail && ex && (
-            <a
-              href={ex.exercise.youtube_url ?? '#'}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block rounded-xl overflow-hidden border border-zinc-800 hover:border-zinc-600 transition-colors group"
-            >
-              <div className="relative">
-                <img
-                  src={thumbnail}
-                  alt={ex.exercise.name}
-                  className="w-full object-cover"
-                  style={{ maxHeight: '180px', objectPosition: 'center' }}
-                />
-                <div className="absolute inset-0 flex items-center justify-center bg-black/30 group-hover:bg-black/20 transition-colors">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-black/70 backdrop-blur-sm">
-                    <Play className="h-5 w-5 text-white fill-white ml-0.5" />
+          {/* Próxima série — foco da execução (V10 Blocos 15/17). Registro rápido sem rolar a tela.
+              Sugestão só sob demanda ("Usar sugestão"); registrar usa o mesmo fluxo da tabela
+              (descanso adaptativo, persistência e aprendizado inalterados). */}
+          {st && ex && (() => {
+            const ni = st.sets.findIndex(x => !x.completed);
+            if (ni < 0) return (
+              <div className="rounded-2xl border border-edn-success/30 bg-edn-success/10 p-4 flex items-center gap-3">
+                <CheckCircle2 className="h-6 w-6 text-edn-success shrink-0" aria-hidden="true" />
+                <div className="flex-1">
+                  <p className="font-bold text-zinc-100">Exercício concluído</p>
+                  <p className="text-xs text-zinc-400">{st.sets.length} séries registradas</p>
+                </div>
+              </div>
+            );
+            const s = st.sets[ni]; const conf = SET_TYPE_CONFIG[s.setType]; const sug = sugForSet[ni];
+            const canLog = s.reps !== '' && Number(s.reps) > 0;
+            const bigInput = 'mt-1 w-full rounded-xl border border-zinc-700 bg-zinc-800 px-3 h-14 text-2xl font-bold tabular-nums text-zinc-100 text-center placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-edn-primary';
+            return (
+              <section aria-label="Próxima série" className="rounded-2xl border border-edn-primary/40 bg-zinc-900 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">Próxima série · {ni + 1} de {st.sets.length}</p>
+                  <span className={cn('text-xs font-bold px-2 py-0.5 rounded-md border', conf.bg, conf.color)}>{conf.label}</span>
+                </div>
+                <div className={cn('grid gap-3', iso ? 'grid-cols-1' : 'grid-cols-2')}>
+                  {!iso && (
+                    <label className="block">
+                      <span className="text-xs text-zinc-400">Carga (kg)</span>
+                      <input type="number" inputMode="decimal" step="0.5" min="0" value={s.weight}
+                        placeholder={sug ? String(sug.weightKg) : '—'} onChange={e => updateSet(currentIdx, ni, 'weight', e.target.value)} className={bigInput} />
+                    </label>
+                  )}
+                  <label className="block">
+                    <span className="text-xs text-zinc-400">{iso ? `Tempo (s) · alvo ${ex.reps_min}–${ex.reps_max}` : `Reps · alvo ${ex.reps_min}–${ex.reps_max}`}</span>
+                    <input type="number" inputMode="numeric" step={iso ? 5 : 1} min="0" value={s.reps}
+                      placeholder={iso ? 'seg' : (sug ? String(sug.reps) : '—')} onChange={e => updateSet(currentIdx, ni, 'reps', e.target.value)} className={bigInput} />
+                  </label>
+                </div>
+                <div>
+                  <span id="rir-proxima" className="text-xs text-zinc-400">RIR — repetições que ainda sobraram</span>
+                  <div role="radiogroup" aria-labelledby="rir-proxima" className="mt-1 grid grid-cols-5 gap-2">
+                    {RIR_OPTS.map(r => (
+                      <button key={r} type="button" role="radio" aria-checked={s.rir === r} onClick={() => updateSet(currentIdx, ni, 'rir', r)}
+                        className={cn('h-11 rounded-xl text-base font-bold tabular-nums border transition-colors',
+                          s.rir === r ? 'bg-edn-primary text-edn-on-primary border-edn-primary' : 'bg-zinc-800 text-zinc-300 border-zinc-700 hover:border-zinc-500')}>
+                        {r}
+                      </button>
+                    ))}
                   </div>
+                  {s.plannedRir ? <p className="mt-1 text-[11px] text-zinc-500">Planejado: RIR {s.plannedRir}</p> : null}
                 </div>
-              </div>
-              <div className="px-3 py-2 bg-zinc-900 flex items-center gap-2">
-                <PlayCircle className="h-3.5 w-3.5 text-zinc-500" />
-                <span className="text-xs text-zinc-500">Demonstracao: {ex.exercise.name}</span>
-              </div>
-            </a>
-          )}
-
-          {/* AI Tip card */}
-          {st && (
-            <div className="rounded-xl border border-edn-primary/20 bg-edn-primary/5 p-4">
-              <div className="flex items-center gap-2 mb-2">
-                <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-edn-primary/15">
-                  <Bot className="h-3.5 w-3.5 text-edn-primary" />
+                <div className="flex gap-2">
+                  {sug && !iso && (!s.weight || !s.reps) && (
+                    <button type="button" onClick={() => { if (!s.weight) updateSet(currentIdx, ni, 'weight', String(sug.weightKg)); if (!s.reps) updateSet(currentIdx, ni, 'reps', String(sug.reps)); }}
+                      className="h-14 px-4 rounded-xl border border-edn-primary/50 text-edn-primary font-semibold text-sm hover:bg-edn-primary/10">
+                      Usar sugestão
+                    </button>
+                  )}
+                  <button type="button" disabled={!canLog} onClick={() => toggleComplete(currentIdx, ni)}
+                    className="flex-1 h-14 rounded-xl bg-edn-primary text-edn-on-primary font-bold text-base disabled:opacity-40 flex items-center justify-center gap-2 transition-colors hover:bg-edn-primary-strong">
+                    <CheckCircle2 className="h-5 w-5" aria-hidden="true" /> Registrar série
+                  </button>
                 </div>
-                <span className="text-[11px] font-bold text-edn-primary uppercase tracking-widest">Coach EDN diz</span>
-              </div>
-              {st.tipLoading ? (
-                <div className="flex items-center gap-2 text-zinc-500">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span className="text-xs">Carregando dica...</span>
-                </div>
-              ) : st.tip ? (
-                <p className="text-sm text-zinc-300 leading-relaxed"><Md text={st.tip} /></p>
-              ) : (
-                <p className="text-xs text-zinc-600 italic">IA indisponivel</p>
-              )}
-            </div>
-          )}
+                {!canLog && <p className="text-[11px] text-zinc-500">Informe {iso ? 'os segundos' : 'as repetições'} feitas para registrar.</p>}
+              </section>
+            );
+          })()}
 
           {/* Sugestão de cargas EDN — inline por série (ver placeholders) */}
           {ex && !iso && prescriptions[ex.id] && !prescriptions[ex.id].noHistory && (() => {
@@ -1096,47 +1118,52 @@ export default function ExecutarPage() {
           {/* Sets table */}
           {st && ex && (
             <div className="rounded-xl border border-zinc-800 bg-zinc-900 overflow-hidden">
-              <div className="grid grid-cols-[80px_1fr_1fr_70px_44px] items-center gap-2 px-3 py-2 border-b border-zinc-800">
-                <span className="text-[10px] font-bold text-zinc-600 uppercase">Tipo</span>
-                <span className="text-[10px] font-bold text-zinc-500 uppercase">{iso ? '' : 'Carga (kg)'}</span>
-                <span className="text-[10px] font-bold text-zinc-500 uppercase">{iso ? 'Tempo (s)' : 'Reps'}</span>
-                <span className="text-[10px] font-bold text-zinc-500 uppercase">RIR</span>
+              <p className="px-3 pt-2.5 text-xs font-bold uppercase tracking-wider text-zinc-400">Todas as séries</p>
+              <div className="grid grid-cols-[76px_1fr_1fr_56px_44px] items-center gap-2 px-3 py-2 border-b border-zinc-800">
+                <span className="text-[11px] font-bold text-zinc-500 uppercase">Tipo</span>
+                <span className="text-[11px] font-bold text-zinc-500 uppercase">{iso ? '' : 'Kg'}</span>
+                <span className="text-[11px] font-bold text-zinc-500 uppercase">{iso ? 'Seg' : 'Reps'}</span>
+                <span className="text-[11px] font-bold text-zinc-500 uppercase text-center">RIR</span>
                 <span />
               </div>
               {st.sets.map((s, si) => {
                 const typeConf = SET_TYPE_CONFIG[s.setType];
+                const n = si + 1;
                 return (
-                <div key={si} className={cn('relative grid grid-cols-[80px_1fr_1fr_70px_44px] items-center gap-2 px-3 py-2.5 border-b border-zinc-800/50 last:border-0 transition-colors', s.completed && 'bg-green-500/5')}>
+                <div key={si} className={cn('relative grid grid-cols-[76px_1fr_1fr_56px_44px] items-center gap-2 px-3 py-2.5 border-b border-zinc-800/50 last:border-0 transition-colors', s.completed && 'bg-edn-success/5')}>
                   <button
                     onClick={() => !s.completed && cycleSetType(currentIdx, si)}
                     disabled={s.completed}
-                    title="Clique para mudar o tipo"
-                    className={cn('text-[9px] font-bold px-1.5 py-1 rounded-md border text-center leading-tight truncate transition-colors', typeConf.bg, typeConf.color, s.completed ? 'cursor-default opacity-70' : 'hover:brightness-110 cursor-pointer')}
+                    aria-label={`Série ${n}: ${typeConf.label}. Toque para mudar o tipo`}
+                    className={cn('text-[10px] font-bold px-1.5 py-1.5 rounded-md border text-center leading-tight truncate transition-colors', typeConf.bg, typeConf.color, s.completed ? 'cursor-default opacity-70' : 'hover:brightness-110 cursor-pointer')}
                   >
                     {typeConf.label}
                   </button>
                   {s.addedDuringSession && !s.completed && (
-                    <button onClick={() => { if (parseFloat(s.weight) > 0 && !window.confirm('Remover esta série adicionada?')) return; removeSet(currentIdx, si); }} className="absolute right-0.5 top-0.5 z-10 text-[10px] text-edn-danger-soft px-1" title="Remover série adicionada">✕</button>
+                    <button onClick={() => { if (parseFloat(s.weight) > 0 && !window.confirm('Remover esta série adicionada?')) return; removeSet(currentIdx, si); }} className="absolute right-0.5 top-0.5 z-10 text-[11px] text-edn-danger-soft px-1.5" aria-label={`Remover a série ${n} adicionada`}>✕</button>
                   )}
                   {iso ? (
                     <span className="text-center text-xs text-zinc-600">—</span>
                   ) : (
                     <div className="relative">
-                      <input type="number" step="0.5" placeholder={sugForSet[si] ? String(sugForSet[si]!.weightKg) : "--"} value={s.weight} onChange={e => updateSet(currentIdx, si, 'weight', e.target.value)} disabled={s.completed}
+                      <input type="number" inputMode="decimal" step="0.5" aria-label={`Carga da série ${n} (kg)`} placeholder={sugForSet[si] ? String(sugForSet[si]!.weightKg) : "--"} value={s.weight} onChange={e => updateSet(currentIdx, si, 'weight', e.target.value)} disabled={s.completed}
                         className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-2 py-2 text-sm text-zinc-100 text-center placeholder:text-zinc-700 focus:outline-none focus:ring-1 focus:ring-edn-primary disabled:opacity-40 disabled:cursor-not-allowed transition-colors" />
                       {sugForSet[si] && !s.completed && !s.weight && (
-                        <button onClick={() => { updateSet(currentIdx, si, 'weight', String(sugForSet[si]!.weightKg)); if (!s.reps) updateSet(currentIdx, si, 'reps', String(sugForSet[si]!.reps)); }} title="Preencher sugestão desta série" className="absolute -top-1.5 -right-1.5 h-4 w-4 rounded-full bg-edn-primary text-edn-on-primary text-[9px] leading-none flex items-center justify-center">↳</button>
+                        <button onClick={() => { updateSet(currentIdx, si, 'weight', String(sugForSet[si]!.weightKg)); if (!s.reps) updateSet(currentIdx, si, 'reps', String(sugForSet[si]!.reps)); }} aria-label={`Usar a sugestão na série ${n}`} className="absolute -top-2 -right-2 h-5 w-5 rounded-full bg-edn-primary text-edn-on-primary text-[10px] leading-none flex items-center justify-center">↳</button>
                       )}
                     </div>
                   )}
-                  <input type="number" step={iso ? 5 : 1} min="0" placeholder={iso ? "seg" : (sugForSet[si] ? String(sugForSet[si]!.reps) : "--")} value={s.reps} onChange={e => updateSet(currentIdx, si, 'reps', e.target.value)} disabled={s.completed}
+                  <input type="number" inputMode="numeric" step={iso ? 5 : 1} min="0" aria-label={iso ? `Tempo da série ${n} (segundos)` : `Repetições da série ${n}`} placeholder={iso ? "seg" : (sugForSet[si] ? String(sugForSet[si]!.reps) : "--")} value={s.reps} onChange={e => updateSet(currentIdx, si, 'reps', e.target.value)} disabled={s.completed}
                     className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-2 py-2 text-sm text-zinc-100 text-center placeholder:text-zinc-700 focus:outline-none focus:ring-1 focus:ring-edn-primary disabled:opacity-40 disabled:cursor-not-allowed transition-colors" />
-                  <select value={s.rir} onChange={e => updateSet(currentIdx, si, 'rir', e.target.value)} disabled={s.completed}
-                    className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-2 py-2 text-sm text-zinc-100 text-center focus:outline-none focus:ring-1 focus:ring-edn-primary disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
-                    {RIR_OPTS.map(r => <option key={r} value={r}>RIR {r}</option>)}
+                  {/* RIR só com o número (o "RIR 4" não cabia e aparecia cortado) */}
+                  <select value={s.rir} onChange={e => updateSet(currentIdx, si, 'rir', e.target.value)} disabled={s.completed} aria-label={`RIR da série ${n}`}
+                    className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-1 py-2 text-sm text-zinc-100 text-center focus:outline-none focus:ring-1 focus:ring-edn-primary disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+                    {RIR_OPTS.map(r => <option key={r} value={r}>{r}</option>)}
                   </select>
-                  <button onClick={() => toggleComplete(currentIdx, si)} className="flex h-9 w-9 items-center justify-center rounded-lg mx-auto transition-colors hover:bg-zinc-800">
-                    {s.completed ? <CheckCircle2 className="h-5 w-5 text-green-400" /> : <Circle className="h-5 w-5 text-zinc-600" />}
+                  <button onClick={() => toggleComplete(currentIdx, si)} aria-pressed={s.completed}
+                    aria-label={s.completed ? `Série ${n} concluída — toque para desfazer` : `Concluir a série ${n}`}
+                    className="flex h-11 w-11 items-center justify-center rounded-lg mx-auto transition-colors hover:bg-zinc-800">
+                    {s.completed ? <CheckCircle2 className="h-6 w-6 text-edn-success" /> : <Circle className="h-6 w-6 text-zinc-500" />}
                   </button>
                 </div>
                 );
@@ -1160,6 +1187,49 @@ export default function ExecutarPage() {
           {st && ex ? (
             <button onClick={() => setShowAddSet(true)} className="w-full mt-1 py-2.5 rounded-xl border border-dashed border-zinc-700 text-zinc-400 text-[13px] font-semibold hover:border-edn-primary/40 hover:text-edn-primary-soft transition-colors">+ Adicionar série</button>
           ) : null}
+
+          {/* Técnica e demonstração — recolhível; antes ficava acima das séries e as empurrava para fora da tela */}
+          {st && ex && (thumbnail || st.tip || st.tipLoading) && (
+            <details className="group rounded-xl border border-zinc-800 bg-zinc-900 open:pb-3">
+              <summary className="flex items-center gap-2 px-4 min-h-[48px] cursor-pointer list-none text-sm font-semibold text-zinc-200">
+                <Bot className="h-4 w-4 text-edn-primary" aria-hidden="true" />
+                Técnica e demonstração
+                <ChevronRight className="h-4 w-4 ml-auto text-zinc-500 transition-transform group-open:rotate-90" aria-hidden="true" />
+              </summary>
+              <div className="px-4 space-y-3">
+                <div className="rounded-lg border border-edn-primary/20 bg-edn-primary/5 p-3">
+                  <p className="text-[11px] font-bold text-edn-primary uppercase tracking-widest mb-1.5">Coach EDN diz</p>
+                  {st.tipLoading ? (
+                    <div className="flex items-center gap-2 text-zinc-400">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      <span className="text-xs">Carregando dica…</span>
+                    </div>
+                  ) : st.tip ? (
+                    <p className="text-sm text-zinc-300 leading-relaxed"><Md text={st.tip} /></p>
+                  ) : (
+                    <p className="text-xs text-zinc-500 italic">Dica indisponível agora (sem conexão com a IA).</p>
+                  )}
+                </div>
+                {thumbnail && (
+                  <a href={ex.exercise.youtube_url ?? '#'} target="_blank" rel="noopener noreferrer"
+                    className="block rounded-lg overflow-hidden border border-zinc-800 hover:border-zinc-600 transition-colors">
+                    <div className="relative">
+                      <img src={thumbnail} alt={`Demonstração: ${ex.exercise.name}`} className="w-full object-cover" style={{ maxHeight: '180px', objectPosition: 'center' }} />
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/30">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-black/70">
+                          <Play className="h-5 w-5 text-white fill-white ml-0.5" aria-hidden="true" />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="px-3 py-2 bg-zinc-900 flex items-center gap-2">
+                      <PlayCircle className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
+                      <span className="text-xs text-zinc-400">Ver demonstração no YouTube</span>
+                    </div>
+                  </a>
+                )}
+              </div>
+            </details>
+          )}
 
           {showAddSet && (
             <div className="fixed inset-0 z-[60] flex flex-col justify-end" role="dialog" aria-modal="true">
@@ -1194,7 +1264,7 @@ export default function ExecutarPage() {
               {st.feedbackLoading ? (
                 <div className="flex items-center gap-2 text-zinc-500">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span className="text-xs">Analisando suas series...</span>
+                  <span className="text-xs">Analisando suas séries…</span>
                 </div>
               ) : (
                 <p className="text-sm text-zinc-300 leading-relaxed"><Md text={st.feedback!} /></p>
@@ -1211,7 +1281,7 @@ export default function ExecutarPage() {
             )}
             <button onClick={nextExercise} className="flex-1 py-3.5 rounded-xl bg-edn-primary hover:bg-edn-primary text-edn-on-primary font-bold text-sm flex items-center justify-center gap-2 transition-colors shadow-lg shadow-edn-primary/15">
               {currentIdx < exercises.length - 1
-                ? <><span>Proximo exercicio</span><ChevronRight className="h-4 w-4" /></>
+                ? <><span>Próximo exercício</span><ChevronRight className="h-4 w-4" /></>
                 : <><Trophy className="h-4 w-4" /><span>Finalizar treino</span></>}
             </button>
           </div>
