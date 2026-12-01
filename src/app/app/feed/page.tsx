@@ -71,7 +71,8 @@ function headlineFor(item: FeedItem): { headline: string; detail: string } {
     case 'body_update':
       return {
         headline: `${name} registrou evolução corporal`,
-        detail: [d.weight_kg && `Peso: ${d.weight_kg}kg`, d.body_fat_pct && `BF: ${d.body_fat_pct}%`, d.muscle_kg && `Músculo: ${d.muscle_kg}kg`].filter(Boolean).join(' · '),
+        // dado de saúde não vira conteúdo social: só o evento, nunca peso/gordura/músculo
+        detail: 'Nova avaliação registrada',
       };
     case 'challenge_done':
       return { headline: `${name} completou o desafio: ${d.challenge_title ?? ''}`, detail: d.xp_reward ? `+${d.xp_reward} XP ganhos` : '' };
