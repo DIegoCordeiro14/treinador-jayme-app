@@ -134,7 +134,7 @@ function drawRoutePath(ctx: CanvasRenderingContext2D, pts: Pt[], proj: Proj, upt
 }
 function drawPanel(ctx: CanvasRenderingContext2D, run: RunDetail, W: number, H: number, panelY: number) {
   const sc = W / 1080, px = (v: number) => v * sc;
-  ctx.fillStyle = '#0D1117'; ctx.fillRect(0, panelY, W, H - panelY);
+  ctx.fillStyle = '#101923'; ctx.fillRect(0, panelY, W, H - panelY);
   ctx.textAlign = 'left';
   ctx.fillStyle = '#9AA4AE'; ctx.font = `400 ${px(36)}px sans-serif`;
   ctx.fillText(run.dateLabel, px(70), panelY + px(110));
@@ -234,12 +234,12 @@ export default function RunDetailModal({ run, onClose }: Props) {
       const W = 1080, H = 1920, MAP_H = Math.round(H * 0.615);
       let canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
       let ctx = canvas.getContext('2d')!;
-      ctx.fillStyle = '#0D1117'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#101923'; ctx.fillRect(0, 0, W, H);
       let proj: Proj | null = null;
       if (hasRoute) { try { proj = await composeMapInto(ctx, pts, 0, 0, W, MAP_H); } catch { proj = null; } }
       if (proj && isTainted(canvas)) { // tiles sem CORS → recomeça em fundo escuro
         canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H; ctx = canvas.getContext('2d')!;
-        ctx.fillStyle = '#0D1117'; ctx.fillRect(0, 0, W, H); proj = null;
+        ctx.fillStyle = '#101923'; ctx.fillRect(0, 0, W, H); proj = null;
       }
       if (hasRoute) drawRoutePath(ctx, pts, proj ?? darkProjection(pts, 90, 220, W - 180, MAP_H - 340), pts.length - 1, '#EF4444');
       drawPanel(ctx, run, W, H, MAP_H);
@@ -261,18 +261,18 @@ export default function RunDetailModal({ run, onClose }: Props) {
       const W = 720, H = 1280, MAP_H = Math.round(H * 0.615);
       let canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
       let ctx = canvas.getContext('2d')!;
-      ctx.fillStyle = '#0D1117'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#101923'; ctx.fillRect(0, 0, W, H);
       let proj: Proj | null = null;
       try { proj = await composeMapInto(ctx, pts, 0, 0, W, MAP_H); } catch { proj = null; }
       if (proj && isTainted(canvas)) {
         canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H; ctx = canvas.getContext('2d')!;
-        ctx.fillStyle = '#0D1117'; ctx.fillRect(0, 0, W, H); proj = null;
+        ctx.fillStyle = '#101923'; ctx.fillRect(0, 0, W, H); proj = null;
       }
       const animProj = proj ?? darkProjection(pts, 60, 170, W - 120, MAP_H - 260);
       // fundo estático: mapa (já desenhado) + rota fantasma + painel
       const bg = document.createElement('canvas'); bg.width = W; bg.height = H;
       const bctx = bg.getContext('2d')!;
-      bctx.fillStyle = '#0D1117'; bctx.fillRect(0, 0, W, H);
+      bctx.fillStyle = '#101923'; bctx.fillRect(0, 0, W, H);
       bctx.drawImage(canvas, 0, 0);
       drawRoutePath(bctx, pts, animProj, pts.length - 1, '#EF4444', true);
       drawPanel(bctx, run, W, H, MAP_H);
@@ -363,7 +363,7 @@ export default function RunDetailModal({ run, onClose }: Props) {
             </button>
           )
         )}
-        <button onClick={exportVideo} disabled={recording || !hasRoute} className="w-full py-3.5 rounded-2xl bg-orange-500 hover:bg-orange-400 disabled:opacity-60 text-white font-black flex items-center justify-center gap-2">
+        <button onClick={exportVideo} disabled={recording || !hasRoute} className="w-full py-3.5 rounded-2xl bg-orange-500 hover:bg-orange-400 disabled:opacity-60 text-edn-on-primary font-black flex items-center justify-center gap-2">
           {recording ? 'Gravando o vídeo…' : (<><Share2 className="h-5 w-5" /> Exportar vídeo para Story</>)}
         </button>
         <button onClick={exportStory} disabled={exporting} className="w-full py-2.5 rounded-2xl border border-zinc-700 text-zinc-300 font-semibold flex items-center justify-center gap-2 text-sm">

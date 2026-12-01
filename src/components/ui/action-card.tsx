@@ -21,9 +21,9 @@ interface ActionCardProps {
 
 const VARIANTS = {
   blue:  { border: 'border-edn-primary/30',  bg: 'bg-edn-primary/5',  icon: 'text-edn-primary',  btn: '' },
-  amber: { border: 'border-amber-500/30', bg: 'bg-amber-500/5', icon: 'text-amber-400', btn: 'bg-amber-600 hover:bg-amber-700 text-white border-0' },
-  green: { border: 'border-green-600/30', bg: 'bg-green-600/5', icon: 'text-green-400', btn: 'bg-green-600 hover:bg-green-700 text-white border-0' },
-  red:   { border: 'border-red-600/30',   bg: 'bg-red-600/5',   icon: 'text-red-400',   btn: 'bg-red-600 hover:bg-red-700 text-white border-0' },
+  amber: { border: 'border-amber-500/30', bg: 'bg-amber-500/5', icon: 'text-amber-400', btn: 'bg-amber-600 hover:bg-amber-700 text-edn-on-primary border-0' },
+  green: { border: 'border-green-600/30', bg: 'bg-green-600/5', icon: 'text-green-400', btn: 'bg-green-600 hover:bg-green-700 text-edn-on-primary border-0' },
+  red:   { border: 'border-red-600/30',   bg: 'bg-red-600/5',   icon: 'text-red-400',   btn: 'bg-red-600 hover:bg-red-700 text-edn-on-primary border-0' },
 };
 
 export function ActionCard({ icon, title, description, action, variant = 'blue', onApplied }: ActionCardProps) {

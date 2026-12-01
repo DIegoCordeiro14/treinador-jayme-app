@@ -32,7 +32,8 @@ jobs:
           npm install --no-audit --no-fund
           npm install --no-audit --no-fund \
             @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/app@8 \
-            @capacitor/geolocation@8 @capacitor-community/background-geolocation capacitor-health@8 @capacitor/filesystem@8 @capacitor-community/file-opener cordova-plugin-request-location-accuracy
+            @capacitor/geolocation@8 @capacitor-community/background-geolocation capacitor-health@8 @capacitor/filesystem@8 @capacitor-community/file-opener cordova-plugin-request-location-accuracy \
+            @capacitor/local-notifications@8
 
       - name: Create Capacitor config (shell remoto -> Vercel)
         run: |
@@ -49,6 +50,10 @@ jobs:
             },
             android: {
               adjustMarginsForEdgeToEdge: 'force',
+            },
+            plugins: {
+              // aviso de fim do descanso e lembrete de treino (APEX V14 · M-07)
+              LocalNotifications: { smallIcon: 'ic_stat_coach', iconColor: '#C8FA75' },
             },
           };
 

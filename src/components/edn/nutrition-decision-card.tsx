@@ -31,11 +31,11 @@ const ACTION_PT: Record<string, string> = {
 export function NutritionDecisionCard({ decision, state, condition }: { decision: Decision | null; state: NutritionState | null; condition: ConditionAdj | null }) {
   if (!decision) return null;
   const lvl = decision.primarySignal.level;
-  const color = lvl === 'positivo' ? '#36C98F' : lvl === 'atencao' ? '#F2B84B' : '#607D8B';
+  const color = lvl === 'positivo' ? '#63D9C5' : lvl === 'atencao' ? '#F5D04C' : '#607D8B';
   const Icon = lvl === 'positivo' ? CheckCircle2 : lvl === 'atencao' ? AlertTriangle : Info;
 
   return (
-    <div className="rounded-2xl border p-4 space-y-3" style={{ borderColor: color + '55', background: 'linear-gradient(135deg,#12181F,#0D1117)' }}>
+    <div className="rounded-2xl border p-4 space-y-3" style={{ borderColor: color + '55', background: 'linear-gradient(135deg,#18242F,#101923)' }}>
       <div className="flex items-center gap-2">
         <Icon className="h-5 w-5" style={{ color }} />
         <span className="text-base font-extrabold italic text-zinc-100">Decisão nutricional</span>
@@ -51,7 +51,7 @@ export function NutritionDecisionCard({ decision, state, condition }: { decision
           </div>
           <div className="rounded-xl bg-zinc-900/60 border border-zinc-800 p-2.5">
             <p className="text-[10px] text-zinc-500">Principal limitador</p>
-            <p className="text-[12px] font-semibold text-[#D4A85A]">{decision.limitingFactor ? (RISK_PT[decision.limitingFactor] ?? decision.limitingFactor) : '—'}</p>
+            <p className="text-[12px] font-semibold text-[#F5D04C]">{decision.limitingFactor ? (RISK_PT[decision.limitingFactor] ?? decision.limitingFactor) : '—'}</p>
           </div>
         </div>
       )}

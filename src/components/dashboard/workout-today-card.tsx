@@ -64,7 +64,7 @@ export function WorkoutTodayCard({
           <div className="text-center py-4">
             {cardioToday!.planned ? (
               <>
-                <p className="text-[#8FD0E0] font-medium">{cardioToday!.type ? cardioToday!.type : 'Cardio'} planejado hoje</p>
+                <p className="text-[#A9D0FF] font-medium">{cardioToday!.type ? cardioToday!.type : 'Cardio'} planejado hoje</p>
                 <p className="text-xs text-zinc-500 mt-1">Dia de cardio — sem musculação. Registre ao concluir.</p>
                 <Link href="/app/cardio">
                   <Button className="w-full mt-4 gap-2" size="sm">
@@ -74,7 +74,7 @@ export function WorkoutTodayCard({
               </>
             ) : (
               <>
-                <p className="text-[#8FD0E0] font-medium">{cardioToday!.type ? cardioToday!.type : 'Cardio'} concluído</p>
+                <p className="text-[#A9D0FF] font-medium">{cardioToday!.type ? cardioToday!.type : 'Cardio'} concluído</p>
                 <p className="text-xs text-zinc-500 mt-1">
                   {cardioToday!.count > 1 ? `${cardioToday!.count} sessões` : '1 sessão'}{cardioToday!.km ? ` · ${cardioToday!.km} km` : ''} · sem musculação hoje
                 </p>

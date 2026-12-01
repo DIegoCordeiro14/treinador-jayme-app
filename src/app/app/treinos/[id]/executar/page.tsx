@@ -13,6 +13,7 @@ import {
   Pause, Square, PlayCircle, Info, Activity, Heart, Flame,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { ExerciseMediaPlayer } from '@/components/workout/exercise-media-player';
 import type { WorkoutExerciseWithExercise } from '@/types';
 import { RestTimer } from '@/components/workout/rest-timer';
 import { fetchWorkoutMetrics, fetchLiveHr, fetchHrSamples, type WorkoutMetrics } from '@/lib/wearables/workout-metrics';
@@ -107,11 +108,6 @@ function Md({ text }: { text: string }) {
   );
 }
 
-function getYoutubeThumbnail(url: string | null): string | null {
-  if (!url) return null;
-  const m = url.match(/(?:v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-  return m ? `https://img.youtube.com/vi/${m[1]}/mqdefault.jpg` : null;
-}
 
 const MUSCLE_PT: Record<string, string> = {
   chest: 'Peito', back: 'Costas', shoulders: 'Ombros', biceps: 'Biceps',
@@ -719,7 +715,6 @@ export default function ExecutarPage() {
   // Sugestão de carga/reps por série (EDN Load Intelligence), casada por tipo de série
   const sugForSet = suggestionsFor(currentIdx);
   const doneCount = st?.sets.filter(s => s.completed).length ?? 0;
-  const thumbnail = ex ? getYoutubeThumbnail(ex.exercise.youtube_url ?? null) : null;
 
   if (loading) return <div className="flex items-center justify-center py-20"><Loader2 className="h-7 w-7 text-edn-primary animate-spin" /></div>;
 
@@ -1242,7 +1237,7 @@ export default function ExecutarPage() {
           ) : null}
 
           {/* Técnica e demonstração — recolhível; antes ficava acima das séries e as empurrava para fora da tela */}
-          {st && ex && (thumbnail || st.tip || st.tipLoading) && (
+          {st && ex && (
             <details className="group rounded-xl border border-zinc-800 bg-zinc-900 open:pb-3">
               <summary className="flex items-center gap-2 px-4 min-h-[48px] cursor-pointer list-none text-sm font-semibold text-zinc-200">
                 <Bot className="h-4 w-4 text-edn-primary" aria-hidden="true" />
@@ -1263,23 +1258,7 @@ export default function ExecutarPage() {
                     <p className="text-xs text-zinc-500 italic">Dica indisponível agora (sem conexão com a IA).</p>
                   )}
                 </div>
-                {thumbnail && (
-                  <a href={ex.exercise.youtube_url ?? '#'} target="_blank" rel="noopener noreferrer"
-                    className="block rounded-lg overflow-hidden border border-zinc-800 hover:border-zinc-600 transition-colors">
-                    <div className="relative">
-                      <img src={thumbnail} alt={`Demonstração: ${ex.exercise.name}`} className="w-full object-cover" style={{ maxHeight: '180px', objectPosition: 'center' }} />
-                      <div className="absolute inset-0 flex items-center justify-center bg-black/30">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-black/70">
-                          <Play className="h-5 w-5 text-white fill-white ml-0.5" aria-hidden="true" />
-                        </div>
-                      </div>
-                    </div>
-                    <div className="px-3 py-2 bg-zinc-900 flex items-center gap-2">
-                      <PlayCircle className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
-                      <span className="text-xs text-zinc-400">Ver demonstração no YouTube</span>
-                    </div>
-                  </a>
-                )}
+                <ExerciseMediaPlayer url={ex.exercise.youtube_url} name={ex.exercise.name} compact />
               </div>
             </details>
           )}

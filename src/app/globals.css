@@ -12,20 +12,20 @@
   /* ── EDN Design System (V10, Bloco 03) — cores da marca como canais RGB ──────────
      Usadas pelo Tailwind (`bg-edn-primary`, `text-edn-primary/60`…) e por SVG/estilo
      (`rgb(var(--edn-primary))`). Mudar a paleta = mudar SÓ aqui.
-     Paleta V10 (spec Bloco 03), contraste WCAG medido contra o fundo #0D1117:
+     Paleta V10 (spec Bloco 03), contraste WCAG medido contra o fundo #101923:
      laranja 7,25 · sucesso 8,93 · perigo 6,05. Texto BRANCO sobre o laranja reprova (2,61),
      por isso botões coloridos usam --edn-on-primary (texto escuro, 7,25). */
-  --edn-primary: 255 122 24;        /* #FF7A18 laranja da marca */
-  --edn-primary-soft: 255 154 77;   /* #FF9A4D laranja claro (texto/realce) */
-  --edn-primary-strong: 229 102 10; /* #E5660A hover/pressionado */
-  --edn-on-primary: 13 17 23;       /* #0D1117 texto sobre fundos coloridos sólidos */
-  --edn-success: 54 201 143;        /* #36C98F evolução/sucesso */
-  --edn-success-soft: 122 219 179;  /* #7ADBB3 */
-  --edn-danger: 240 100 100;        /* #F06464 alerta */
-  --edn-danger-soft: 244 148 148;   /* #F49494 */
-  --edn-warning: 242 184 75;        /* #F2B84B atenção */
-  --edn-cardio: 63 167 196;         /* #3FA7C4 cardio */
-  --edn-recovery: 167 139 250;      /* #A78BFA recuperação */
+  --edn-primary: 200 250 117; /* #C8FA75 Volt — marca/CTA */
+  --edn-primary-soft: 217 255 156; /* #D9FF9C Volt claro */
+  --edn-primary-strong: 168 224 79; /* #A8E04F hover/pressionado */
+  --edn-on-primary: 16 25 35; /* #101923 texto sobre fundos coloridos (14,7:1 no Volt) */
+  --edn-success: 99 217 197; /* #63D9C5 sucesso (teal: não confunde com o CTA Volt) */
+  --edn-success-soft: 163 234 222; /* #A3EADE */
+  --edn-danger: 255 107 138; /* #FF6B8A perigo */
+  --edn-danger-soft: 255 158 178; /* #FF9EB2 */
+  --edn-warning: 245 208 76; /* #F5D04C atenção (sempre com ícone) */
+  --edn-cardio: 121 184 255; /* #79B8FF cardio */
+  --edn-recovery: 182 162 255; /* #B6A2FF recuperação */
 }
 
 /* Remove tap highlight on mobile */
@@ -55,25 +55,25 @@ img, video, iframe, canvas, svg, table {
 
 @layer base {
   :root {
-    --background: 210 22% 4%;
+    --background: 212 35% 8%; /* #0E151D */
     --foreground: 0 0% 98%;
-    --card: 211 27% 9%;
+    --card: 209 32% 14%; /* #18242F */
     --card-foreground: 0 0% 98%;
-    --popover: 213 29% 7%;
+    --popover: 210 34% 11%; /* #131D27 */
     --popover-foreground: 0 0% 98%;
-    --primary: 26 100% 55%; /* = --edn-primary #FF7A18 */
-    --primary-foreground: 215 28% 7%; /* texto escuro sobre o laranja (contraste) */
-    --secondary: 206 29% 15%;
+    --primary: 83 93% 72%; /* #C8FA75 */
+    --primary-foreground: 212 37% 10%; /* #101923 */
+    --secondary: 210 29% 23%; /* #2A3B4C */
     --secondary-foreground: 210 40% 98%;
-    --muted: 206 29% 15%;
-    --muted-foreground: 200 15% 62%;
-    --accent: 206 29% 15%;
+    --muted: 210 29% 23%; /* #2A3B4C */
+    --muted-foreground: 207 22% 72%; /* #A9BAC8 */
+    --accent: 210 29% 23%; /* #2A3B4C */
     --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
+    --destructive: 347 51% 46%; /* #B23A55 */
     --destructive-foreground: 210 40% 98%;
-    --border: 206 29% 15%;
-    --input: 206 29% 15%;
-    --ring: 26 100% 55%;
+    --border: 210 29% 23%; /* #2A3B4C */
+    --input: 208 16% 58%; /* #8496A6 */
+    --ring: 83 93% 72%; /* #C8FA75 */
     --radius: 0.75rem;
   }
 }
@@ -90,7 +90,7 @@ img, video, iframe, canvas, svg, table {
 
   body {
     @apply bg-zinc-950 text-zinc-100 antialiased;
-    background-color: #07090B;
+    background-color: #0E151D;
     color: #F0F4F6;
     font-feature-settings: "rlig" 1, "calt" 1;
   }
@@ -106,7 +106,7 @@ img, video, iframe, canvas, svg, table {
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #2C3E4A;
+    background: #4A5D6E;
     border-radius: 3px;
   }
 
@@ -117,7 +117,7 @@ img, video, iframe, canvas, svg, table {
   /* Firefox */
   * {
     scrollbar-width: thin;
-    scrollbar-color: #2C3E4A transparent;
+    scrollbar-color: #4A5D6E transparent;
   }
 
   /* Prevent iOS bounce on body */
@@ -148,12 +148,12 @@ img, video, iframe, canvas, svg, table {
 
   /* Glow effects */
   .glow-blue {
-    box-shadow: 0 0 20px rgba(212,133,58,0.3);
+    box-shadow: 0 0 20px rgba(200,250,117,0.3);
   }
 
   /* Animated gradient background */
   .bg-animated-gradient {
-    background: linear-gradient(135deg, #07090B 0%, #0D1520 50%, #07090B 100%);
+    background: linear-gradient(135deg, #0E151D 0%, #0D1520 50%, #0E151D 100%);
     background-size: 400% 400%;
     animation: gradientShift 15s ease infinite;
   }
@@ -183,7 +183,7 @@ img, video, iframe, canvas, svg, table {
 
 /* ── Mockup design system ── */
 .card-gradient {
-  background: linear-gradient(160deg, #141C24 0%, #0D1117 100%);
+  background: linear-gradient(160deg, #141C24 0%, #101923 100%);
   border: 1px solid rgba(255,255,255,0.07);
 }
 

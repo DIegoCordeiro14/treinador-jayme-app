@@ -57,14 +57,14 @@ export function EvolutionIntelligencePanel() {
     );
   }
 
-  const statusColor = state.status === 'positive' ? '#36C98F' : '#F2B84B';
+  const statusColor = state.status === 'positive' ? '#63D9C5' : '#F5D04C';
   const statusLabel = state.status === 'positive' ? 'Evolução positiva' : 'Requer atenção';
   const score = state.goalProgress.score;
 
   return (
     <div className="space-y-3">
       {/* HERO — Seu momento atual */}
-      <div className="rounded-2xl border p-4 space-y-3" style={{ borderColor: statusColor + '55', background: 'linear-gradient(135deg,#12181F,#0D1117)' }}>
+      <div className="rounded-2xl border p-4 space-y-3" style={{ borderColor: statusColor + '55', background: 'linear-gradient(135deg,#18242F,#101923)' }}>
         <div className="flex items-center gap-2">
           <Sparkles className="h-5 w-5" style={{ color: statusColor }} />
           <span className="text-base font-extrabold italic text-zinc-100">Seu momento atual</span>
@@ -91,7 +91,7 @@ export function EvolutionIntelligencePanel() {
           </div>
           <div className="rounded-xl bg-zinc-900/60 border border-zinc-800 p-2.5">
             <p className="text-[10px] text-zinc-500">Menor avanço até agora</p>
-            <p className="text-[12px] font-semibold text-[#D4A85A]">{state.topLimiter}</p>
+            <p className="text-[12px] font-semibold text-[#F5D04C]">{state.topLimiter}</p>
           </div>
         </div>
 
@@ -109,7 +109,7 @@ export function EvolutionIntelligencePanel() {
           <p className="text-[11px] text-edn-success-soft flex items-start gap-1"><Sparkles className="h-3.5 w-3.5 shrink-0 mt-0.5" />{state.recomposition.message}</p>
         )}
         {state.plateau.isPlateau && (
-          <p className="text-[11px] text-[#D4A85A] flex items-start gap-1"><AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />{state.plateau.reason}</p>
+          <p className="text-[11px] text-[#F5D04C] flex items-start gap-1"><AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />{state.plateau.reason}</p>
         )}
 
         {/* Confiança dos dados */}
@@ -139,7 +139,7 @@ export function EvolutionIntelligencePanel() {
               <div key={m.muscle_group} className="flex items-center gap-2">
                 <span className="text-[11px] text-zinc-400 w-20 shrink-0">{MG_PT[m.muscle_group] ?? m.muscle_group}</span>
                 <div className="flex-1 h-2 rounded-full bg-zinc-800 overflow-hidden">
-                  <div className="h-full rounded-full" style={{ width: `${m.score}%`, background: m.is_weak_point ? '#F49494' : '#36C98F' }} />
+                  <div className="h-full rounded-full" style={{ width: `${m.score}%`, background: m.is_weak_point ? '#FF9EB2' : '#63D9C5' }} />
                 </div>
                 <span className={`text-[11px] font-bold w-8 text-right ${m.is_weak_point ? 'text-edn-danger-soft' : 'text-zinc-300'}`}>{m.score}</span>
                 {m.is_weak_point && <AlertTriangle className="h-3.5 w-3.5 text-edn-danger-soft shrink-0" />}

@@ -16,7 +16,7 @@ const SOURCE_PT: Record<string, string> = {
   bioimpedance: 'Bioimpedância', measurement: 'Medição', weight_log: 'Registro de peso',
   wearable: 'Wearable', health_connect: 'Health Connect', manual: 'Manual', profile: 'Perfil', estimated: 'Estimativa',
 };
-const CONF_COLOR: Record<string, string> = { high: '#36C98F', moderate: '#F2B84B', low: '#F06464' };
+const CONF_COLOR: Record<string, string> = { high: '#63D9C5', moderate: '#F5D04C', low: '#FF6B8A' };
 
 function ageLabel(days: number | null) {
   if (days == null) return '';

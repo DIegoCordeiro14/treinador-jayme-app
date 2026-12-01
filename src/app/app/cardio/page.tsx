@@ -434,7 +434,7 @@ export default function CardioPage() {
           <Button size="sm" variant="outline" onClick={openImport} className="gap-1.5">
             <Watch className="h-3.5 w-3.5" /> Relógio
           </Button>
-          <Button size="sm" onClick={() => setShowTracker(true)} className="gap-1.5 bg-orange-500 hover:bg-orange-400 text-white border-0">
+          <Button size="sm" onClick={() => setShowTracker(true)} className="gap-1.5 bg-orange-500 hover:bg-orange-400 text-edn-on-primary border-0">
             <Play className="h-3.5 w-3.5 fill-current" /> Correr
           </Button>
         </div>
@@ -604,16 +604,16 @@ export default function CardioPage() {
             {weeklyData.some(d => d.km > 0) ? (
               <ResponsiveContainer width="100%" height={160}>
                 <BarChart data={weeklyData} margin={{ left: -20, right: 4 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1C2933" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#2A3B4C" />
                   <XAxis dataKey="week" tick={{ fill: '#607D8B', fontSize: 10 }} />
                   <YAxis tick={{ fill: '#607D8B', fontSize: 10 }} />
                   <Tooltip
-                    contentStyle={{ background: '#0D1117', border: '1px solid #2C3E4A', borderRadius: 8 }}
+                    contentStyle={{ background: '#101923', border: '1px solid #4A5D6E', borderRadius: 8 }}
                     labelStyle={{ color: '#D7E0E5' }}
-                    itemStyle={{ color: '#FF7A18' }}
+                    itemStyle={{ color: '#C8FA75' }}
                     formatter={(v: number) => [`${v} km`, 'Distancia']}
                   />
-                  <Bar dataKey="km" fill="#FF7A18" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="km" fill="#C8FA75" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
@@ -630,15 +630,15 @@ export default function CardioPage() {
             {paceData.length >= 2 ? (
               <ResponsiveContainer width="100%" height={160}>
                 <LineChart data={paceData} margin={{ left: -20, right: 4 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1C2933" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#2A3B4C" />
                   <XAxis dataKey="date" tick={{ fill: '#607D8B', fontSize: 10 }} />
                   <YAxis tick={{ fill: '#607D8B', fontSize: 10 }} domain={['auto', 'auto']} tickFormatter={(v: number) => formatPace(v)} />
                   <Tooltip
-                    contentStyle={{ background: '#0D1117', border: '1px solid #2C3E4A', borderRadius: 8 }}
+                    contentStyle={{ background: '#101923', border: '1px solid #4A5D6E', borderRadius: 8 }}
                     labelStyle={{ color: '#D7E0E5' }}
                     formatter={(v: number) => [formatPace(v), 'Pace']}
                   />
-                  <Line type="monotone" dataKey="pace" stroke="#FF7A18" strokeWidth={2} dot={{ fill: '#FF7A18', r: 3 }} />
+                  <Line type="monotone" dataKey="pace" stroke="#C8FA75" strokeWidth={2} dot={{ fill: '#C8FA75', r: 3 }} />
                 </LineChart>
               </ResponsiveContainer>
             ) : (
@@ -784,7 +784,7 @@ export default function CardioPage() {
                   className={cn(
                     'flex-1 py-2 rounded-lg text-sm font-semibold transition-colors',
                     goalKm === km
-                      ? 'bg-orange-500 text-white'
+                      ? 'bg-orange-500 text-edn-on-primary'
                       : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700'
                   )}
                 >
@@ -911,7 +911,7 @@ export default function CardioPage() {
           <div className="flex items-center gap-2">
             <Activity className="h-5 w-5 text-orange-400" />
             <span className="text-base font-extrabold italic text-zinc-100">Meu momento na corrida</span>
-            {cardioIntel.usedWearable && <span className="ml-auto text-[10px] bg-[#2C3E4A] text-[#8FA3AD] px-2 py-0.5 rounded-full font-semibold">⌚ relógio</span>}
+            {cardioIntel.usedWearable && <span className="ml-auto text-[10px] bg-[#4A5D6E] text-[#8FA3AD] px-2 py-0.5 rounded-full font-semibold">⌚ relógio</span>}
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5"><p className="text-[10px] text-zinc-500">Nível</p><p className="text-sm font-bold text-zinc-100">{cardioIntel.moment.level}</p></div>
@@ -1010,7 +1010,7 @@ export default function CardioPage() {
                       {importedStamps.has(run.startedAt) ? (
                         <span className="shrink-0 text-[11px] text-edn-success font-semibold">já importada</span>
                       ) : (
-                        <Button size="sm" disabled={importingId === run.externalId} onClick={() => importRun(run)} className="shrink-0 bg-orange-500 hover:bg-orange-400 text-white border-0">
+                        <Button size="sm" disabled={importingId === run.externalId} onClick={() => importRun(run)} className="shrink-0 bg-orange-500 hover:bg-orange-400 text-edn-on-primary border-0">
                           {importingId === run.externalId ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Importar'}
                         </Button>
                       )}
@@ -1040,7 +1040,7 @@ export default function CardioPage() {
                 <div className="flex flex-wrap gap-2">
                   {CARDIO_TYPES.map(t => (
                     <button key={t} onClick={() => setForm(f => ({ ...f, type: t }))}
-                      className={cn('px-3 py-1.5 rounded-lg text-xs font-medium transition-colors', form.type === t ? 'bg-orange-500 text-white' : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700')}>
+                      className={cn('px-3 py-1.5 rounded-lg text-xs font-medium transition-colors', form.type === t ? 'bg-orange-500 text-edn-on-primary' : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700')}>
                       {t}
                     </button>
                   ))}
@@ -1073,7 +1073,7 @@ export default function CardioPage() {
                 <div className="flex gap-2">
                   {INTENSITIES.map(i => (
                     <button key={i} onClick={() => setForm(f => ({ ...f, intensity: i }))}
-                      className={cn('flex-1 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors', form.intensity === i ? 'bg-orange-500 text-white' : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700')}>
+                      className={cn('flex-1 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors', form.intensity === i ? 'bg-orange-500 text-edn-on-primary' : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700')}>
                       {i}
                     </button>
                   ))}
@@ -1103,7 +1103,7 @@ export default function CardioPage() {
 
               <div className="flex gap-3 pt-1">
                 <Button variant="outline" className="flex-1" onClick={() => setShowLog(false)}>Cancelar</Button>
-                <Button className="flex-1 bg-orange-500 hover:bg-orange-400 text-white border-0" onClick={saveSession} disabled={saving}>
+                <Button className="flex-1 bg-orange-500 hover:bg-orange-400 text-edn-on-primary border-0" onClick={saveSession} disabled={saving}>
                   {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Salvar'}
                 </Button>
               </div>

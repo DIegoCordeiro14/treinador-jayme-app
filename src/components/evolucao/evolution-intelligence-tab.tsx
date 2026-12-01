@@ -89,7 +89,7 @@ export function EvolutionIntelligenceTab() {
             </div>
             <div className="rounded-xl bg-edn-warning/10 border border-edn-warning/30 p-2.5">
               <p className="text-[10px] text-zinc-500">Principal limitador</p>
-              <p className="text-[12px] font-semibold text-[#D4A85A]">{report.mainLimiter}</p>
+              <p className="text-[12px] font-semibold text-[#F5D04C]">{report.mainLimiter}</p>
             </div>
           </div>
 

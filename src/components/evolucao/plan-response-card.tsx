@@ -25,8 +25,8 @@ const LABEL: Record<string, string> = {
   EXCESSIVE_FATIGUE: 'Fadiga excessiva',
 };
 const COLOR: Record<string, string> = {
-  HIGHLY_EFFECTIVE: '#36C98F', EFFECTIVE: '#7ADBB3', NEUTRAL: '#F2B84B',
-  INEFFECTIVE: '#F49494', EXCESSIVE_FATIGUE: '#B4544E',
+  HIGHLY_EFFECTIVE: '#63D9C5', EFFECTIVE: '#A3EADE', NEUTRAL: '#F5D04C',
+  INEFFECTIVE: '#FF9EB2', EXCESSIVE_FATIGUE: '#B4544E',
 };
 
 export function PlanResponseCard() {
@@ -43,7 +43,7 @@ export function PlanResponseCard() {
     } finally { setLoading(false); }
   };
 
-  const color = data?.classification ? (COLOR[data.classification] ?? '#F2B84B') : '#607D8B';
+  const color = data?.classification ? (COLOR[data.classification] ?? '#F5D04C') : '#607D8B';
 
   return (
     <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-2">

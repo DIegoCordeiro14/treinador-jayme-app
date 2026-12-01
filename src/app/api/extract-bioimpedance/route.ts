@@ -36,7 +36,10 @@ export async function POST(req: NextRequest) {
           {
             type: 'text',
             text: `Extraia os dados de bioimpedância desta imagem. Retorne APENAS um JSON com estas chaves (null se não encontrar):
-{"body_score":number|null,"body_type":string|null,"weight_kg":number|null,"bmi":number|null,"body_fat_pct":number|null,"water_pct":number|null,"basal_metabolic_rate_kcal":number|null,"visceral_fat_level":number|null,"bone_mass_kg":number|null,"protein_pct":number|null,"skeletal_muscle_mass_kg":number|null,"lean_mass_kg":number|null,"fat_mass_kg":number|null,"source":string|null}
+{"measured_at":"AAAA-MM-DD"|null,"body_score":number|null,"body_type":string|null,"weight_kg":number|null,"bmi":number|null,"body_fat_pct":number|null,"water_pct":number|null,"basal_metabolic_rate_kcal":number|null,"visceral_fat_level":number|null,"bone_mass_kg":number|null,"protein_pct":number|null,"skeletal_muscle_mass_kg":number|null,"lean_mass_kg":number|null,"fat_mass_kg":number|null,"source":string|null,"uncertain_fields":string[]}
+"measured_at" é a data da medição impressa no relatório (null se não aparecer — nunca invente).
+"skeletal_muscle_mass_kg" é massa MUSCULAR (esquelética); "lean_mass_kg" é massa MAGRA (livre de gordura). Não copie uma na outra.
+"uncertain_fields": nomes das chaves cuja leitura ficou duvidosa (borrado, cortado, ambíguo).
 Apenas JSON, sem markdown.`,
           },
         ],
@@ -47,9 +50,13 @@ Apenas JSON, sem markdown.`,
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     if (!jsonMatch) return Response.json({ error: 'Dados não encontrados na imagem' }, { status: 422 });
 
-    return Response.json({ data: JSON.parse(jsonMatch[0]) });
+    const data = JSON.parse(jsonMatch[0]);
+    // data só é aceita no formato AAAA-MM-DD e não pode estar no futuro
+    if (data.measured_at && (!/^\d{4}-\d{2}-\d{2}$/.test(data.measured_at) || data.measured_at > new Date().toISOString().slice(0, 10))) data.measured_at = null;
+    if (!Array.isArray(data.uncertain_fields)) data.uncertain_fields = [];
+    return Response.json({ data });
   } catch (err: any) {
-    console.error('[extract-bioimpedance] error:', err);
-    return Response.json({ error: err?.message ?? 'Erro interno' }, { status: 500 });
+    console.error('[extract-bioimpedance] error:', err?.message);
+    return Response.json({ error: 'Não foi possível ler o relatório agora. Tente outra foto ou preencha à mão.' }, { status: 500 });
   }
 }

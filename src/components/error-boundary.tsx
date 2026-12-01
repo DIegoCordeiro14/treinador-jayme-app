@@ -20,7 +20,7 @@ export class ScreenErrorBoundary extends React.Component<Props, State> {
           <p className="text-xs text-zinc-500 max-w-xs">Se você estava correndo, a corrida foi preservada — reabra para continuar de onde parou.</p>
           <button
             onClick={() => { this.setState({ hasError: false }); try { this.props.onReset?.(); } catch { /* */ } }}
-            className="mt-2 px-5 py-2.5 rounded-2xl bg-orange-500 hover:bg-orange-400 text-white font-bold"
+            className="mt-2 px-5 py-2.5 rounded-2xl bg-orange-500 hover:bg-orange-400 text-edn-on-primary font-bold"
           >Voltar</button>
         </div>
       );

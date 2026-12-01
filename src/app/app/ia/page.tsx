@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import type { AIMessage } from '@/lib/ai-coach';
 import { detectAgent, AGENT_CONFIGS, type AgentType } from '@/lib/ai-coach/agents';
 import { MarkdownText } from '@/components/ai/markdown-text';
+import { ActionProposals, type CoachProposal } from '@/components/ai/action-proposals';
 
 const QUICK_PROMPTS = [
   { icon: '💪', label: 'Analisar meu treino', prompt: 'Analise meu histórico de treino recente e diga o que posso melhorar segundo a metodologia EDN.' },
@@ -26,6 +27,8 @@ export default function IAPage() {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
+  // propostas de ação do Coach por índice de mensagem (portão de confirmação · APEX V14 M-01)
+  const [proposalsByMsg, setProposalsByMsg] = useState<Record<number, CoachProposal[]>>({});
   const [activeAgent, setActiveAgent] = useState<AgentType>('geral');
   const [showHistory, setShowHistory] = useState(false);
   const [conversations, setConversations] = useState<{ id: string; created_at: string; messages: AIMessage[] }[]>([]);
@@ -125,6 +128,10 @@ export default function IAPage() {
             try {
               const parsed = JSON.parse(data);
               if (parsed.error) throw new Error(parsed.error);
+              if (Array.isArray(parsed.proposals)) {
+                const idx = newMessages.length; // índice da mensagem do Coach que está chegando
+                setProposalsByMsg((prev) => ({ ...prev, [idx]: parsed.proposals as CoachProposal[] }));
+              }
               if (parsed.text) {
                 assistantText += parsed.text;
                 setMessages((prev) => {
@@ -161,11 +168,13 @@ export default function IAPage() {
   function loadConversation(conv: { id: string; messages: AIMessage[] }) {
     setConversationId(conv.id);
     setMessages(conv.messages);
+    setProposalsByMsg({});
   }
 
   function newConversation() {
     setConversationId(null);
     setMessages([]);
+    setProposalsByMsg({});
   }
 
   async function deleteConversation(id: string, e: React.MouseEvent) {
@@ -353,7 +362,7 @@ export default function IAPage() {
               >
                 {msg.content ? (
                   msg.role === 'assistant'
-                    ? <MarkdownText content={msg.content} />
+                    ? <><MarkdownText content={msg.content} /><ActionProposals proposals={proposalsByMsg[i] ?? []} /></>
                     : <span className="whitespace-pre-wrap">{msg.content}</span>
                 ) : (
                   <div className="flex gap-1 items-center py-1">

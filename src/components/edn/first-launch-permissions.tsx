@@ -82,7 +82,7 @@ export function FirstLaunchPermissions() {
         </div>
       </div>
       <div className="px-6 pb-7 pt-3 max-w-md mx-auto w-full space-y-2">
-        <button onClick={grantAll} disabled={busy} className="w-full py-4 rounded-2xl bg-orange-500 hover:bg-orange-400 disabled:opacity-60 text-white font-black text-lg">{busy ? 'Solicitando…' : 'Permitir tudo'}</button>
+        <button onClick={grantAll} disabled={busy} className="w-full py-4 rounded-2xl bg-orange-500 hover:bg-orange-400 disabled:opacity-60 text-edn-on-primary font-black text-lg">{busy ? 'Solicitando…' : 'Permitir tudo'}</button>
         <button onClick={later} className="w-full py-3 rounded-2xl text-zinc-400 font-semibold hover:bg-zinc-900">Agora não</button>
       </div>
     </div>

@@ -21,6 +21,9 @@ export interface QueuedTx {
   createdAt: number;
   label?: string;
   inserts: QueuedInsert[];
+  /** recusado pelo servidor (erro permanente): fica guardado e visível; só reenvia quando o atleta pede */
+  failedAt?: number;
+  error?: string;
 }
 
 function read(): QueuedTx[] {
@@ -59,7 +62,29 @@ export function enqueueTx(tx: Omit<QueuedTx, 'id' | 'createdAt'>): void {
 }
 
 export function queueSize(): number {
-  return read().length;
+  return read().filter((t) => !t.failedAt).length;
+}
+
+/** Registros recusados pelo servidor — nunca descartados em silêncio (APEX V14 · M-06). */
+export function failedTxs(): QueuedTx[] {
+  return read().filter((t) => !!t.failedAt);
+}
+
+/** Devolve os recusados para a fila normal (ex.: depois de entrar de novo). */
+export function retryFailed(): void {
+  write(read().map((t) => (t.failedAt ? { ...t, failedAt: undefined, error: undefined } : t)));
+}
+
+/** Exclui um registro da fila (decisão explícita do atleta). */
+export function discardTx(id: string): void {
+  write(read().filter((t) => t.id !== id));
+}
+
+// Sessão expirada / sem autorização: não é erro do registro — volta a enviar após o login.
+function isAuthError(err: unknown): boolean {
+  const e = err as { message?: string; code?: string; status?: number };
+  const msg = (e?.message || '').toLowerCase();
+  return e?.status === 401 || e?.code === 'PGRST301' || e?.code === '42501' || msg.includes('jwt') || msg.includes('not authenticated') || msg.includes('row-level security');
 }
 
 // Detecta erro de rede/offline (vs. erro de validação do servidor).
@@ -92,7 +117,9 @@ export async function flushQueue(supabase: SupabaseClient): Promise<number> {
   const remaining: QueuedTx[] = [];
 
   for (const tx of q) {
-    let ok = true;
+    if (tx.failedAt) { remaining.push(tx); continue; } // recusado: espera decisão do atleta
+    let state: 'ok' | 'retry' | 'failed' = 'ok';
+    let errMsg = '';
     for (const ins of tx.inserts) {
       if (!ins.rows?.length) continue;
       try {
@@ -101,24 +128,18 @@ export async function flushQueue(supabase: SupabaseClient): Promise<number> {
           : await supabase.from(ins.table).insert(ins.rows);
         // 23505 = PK duplicada (já inserido num envio anterior) -> idempotente
         if (error && error.code !== '23505') {
-          if (isNetworkError(error)) {
-            ok = false;
-            break;
-          }
-          // erro não-recuperável (validação): registra e descarta para não
-          // travar a fila para sempre.
-          console.warn('[offline-queue] descartando insert com erro permanente', ins.table, error);
+          if (isNetworkError(error) || isAuthError(error)) { state = 'retry'; break; }
+          // erro permanente (validação): NÃO descarta em silêncio — guarda como recusado (APEX V14 · M-06)
+          state = 'failed'; errMsg = error.message ?? 'recusado pelo servidor'; break;
         }
       } catch (err) {
-        if (isNetworkError(err)) {
-          ok = false;
-          break;
-        }
-        console.warn('[offline-queue] erro inesperado', ins.table, err);
+        if (isNetworkError(err) || isAuthError(err)) { state = 'retry'; break; }
+        state = 'failed'; errMsg = (err as Error)?.message ?? 'erro inesperado'; break;
       }
     }
-    if (ok) flushed++;
-    else remaining.push(tx);
+    if (state === 'ok') flushed++;
+    else if (state === 'retry') remaining.push(tx);
+    else remaining.push({ ...tx, failedAt: Date.now(), error: errMsg.slice(0, 200) });
   }
 
   write(remaining);
@@ -138,7 +159,7 @@ export async function insertOrQueue(
         ? await supabase.from(ins.table).upsert(ins.rows, { onConflict: ins.onConflict })
         : await supabase.from(ins.table).insert(ins.rows);
       if (error) {
-        if (isNetworkError(error)) {
+        if (isNetworkError(error) || isAuthError(error)) {
           enqueueTx({ label, inserts });
           return 'queued';
         }
@@ -147,7 +168,7 @@ export async function insertOrQueue(
     }
     return 'sent';
   } catch (err) {
-    if (isNetworkError(err)) {
+    if (isNetworkError(err) || isAuthError(err)) {
       enqueueTx({ label, inserts });
       return 'queued';
     }

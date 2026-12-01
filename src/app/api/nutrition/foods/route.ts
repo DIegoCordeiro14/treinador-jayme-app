@@ -14,7 +14,8 @@ export async function GET(req: NextRequest) { try {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-  const q = (req.nextUrl.searchParams.get('q') ?? '').trim();
+  // remove caracteres que alteram a sintaxe do filtro .or() do PostgREST (vírgula, parênteses, curingas)
+  const q = (req.nextUrl.searchParams.get('q') ?? '').replace(/[,()%*\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
   if (q.length < 2) return Response.json({ foods: [] });
 
   // 1) base própria + termos de busca

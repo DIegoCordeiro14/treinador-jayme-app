@@ -64,7 +64,7 @@ function MacroRing({ pct, color, label, value, labelColor }: { pct: number; colo
     <div className="flex flex-col items-center gap-1.5">
       <div className="relative w-16 h-16">
         <svg className="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
-          <circle cx="32" cy="32" r={r} fill="none" stroke="#1C2933" strokeWidth="6" />
+          <circle cx="32" cy="32" r={r} fill="none" stroke="#2A3B4C" strokeWidth="6" />
           <circle cx="32" cy="32" r={r} fill="none" stroke="currentColor" strokeWidth="6"
             strokeDasharray={`${dash} ${circ}`} strokeLinecap="round" className={color} />
         </svg>
@@ -398,7 +398,7 @@ export default function NutricaoPage() {
           <div className="ml-auto flex flex-wrap gap-1.5 justify-end">
             {autoNutri?.phaseLabel && <span className="text-[10px] bg-edn-success/20 text-edn-success-soft px-2 py-0.5 rounded-full font-bold">Fase: {autoNutri.phaseLabel}</span>}
             {nutriConfidence && (
-              <span title={nutriConfidence.recommendations.join(' ')} className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${nutriConfidence.level==='high'?'bg-edn-success/20 text-edn-success-soft':nutriConfidence.level==='moderate'?'bg-edn-warning/20 text-[#D4A85A]':'bg-edn-danger/20 text-edn-danger-soft'}`}>{nutriConfidence.level==='high'?'🟢':nutriConfidence.level==='moderate'?'🟡':'🔴'} Precisão {nutriConfidence.score}%</span>
+              <span title={nutriConfidence.recommendations.join(' ')} className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${nutriConfidence.level==='high'?'bg-edn-success/20 text-edn-success-soft':nutriConfidence.level==='moderate'?'bg-edn-warning/20 text-[#F5D04C]':'bg-edn-danger/20 text-edn-danger-soft'}`}>{nutriConfidence.level==='high'?'🟢':nutriConfidence.level==='moderate'?'🟡':'🔴'} Precisão {nutriConfidence.score}%</span>
             )}
             {plan && <span className="text-[10px] bg-edn-primary/15 text-edn-primary px-2 py-0.5 rounded-full font-semibold">{plan.strategy}</span>}
             {autoNutri?.source === 'bioimpedance_tmb' && (
@@ -563,7 +563,7 @@ export default function NutricaoPage() {
           <div className="flex items-center gap-2">
             <Activity className="h-5 w-5 text-edn-success" />
             <span className="text-base font-extrabold italic text-zinc-100">Seu momento atual</span>
-            {intel.usedWearable && <span className="ml-auto text-[10px] bg-[#2C3E4A] text-[#8FA3AD] px-2 py-0.5 rounded-full font-semibold">⌚ relógio</span>}
+            {intel.usedWearable && <span className="ml-auto text-[10px] bg-[#4A5D6E] text-[#8FA3AD] px-2 py-0.5 rounded-full font-semibold">⌚ relógio</span>}
             {intel.cycle?.label && <span className={cn("text-[10px] bg-edn-success/20 text-edn-success-soft px-2 py-0.5 rounded-full font-bold", !intel.usedWearable && "ml-auto")}>{intel.cycle.label}</span>}
           </div>
           <div className="grid grid-cols-2 gap-2">
@@ -1002,11 +1002,11 @@ export default function NutricaoPage() {
               <p className="text-xs text-zinc-500 mb-4">Ultimas {weightChartData.length} medicoes</p>
               <ResponsiveContainer width="100%" height={160}>
                 <LineChart data={weightChartData} margin={{ left: -20, right: 4 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1C2933" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#2A3B4C" />
                   <XAxis dataKey="date" tick={{ fill: '#607D8B', fontSize: 10 }} />
                   <YAxis tick={{ fill: '#607D8B', fontSize: 10 }} domain={['auto', 'auto']} />
-                  <Tooltip contentStyle={{ background: '#0D1117', border: '1px solid #2C3E4A', borderRadius: 8 }} labelStyle={{ color: '#D7E0E5' }} itemStyle={{ color: '#FF9A4D' }} formatter={(v: number) => [v + ' kg', 'Peso']} />
-                  <Line type="monotone" dataKey="peso" stroke="#FF9A4D" strokeWidth={2} dot={{ fill: '#FF9A4D', r: 3 }} />
+                  <Tooltip contentStyle={{ background: '#101923', border: '1px solid #4A5D6E', borderRadius: 8 }} labelStyle={{ color: '#D7E0E5' }} itemStyle={{ color: '#D9FF9C' }} formatter={(v: number) => [v + ' kg', 'Peso']} />
+                  <Line type="monotone" dataKey="peso" stroke="#D9FF9C" strokeWidth={2} dot={{ fill: '#D9FF9C', r: 3 }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>

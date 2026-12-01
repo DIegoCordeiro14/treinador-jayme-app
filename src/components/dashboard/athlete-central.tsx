@@ -87,7 +87,7 @@ export function AthleteCentral() {
         <span className="ml-auto text-lg font-black italic text-edn-primary">{edn.overall}<span className="text-[10px] text-zinc-500 font-bold">/100 · EDN 360</span></span>
       </div>
 
-      {nba?.primary && (() => { const p = nba.primary; const c = p.priority === 'critical' ? '#F49494' : p.priority === 'important' ? '#F2B84B' : p.priority === 'recommended' ? '#36C98F' : '#607D8B';
+      {nba?.primary && (() => { const p = nba.primary; const c = p.priority === 'critical' ? '#FF9EB2' : p.priority === 'important' ? '#F5D04C' : p.priority === 'recommended' ? '#63D9C5' : '#607D8B';
         const pt: Record<string,string> = { critical: 'CRÍTICO', important: 'IMPORTANTE', recommended: 'RECOMENDADO', optional: 'OPCIONAL' };
         const inner = (
           <div className="rounded-xl border p-3 flex items-start gap-2" style={{ borderColor: c + '55', background: c + '11' }}>

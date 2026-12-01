@@ -66,11 +66,11 @@ export function WeightChart({ measurements }: WeightChartProps) {
   return (
     <ResponsiveContainer width="100%" height={200}>
       <LineChart data={data} margin={{ top: 5, right: 5, left: -20, bottom: 5 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#1C2933" vertical={false} />
+        <CartesianGrid strokeDasharray="3 3" stroke="#2A3B4C" vertical={false} />
         <XAxis
           dataKey="date"
           tick={{ fill: "#607D8B", fontSize: 11 }}
-          axisLine={{ stroke: "#1C2933" }}
+          axisLine={{ stroke: "#2A3B4C" }}
           tickLine={false}
           interval="preserveStartEnd"
         />
@@ -84,10 +84,10 @@ export function WeightChart({ measurements }: WeightChartProps) {
         <Line
           type="monotone"
           dataKey="weight"
-          stroke="#FF7A18"
+          stroke="#C8FA75"
           strokeWidth={2}
-          dot={{ r: 3, fill: "#FF7A18", strokeWidth: 0 }}
-          activeDot={{ r: 5, fill: "#FF7A18" }}
+          dot={{ r: 3, fill: "#C8FA75", strokeWidth: 0 }}
+          activeDot={{ r: 5, fill: "#C8FA75" }}
         />
       </LineChart>
     </ResponsiveContainer>

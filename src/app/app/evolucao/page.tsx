@@ -36,6 +36,8 @@ import { emitAthleteEvent, emitWeightUpdated } from '@/lib/athlete-data';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
+import { localDateISO } from '@/lib/ui/local-date';
+import { reviewBioForm, findDuplicate } from '@/lib/ui/bioimpedance-review';
 import { SafetyStatusCard } from '@/components/edn/safety-status-card';
 import { TwinScenariosCard } from '@/components/edn/twin-scenarios-card';
 
@@ -108,19 +110,25 @@ function statusBadge(value: number | null, thresholds: { ok: number; warn: numbe
   return <span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded-full', colors[idx])}>{labels[idx]}</span>;
 }
 
-function NumInput({ label, field, placeholder, form, setForm, step = '0.1' }: {
+function NumInput({ label, field, placeholder, form, setForm, step = '0.1', uncertain = false, invalid = false }: {
   label: string; field: string; placeholder: string;
   form: Record<string, string>; setForm: (fn: (f: Record<string, string>) => Record<string, string>) => void; step?: string;
+  uncertain?: boolean; invalid?: boolean;
 }) {
+  const id = `bio-${field}`;
   return (
     <div className="space-y-1.5">
-      <Label className="text-xs text-zinc-400">{label}</Label>
+      <Label htmlFor={id} className="text-xs text-zinc-400">{label}</Label>
       <input
-        type="number" step={step} placeholder={placeholder}
+        id={id} type="text" inputMode="decimal" placeholder={placeholder}
         value={form[field] ?? ''}
+        aria-invalid={invalid || undefined}
+        aria-describedby={uncertain || invalid ? `${id}-hint` : undefined}
         onChange={(e) => setForm((f) => ({ ...f, [field]: e.target.value }))}
-        className="flex h-9 w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-edn-primary transition-colors"
+        className={cn('flex h-10 w-full rounded-lg border bg-zinc-900 px-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-edn-primary transition-colors',
+          invalid ? 'border-edn-danger' : uncertain ? 'border-edn-warning bg-edn-warning/5' : 'border-zinc-700')}
       />
+      {(invalid || uncertain) && <p id={`${id}-hint`} className={cn('text-[11px]', invalid ? 'text-edn-danger-soft' : 'text-edn-warning')}>{invalid ? 'Fora da faixa esperada — confira' : 'Leitura incerta — confira no relatório'}</p>}
     </div>
   );
 }
@@ -144,7 +152,7 @@ function ProjecoesTab() {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const byDay = new Map<string, { t: number; peso: number; bf: number | null; lean: number | null }>();
       (logs ?? []).forEach((l: any) => { if (l.weight_kg != null) { const t = new Date(l.log_date).getTime(); byDay.set(l.log_date.slice(0, 10), { t, peso: Number(l.weight_kg), bf: l.body_fat_pct != null ? Number(l.body_fat_pct) : null, lean: null }); } });
-      (bios ?? []).forEach((b: any) => { if (b.weight_kg != null && b.measured_at) { const day = b.measured_at.slice(0, 10); byDay.set(day, { t: new Date(b.measured_at).getTime(), peso: Number(b.weight_kg), bf: b.body_fat_pct != null ? Number(b.body_fat_pct) : null, lean: b.lean_mass_kg ?? b.skeletal_muscle_mass_kg ?? null }); } });
+      (bios ?? []).forEach((b: any) => { if (b.weight_kg != null && b.measured_at) { const day = b.measured_at.slice(0, 10); byDay.set(day, { t: new Date(b.measured_at).getTime(), peso: Number(b.weight_kg), bf: b.body_fat_pct != null ? Number(b.body_fat_pct) : null, lean: b.lean_mass_kg ?? (b.body_fat_pct != null ? Math.round(Number(b.weight_kg) * (1 - Number(b.body_fat_pct) / 100) * 10) / 10 : null) }); } });
       const series = Array.from(byDay.values()).sort((a, b) => a.t - b.t);
       if (!series.length) return;
       const latest = series[series.length - 1];
@@ -320,7 +328,12 @@ export default function EvolucaoPage() {
   const [reportLoading, setReportLoading] = useState(false);
   const [reportGeneratedAt, setReportGeneratedAt] = useState<string | null>(null);
 
+  const [bioUncertain, setBioUncertain] = useState<string[]>([]);
+  const [bioOutOfRange, setBioOutOfRange] = useState<string[]>([]);
+  const [bioDupAck, setBioDupAck] = useState(false);
+  const [bioSaving, setBioSaving] = useState(false);
   const [bioForm, setBioForm] = useState<Record<string, string>>({
+    measured_at: localDateISO(),
     source: 'Zepp Life',
     weight_kg: '', bmi: '', body_fat_pct: '', water_pct: '',
     basal_metabolic_rate_kcal: '', visceral_fat_level: '',
@@ -388,8 +401,11 @@ export default function EvolucaoPage() {
       if (!res.ok) throw new Error('Falha na extração');
       const { data } = await res.json();
       const s = (v: unknown) => (v != null ? String(v) : '');
+      setBioUncertain([...(Array.isArray(data.uncertain_fields) ? data.uncertain_fields : []), ...(data.measured_at ? [] : ['measured_at'])]);
+      setBioDupAck(false);
       setBioForm((f) => ({
         ...f,
+        ...(data.measured_at ? { measured_at: data.measured_at } : {}),
         ...(data.source ? { source: data.source } : {}),
         ...(data.body_score != null ? { body_score: s(data.body_score) } : {}),
         ...(data.body_type ? { body_type: data.body_type } : {}),
@@ -405,7 +421,7 @@ export default function EvolucaoPage() {
         ...(data.lean_mass_kg != null ? { lean_mass_kg: s(data.lean_mass_kg) } : {}),
         ...(data.fat_mass_kg != null ? { fat_mass_kg: s(data.fat_mass_kg) } : {}),
       }));
-      toast.success('Dados extraídos! Revise e salve.');
+      toast.success(data.measured_at ? 'Dados extraídos! Revise e salve.' : 'Dados extraídos. A data não apareceu no relatório: confira a data da medição.');
     } catch {
       setExtractError('Não foi possível extrair os dados. Preencha manualmente.');
     } finally {
@@ -414,12 +430,24 @@ export default function EvolucaoPage() {
   }
 
   async function saveBioimpedance() {
+    if (bioSaving) return; // trava duplo toque
+    const review = reviewBioForm(bioForm, localDateISO());
+    setBioOutOfRange(review.outOfRange);
+    if (review.errors.length) { toast.error(review.errors[0]); return; }
+    const dup = findDuplicate(bioForm, bioList as { measured_at: string; weight_kg?: number | null; body_fat_pct?: number | null }[]);
+    if (dup && !bioDupAck) { setBioDupAck(true); toast.warning('Já existe uma avaliação nesta data com os mesmos valores. Toque em salvar de novo para manter as duas.'); return; }
+    setBioSaving(true);
+    try { await saveBioimpedanceNow(); } finally { setBioSaving(false); }
+  }
+
+  async function saveBioimpedanceNow() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
     const toNum = (v: string) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isNaN(n) ? null : n; };
     const num = (k: string) => bioForm[k] ? toNum(bioForm[k]) : null;
     const payload: Record<string, unknown> = {
       user_id: user.id,
+      measured_at: bioForm.measured_at, // data do relatório, não a de hoje (APEX V14 · M-03)
       source: bioForm.source || 'Zepp Life',
       weight_kg: num('weight_kg'),
       bmi: num('bmi'),
@@ -456,7 +484,8 @@ export default function EvolucaoPage() {
         }).catch(() => {}); // silencioso — não bloqueia a UI
       }
     }
-    setBioForm({ source: 'Zepp Life', weight_kg: '', bmi: '', body_fat_pct: '', water_pct: '', basal_metabolic_rate_kcal: '', visceral_fat_level: '', bone_mass_kg: '', protein_pct: '', skeletal_muscle_mass_kg: '', lean_mass_kg: '', fat_mass_kg: '' });
+    setBioUncertain([]); setBioOutOfRange([]); setBioDupAck(false);
+    setBioForm({ measured_at: localDateISO(), source: 'Zepp Life', weight_kg: '', bmi: '', body_fat_pct: '', water_pct: '', basal_metabolic_rate_kcal: '', visceral_fat_level: '', bone_mass_kg: '', protein_pct: '', skeletal_muscle_mass_kg: '', lean_mass_kg: '', fat_mass_kg: '' });
     load();
   }
 
@@ -558,7 +587,7 @@ export default function EvolucaoPage() {
             <span className="text-base font-extrabold italic text-zinc-100">Estado atual do atleta</span>
             <span className={cn('ml-auto text-[10px] px-2 py-0.5 rounded-full font-bold',
               progress.diagnosis.status === 'perda_muscular' ? 'bg-edn-danger/20 text-edn-danger-soft' :
-              progress.diagnosis.status === 'plato' ? 'bg-edn-warning/20 text-[#D4A85A]' : 'bg-edn-success/20 text-edn-success-soft')}>
+              progress.diagnosis.status === 'plato' ? 'bg-edn-warning/20 text-[#F5D04C]' : 'bg-edn-success/20 text-edn-success-soft')}>
               {progress.diagnosis.title}
             </span>
           </div>
@@ -698,14 +727,14 @@ export default function EvolucaoPage() {
                     <p className="text-xs text-zinc-500 mb-2">Gordura (%) e Músculo (kg)</p>
                     <ResponsiveContainer width="100%" height={200}>
                       <LineChart data={bioChartData}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#1C2933" />
+                        <CartesianGrid strokeDasharray="3 3" stroke="#2A3B4C" />
                         <XAxis dataKey="date" tick={{ fill: '#607D8B', fontSize: 11 }} />
                         <YAxis tick={{ fill: '#607D8B', fontSize: 11 }} domain={['auto', 'auto']} />
-                        <Tooltip contentStyle={{ background: '#0D1117', border: '1px solid #2C3E4A', color: '#F0F4F6', fontSize: 12 }} />
-                        <Line type="monotone" dataKey="gordura" name="Gordura%" stroke="#FF7A18" strokeWidth={2} dot={{ r: 3, fill: '#FF7A18' }} connectNulls />
-                        <Line type="monotone" dataKey="musculo" name="Músculo kg" stroke="#36C98F" strokeWidth={2} dot={{ r: 3, fill: '#36C98F' }} connectNulls />
+                        <Tooltip contentStyle={{ background: '#101923', border: '1px solid #4A5D6E', color: '#F0F4F6', fontSize: 12 }} />
+                        <Line type="monotone" dataKey="gordura" name="Gordura%" stroke="#C8FA75" strokeWidth={2} dot={{ r: 3, fill: '#C8FA75' }} connectNulls />
+                        <Line type="monotone" dataKey="musculo" name="Músculo kg" stroke="#63D9C5" strokeWidth={2} dot={{ r: 3, fill: '#63D9C5' }} connectNulls />
                         {gorduraMeta !== null && (
-                          <ReferenceLine y={gorduraMeta} stroke="#FF7A18" strokeDasharray="4 4" strokeOpacity={0.5} label={{ value: `Meta ${gorduraMeta?.toFixed(1)}%`, fill: '#FF7A18', fontSize: 10, position: 'insideTopRight' }} />
+                          <ReferenceLine y={gorduraMeta} stroke="#C8FA75" strokeDasharray="4 4" strokeOpacity={0.5} label={{ value: `Meta ${gorduraMeta?.toFixed(1)}%`, fill: '#C8FA75', fontSize: 10, position: 'insideTopRight' }} />
                         )}
                       </LineChart>
                     </ResponsiveContainer>
@@ -714,11 +743,11 @@ export default function EvolucaoPage() {
                     <p className="text-xs text-zinc-500 mb-2">Peso (kg)</p>
                     <ResponsiveContainer width="100%" height={160}>
                       <LineChart data={bioChartData}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#1C2933" />
+                        <CartesianGrid strokeDasharray="3 3" stroke="#2A3B4C" />
                         <XAxis dataKey="date" tick={{ fill: '#607D8B', fontSize: 11 }} />
                         <YAxis tick={{ fill: '#607D8B', fontSize: 11 }} domain={['auto', 'auto']} />
-                        <Tooltip contentStyle={{ background: '#0D1117', border: '1px solid #2C3E4A', color: '#F0F4F6', fontSize: 12 }} />
-                        <Line type="monotone" dataKey="peso" name="Peso kg" stroke="#FF7A18" strokeWidth={2} dot={{ r: 3, fill: '#FF7A18' }} connectNulls />
+                        <Tooltip contentStyle={{ background: '#101923', border: '1px solid #4A5D6E', color: '#F0F4F6', fontSize: 12 }} />
+                        <Line type="monotone" dataKey="peso" name="Peso kg" stroke="#C8FA75" strokeWidth={2} dot={{ r: 3, fill: '#C8FA75' }} connectNulls />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
@@ -746,12 +775,12 @@ export default function EvolucaoPage() {
                   </div>
                   <ResponsiveContainer width="100%" height={170}>
                     <LineChart data={scoreHist.series}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#1C2933" />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#2A3B4C" />
                       <XAxis dataKey="week" tick={{ fill: '#607D8B', fontSize: 11 }} />
                       <YAxis domain={[0, 100]} tick={{ fill: '#607D8B', fontSize: 11 }} />
-                      <Tooltip contentStyle={{ background: '#0D1117', border: '1px solid #2C3E4A', color: '#F0F4F6', fontSize: 12 }} />
-                      <ReferenceLine y={60} stroke="#36C98F" strokeDasharray="4 4" strokeOpacity={0.4} label={{ value: 'Bom', fill: '#36C98F', fontSize: 10, position: 'insideTopRight' }} />
-                      <Line type="monotone" dataKey="score" name="Score" stroke="#36C98F" strokeWidth={2} dot={{ r: 3, fill: '#36C98F' }} connectNulls />
+                      <Tooltip contentStyle={{ background: '#101923', border: '1px solid #4A5D6E', color: '#F0F4F6', fontSize: 12 }} />
+                      <ReferenceLine y={60} stroke="#63D9C5" strokeDasharray="4 4" strokeOpacity={0.4} label={{ value: 'Bom', fill: '#63D9C5', fontSize: 10, position: 'insideTopRight' }} />
+                      <Line type="monotone" dataKey="score" name="Score" stroke="#63D9C5" strokeWidth={2} dot={{ r: 3, fill: '#63D9C5' }} connectNulls />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
@@ -782,11 +811,11 @@ export default function EvolucaoPage() {
             ) : (
               <ResponsiveContainer width="100%" height={250}>
                 <LineChart data={weightData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1C2933" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#2A3B4C" />
                   <XAxis dataKey="date" tick={{ fill: '#607D8B', fontSize: 11 }} />
                   <YAxis tick={{ fill: '#607D8B', fontSize: 11 }} domain={['auto', 'auto']} />
-                  <Tooltip contentStyle={{ background: '#0D1117', border: '1px solid #2C3E4A', color: '#F0F4F6', fontSize: 12 }} />
-                  <Line type="monotone" dataKey="peso" stroke="#FF7A18" strokeWidth={2} dot={{ r: 3, fill: '#FF7A18' }} />
+                  <Tooltip contentStyle={{ background: '#101923', border: '1px solid #4A5D6E', color: '#F0F4F6', fontSize: 12 }} />
+                  <Line type="monotone" dataKey="peso" stroke="#C8FA75" strokeWidth={2} dot={{ r: 3, fill: '#C8FA75' }} />
                 </LineChart>
               </ResponsiveContainer>
             )}
@@ -826,11 +855,11 @@ export default function EvolucaoPage() {
             ) : (
               <ResponsiveContainer width="100%" height={250}>
                 <BarChart data={volumeData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1C2933" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#2A3B4C" />
                   <XAxis dataKey="date" tick={{ fill: '#607D8B', fontSize: 11 }} />
                   <YAxis tick={{ fill: '#607D8B', fontSize: 11 }} />
-                  <Tooltip contentStyle={{ background: '#0D1117', border: '1px solid #2C3E4A', color: '#F0F4F6', fontSize: 12 }} />
-                  <Bar dataKey="volume" fill="#FF7A18" radius={[4, 4, 0, 0]} />
+                  <Tooltip contentStyle={{ background: '#101923', border: '1px solid #4A5D6E', color: '#F0F4F6', fontSize: 12 }} />
+                  <Bar dataKey="volume" fill="#C8FA75" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -873,7 +902,7 @@ export default function EvolucaoPage() {
           {(() => {
             if (!perf) return <p className="text-sm text-zinc-500 py-8 text-center">Carregando…</p>;
             if (!perf.exercises?.length) return <p className="text-sm text-zinc-500 py-8 text-center">Sem histórico de treino suficiente ainda.</p>;
-            const STATUS: Record<string,{l:string;c:string}> = { progressing:{l:'Evoluindo',c:'text-edn-success-soft'}, stable:{l:'Estável',c:'text-zinc-300'}, plateau:{l:'Platô',c:'text-[#D4A85A]'}, regressing:{l:'Regredindo',c:'text-edn-danger-soft'}, insufficient:{l:'Dados insuficientes',c:'text-zinc-500'} };
+            const STATUS: Record<string,{l:string;c:string}> = { progressing:{l:'Evoluindo',c:'text-edn-success-soft'}, stable:{l:'Estável',c:'text-zinc-300'}, plateau:{l:'Platô',c:'text-[#F5D04C]'}, regressing:{l:'Regredindo',c:'text-edn-danger-soft'}, insufficient:{l:'Dados insuficientes',c:'text-zinc-500'} };
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const sel = perf.exercises.find((e:any) => e.exerciseId === perfEx) ?? perf.exercises[0];
             const ev = sel.evolution;
@@ -1124,8 +1153,20 @@ export default function EvolucaoPage() {
           {extractError && <p className="text-xs text-red-400 -mt-1">{extractError}</p>}
 
           <div className="space-y-1.5">
-            <Label className="text-xs text-zinc-400">Dispositivo / App</Label>
-            <input type="text" placeholder="Zepp Life, InBody 270..."
+            <Label htmlFor="bio-date" className="text-xs text-zinc-400">Data da medição *</Label>
+            <input id="bio-date" type="date" required max={localDateISO()} value={bioForm.measured_at ?? ''}
+              onChange={(e) => { setBioDupAck(false); setBioForm((f) => ({ ...f, measured_at: e.target.value })); }}
+              aria-describedby="bio-date-hint"
+              className={cn('flex h-10 w-full rounded-lg border bg-zinc-900 px-3 text-sm text-zinc-100 focus:outline-none focus:ring-2 focus:ring-edn-primary', bioUncertain.includes('measured_at') ? 'border-edn-warning' : 'border-zinc-700')} />
+            <p id="bio-date-hint" className={cn('text-[11px]', bioUncertain.includes('measured_at') ? 'text-edn-warning' : 'text-zinc-500')}>
+              {bioUncertain.includes('measured_at') ? 'A data não apareceu no relatório — informe o dia em que você fez a medição.' : 'Use a data impressa no relatório. Uma avaliação antiga não vira o seu estado atual.'}
+            </p>
+          </div>
+          {bioDupAck && <p className="text-xs text-edn-warning rounded-lg border border-edn-warning/30 bg-edn-warning/5 px-3 py-2" role="alert">Já existe uma avaliação nesta data com os mesmos valores. Salvar de novo mantém as duas.</p>}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="bio-source" className="text-xs text-zinc-400">Dispositivo / App</Label>
+            <input id="bio-source" type="text" placeholder="Zepp Life, InBody 270..."
               value={bioForm.source}
               onChange={(e) => setBioForm((f) => ({ ...f, source: e.target.value }))}
               className="flex h-9 w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-edn-primary transition-colors"
@@ -1136,21 +1177,22 @@ export default function EvolucaoPage() {
           <div className="border-t border-zinc-800 pt-3">
             <p className="text-xs font-semibold text-zinc-400 mb-3 uppercase tracking-wide">Composição Corporal</p>
             <div className="grid grid-cols-2 gap-3">
-              <NumInput label="Peso (kg)" field="weight_kg" placeholder="91.65" form={bioForm} setForm={setBioForm} />
-              <NumInput label="IMC" field="bmi" placeholder="30.2" form={bioForm} setForm={setBioForm} />
-              <NumInput label="Gordura Corporal (%)" field="body_fat_pct" placeholder="31.5" form={bioForm} setForm={setBioForm} />
-              <NumInput label="Músculo (kg)" field="skeletal_muscle_mass_kg" placeholder="59.56" form={bioForm} setForm={setBioForm} />
-              <NumInput label="Massa Magra (kg)" field="lean_mass_kg" placeholder="62.8" form={bioForm} setForm={setBioForm} />
-              <NumInput label="Massa de Gordura (kg)" field="fat_mass_kg" placeholder="28.8" form={bioForm} setForm={setBioForm} />
-              <NumInput label="Água Corporal (%)" field="water_pct" placeholder="48.8" form={bioForm} setForm={setBioForm} />
-              <NumInput label="Proteína (%)" field="protein_pct" placeholder="16.0" form={bioForm} setForm={setBioForm} />
-              <NumInput label="Massa Óssea (kg)" field="bone_mass_kg" placeholder="3.19" form={bioForm} setForm={setBioForm} />
-              <NumInput label="Gordura Visceral (1-20)" field="visceral_fat_level" placeholder="12" form={bioForm} setForm={setBioForm} step="1" />
-              <NumInput label="Metabolismo Basal (kcal)" field="basal_metabolic_rate_kcal" placeholder="1876" form={bioForm} setForm={setBioForm} step="1" />
+              <NumInput label="Peso (kg)" field="weight_kg" placeholder="91.65" form={bioForm} setForm={setBioForm} uncertain={bioUncertain.includes('weight_kg')} invalid={bioOutOfRange.includes('weight_kg')} />
+              <NumInput label="IMC" field="bmi" placeholder="30.2" form={bioForm} setForm={setBioForm} uncertain={bioUncertain.includes('bmi')} invalid={bioOutOfRange.includes('bmi')} />
+              <NumInput label="Gordura Corporal (%)" field="body_fat_pct" placeholder="31.5" form={bioForm} setForm={setBioForm} uncertain={bioUncertain.includes('body_fat_pct')} invalid={bioOutOfRange.includes('body_fat_pct')} />
+              <NumInput label="Músculo esquelético (kg)" field="skeletal_muscle_mass_kg" placeholder="59.56" form={bioForm} setForm={setBioForm} uncertain={bioUncertain.includes('skeletal_muscle_mass_kg')} invalid={bioOutOfRange.includes('skeletal_muscle_mass_kg')} />
+              <NumInput label="Massa Magra (kg)" field="lean_mass_kg" placeholder="62.8" form={bioForm} setForm={setBioForm} uncertain={bioUncertain.includes('lean_mass_kg')} invalid={bioOutOfRange.includes('lean_mass_kg')} />
+              <NumInput label="Massa de Gordura (kg)" field="fat_mass_kg" placeholder="28.8" form={bioForm} setForm={setBioForm} uncertain={bioUncertain.includes('fat_mass_kg')} invalid={bioOutOfRange.includes('fat_mass_kg')} />
+              <NumInput label="Água Corporal (%)" field="water_pct" placeholder="48.8" form={bioForm} setForm={setBioForm} uncertain={bioUncertain.includes('water_pct')} invalid={bioOutOfRange.includes('water_pct')} />
+              <NumInput label="Proteína (%)" field="protein_pct" placeholder="16.0" form={bioForm} setForm={setBioForm} uncertain={bioUncertain.includes('protein_pct')} invalid={bioOutOfRange.includes('protein_pct')} />
+              <NumInput label="Massa Óssea (kg)" field="bone_mass_kg" placeholder="3.19" form={bioForm} setForm={setBioForm} uncertain={bioUncertain.includes('bone_mass_kg')} invalid={bioOutOfRange.includes('bone_mass_kg')} />
+              <NumInput label="Gordura Visceral (1-20)" field="visceral_fat_level" placeholder="12" form={bioForm} setForm={setBioForm} step="1" uncertain={bioUncertain.includes('visceral_fat_level')} invalid={bioOutOfRange.includes('visceral_fat_level')} />
+              <NumInput label="Metabolismo Basal (kcal)" field="basal_metabolic_rate_kcal" placeholder="1876" form={bioForm} setForm={setBioForm} step="1" uncertain={bioUncertain.includes('basal_metabolic_rate_kcal')} invalid={bioOutOfRange.includes('basal_metabolic_rate_kcal')} />
             </div>
           </div>
 
-          <Button className="w-full mt-2" onClick={saveBioimpedance}>Salvar Bioimpedância</Button>
+          <p className="text-[11px] text-zinc-500">Músculo esquelético é o músculo; massa magra inclui também água, órgãos e ossos — são medidas diferentes.</p>
+          <Button className="w-full mt-2" onClick={saveBioimpedance} disabled={bioSaving}>{bioSaving ? 'Salvando…' : bioDupAck ? 'Salvar mesmo assim' : 'Salvar Bioimpedância'}</Button>
         </DialogContent>
       </Dialog>
     </div>

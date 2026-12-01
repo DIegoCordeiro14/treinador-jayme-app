@@ -24,12 +24,12 @@ const STATE_PT: Record<string, string> = {
   efficiency_declining: 'Eficiência caindo', insufficient_data: 'Dados insuficientes',
 };
 const STATE_COLOR: Record<string, string> = {
-  progressing: '#36C98F', efficiency_improving: '#36C98F', plateau: '#F2B84B', recovery_limited: '#F2B84B',
-  overreaching: '#F49494', undertraining: '#F2B84B', detraining: '#F49494', efficiency_declining: '#F49494', insufficient_data: '#607D8B',
+  progressing: '#63D9C5', efficiency_improving: '#63D9C5', plateau: '#F5D04C', recovery_limited: '#F5D04C',
+  overreaching: '#FF9EB2', undertraining: '#F5D04C', detraining: '#FF9EB2', efficiency_declining: '#FF9EB2', insufficient_data: '#607D8B',
 };
 const PRIORITY_PT: Record<string, string> = { hypertrophy_first: 'força em 1º (cardio se adapta)', race_first: 'prova em 1º (força se adapta)', balanced: 'equilibrado' };
 const MOD_PT: Record<string, string> = { running: 'Corrida', walking: 'Caminhada', cycling: 'Bike', swimming: 'Natação', elliptical: 'Elíptico', rowing: 'Remo' };
-const LEVEL_COLOR: Record<string, string> = { restricted: '#F49494', caution: '#F2B84B', compatible: '#36C98F' };
+const LEVEL_COLOR: Record<string, string> = { restricted: '#FF9EB2', caution: '#F5D04C', compatible: '#63D9C5' };
 const LEVEL_PT: Record<string, string> = { restricted: 'Restrito', caution: 'Cautela', compatible: 'Compatível' };
 
 const fmtMin = (m: number) => { const s = Math.round(m * 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -78,13 +78,13 @@ export function CardioIntelligenceCards({ intel }: { intel: any }) {
             </div>
           </div>
           <div className="flex h-2 rounded-full overflow-hidden">
-            <div style={{ width: `${plan.intensityDistribution.z2Pct}%`, background: '#36C98F' }} />
-            <div style={{ width: `${plan.intensityDistribution.thresholdPct}%`, background: '#F2B84B' }} />
-            <div style={{ width: `${plan.intensityDistribution.intervalPct}%`, background: '#F49494' }} />
+            <div style={{ width: `${plan.intensityDistribution.z2Pct}%`, background: '#63D9C5' }} />
+            <div style={{ width: `${plan.intensityDistribution.thresholdPct}%`, background: '#F5D04C' }} />
+            <div style={{ width: `${plan.intensityDistribution.intervalPct}%`, background: '#FF9EB2' }} />
           </div>
           <p className="text-[10px] text-zinc-500">Z2 {plan.intensityDistribution.z2Pct}% · Limiar {plan.intensityDistribution.thresholdPct}% · Intervalado {plan.intensityDistribution.intervalPct}% · prioridade: {PRIORITY_PT[plan.racePriority] ?? plan.racePriority}</p>
           {plan.intervalSession && <p className="text-[11px] text-zinc-400">🔁 {plan.intervalSession}</p>}
-          {!plan.canIncreaseLoad && <p className="text-[11px] text-[#D4A85A]">Consolidar antes de subir carga (sem validação para progredir).</p>}
+          {!plan.canIncreaseLoad && <p className="text-[11px] text-[#F5D04C]">Consolidar antes de subir carga (sem validação para progredir).</p>}
         </div>
       )}
 
@@ -107,14 +107,14 @@ export function CardioIntelligenceCards({ intel }: { intel: any }) {
       {(() => { const f = intel?.fatigueState; if (!f || (!f.reduceLegVolume && !f.reduceIntensity)) return null;
         return (
           <div className="rounded-xl border border-edn-warning/30 bg-edn-warning/5 p-3">
-            <p className="text-[12px] text-[#D4A85A] flex items-start gap-1.5"><Activity className="h-3.5 w-3.5 shrink-0 mt-0.5" />{f.note} O treino de força do dia é ajustado automaticamente.</p>
+            <p className="text-[12px] text-[#F5D04C] flex items-start gap-1.5"><Activity className="h-3.5 w-3.5 shrink-0 mt-0.5" />{f.note} O treino de força do dia é ajustado automaticamente.</p>
           </div>
         );
       })()}
 
       {/* Concurrent training (força × endurance) */}
       {(() => { const c: Concurrent | null = intel?.concurrent ?? null; if (!c || (c.interferenceRisk === 'low' && c.conflicts.length === 0)) return null;
-        const rc = c.interferenceRisk === 'high' ? '#F49494' : c.interferenceRisk === 'moderate' ? '#F2B84B' : '#36C98F';
+        const rc = c.interferenceRisk === 'high' ? '#FF9EB2' : c.interferenceRisk === 'moderate' ? '#F5D04C' : '#63D9C5';
         const rt = c.interferenceRisk === 'high' ? 'Alto' : c.interferenceRisk === 'moderate' ? 'Moderado' : 'Baixo';
         return (
           <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-2">

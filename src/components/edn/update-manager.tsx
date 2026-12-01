@@ -143,7 +143,7 @@ export function UpdateManager() {
         </div>
       )}
 
-      <button onClick={check} disabled={status === 'checking' || status === 'downloading' || status === 'installing'} className="w-full py-3.5 rounded-2xl bg-orange-500 hover:bg-orange-400 disabled:opacity-60 text-white font-bold flex items-center justify-center gap-2">
+      <button onClick={check} disabled={status === 'checking' || status === 'downloading' || status === 'installing'} className="w-full py-3.5 rounded-2xl bg-orange-500 hover:bg-orange-400 disabled:opacity-60 text-edn-on-primary font-bold flex items-center justify-center gap-2">
         {status === 'checking' ? <><Loader2 className="h-4 w-4 animate-spin" /> Verificando…</> : <><RefreshCw className="h-4 w-4" /> Verificar atualização</>}
       </button>
 

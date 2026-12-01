@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import { scheduleRestEnd, cancelRestEnd } from "@/lib/native/notifications";
 import { SkipForward } from "lucide-react";
 import { padZero } from "@/lib/utils";
 
@@ -31,6 +32,8 @@ export function RestTimer({ durationSeconds, onComplete, onSkip, reasonCodes, on
     setRemaining(rem);
   };
 
+  const nextLabelRef = useRef(nextLabel);
+  useEffect(() => { nextLabelRef.current = nextLabel; }, [nextLabel]);
   const onCompleteRef = useRef(onComplete);
   useEffect(() => { onCompleteRef.current = onComplete; }, [onComplete]);
 
@@ -92,8 +95,13 @@ export function RestTimer({ durationSeconds, onComplete, onSkip, reasonCodes, on
 
     tick();
     const interval = setInterval(tick, 250);
-    // Recalcula imediatamente quando o app volta ao primeiro plano
-    const onVisible = () => { if (document.visibilityState === "visible") tick(); };
+    // Recalcula imediatamente quando o app volta ao primeiro plano.
+    // App em segundo plano (Android): agenda a notificação de fim do descanso; ao voltar, cancela
+    // (na tela o próprio timer avisa). APEX V14 · M-07.
+    const onVisible = () => {
+      if (document.visibilityState === "visible") { cancelRestEnd(); tick(); }
+      else if (!doneRef.current) scheduleRestEnd(endAtRef.current, nextLabelRef.current);
+    };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
 
@@ -101,6 +109,7 @@ export function RestTimer({ durationSeconds, onComplete, onSkip, reasonCodes, on
       clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
+      cancelRestEnd();
     };
   }, [durationSeconds]);
 

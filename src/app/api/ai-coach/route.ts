@@ -16,6 +16,7 @@ import {
   partialMarkerHold,
   EDN_ACTION_MARKER,
 } from '@/lib/edn/workout-actions';
+import { needsConfirmation, describeAction } from '@/lib/edn/coach-action-preview';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -210,21 +211,34 @@ INSTRUÇÕES CRÍTICAS:
 
               let finalText = clean;
 
+              // Portão de confirmação (APEX V14 · M-01): o Coach só PROPÕE. Nada muda no app
+              // até o atleta tocar em "Aplicar" (POST /api/coach-actions/apply). Só anotações
+              // na memória do Coach são aplicadas direto.
+              let hasPending = false;
               if (actions.length > 0) {
-                const results = await applyWorkoutActions(supabase, user.id, actions);
-                const okMsgs = results.filter(r => r.ok).map(r => r.message);
-                const failMsgs = results.filter(r => !r.ok).map(r => r.message);
-                let confirm = '';
-                if (okMsgs.length) confirm += `\n\n✅ **Aplicado no app:**\n` + okMsgs.map(m => `- ${m}`).join('\n');
-                if (failMsgs.length) confirm += `\n\n⚠️ **Não foi possível aplicar:**\n` + failMsgs.map(m => `- ${m}`).join('\n');
-                if (confirm) {
-                  emit(confirm);
-                  finalText = clean + confirm;
+                const auto = actions.filter((a) => !needsConfirmation(a));
+                const pending = actions.filter((a) => needsConfirmation(a));
+                if (auto.length) await applyWorkoutActions(supabase, user.id, auto);
+                if (pending.length) {
+                  hasPending = true;
+                  const ids = Array.from(new Set(pending.flatMap((a) => [a.exerciseId, a.newExerciseId]).filter((x): x is string => !!x)));
+                  let names: Record<string, string> = {};
+                  if (ids.length) {
+                    const { data: exs } = await supabase.from('exercises').select('id, name').in('id', ids);
+                    names = Object.fromEntries((exs ?? []).map((r: { id: string; name: string }) => [r.id, r.name]));
+                  }
+                  const stamp = Date.now().toString(36);
+                  const proposals = pending.map((a, i) => ({ id: `${stamp}-${i}`, action: a, ...describeAction(a, names) }));
+                  controller.enqueue(encoder.encode(`data: ${JSON.stringify({ proposals })}\n\n`));
+                  const note = `\n\n**${pending.length === 1 ? '1 alteração aguarda' : `${pending.length} alterações aguardam`} sua confirmação** — nada foi aplicado ainda:\n` + proposals.map((p) => `- ${p.title}`).join('\n');
+                  emit(note);
+                  finalText = clean + note;
                 }
               }
 
-              // Cache só a prosa final (sem diretiva, com a confirmação real)
-              if (finalText.length > 50) setCached(cacheKey, finalText);
+              // Cache só a prosa final; respostas com propostas pendentes não entram no cache
+              // (os cartões de confirmação não são reproduzidos a partir do cache)
+              if (!hasPending && finalText.length > 50) setCached(cacheKey, finalText);
 
               // Salva a conversa
               try {

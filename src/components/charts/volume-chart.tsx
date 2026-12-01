@@ -81,11 +81,11 @@ export function VolumeChart({ sessions, weeks = 8 }: VolumeChartProps) {
   return (
     <ResponsiveContainer width="100%" height={200}>
       <BarChart data={data} margin={{ top: 5, right: 5, left: -20, bottom: 5 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#1C2933" vertical={false} />
+        <CartesianGrid strokeDasharray="3 3" stroke="#2A3B4C" vertical={false} />
         <XAxis
           dataKey="label"
           tick={{ fill: "#607D8B", fontSize: 11 }}
-          axisLine={{ stroke: "#1C2933" }}
+          axisLine={{ stroke: "#2A3B4C" }}
           tickLine={false}
         />
         <YAxis
@@ -97,7 +97,7 @@ export function VolumeChart({ sessions, weeks = 8 }: VolumeChartProps) {
         <Tooltip content={<CustomTooltip />} />
         <Bar
           dataKey="volume"
-          fill="#FF7A18"
+          fill="#C8FA75"
           radius={[4, 4, 0, 0]}
           opacity={0.85}
         />

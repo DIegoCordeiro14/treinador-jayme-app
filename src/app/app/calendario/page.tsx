@@ -339,7 +339,7 @@ export default function CalendarioPage() {
                 className={cn('relative flex flex-col items-center justify-center rounded-lg p-1 min-h-[48px] transition-all text-sm font-medium',
                   !inMonth && 'opacity-20 cursor-default', inMonth && 'hover:bg-zinc-800',
                   isToday(day) && 'ring-1 ring-edn-primary', !isToday(day) && plannedCardio && !planned && 'ring-1 ring-edn-cardio/40', isSelected && 'bg-zinc-800',
-                  session && 'text-zinc-100', !session && hasCardio && 'text-[#8FD0E0]', planned && 'text-edn-primary-soft',
+                  session && 'text-zinc-100', !session && hasCardio && 'text-[#A9D0FF]', planned && 'text-edn-primary-soft',
                   !session && !planned && inMonth && (isPast ? 'text-zinc-500' : 'text-zinc-600'))}>
                 <span>{format(day, 'd')}</span>
                 {(session || hasCardio) && (

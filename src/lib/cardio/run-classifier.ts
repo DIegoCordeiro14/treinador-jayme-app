@@ -15,7 +15,7 @@ export const ZONE_LABELS: Record<RunZone, string> = {
 };
 
 export const ZONE_COLORS: Record<RunZone, string> = {
-  walk: '#6b7280', easy: '#36C98F', moderate: '#FF7A18', hard: '#E0773A', sprint: '#C0453A',
+  walk: '#6b7280', easy: '#63D9C5', moderate: '#C8FA75', hard: '#E0773A', sprint: '#C0453A',
 };
 
 export function classifySpeed(kmh: number): RunZone {

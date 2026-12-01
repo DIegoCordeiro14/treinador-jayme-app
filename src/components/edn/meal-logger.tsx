@@ -9,10 +9,15 @@ import { localDateISO } from '@/lib/ui/local-date';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Food = any;
-interface Row { name: string; quantity: number; unit: string; preparation: string | null; confidence: number | null;
+interface Row { name: string; quantity: number; unit: string; preparation: string | null; confidence: number | null; alternatives?: Food[]; aiName?: string;
   serving_size: number; serving_unit: string; calories: number; protein: number; carbohydrates: number; fat: number; fiber: number | null; food_id?: string | null; }
 
 const MEALS = [['cafe','Café'],['almoco','Almoço'],['lanche','Lanche'],['jantar','Jantar'],['ceia','Ceia'],['outro','Outro']] as const;
+// preparos reconhecidos pelo motor de cálculo (fator de óleo/empanado)
+const PREPS: [string, string][] = [['', 'Cozido / grelhado / cru'], ['refogado', 'Refogado'], ['frito', 'Frito'], ['empanado', 'Empanado']];
+// itens que a foto costuma não mostrar
+const HIDDEN = [['azeite', 'Azeite / óleo', 10], ['molho', 'Molho', 30], ['refrigerante', 'Bebida', 300]] as const;
+const CONSENT_KEY = 'edn-meal-photo-consent'; // 'keep' | 'nokeep'
 const confDot = (c: number | null) => c == null ? '' : c >= 0.8 ? '🟢' : c >= 0.55 ? '🟡' : '🔴';
 
 /** Registro inteligente de refeição: foto / voz / texto / manual → confirmação → cálculo determinístico. */
@@ -35,6 +40,10 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
   const [fit, setFit] = useState<any>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [templates, setTemplates] = useState<any[]>([]);
+  // consentimento para enviar a foto à IA e, opcionalmente, guardá-la (APEX V14 · M-05)
+  const [consent, setConsent] = useState<string | null>(() => { try { return typeof window !== 'undefined' ? localStorage.getItem(CONSENT_KEY) : null; } catch { return null; } });
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [keepPhoto, setKeepPhoto] = useState(true);
   const analyzeStart = { t: 0 };
 
   const loadTemplates = useCallback(async () => {
@@ -67,8 +76,16 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
   }
 
   // resolve um candidato (nome) para um alimento da base, aproximando
-  async function resolveCandidate(name: string): Promise<Food | null> {
-    try { const r = await fetch(`/api/nutrition/foods?q=${encodeURIComponent(name)}`); const d = await r.json(); return (d.foods ?? [])[0] ?? null; } catch { return null; }
+  async function resolveCandidate(name: string): Promise<{ best: Food | null; alternatives: Food[] }> {
+    try { const r = await fetch(`/api/nutrition/foods?q=${encodeURIComponent(name)}`); const d = await r.json(); const list = (d.foods ?? []) as Food[]; return { best: list[0] ?? null, alternatives: list.slice(0, 5) }; } catch { return { best: null, alternatives: [] }; }
+  }
+  // troca o alimento da base mantendo porção e preparo (o atleta escolhe entre as alternativas)
+  function swapFood(i: number, food: Food) {
+    setRows((x) => x.map((y, j) => j === i ? { ...y, name: food.name, serving_size: food.serving_size ?? 100, serving_unit: food.serving_unit ?? 'g', calories: food.calories ?? 0, protein: food.protein ?? 0, carbohydrates: food.carbohydrates ?? 0, fat: food.fat ?? 0, fiber: food.fiber ?? null, food_id: food.id ?? null } : y));
+  }
+  async function addHidden(q: string, qty: number) {
+    const { best } = await resolveCandidate(q);
+    if (best) addFood(best, qty); else toast('Não achei esse item na base — busque pelo nome.');
   }
 
   async function analyze(payload: { image?: string; mediaType?: string; text?: string }, src: 'photo'|'voice'|'text') {
@@ -79,9 +96,9 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
       if (!r.ok) { toast.error(d?.error ?? 'Não consegui analisar'); setBusy(false); return; }
       const newRows: Row[] = [];
       for (const it of (d.items ?? [])) {
-        const f = await resolveCandidate(it.candidate_name);
-        if (!f) { newRows.push({ name: it.candidate_name, quantity: it.estimated_quantity ?? 100, unit: it.unit ?? 'g', preparation: it.preparation ?? null, confidence: it.confidence, serving_size:100, serving_unit:'g', calories:0, protein:0, carbohydrates:0, fat:0, fiber:null }); continue; }
-        newRows.push({ name: f.name, quantity: it.estimated_quantity ?? f.usual_quantity ?? 100, unit: it.unit ?? f.serving_unit ?? 'g', preparation: it.preparation ?? null, confidence: it.confidence,
+        const { best: f, alternatives } = await resolveCandidate(it.candidate_name);
+        if (!f) { newRows.push({ aiName: it.candidate_name, alternatives, name: it.candidate_name, quantity: it.estimated_quantity ?? 100, unit: it.unit ?? 'g', preparation: it.preparation ?? null, confidence: it.confidence, serving_size:100, serving_unit:'g', calories:0, protein:0, carbohydrates:0, fat:0, fiber:null }); continue; }
+        newRows.push({ aiName: it.candidate_name, alternatives, name: f.name, quantity: it.estimated_quantity ?? f.usual_quantity ?? 100, unit: it.unit ?? f.serving_unit ?? 'g', preparation: it.preparation ?? null, confidence: it.confidence,
           serving_size: f.serving_size ?? 100, serving_unit: f.serving_unit ?? 'g', calories: f.calories, protein: f.protein, carbohydrates: f.carbohydrates, fat: f.fat, fiber: f.fiber ?? null, food_id: f.id ?? null });
       }
       setRows(newRows); setNotes(d.notes ?? ''); setDescription(d.description ?? '');
@@ -112,6 +129,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
   }
 
   async function onPhoto(file: File) {
+    if (!consent) { setPendingFile(file); return; } // pede consentimento antes do 1º envio
     setBusy(true); setSource('photo');
     const conv = await fileToJpeg(file);
     if (!conv) {
@@ -125,6 +143,24 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
     }
     setPhoto({ b64: conv.b64, type: 'image/jpeg' });
     analyze({ image: conv.b64, mediaType: 'image/jpeg' }, 'photo');
+  }
+
+  function giveConsent(keep: boolean) {
+    const v = keep ? 'keep' : 'nokeep';
+    try { localStorage.setItem(CONSENT_KEY, v); } catch { /* */ }
+    setConsent(v);
+    const file = pendingFile; setPendingFile(null);
+    if (file) setTimeout(() => onPhotoAfterConsent(file), 0);
+  }
+  function onPhotoAfterConsent(file: File) { setConsent((c) => c ?? 'keep'); void onPhotoInner(file); }
+  async function onPhotoInner(file: File) {
+    setBusy(true); setSource('photo');
+    const conv = await fileToJpeg(file);
+    const b64 = conv?.b64 ?? await new Promise<string>((res, rej) => { const rd = new FileReader(); rd.onload = () => res(String(rd.result).split(',')[1]); rd.onerror = rej; rd.readAsDataURL(file); }).catch(() => '');
+    if (!b64) { toast.error('Não consegui ler a imagem'); setBusy(false); return; }
+    const type = conv ? 'image/jpeg' : (file.type || 'image/jpeg');
+    setPhoto({ b64, type });
+    analyze({ image: b64, mediaType: type }, 'photo');
   }
 
   function onVoice() {
@@ -152,7 +188,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
 
     // Foto (opcional) — só quando online; falha não impede o registro.
     let photoPath: string | null = null;
-    if (photo?.b64) {
+    if (photo?.b64 && consent === 'keep') {
       try {
         const path = `${user.id}/${crypto.randomUUID()}.${photo.type.includes('png') ? 'png' : 'jpg'}`;
         const bytes = Uint8Array.from(atob(photo.b64), c => c.charCodeAt(0));
@@ -200,6 +236,10 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
     setBusy(false); onLogged?.();
   }
 
+  const preview = rows.length && rows.every((r) => r.calories > 0)
+    ? calculateMeal(rows.map((r) => ({ food: { name: r.name, serving_size: r.serving_size, serving_unit: r.serving_unit, calories: r.calories, protein: r.protein, carbohydrates: r.carbohydrates, fat: r.fat, fiber: r.fiber }, quantity: r.quantity, unit: r.unit, preparation: r.preparation, confidence: r.confidence })))
+    : null;
+
   if (!open) return controlledOpen !== undefined ? null : (
     <div className="grid grid-cols-3 gap-2">
       <button onClick={() => { reset(); setOpen(true); }} className="flex flex-col items-center gap-1 py-3 rounded-xl bg-edn-primary text-edn-on-primary text-xs font-semibold"><Camera className="h-4 w-4" />Foto</button>
@@ -213,7 +253,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
       <div className="w-full max-w-md rounded-2xl bg-zinc-900 border border-zinc-800 p-4 space-y-3 max-h-[92vh] overflow-y-auto">
         <div className="flex items-center justify-between">
           <h2 className="font-bold text-zinc-100 flex items-center gap-1.5"><UtensilsCrossed className="h-4 w-4 text-edn-primary" />Registrar refeição</h2>
-          <button onClick={() => { setOpen(false); reset(); }}><X className="h-5 w-5 text-zinc-400" /></button>
+          <button onClick={() => { setOpen(false); reset(); }} aria-label="Fechar" className="p-2 -m-2"><X className="h-5 w-5 text-zinc-400" /></button>
         </div>
 
         <div className="flex flex-wrap gap-1.5">
@@ -224,6 +264,18 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
             <p className="text-[10px] text-zinc-500">Refeições habituais</p>
             <div className="flex flex-wrap gap-1.5">
               {templates.map((t, i) => <button key={i} onClick={() => useTemplate(t)} className="text-[11px] px-2 py-1 rounded-full border border-zinc-700 text-zinc-300">↺ {(t.items ?? []).slice(0,3).map((x:any)=>x.name).join(', ')}</button>)}
+            </div>
+          </div>
+        )}
+
+        {pendingFile && (
+          <div className="rounded-xl border border-edn-cardio/40 bg-edn-cardio/5 p-3 space-y-2" role="dialog" aria-label="Consentimento para a foto">
+            <p className="text-sm font-semibold text-zinc-100">Antes da primeira foto</p>
+            <p className="text-xs text-zinc-300">A imagem é enviada a um serviço de IA só para identificar os alimentos. As calorias são calculadas pela base de alimentos do app.</p>
+            <label className="flex items-center gap-2 text-xs text-zinc-200 min-h-[40px]"><input type="checkbox" checked={keepPhoto} onChange={(e) => setKeepPhoto(e.target.checked)} /> Guardar as fotos no meu histórico (privado; posso apagar depois)</label>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => giveConsent(keepPhoto)} className="min-h-[40px] rounded-lg bg-edn-primary px-3 text-sm font-bold text-edn-on-primary">Concordo, analisar</button>
+              <button type="button" onClick={() => setPendingFile(null)} className="min-h-[40px] rounded-lg border border-zinc-700 px-3 text-sm text-zinc-300">Usar texto ou busca</button>
             </div>
           </div>
         )}
@@ -277,18 +329,42 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
             {rows.map((r, i) => (
               <div key={i} className="flex items-center gap-2 rounded-lg bg-black/30 border border-white/[0.06] p-2">
                 <div className="flex-1 min-w-0">
-                  <p className="text-[12px] text-zinc-100 truncate">{confDot(r.confidence)} {r.name}</p>
+                  <p className="text-[12px] text-zinc-100 truncate">{confDot(r.confidence)} {r.name}{r.confidence != null && <span className="sr-only"> (confiança {r.confidence >= 0.8 ? 'alta' : r.confidence >= 0.55 ? 'média' : 'baixa'})</span>}</p>
+                  {r.aiName && r.aiName.toLowerCase() !== r.name.toLowerCase() && <p className="text-[11px] text-zinc-500">na foto: “{r.aiName}”</p>}
+                  {(r.alternatives?.length ?? 0) > 1 && (
+                    <select aria-label={`Trocar ${r.name} por outro alimento da base`} value="" onChange={(e) => { const alt = r.alternatives?.[Number(e.target.value)]; if (alt) swapFood(i, alt); }} className="mt-1 w-full rounded bg-zinc-800 p-1 text-[11px] text-zinc-200">
+                      <option value="">Não é isso? Trocar por…</option>
+                      {r.alternatives!.map((a, k) => a.name !== r.name && <option key={k} value={k}>{a.name} · {a.calories} kcal/100{a.serving_unit ?? 'g'}</option>)}
+                    </select>
+                  )}
                   <div className="flex items-center gap-1 mt-1">
-                    <input type="number" value={r.quantity} onChange={e=>setRows(x=>x.map((y,j)=>j===i?{...y,quantity:Number(e.target.value)}:y))} className="w-16 bg-zinc-800 rounded p-1 text-xs text-zinc-100" />
-                    <select value={r.unit} onChange={e=>setRows(x=>x.map((y,j)=>j===i?{...y,unit:e.target.value}:y))} className="bg-zinc-800 rounded p-1 text-xs text-zinc-100">
+                    <input type="number" inputMode="decimal" aria-label={`Quantidade de ${r.name}`} value={r.quantity} onChange={e=>setRows(x=>x.map((y,j)=>j===i?{...y,quantity:Number(e.target.value)}:y))} className="w-16 bg-zinc-800 rounded p-1 text-xs text-zinc-100" />
+                    <select aria-label={`Unidade de ${r.name}`} value={r.unit} onChange={e=>setRows(x=>x.map((y,j)=>j===i?{...y,unit:e.target.value}:y))} className="bg-zinc-800 rounded p-1 text-xs text-zinc-100">
                       {['g','ml','un','colher_sopa','colher_cha','xicara','copo','fatia','concha','file'].map(u=><option key={u} value={u}>{u}</option>)}
                     </select>
-                    {r.calories === 0 && <span className="text-[10px] text-red-300">sem base — busque acima</span>}
+                    <select aria-label={`Preparo de ${r.name}`} value={PREPS.find(([k]) => k && (r.preparation ?? '').toLowerCase().includes(k.slice(0, 5)))?.[0] ?? ''} onChange={e=>setRows(x=>x.map((y,j)=>j===i?{...y,preparation:e.target.value||null}:y))} className="bg-zinc-800 rounded p-1 text-xs text-zinc-100">
+                      {PREPS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                    </select>
+                    {r.calories === 0 && <span className="text-[11px] text-red-300">sem base — busque acima</span>}
                   </div>
                 </div>
-                <button onClick={()=>setRows(x=>x.filter((_,j)=>j!==i))} className="text-zinc-500 hover:text-red-400"><Trash2 className="h-4 w-4" /></button>
+                <button onClick={()=>setRows(x=>x.filter((_,j)=>j!==i))} aria-label={`Remover ${r.name}`} className="p-2 text-zinc-500 hover:text-red-400"><Trash2 className="h-4 w-4" /></button>
               </div>
             ))}
+            {source === 'photo' && (
+              <div className="rounded-lg border border-edn-warning/30 bg-edn-warning/5 p-2">
+                <p className="text-[11px] text-edn-warning font-semibold">Pode ter faltado algo que a foto não mostra?</p>
+                <div className="mt-1 flex flex-wrap gap-1.5">{HIDDEN.map(([q, l, g]) => <button key={q} type="button" onClick={() => addHidden(q, g)} className="rounded-full border border-zinc-700 px-2.5 py-1 text-[11px] text-zinc-200">+ {l}</button>)}</div>
+              </div>
+            )}
+            {preview && (
+              <div className="rounded-xl border border-edn-primary/30 bg-edn-primary/5 p-3" aria-live="polite">
+                <p className="text-[11px] font-semibold text-zinc-400">{source === 'photo' ? 'Estimativa — porções vindas da foto, confira' : 'Total desta refeição'}</p>
+                <p className="text-lg font-black text-zinc-100 tabular-nums">{preview.totals.calories_kcal} kcal{source === 'photo' && <span className="text-xs font-semibold text-zinc-500"> · faixa {Math.round(preview.totals.calories_kcal * 0.85)}–{Math.round(preview.totals.calories_kcal * 1.15)}</span>}</p>
+                <p className="text-[12px] text-zinc-300 tabular-nums">{preview.totals.protein_g} g proteína · {preview.totals.carbs_g} g carboidrato · {preview.totals.fat_g} g gordura</p>
+                <p className="text-[11px] text-zinc-500 mt-1">Calculado pela base de alimentos do app, não pela IA.</p>
+              </div>
+            )}
             <button onClick={save} disabled={busy || rows.some(r=>r.calories===0)} className="w-full py-2.5 rounded-xl bg-edn-primary text-edn-on-primary font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50">{busy?<Loader2 className="h-4 w-4 animate-spin" />:<CheckCircle2 className="h-4 w-4" />}Confirmar refeição</button>
           </div>
         )}

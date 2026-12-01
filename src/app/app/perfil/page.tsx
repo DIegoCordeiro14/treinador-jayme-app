@@ -13,6 +13,7 @@ import { emitWeightUpdated } from '@/lib/athlete-data';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import { xpProgress } from '@/lib/edn/progression';
+import { setTrainingReminder } from '@/lib/native/notifications';
 import type { Profile, GenderType, MuscleGroup } from '@/types';
 import {
   MAIN_GOAL_LABELS, AESTHETIC_GOAL_LABELS_MALE, AESTHETIC_GOAL_LABELS_FEMALE,
@@ -280,6 +281,10 @@ export default function PerfilPage() {
     });
 
     if (error) { toast.error('Erro ao salvar perfil'); setSaving(false); return; }
+
+    // Lembrete diário de treino no Android (APEX V14 · M-07): no horário habitual do atleta
+    const reminderHour = form.preferred_time === 'morning' ? 7 : form.preferred_time === 'afternoon' ? 16 : 18;
+    setTrainingReminder(notifTraining, reminderHour).catch(() => {});
 
     // Propaga o peso editado como medição (fonte única) para que Dashboard,
     // Evolução, Nutrição e Coach vejam imediatamente o mesmo valor.

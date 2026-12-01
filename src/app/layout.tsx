@@ -80,8 +80,8 @@ export default function RootLayout({
             position="top-right"
             toastOptions={{
               style: {
-                background: "#0D1117",
-                border: "1px solid #2C3E4A",
+                background: "#101923",
+                border: "1px solid #4A5D6E",
                 color: "#F0F4F6",
               },
             }}

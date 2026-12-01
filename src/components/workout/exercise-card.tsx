@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { ExerciseMediaPlayer } from "@/components/workout/exercise-media-player";
 import {
   MUSCLE_GROUP_LABELS,
   EQUIPMENT_LABELS,
@@ -195,32 +196,16 @@ export function ExerciseCard({ exercise, isFavorite = false, onToggleFavorite }:
               </div>
             )}
 
-            {/* YouTube embed */}
-            {exercise.youtube_url && (
-              <div>
-                <h4 className="text-sm font-semibold text-zinc-300 mb-2">
-                  <span className="flex items-center gap-2">
-                    <Play className="h-4 w-4 text-red-500" />
-                    Demonstração em Vídeo
-                  </span>
-                </h4>
-                {exercise.youtube_url.includes("watch?v=") ? (
-                  <div className="aspect-video rounded-lg overflow-hidden bg-zinc-800">
-                    <iframe
-                      src={exercise.youtube_url.replace("watch?v=", "embed/")}
-                      title={exercise.name + " - demonstracao"}
-                      className="w-full h-full"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                    />
-                  </div>
-                ) : (
-                  <a href={exercise.youtube_url} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 aspect-video rounded-lg bg-zinc-800 text-zinc-200 text-sm font-semibold hover:bg-zinc-700">
-                    <Play className="h-5 w-5 text-red-500" /> Ver vídeo de execução
-                  </a>
-                )}
-              </div>
-            )}
+            {/* Demonstração (player único, toca no app) */}
+            <div>
+              <h4 className="text-sm font-semibold text-zinc-300 mb-2">
+                <span className="flex items-center gap-2">
+                  <Play className="h-4 w-4 text-edn-primary" aria-hidden="true" />
+                  Demonstração
+                </span>
+              </h4>
+              <ExerciseMediaPlayer url={exercise.youtube_url} name={exercise.name} />
+            </div>
           </div>
         </DialogContent>
       </Dialog>

@@ -24,6 +24,8 @@ const SHAPES = {
   // frente do ícone adaptativo (108 dp; zona segura 66 dp ≈ 61%) — sem fundo
   foreground: svg(centered(0.5)),
   // favicon: bloco escuro (Volt sozinho some em aba clara: contraste 1,1:1 no branco)
+  // ícone de notificação Android: símbolo branco, sem fundo (o sistema pinta)
+  notif: svg(`<g transform="translate(32 32) scale(0.95) translate(-31 -32)">${MARK('#FFFFFF')}</g>`),
   favicon: svg(centered(0.8), `<rect width="64" height="64" rx="13" fill="${MID}"/>`),
 };
 
@@ -40,6 +42,7 @@ for (const [d, k] of Object.entries(dens)) {
   outs.push([`native/android/res/mipmap-${d}/ic_launcher.png`, 'full', 48 * k, 48 * k]);
   outs.push([`native/android/res/mipmap-${d}/ic_launcher_round.png`, 'round', 48 * k, 48 * k]);
   outs.push([`native/android/res/mipmap-${d}/ic_launcher_foreground.png`, 'foreground', 108 * k, 108 * k]);
+  outs.push([`native/android/res/drawable-${d}/ic_stat_coach.png`, 'notif', 24 * k, 24 * k]);
 }
 // splash base (o CI redimensiona/recorta para cada splash.png do template)
 const splash = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2732 2732" width="100%" height="100%"><defs><radialGradient id="s" cx="50%" cy="45%" r="70%"><stop offset="0" stop-color="${MID_LIGHT}"/><stop offset="1" stop-color="#0E151D"/></radialGradient></defs><rect width="2732" height="2732" fill="url(#s)"/><g transform="translate(1366 1366) scale(9) translate(-31 -32)">${MARK()}</g></svg>`;

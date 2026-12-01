@@ -1,0 +1,85 @@
+// src/lib/edn/coach-action-preview.ts
+// Portão de confirmação das ações do Coach (APEX V14, melhoria M-01/M-02).
+// O Coach PROPÕE ações; nada muda no app até o atleta tocar em "Aplicar".
+// Aqui ficam só regras puras: quais ações exigem confirmação e como descrevê-las em PT-BR.
+import type { WorkoutAction, WorkoutActionType } from './workout-action-types';
+
+export const ALL_ACTION_TYPES: readonly WorkoutActionType[] = [
+  'substitute_exercise', 'add_exercise', 'remove_exercise', 'set_day_exercises', 'reschedule_workouts', 'set_goal',
+  'adjust_volume', 'create_deload', 'remember', 'create_workout_plan', 'replace_workout_day', 'increase_muscle_volume',
+  'upgrade_training_level', 'create_race_preparation', 'adjust_running_goal', 'set_cardio_recommendation',
+  'remove_cardio_recommendation', 'soft_delete_cardio_session', 'restore_cardio_session', 'permanently_delete_cardio_session',
+  'add_physical_condition', 'update_physical_condition', 'remove_physical_condition', 'set_training_restriction',
+  'remove_training_restriction',
+] as const;
+
+/** Só anotar na memória do Coach é aplicado sem confirmação (não altera plano, metas, dados ou saúde). */
+export function needsConfirmation(a: Pick<WorkoutAction, 'type'>): boolean {
+  return a.type !== 'remember';
+}
+
+/** Ações que apagam ou removem algo — pedem confirmação extra na tela. */
+export function isDestructive(a: Pick<WorkoutAction, 'type'>): boolean {
+  return ['remove_exercise', 'permanently_delete_cardio_session', 'soft_delete_cardio_session', 'remove_physical_condition', 'remove_training_restriction', 'remove_cardio_recommendation', 'replace_workout_day', 'set_day_exercises'].includes(a.type);
+}
+
+export type ActionDomain = 'treino' | 'cardio' | 'nutrição' | 'saúde' | 'calendário' | 'memória';
+
+export interface ActionPreview {
+  domain: ActionDomain;
+  title: string;
+  detail: string;
+  destructive: boolean;
+}
+
+const GOAL_PT: Record<string, string> = {
+  fat_loss: 'emagrecimento', definition: 'definição', hypertrophy: 'hipertrofia', mass_gain: 'ganho de massa',
+  recomposition: 'recomposição', performance: 'performance', maintenance: 'manutenção',
+};
+const REGION_PT: Record<string, string> = { shoulder: 'ombro', elbow: 'cotovelo', wrist: 'punho', spine: 'coluna', hip: 'quadril', knee: 'joelho', ankle: 'tornozelo', foot: 'pé', other: 'outra região' };
+const SIDE_PT: Record<string, string> = { right: 'direito', left: 'esquerdo', bilateral: 'dos dois lados', na: '' };
+const WD = ['', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+const reps = (a: WorkoutAction) => (a.sets ? `${a.sets} séries` : '') + (a.repsMin ? ` de ${a.repsMin}${a.repsMax && a.repsMax !== a.repsMin ? `–${a.repsMax}` : ''} reps` : '');
+const why = (a: WorkoutAction) => (a.reason ? ` Motivo: ${a.reason}` : '');
+
+/** Descrição legível de uma ação. `names` resolve ids de exercício em nomes quando disponíveis. */
+export function describeAction(a: WorkoutAction, names: Record<string, string> = {}): ActionPreview {
+  const ex = (id?: string) => (id && names[id]) || 'exercício';
+  const d = (domain: ActionDomain, title: string, detail = ''): ActionPreview => ({ domain, title, detail: (detail + why(a)).trim(), destructive: isDestructive(a) });
+  switch (a.type) {
+    case 'substitute_exercise': return d('treino', `Trocar ${ex(a.exerciseId)} por ${ex(a.newExerciseId)}`, 'No dia do plano indicado.');
+    case 'add_exercise': return d('treino', `Adicionar ${ex(a.newExerciseId ?? a.exerciseId)} ao treino`, reps(a));
+    case 'remove_exercise': return d('treino', `Remover ${ex(a.exerciseId)} do treino`);
+    case 'set_day_exercises': return d('treino', 'Refazer a lista de exercícios de um dia', `${a.exercises?.length ?? 0} exercícios substituem os atuais.`);
+    case 'replace_workout_day': return d('treino', 'Substituir um dia inteiro do plano', `${a.exercises?.length ?? 0} exercícios.`);
+    case 'reschedule_workouts': return d('calendário', 'Reprogramar os dias de treino', a.pattern?.length ? `Dias: ${a.pattern.map((n) => WD[n] ?? n).join(', ')}.` : '');
+    case 'set_goal': return d('nutrição', `Mudar o objetivo para ${GOAL_PT[a.goal ?? ''] ?? a.goal ?? '—'}`, 'Metas de nutrição e plano passam a seguir o novo objetivo.');
+    case 'adjust_volume': return d('treino', 'Ajustar o volume de treino', a.setsDelta ? `${a.setsDelta > 0 ? '+' : ''}${a.setsDelta} séries.` : reps(a));
+    case 'create_deload': return d('treino', 'Iniciar semana de deload', 'Cargas e séries reduzidas temporariamente; voltam ao normal ao fim.');
+    case 'remember': return d('memória', 'Anotar na memória do Coach', a.memoryContent ?? '');
+    case 'create_workout_plan': return d('treino', `Criar o plano “${a.planName ?? 'novo plano'}”`, `${a.daysPerWeek ?? a.days?.length ?? '?'} dias por semana${a.setActive ? ' · vira o plano ativo' : ''}.`);
+    case 'increase_muscle_volume': return d('treino', `Aumentar o volume de ${a.muscleGroup ?? 'um grupo muscular'}`, a.setsDelta ? `+${a.setsDelta} séries por semana.` : '');
+    case 'upgrade_training_level': return d('treino', 'Subir o nível de treino', 'Métodos e progressões mais avançados no plano.');
+    case 'create_race_preparation': return d('cardio', `Preparação para ${a.raceName ?? 'a prova'}`, a.raceDate ? `Data: ${a.raceDate.split('-').reverse().join('/')}.` : '');
+    case 'adjust_running_goal': return d('cardio', 'Ajustar a meta de corrida', a.goalText ?? '');
+    case 'set_cardio_recommendation': return d('calendário', 'Mudar o cardio recomendado no calendário', [a.cardioType, a.cardioDurationMin ? `${a.cardioDurationMin} min` : '', a.cardioIntensity].filter(Boolean).join(' · '));
+    case 'remove_cardio_recommendation': return d('calendário', 'Remover o cardio recomendado do calendário');
+    case 'soft_delete_cardio_session': return d('cardio', 'Mover uma atividade de cardio para a lixeira', 'Pode ser restaurada depois.');
+    case 'restore_cardio_session': return d('cardio', 'Restaurar uma atividade de cardio da lixeira');
+    case 'permanently_delete_cardio_session': return d('cardio', 'Excluir definitivamente uma atividade de cardio', 'Não dá para desfazer.');
+    case 'add_physical_condition': return d('saúde', `Registrar condição: ${a.conditionTitle ?? REGION_PT[a.bodyRegion ?? ''] ?? 'nova condição'}`, [REGION_PT[a.bodyRegion ?? ''], SIDE_PT[a.side ?? ''], a.restrictedMovements?.length ? `evitar: ${a.restrictedMovements.join(', ')}` : ''].filter(Boolean).join(' · ') + '. O gerador de treino passa a respeitar.');
+    case 'update_physical_condition': return d('saúde', 'Atualizar uma condição física', a.conditionStatus ? `Novo status: ${a.conditionStatus}.` : '');
+    case 'remove_physical_condition': return d('saúde', 'Remover uma condição física', 'As restrições dela deixam de valer no treino.');
+    case 'set_training_restriction': return d('saúde', 'Adicionar restrição de treino', a.restrictedMovements?.join(', ') ?? '');
+    case 'remove_training_restriction': return d('saúde', 'Remover restrição de treino', a.restrictedMovements?.join(', ') ?? '');
+    default: return d('treino', 'Ação do Coach');
+  }
+}
+
+/** Valida o formato recebido do cliente antes de aplicar (tipo conhecido, objeto simples). */
+export function sanitizeActions(input: unknown, max = 10): WorkoutAction[] {
+  if (!Array.isArray(input)) return [];
+  return input
+    .filter((a): a is WorkoutAction => !!a && typeof a === 'object' && ALL_ACTION_TYPES.includes((a as WorkoutAction).type))
+    .slice(0, max);
+}

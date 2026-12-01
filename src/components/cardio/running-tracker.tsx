@@ -133,7 +133,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
         style.textContent = `
           @keyframes pulse-dot { 0%,100%{box-shadow:0 0 0 4px rgba(249,115,22,0.4),0 2px 8px rgba(0,0,0,0.6);} 50%{box-shadow:0 0 0 12px rgba(249,115,22,0.1),0 2px 8px rgba(0,0,0,0.6);} }
           @keyframes pulse-start { 0%,100%{box-shadow:0 0 0 3px rgba(34,197,94,0.5);} 50%{box-shadow:0 0 0 8px rgba(34,197,94,0.1);} }
-          .leaflet-container { background:#0D1117; }
+          .leaflet-container { background:#101923; }
         `;
         document.head.appendChild(style);
       }
@@ -207,16 +207,16 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
     const latLng: [number, number] = [lat, lng];
     if (!polylineRef.current) {
       L.polyline([latLng], { color: '#3D2010', weight: 10, opacity: 0.3, lineCap: 'round', lineJoin: 'round' }).addTo(map);
-      polylineRef.current = L.polyline([latLng], { color: '#FF7A18', weight: 6, opacity: 1, lineCap: 'round', lineJoin: 'round' }).addTo(map);
+      polylineRef.current = L.polyline([latLng], { color: '#C8FA75', weight: 6, opacity: 1, lineCap: 'round', lineJoin: 'round' }).addTo(map);
     } else {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (polylineRef.current as any).addLatLng(latLng);
     }
     if (!startMarkerRef.current && isFirst) {
-      const startIcon = L.divIcon({ html: `<div style="width:14px;height:14px;border-radius:50%;background:#36C98F;border:2px solid white;animation:pulse-start 2s ease-in-out infinite;"></div>`, className: '', iconSize: [14, 14], iconAnchor: [7, 7] });
+      const startIcon = L.divIcon({ html: `<div style="width:14px;height:14px;border-radius:50%;background:#63D9C5;border:2px solid white;animation:pulse-start 2s ease-in-out infinite;"></div>`, className: '', iconSize: [14, 14], iconAnchor: [7, 7] });
       startMarkerRef.current = L.marker(latLng, { icon: startIcon }).addTo(map);
     }
-    const currentIcon = L.divIcon({ html: `<div style="width:20px;height:20px;border-radius:50%;background:#FF7A18;border:3px solid white;animation:pulse-dot 1.2s ease-in-out infinite;"></div>`, className: '', iconSize: [20, 20], iconAnchor: [10, 10] });
+    const currentIcon = L.divIcon({ html: `<div style="width:20px;height:20px;border-radius:50%;background:#C8FA75;border:3px solid white;animation:pulse-dot 1.2s ease-in-out infinite;"></div>`, className: '', iconSize: [20, 20], iconAnchor: [10, 10] });
     if (!currentMarkerRef.current) currentMarkerRef.current = L.marker(latLng, { icon: currentIcon }).addTo(map);
     else { currentMarkerRef.current.setLatLng(latLng); currentMarkerRef.current.setIcon(currentIcon); }
     map.panTo(latLng, { animate: true, duration: 0.5 });
@@ -557,8 +557,8 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
     if (replayTimerRef.current) clearInterval(replayTimerRef.current);
     setReplaying(true); setReplayPaused(false); setReplayProgress(0);
     replayIdxRef.current = 0;
-    const replayLine = L.polyline([[pts[0].lat, pts[0].lng]], { color: '#36C98F', weight: 6, opacity: 0.95, lineCap: 'round' }).addTo(map);
-    const icon = L.divIcon({ html: '<div style="width:18px;height:18px;border-radius:50%;background:#36C98F;border:3px solid white;box-shadow:0 0 0 6px rgba(90,138,106,0.35)"></div>', className: '', iconSize: [18, 18], iconAnchor: [9, 9] });
+    const replayLine = L.polyline([[pts[0].lat, pts[0].lng]], { color: '#63D9C5', weight: 6, opacity: 0.95, lineCap: 'round' }).addTo(map);
+    const icon = L.divIcon({ html: '<div style="width:18px;height:18px;border-radius:50%;background:#63D9C5;border:3px solid white;box-shadow:0 0 0 6px rgba(90,138,106,0.35)"></div>', className: '', iconSize: [18, 18], iconAnchor: [9, 9] });
     const marker = L.marker([pts[0].lat, pts[0].lng], { icon }).addTo(map);
     replayLineRef.current = replayLine; replayMarkerRef.current = marker;
     map.setView([pts[0].lat, pts[0].lng], Math.max(15, map.getZoom()));
@@ -678,7 +678,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
         )}
         {mapReady && isActive && (
           <button onClick={() => { const last = pointsRef.current[pointsRef.current.length - 1]; if (last) mapRef.current?.panTo([last.lat, last.lng]); }}
-            className="absolute bottom-4 right-4 z-10 flex h-12 w-12 items-center justify-center rounded-full bg-orange-500 text-white shadow-lg shadow-orange-500/40">
+            className="absolute bottom-4 right-4 z-10 flex h-12 w-12 items-center justify-center rounded-full bg-orange-500 text-edn-on-primary shadow-lg shadow-orange-500/40">
             <Navigation2 className="h-5 w-5" />
           </button>
         )}
@@ -704,7 +704,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
               <p className="text-sm text-zinc-400 mt-0.5">{distance.toFixed(2)} km · {fmtTime(elapsed)}{avgBpm ? ` · ${Math.round(Number(avgBpm))} bpm` : ''}</p>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <a href="/app/feed" className="py-3.5 rounded-2xl bg-orange-500 hover:bg-orange-400 text-white font-bold flex items-center justify-center gap-2"><Rss className="h-4 w-4" /> Ver no Feed</a>
+              <a href="/app/feed" className="py-3.5 rounded-2xl bg-orange-500 hover:bg-orange-400 text-edn-on-primary font-bold flex items-center justify-center gap-2"><Rss className="h-4 w-4" /> Ver no Feed</a>
               <a href="/app/cardio" className="py-3.5 rounded-2xl border border-zinc-700 text-zinc-200 font-bold flex items-center justify-center gap-2"><ListChecks className="h-4 w-4" /> Ver nos Registros</a>
             </div>
             <button onClick={onClose} className="w-full py-3 rounded-2xl text-zinc-400 font-semibold hover:bg-zinc-800 transition-colors">Fechar</button>
@@ -741,7 +741,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
               </div>
             )}
             {status === 'idle' && (
-              <button onClick={handleStart} className="w-full py-4 rounded-2xl bg-orange-500 hover:bg-orange-400 active:bg-orange-600 text-white font-black text-xl transition-colors shadow-xl shadow-orange-500/30">
+              <button onClick={handleStart} className="w-full py-4 rounded-2xl bg-orange-500 hover:bg-orange-400 active:bg-orange-600 text-edn-on-primary font-black text-xl transition-colors shadow-xl shadow-orange-500/30">
                 Iniciar corrida
               </button>
             )}
@@ -765,7 +765,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
                 <button onClick={handleFinish} className="flex-1 py-3.5 rounded-2xl bg-red-600 hover:bg-red-500 text-white font-bold flex items-center justify-center gap-2">
                   <Square className="h-4 w-4 fill-current" /> Concluir
                 </button>
-                <button onClick={handleResume} className="flex-1 py-3.5 rounded-2xl bg-orange-500 hover:bg-orange-400 text-white font-black flex items-center justify-center gap-2">
+                <button onClick={handleResume} className="flex-1 py-3.5 rounded-2xl bg-orange-500 hover:bg-orange-400 text-edn-on-primary font-black flex items-center justify-center gap-2">
                   <Play className="h-5 w-5 fill-current" /> Retomar
                 </button>
               </div>
@@ -851,7 +851,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
 
             <div className="flex gap-3">
               <button onClick={handleDiscard} className="flex-1 py-3.5 rounded-2xl border border-zinc-700 text-zinc-400 font-semibold hover:bg-zinc-800 transition-colors">Descartar</button>
-              <button onClick={handleSave} disabled={status === 'saving'} className="flex-1 py-3.5 rounded-2xl bg-orange-500 hover:bg-orange-400 disabled:opacity-60 text-white font-bold flex items-center justify-center gap-2 transition-colors">
+              <button onClick={handleSave} disabled={status === 'saving'} className="flex-1 py-3.5 rounded-2xl bg-orange-500 hover:bg-orange-400 disabled:opacity-60 text-edn-on-primary font-bold flex items-center justify-center gap-2 transition-colors">
                 {status === 'saving' ? <span className="animate-pulse">Salvando…</span> : <><CheckCircle2 className="h-4 w-4" /> Salvar corrida</>}
               </button>
             </div>
