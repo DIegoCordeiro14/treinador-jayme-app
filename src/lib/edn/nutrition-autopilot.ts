@@ -203,13 +203,16 @@ export function computeNutritionTargets(input: NutritionAutopilotInput): Nutriti
   if (floored) explanation.push(`Piso de segurança aplicado: a meta não desce abaixo de ${kcalFloor}kcal (o maior entre a TMB ${Math.round(tmb)}kcal e o mínimo por sexo). Um corte mais agressivo come massa magra — interrompido aqui.`);
 
   // ── 4. Macros ─────────────────────────────────────────────────────────────
-  // Proteína por kg: mais alta em fases de corte/BF alto (preserva massa magra)
+  // Proteína por kg (NU-10 — fiel ao curso EDN: faixa 1,6–2,2 g/kg; acima de 2,2 não
+  // traz benefício). O teto é 2,2 em qualquer fase; corte/definição ficam no teto para
+  // preservar massa magra, hipertrofia/manutenção um pouco abaixo.
   let proteinPerKg: number;
-  if (phase === 'definicao') proteinPerKg = bf != null && bf > 25 ? 2.2 : 2.4;
+  if (phase === 'definicao') proteinPerKg = 2.2;
   else if (phase === 'cutting' || phase === 'recomposicao') proteinPerKg = bf != null && bf > 25 ? 2.0 : 2.2;
   else if (phase === 'performance') proteinPerKg = 1.8;
   else if (phase === 'manutencao') proteinPerKg = 1.8;
   else proteinPerKg = 2.0; // hipertrofia / lean bulk
+  proteinPerKg = Math.min(2.2, Math.max(1.6, proteinPerKg)); // trava na faixa do curso
   const proteinG = Math.round(weight * proteinPerKg);
   const { fatPct, fatG, carbsG } = splitMacros(targetKcal, proteinG, phase);
   explanation.push(`Proteína ${proteinG}g (${proteinPerKg}g/kg), gordura ${fatG}g (${Math.round(fatPct * 100)}% das kcal), carboidrato ${carbsG}g (restante — combustível do treino).`);

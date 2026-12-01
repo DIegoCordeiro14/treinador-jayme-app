@@ -351,6 +351,15 @@ async function applyOne(supabase: any, userId: string, a: WorkoutAction): Promis
         return { ok: false, message: 'Deload já está ativo no plano — não reapliquei (as séries originais estão preservadas).' };
       }
 
+      // TR-16: a estratégia de deload depende do nível do atleta.
+      let experience: 'beginner' | 'intermediate' | 'advanced' = 'intermediate';
+      try {
+        const { data: prof } = await supabase.from('profiles').select('experience_level').eq('id', userId).maybeSingle();
+        const lv = String((prof as any)?.experience_level ?? '').toLowerCase();
+        if (lv.startsWith('begin') || lv.includes('inicia')) experience = 'beginner';
+        else if (lv.startsWith('adv') || lv.includes('avanc')) experience = 'advanced';
+      } catch { /* mantém intermediate */ }
+
       let changed = 0; let anySignal = false; const details: string[] = [];
       for (const e of exs as any[]) {
         if (e.deload_active === true) continue; // já em deload: não sobrescreve a linha de base
@@ -367,7 +376,7 @@ async function applyOne(supabase: any, userId: string, a: WorkoutAction): Promis
           rir: x.rir, setType: x.set_type, completed: x.completed !== false,
         }));
         if (deloadSignal(records).recommended) anySignal = true;
-        const d = computeExerciseDeload(records, e.sets ?? 3, e.reps_min ?? 8, e.reps_max ?? 12);
+        const d = computeExerciseDeload(records, e.sets ?? 3, e.reps_min ?? 8, e.reps_max ?? 12, { experience });
         const { error } = await supabase.from('workout_exercises').update({
           sets: d.deloadSets,
           pre_deload_sets: e.sets ?? null,

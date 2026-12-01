@@ -18,9 +18,10 @@ export interface DeloadSetRecord {
 }
 
 export interface DeloadConfig {
-  loadDropPct?: number;     // fração de redução de carga (default 0.12)
-  setFactor?: number;       // fração de séries mantidas (default 0.6)
+  loadDropPct?: number;     // fração de redução de carga (sobrepõe o default por nível)
+  setFactor?: number;       // fração de séries mantidas (sobrepõe o default por nível)
   equipmentStep?: number;   // passo de arredondamento de carga (default 2.5)
+  experience?: 'beginner' | 'intermediate' | 'advanced'; // TR-16: define a estratégia por nível
 }
 
 export interface ExerciseDeload {
@@ -89,8 +90,12 @@ export function deloadSignal(records: DeloadSetRecord[]): { recommended: boolean
 
 /** Prescrição de deload de UM exercício a partir do histórico. */
 export function computeExerciseDeload(records: DeloadSetRecord[], currentSets: number, repsMin: number, repsMax: number, cfg: DeloadConfig = {}): ExerciseDeload {
-  const loadDrop = cfg.loadDropPct ?? 0.12;
-  const setFactor = cfg.setFactor ?? 0.6;
+  // TR-16 — FIEL AO CURSO EDN: a estratégia de deload depende do NÍVEL.
+  //  • iniciante: reduz a CARGA em ~10% e MANTÉM séries/reps.
+  //  • intermediário/avançado: reduz o VOLUME em ~50% e MANTÉM a carga.
+  const isBeginner = cfg.experience === 'beginner';
+  const loadDrop = cfg.loadDropPct ?? (isBeginner ? 0.10 : 0);
+  const setFactor = cfg.setFactor ?? (isBeginner ? 1.0 : 0.5);
   const step = cfg.equipmentStep ?? 2.5;
   const fromTopKg = recentTopKg(records);
   const deloadLoadKg = fromTopKg != null ? Math.max(step, round(fromTopKg * (1 - loadDrop), step)) : null;
@@ -99,8 +104,12 @@ export function computeExerciseDeload(records: DeloadSetRecord[], currentSets: n
   const deloadReps = clampRepsToExerciseRange(baseReps, repsMin, repsMax);
   const nSessions = new Set(records.filter(r => r.weightKg != null).map(r => r.performedAt)).size;
   const confidence = Math.min(1, nSessions / 4);
-  const reason = fromTopKg != null
-    ? `Deload: carga ${Math.round((loadDrop) * 100)}% abaixo do top recente (${Math.round(fromTopKg)}kg → ${deloadLoadKg}kg), ${deloadSets} séries (de ${currentSets}).`
-    : `Deload: sem histórico de carga — reduzindo volume para ${deloadSets} séries (de ${currentSets}).`;
+  const reason = isBeginner
+    ? (fromTopKg != null
+        ? `Deload de iniciante: carga ${Math.round(loadDrop * 100)}% abaixo do top recente (${Math.round(fromTopKg)}kg → ${deloadLoadKg}kg), mantendo as ${deloadSets} séries e as repetições.`
+        : `Deload de iniciante: reduza ~10% a carga mantendo séries e repetições.`)
+    : (fromTopKg != null
+        ? `Deload: volume reduzido para ${deloadSets} séries (de ${currentSets}), mantendo a carga (${deloadLoadKg}kg).`
+        : `Deload: volume reduzido para ${deloadSets} séries (de ${currentSets}), mantendo a carga.`);
   return { fromTopKg, deloadLoadKg, currentSets: currentSets || 3, deloadSets, deloadReps, reason, confidence };
 }

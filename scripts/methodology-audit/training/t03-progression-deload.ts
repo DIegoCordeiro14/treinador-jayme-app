@@ -84,7 +84,11 @@ inv('Iniciante em composto recebe RIR planejado ≥ 3 na execução', false, 'de
   ];
   console.log('\n=== Deload: caminhos e números'); console.table(table);
   out.deload = { table, signal: sig, engine: d };
-  inv('Deload diferencia iniciante (−10% carga) de intermediário/avançado (−50% volume, carga mantida)', false, 'computeExerciseDeload não recebe nível; aplica −40% séries e −12% carga para todos');
+  const dBeg = computeExerciseDeload(recs, 4, 8, 12, { experience: 'beginner' });
+  const dInt = computeExerciseDeload(recs, 4, 8, 12, { experience: 'intermediate' });
+  inv('Deload diferencia iniciante (−10% carga, mantém séries) de intermediário/avançado (−50% volume, carga mantida)',
+    dBeg.deloadSets === 4 && dBeg.deloadLoadKg === 90 && dInt.deloadSets === 2 && dInt.deloadLoadKg === 100,
+    `iniciante ${dBeg.currentSets}→${dBeg.deloadSets} séries @ ${dBeg.deloadLoadKg}kg · inter ${dInt.currentSets}→${dInt.deloadSets} @ ${dInt.deloadLoadKg}kg`);
   inv('Um único caminho de deload aplica os números que exibe', false, 'quatro caminhos com números distintos (tabela acima)');
 }
 
