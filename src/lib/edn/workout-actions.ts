@@ -342,12 +342,18 @@ async function applyOne(supabase: any, userId: string, a: WorkoutAction): Promis
 
       const { data: exs } = await supabase
         .from('workout_exercises')
-        .select('id, exercise_id, sets, reps_min, reps_max')
+        .select('id, exercise_id, sets, reps_min, reps_max, deload_active')
         .in('workout_day_id', dayIds);
       if (!exs || !exs.length) return { ok: false, message: 'Deload: nenhum exercício encontrado.' };
 
+      // PR-05: se já há deload ativo, não reaplica (preserva pre_deload_sets original).
+      if ((exs as any[]).every((e) => e.deload_active === true)) {
+        return { ok: false, message: 'Deload já está ativo no plano — não reapliquei (as séries originais estão preservadas).' };
+      }
+
       let changed = 0; let anySignal = false; const details: string[] = [];
       for (const e of exs as any[]) {
+        if (e.deload_active === true) continue; // já em deload: não sobrescreve a linha de base
         // histórico real desse exercício (carga/reps/RIR por série)
         const { data: sets } = await supabase
           .from('session_sets')
@@ -637,6 +643,29 @@ async function applyOne(supabase: any, userId: string, a: WorkoutAction): Promis
 }
 
 /** Aplica uma lista de ações em sequência e devolve os resultados. */
+// PR-05: idempotência das ações que mudam volume/carga. A MESMA ação aplicada duas
+// vezes (duplo toque / repetição da proposta) é consumida uma só vez, via registro em
+// coach_proposals. Degrada com segurança se a tabela ainda não existir (migração).
+const DEDUPABLE: ReadonlySet<string> = new Set(['adjust_volume', 'create_deload', 'increase_muscle_volume', 'upgrade_training_level']);
+
+function actionFingerprint(a: WorkoutAction): string {
+  const rest: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(a as unknown as Record<string, unknown>)) { if (k !== 'reason') rest[k] = v; }
+  return JSON.stringify(rest, Object.keys(rest).sort());
+}
+
+async function alreadyApplied(supabase: any, userId: string, fp: string): Promise<boolean> {
+  try {
+    const since = new Date(Date.now() - 10 * 60000).toISOString();
+    const { data } = await supabase.from('coach_proposals').select('id').eq('user_id', userId).eq('fingerprint', fp).gte('applied_at', since).limit(1).maybeSingle();
+    return !!data;
+  } catch { return false; }
+}
+
+async function markApplied(supabase: any, userId: string, fp: string, type: string): Promise<void> {
+  try { await supabase.from('coach_proposals').insert({ user_id: userId, fingerprint: fp, action_type: type, status: 'applied', applied_at: new Date().toISOString() }); } catch { /* tabela pode faltar */ }
+}
+
 export async function applyWorkoutActions(
   supabase: any,
   userId: string,
@@ -644,8 +673,16 @@ export async function applyWorkoutActions(
 ): Promise<WorkoutActionResult[]> {
   const results: WorkoutActionResult[] = [];
   for (const a of actions) {
+    const dedupable = DEDUPABLE.has(a.type);
+    const fp = dedupable ? actionFingerprint(a) : '';
+    if (dedupable && await alreadyApplied(supabase, userId, fp)) {
+      results.push({ ok: false, message: 'Essa mesma mudança já foi aplicada há pouco — não repeti.' });
+      continue;
+    }
     try {
-      results.push(await applyOne(supabase, userId, a));
+      const r = await applyOne(supabase, userId, a);
+      results.push(r);
+      if (r.ok && dedupable) await markApplied(supabase, userId, fp, a.type);
     } catch (err: any) {
       results.push({ ok: false, message: err?.message ?? 'Erro ao aplicar ação.' });
     }

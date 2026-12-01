@@ -162,12 +162,6 @@ export async function POST(req: NextRequest) {
       '{\n' +
       '  "pattern": [' + startWeekday + '],\n' +
       '  "reasoning": "motivo da distribuicao em 1-2 frases",\n' +
-      '  "cardio": {\n' +
-      '    "training_days": {"type": "HIIT 15min", "duration_min": 15, "intensity": "moderada", "when": "apos treino", "notes": "dica curta"},\n' +
-      '    "rest_days": {"type": "caminhada", "duration_min": 30, "intensity": "leve", "notes": "dica curta"},\n' +
-      '    "frequency_per_week": 3,\n' +
-      '    "general_notes": "orientacao geral"\n' +
-      '  },\n' +
       '  "nutrition": {\n' +
       '    "strategy": "nome da estrategia",\n' +
       '    "daily_calories": "ex: TMB x 1.4 - 400kcal",\n' +
@@ -223,12 +217,33 @@ export async function POST(req: NextRequest) {
     result.reasoning =
       'Distribuição pela metodologia EDN: treinos espaçados para garantir 48–72h de recuperação por grupo muscular, evitando trabalhar o mesmo agrupamento em dias consecutivos.';
 
+    // ── CA-03: cardio DETERMINÍSTICO (a IA não prescreve cardio) ───────────────
+    // Sem HIIT/intervalado em dia de perna ou na véspera; o cardio se adapta à
+    // musculação. A IA só monta a distribuição semanal e a nutrição; o cardio vem
+    // do motor, nunca de um texto gerado.
+    const LEG_GROUPS = new Set(['legs', 'quads', 'hamstrings', 'glutes', 'calves', 'pernas', 'quadriceps', 'posteriores', 'gluteos', 'panturrilha']);
+    const legWeekdays: number[] = [];
+    pattern.forEach((weekday: number, i: number) => {
+      const planIdx = order.length > 0 ? order[i % order.length] : (i % Math.max(1, sortedDays.length));
+      const groups = dayGroups[planIdx] ?? new Set<string>();
+      if ([...groups].some((g) => LEG_GROUPS.has(String(g).toLowerCase()))) legWeekdays.push(weekday);
+    });
+    const noHiitWeekdays = Array.from(new Set(legWeekdays.flatMap((wd) => [wd, ((wd - 2 + 7) % 7) + 1]))).sort((a, b) => a - b); // dia de perna + véspera
+    const cardio = {
+      training_days: { type: 'Zona 2 (leve)', duration_min: 20, intensity: 'leve', when: 'após o treino ou em outro horário do dia', notes: 'Cardio de baixa intensidade; sem intervalado em dias de perna.' },
+      rest_days: { type: 'Caminhada / Zona 2', duration_min: 30, intensity: 'leve', notes: 'Baixo impacto, ajuda na recuperação.' },
+      frequency_per_week: Math.max(2, Math.min(3, 6 - daysPerWeek + 2)),
+      general_notes: 'Distribuição determinística EDN: cardio de baixa intensidade que se adapta à musculação. Nada de HIIT em dia de perna ou na véspera.',
+      no_hiit_weekdays: noHiitWeekdays,
+      source: 'engine',
+    };
+
     const scheduleConfig = {
       start_date,
       pattern: result.pattern,
       day_assignments: dayAssignments,
       reasoning: result.reasoning ?? '',
-      cardio: result.cardio ?? null,
+      cardio,
       nutrition: result.nutrition ?? null,
     };
 
