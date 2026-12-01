@@ -13,6 +13,15 @@ const nextConfig = {
   experimental: {
     serverActions: { allowedOrigins: ["localhost:3000"] },
   },
+  // APEX V14 · M-18: a árvore legada src/app/(app) foi removida; links antigos sem /app seguem funcionando
+  async redirects() {
+    const legacy = "dashboard|treinos|cardio|evolucao|perfil|ia|exercicios|calendario|ranking|feed|desafios|equipes|conquistas|historico";
+    return [
+      { source: "/treinos/records", destination: "/app/evolucao", permanent: true },
+      { source: `/:section(${legacy})`, destination: "/app/:section", permanent: true },
+      { source: `/:section(${legacy})/:rest*`, destination: "/app/:section/:rest*", permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

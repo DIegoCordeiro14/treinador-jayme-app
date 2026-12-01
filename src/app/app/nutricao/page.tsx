@@ -21,6 +21,7 @@ import { autoSync, isNativeShell } from '@/lib/integrations/wearable-hub';
 import { newId, insertOrQueue, flushQueue } from '@/lib/offline-queue';
 import { emitWeightUpdated } from '@/lib/athlete-data';
 import { MealLogger } from '@/components/edn/meal-logger';
+import { TodayMeals } from '@/components/edn/today-meals';
 import { FoodConsistencyCard } from '@/components/edn/food-consistency-card';
 import { MetabolicCalibrationCard } from '@/components/edn/metabolic-calibration-card';
 import { NutritionDecisionCard } from '@/components/edn/nutrition-decision-card';
@@ -104,6 +105,7 @@ export default function NutricaoPage() {
   const [savingWeight, setSavingWeight] = useState(false);
   const [showMealModal, setShowMealModal] = useState(false);
   const [showLogger, setShowLogger] = useState(false);
+  const [mealsKey, setMealsKey] = useState(0);
   const [consumedToday, setConsumedToday] = useState<{ kcal: number; p: number; c: number; f: number } | null>(null);
   const loadConsumedToday = useCallback(async () => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -380,13 +382,14 @@ export default function NutricaoPage() {
               <MacroRing pct={prog(c.c, tC)} color="text-edn-warning" label="Carbo" labelColor="text-edn-warning" value={tC != null ? `${c.c} / ${tC} g` : `${c.c} g`} />
               <MacroRing pct={prog(c.f, tF)} color="text-edn-danger" label="Gordura" labelColor="text-edn-danger" value={tF != null ? `${c.f} / ${tF} g` : `${c.f} g`} />
             </div>
+            <TodayMeals refreshKey={mealsKey} onChanged={loadConsumedToday} />
             <button onClick={() => setShowLogger(true)} className="w-full flex items-center justify-center gap-2 min-h-[52px] rounded-xl bg-edn-primary text-edn-on-primary text-base font-bold hover:bg-edn-primary-strong">
               <span aria-hidden="true">＋</span> Registrar refeição
             </button>
           </section>
         );
       })()}
-      <MealLogger controlledOpen={showLogger} onClose={() => setShowLogger(false)} onLogged={() => { setShowLogger(false); loadConsumedToday(); }} />
+      <MealLogger controlledOpen={showLogger} onClose={() => setShowLogger(false)} onLogged={() => { setShowLogger(false); loadConsumedToday(); setMealsKey((k) => k + 1); }} />
 
       <NutritionDecisionCard decision={nutriDecision} state={nutriStateObj} condition={nutriCondition} />
       {/* ════ Plano Nutricional EDN — card único ════ */}

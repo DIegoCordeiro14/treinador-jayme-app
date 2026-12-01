@@ -939,7 +939,7 @@ export default function ExecutarPage() {
         )}
       </div>
       {/* Ações fixas no rodapé: salvar é a ação principal; descartar pede confirmação */}
-      <div className="fixed bottom-0 left-0 right-0 md:left-60 z-30 border-t border-zinc-800 bg-zinc-950/95 backdrop-blur px-4 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)]">
+      <div className="fixed bottom-0 left-0 right-0 md:left-[76px] lg:left-60 z-30 border-t border-zinc-800 bg-zinc-950/95 backdrop-blur px-4 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)]">
         <div className="max-w-2xl mx-auto flex gap-3">
           <button onClick={discard} disabled={saving} className="px-5 min-h-[52px] rounded-xl border border-zinc-700 text-zinc-300 font-semibold hover:bg-zinc-800 transition-colors disabled:opacity-50">Descartar</button>
           <button onClick={saveSession} disabled={saving} className="flex-1 min-h-[52px] rounded-xl bg-edn-primary hover:bg-edn-primary-strong disabled:opacity-60 text-edn-on-primary font-bold flex items-center justify-center gap-2 transition-colors">

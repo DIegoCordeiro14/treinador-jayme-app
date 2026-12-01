@@ -56,8 +56,8 @@ export async function GET(_req: NextRequest) {
   else highlights.push(`🔥 Último treino há ${t.daysSinceLastWorkout} dia(s). Sequência mantida.`);
 
   if (b.weightTrend14d !== null) {
-    if (b.weightTrend14d < -0.3) highlights.push(`📉 Peso caiu ${Math.abs(b.weightTrend14d).toFixed(1)}kg em 14 dias — déficit no alvo.`);
-    else if (b.weightTrend14d > 0.3) highlights.push(`📈 Peso subiu ${b.weightTrend14d.toFixed(1)}kg em 14 dias.`);
+    if (b.weightTrend14d < -0.3) highlights.push(`📉 Peso caiu ${Math.abs(b.weightTrend14d).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} kg em 14 dias — déficit no alvo.`);
+    else if (b.weightTrend14d > 0.3) highlights.push(`📈 Peso subiu ${b.weightTrend14d.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} kg em 14 dias.`);
     else highlights.push(`⚖️ Peso estável nos últimos 14 dias.`);
   }
 
@@ -69,8 +69,8 @@ export async function GET(_req: NextRequest) {
     highlights.push(`📊 Volume de treino aumentou ${t.volumeDeltaPct.toFixed(0)}% em relação à semana anterior.`);
   }
 
-  if (s.overall >= 80) highlights.push(`⭐ Score EDN ${s.overall}/100 — excelente semana.`);
-  else if (s.overall < 50) highlights.push(`📉 Score EDN ${s.overall}/100 — foco em consistência esta semana.`);
+  if (s.overall >= 80) highlights.push(`⭐ Pontuação da semana ${s.overall}/100 — excelente semana.`);
+  else if (s.overall < 50) highlights.push(`📉 Pontuação da semana ${s.overall}/100 — foco em consistência esta semana.`);
 
   const todayAction = neverTrained
     ? `Acesse Treinos, crie ou configure seu plano e execute seu primeiro treino hoje. Seu Coach EDN já tem tudo pronto.`

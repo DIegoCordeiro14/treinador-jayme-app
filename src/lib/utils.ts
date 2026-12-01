@@ -6,7 +6,7 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export function formatWeight(kg: number): string {
-  return `${kg.toFixed(1)}kg`;
+  return `${kg.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`;
 }
 
 // Volume total abreviado em toneladas: 16465 -> "16,46t"; 850 -> "850 kg".

@@ -328,6 +328,8 @@ export default function EvolucaoPage() {
   const [reportLoading, setReportLoading] = useState(false);
   const [reportGeneratedAt, setReportGeneratedAt] = useState<string | null>(null);
 
+  const [bioA, setBioA] = useState(0);
+  const [bioB, setBioB] = useState(1);
   const [bioUncertain, setBioUncertain] = useState<string[]>([]);
   const [bioOutOfRange, setBioOutOfRange] = useState<string[]>([]);
   const [bioDupAck, setBioDupAck] = useState(false);
@@ -440,6 +442,14 @@ export default function EvolucaoPage() {
     try { await saveBioimpedanceNow(); } finally { setBioSaving(false); }
   }
 
+  async function deleteBio(id: string, measuredAt: string) {
+    if (!window.confirm(`Excluir a avaliação de ${format(parseISO(measuredAt), 'dd/MM/yyyy')}? Evolução e metas serão recalculadas.`)) return;
+    const { error } = await supabase.from('bioimpedance_data').delete().eq('id', id);
+    if (error) { toast.error('Não foi possível excluir'); return; }
+    emitAthleteEvent({ userId: 'self', eventType: 'BIOIMPEDANCE_IMPORTED', occurredAt: new Date().toISOString(), source: 'bioimpedance' });
+    toast('Avaliação excluída'); setBioA(0); setBioB(1); load();
+  }
+
   async function saveBioimpedanceNow() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
@@ -504,8 +514,10 @@ export default function EvolucaoPage() {
   const prev = measurements[measurements.length - 2];
   const weightDelta = latest?.weight_kg && prev?.weight_kg ? latest.weight_kg - prev.weight_kg : null;
   const totalVolume = sessions.reduce((s, sess) => s + (sess.total_volume_kg ?? 0), 0);
-  const latestBio = bioList[0] ?? null;
-  const prevBio = bioList[1] ?? null;
+  // M-14: comparar quaisquer duas avaliações (padrão: a mais recente × a anterior)
+  const latestBio = bioList[Math.min(bioA, Math.max(0, bioList.length - 1))] ?? null;
+  const prevBio = bioB >= 0 && bioB !== bioA ? (bioList[bioB] ?? null) : null;
+  const bioDeviceDiffers = !!(latestBio && prevBio && (latestBio.source ?? '').trim().toLowerCase() !== (prevBio.source ?? '').trim().toLowerCase());
   const delta = (cur: number | null, prev: number | null | undefined, unit = '', invert = false) => {
     if (cur == null || prev == null) return null;
     const d = +(cur - prev).toFixed(1);
@@ -652,11 +664,24 @@ export default function EvolucaoPage() {
             <>
               {/* Latest measurement card */}
               <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
-                <div className="flex items-start justify-between mb-4">
-                  <div>
-                    <p className="text-xs text-zinc-500">{latestBio.source ?? 'Bioimpedância'} · {format(parseISO(latestBio.measured_at), "dd 'de' MMMM 'de' yyyy", { locale: ptBR })}</p>
+                <div className="flex flex-wrap items-end gap-3 mb-4">
+                  <div className="space-y-1 w-full min-w-0 sm:w-auto">
+                    <Label htmlFor="bio-a" className="text-[11px] text-zinc-500">Avaliação</Label>
+                    <select id="bio-a" value={bioA} onChange={(e) => setBioA(Number(e.target.value))} className="h-10 w-full max-w-full rounded-lg border border-zinc-700 bg-zinc-900 px-2 text-sm text-zinc-100 sm:w-auto">
+                      {bioList.map((b: any, i: number) => <option key={b.id ?? i} value={i}>{format(parseISO(b.measured_at), 'dd/MM/yyyy')} · {b.source ?? 'Bioimpedância'}</option>)}
+                    </select>
                   </div>
+                  {bioList.length > 1 && (
+                    <div className="space-y-1 w-full min-w-0 sm:w-auto">
+                      <Label htmlFor="bio-b" className="text-[11px] text-zinc-500">Comparar com</Label>
+                      <select id="bio-b" value={bioB} onChange={(e) => setBioB(Number(e.target.value))} className="h-10 w-full max-w-full rounded-lg border border-zinc-700 bg-zinc-900 px-2 text-sm text-zinc-100 sm:w-auto">
+                        <option value={-1}>Sem comparação</option>
+                        {bioList.map((b: any, i: number) => i !== bioA && <option key={b.id ?? i} value={i}>{format(parseISO(b.measured_at), 'dd/MM/yyyy')} · {b.source ?? 'Bioimpedância'}</option>)}
+                      </select>
+                    </div>
+                  )}
                 </div>
+                {bioDeviceDiffers && <p className="mb-3 rounded-lg border border-edn-warning/30 bg-edn-warning/5 px-3 py-2 text-xs text-edn-warning" role="note">Aparelhos diferentes ({latestBio.source} × {prevBio?.source}): a comparação é menos confiável.</p>}
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   {[
@@ -690,8 +715,8 @@ export default function EvolucaoPage() {
                     <table className="w-full text-xs">
                       <thead>
                         <tr className="border-b border-zinc-800">
-                          {['Data', 'Peso', 'Gordura%', 'Músculo', 'Água%', 'Visceral'].map((h) => (
-                            <th key={h} className="text-left px-3 py-2.5 text-zinc-500 font-medium whitespace-nowrap">{h}</th>
+                          {['Data', 'Peso', 'Gordura%', 'Músculo', 'Água%', 'Visceral', ''].map((h) => (
+                            <th key={h || 'acoes'} className="relative text-left px-3 py-2.5 text-zinc-500 font-medium whitespace-nowrap">{h || <span className="sr-only">Ações</span>}</th>
                           ))}
                         </tr>
                       </thead>
@@ -704,6 +729,7 @@ export default function EvolucaoPage() {
                             <td className="px-3 py-2.5 text-green-400">{b.skeletal_muscle_mass_kg ? `${b.skeletal_muscle_mass_kg}kg` : '—'}</td>
                             <td className="px-3 py-2.5 text-cyan-400">{b.water_pct ? `${b.water_pct}%` : '—'}</td>
                             <td className="px-3 py-2.5 text-pink-400">{b.visceral_fat_level ?? '—'}</td>
+                            <td className="px-1 py-1"><button type="button" onClick={() => deleteBio(b.id, b.measured_at)} aria-label={`Excluir avaliação de ${format(parseISO(b.measured_at), 'dd/MM/yyyy')}`} className="p-2 text-zinc-500 hover:text-edn-danger"><span aria-hidden="true">✕</span></button></td>
                           </tr>
                         ))}
                       </tbody>

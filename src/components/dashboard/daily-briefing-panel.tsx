@@ -75,7 +75,7 @@ export function DailyBriefingPanel() {
             <p className="font-semibold text-zinc-100 text-base leading-tight mt-0.5">{briefing.greeting}</p>
             <div className="flex items-center gap-1.5 mt-0.5">
               <span className={cn('text-xs font-bold', LEAGUE_COLOR[briefing.league])}>
-                {LEAGUE_EMOJI[briefing.league]} Score {briefing.score}
+                {LEAGUE_EMOJI[briefing.league]} {briefing.score} pts na liga
               </span>
               <span className="text-zinc-600 text-xs">·</span>
               <span className="text-xs text-zinc-500 capitalize">{briefing.league}</span>
