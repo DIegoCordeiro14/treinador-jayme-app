@@ -1,0 +1,110 @@
+S1 plano: {"s":3,"m":25,"km":{"ideal":8,"min":7,"safetyLimit":10},"phase":"base","can":true,"prog":[8,9,10,4]}
+VIOLADO  [TC-01] S1 hipertrofia+corrida 3× :: meta semanal com progressão liberada não pode ficar abaixo de 80% do volume crônico real
+         → volume crônico real 16.3 km/sem; meta ideal 8 km (canIncreaseLoad=true). Base = km90/13 mesmo com só 6 semanas de histórico.
+OK       [TC-02] S1 hipertrofia+corrida 3× :: hipertrofia prioridade ⇒ cardio ≤3 sessões e ≤30 min (regra declarada no motor)
+         → 3×25 min
+VIOLADO  [TC-03] S1 (12 sem de plano) :: autopilot e cardio-plan devem prescrever a MESMA dose (fonte única declarada)
+         → autopilot 3×35 min (13 km) vs cardio-plan 3×30 min (8 km)
+VIOLADO  [TC-04] S1 autopilot :: km alvo do autopilot coerente com o comentário "~9 km/h"
+         → velocidade implícita 7.4 km/h (fator 0.12 km/min = 7,2 km/h)
+S5 plano: {"s":3,"m":20,"km":{"ideal":11,"min":9,"safetyLimit":13},"long":4,"prog":[11,12,13,6],"modal":"running"}
+VIOLADO  [TC-05] S5 sedentário sem histórico :: sem dados, o motor não deve "validar aumento" nem inventar base de km
+         → validateIncrease=true; base inventada 10 km ⇒ metas 11/12/13/6 km; ideal 11 km
+VIOLADO  [TC-06] S5 sedentário :: pace implícito da meta (min÷km) compatível com iniciante (≥ 8:00/km, caminhada/trote)
+         → 3×20 min para 11 km ⇒ pace exigido 5:27/km
+VIOLADO  [TC-07] S5 sedentário :: iniciante sem histórico não deve receber longão de corrida por padrão
+         → longRunKm=4, modalidade=running (padrão da rota quando athlete_sport é nulo: running)
+S6 plano: {"s":5,"m":40,"km":{"ideal":46,"min":39,"safetyLimit":55},"long":16,"phase":"build","dist":{"z2Pct":70,"thresholdPct":18,"intervalPct":12},"chronic":46.6875}
+VIOLADO  [TC-08] S6 meio-maratonista :: sessões×minutos precisam comportar a meta de km no pace habitual do atleta (≥ 5:00/km, 70–80% em Z2)
+         → 5×40 min = 200 min para 46 km ⇒ pace exigido 4:21/km (habitual 5:00/km)
+VIOLADO  [TC-09] S6 meio-maratonista :: longão prescrito na fase build não deve regredir abaixo do longão atual (18 km)
+         → longRunKm=16 km (= 35% do ideal 46)
+VIOLADO  [TC-10] S6 (réplica da rota) :: média semanal do classificador = km reais ÷ semanas reais
+         → rota: km90/8 = 67.5 km/sem vs real 46.7 km/sem (progressão usa km90/13 = 41.5)
+VIOLADO  [TC-11] S6/atleta 60 km/sem (réplica da rota) :: nível "competitivo" deve ser alcançável
+         → weeksConsistent máx. na rota = 8 (laço de 8 semanas) e o motor exige ≥12 ⇒ avancado; S6 classificado como avancado
+VIOLADO  [TC-12] S4 sem FC :: sem FC, a distribuição de intensidade ainda é expressa só em zonas de FC (Z2%) — precisa de âncora alternativa (RPE/pace/fala)
+         → chaves do plano: modality,phaseLabel,phase,sessionsPerWeek,minutesPerSession,intensityDistribution,weeklyKm,longRunKm,intervalSession,progression,canIncreaseLoad,adjustedForRecovery,racePriority,explanation; intensityDistribution={"z2Pct":80,"thresholdPct":12,"intervalPct":8}; nenhum campo RPE/pace-alvo no CardioPlan (estrutural)
+
+== 01-prescricao: 12 checks · 1 OK · 11 VIOLADO ==
+
+VIOLADO  [TC-13] S4b FC média de rodagens leves, 30 anos :: fonte "medido" só quando há FCmáx realmente medida (pico/teste)
+         → FCmáx = maior FC MÉDIA ÷ 0,92 = 145 bpm rotulada "medido"; Z2 = 87–102 bpm (estimativa por idade daria 190)
+VIOLADO  [TC-14] S4b :: FCmáx "medida" não pode ser fisiologicamente implausível vs idade (< estimativa − 25 bpm)
+         → FCmáx 145 vs ~190 estimada; corridas leves passam a cair em Z4/Z5
+OK       [TC-15] S4 sem FC e sem idade (motor usado na tela) :: nenhuma zona sem FC base
+         → computeTrainingZones → null
+VIOLADO  [TC-16] S4 sem FC e sem idade (motor "unificado") :: nenhuma zona sem FC base
+         → computeHrZones({}) → FCmáx 192 (idade padrão 30 inventada), 5 zonas
+VIOLADO  [TC-17] S4 importação sem amostras e sem idade :: sem FC/idade não deve haver FCmáx de referência inventada
+         → processHeartRate([],null,null).maxHrRef = 190
+VIOLADO  [TC-18] idade 45, FCrep 60 :: uma única FCmáx/zonas para todo o app
+         → endurance-engine 220−idade=175 (Z2 129–141) · heart-rate-zone-engine Nes=182 (Z2 133–145) · strength-physiology=175
+VIOLADO  [TC-19] importação com 1 pico de 224 bpm :: FCmáx de referência não pode vir de amostra isolada (motor de outlier existe)
+         → import-processing maxHrRef=224; hr-outlier-engine reliableMax=150 (flags: salto instantâneo removido; valor isolado removido) — hr-outlier-engine não é chamado por nenhum caminho de produção
+OK       [TC-20] FCmáx 190, FCrep 50 :: Karvonen aplicado (Z2 baixa = FCrep + 60%·reserva)
+         → Z2 = 134–148 (esperado início 134)
+
+== 02-zonas-fc: 8 checks · 2 OK · 6 VIOLADO ==
+
+OK       [TC-21] S2a intervalado (ter) → pernas (qua), motor direto :: conflito <24h detectado
+         → risco=moderate; conflitos=1; recs=Afastar a sessão de corrida forte pelo menos 24h do treino de pernas pesado. | Hipertrofia é prioridade: no dia seguinte à perna, corrida leve Z2 (não intervalado).
+VIOLADO  [TC-22] S2a :: motor devolve a semana REORGANIZADA (não só texto), preservando o estímulo
+         → chaves do resultado: concurrentLoad,strengthLoad,enduranceLoad,interferenceRisk,conflicts,recommendations
+VIOLADO  [TC-23] S2b HIIT de bike (intensity=high) na véspera de perna :: intensidade alta de membros inferiores perto de perna pesada é sinalizada
+         → conflitos=0; o campo intensity é ignorado e não existe kind "hiit"
+VIOLADO  [TC-24] S2c HIIT "após treino" em todo dia de musculação (inclusive pernas) :: a rota modela o cardio que o calendário prescreve
+         → slots modelados: 1:strength_upper, 3:strength_legs, 5:strength_upper, 0:run_interval ⇒ conflitos=0. Só 1 sessão de cardio é inserida no 1º dia livre (domingo); o HIIT no dia de perna nunca é visto.
+VIOLADO  [TC-25] S2d HIIT 5 km na véspera de perna pesada (9.500 kg) :: calendário avisa interferência
+         → avisos=0 (só longão ≥12 km conta)
+VIOLADO  [TC-26] S2d perna 6.500 kg + longão 15 km no dia seguinte :: perna pesada definida pelo atleta, não por 8.000 kg absolutos
+         → avisos=0 (iniciante/mulher raramente passa de 8.000 kg por sessão)
+OK       [TC-27] S2d perna 9.500 kg + longão 15 km no dia seguinte :: conflito clássico detectado
+         → avisos=1: Lower pesado e longão muito próximos — risco de sobreposição de fadiga; espace ou reduza o volume de um deles.
+VIOLADO  [TC-28] S2e força subindo volume de pernas no mesmo bloco :: cardio-plan recebe volume/tendência de força para não progredir os dois juntos
+         → entradas do motor: goal,modality,bodyFatPct,gender,weeksOnPlan,recoveryCategory,daysPerWeekAvailable,runs,cardioKm7,cardioSessions7,raceWeeks,strengthPriority ⇒ canIncreaseLoad=true, progressão 12/13/14/7
+OK       [TC-29] S2f recuperação baixa + fase build :: motor contém sessões, rebaixa intensidade e suspende intervalado
+         → 4×30, z2=90%, intervalado=null, canIncrease=false
+VIOLADO  [TC-30] S2f motor de interferência :: recuperação baixa entra no risco de interferência
+         → ConcurrentInput só aceita sessions/priority/recentLegVolumeHigh/doms (a rota passa doms=false fixo e não passa recentLegVolumeHigh) ⇒ risco=low
+VIOLADO  [TC-31] troca/geração do plano de musculação :: evento de mudança de treino inclui reavaliação do cardio
+         → eventos sem cardio no pipeline: WorkoutPlanStructureChanged, WorkoutGenerated, PlanCreated, WorkoutCompleted (e o EventBus não tem nenhum .on/.emit em src/ — pipeline declarativo)
+
+== 03-interferencia: 11 checks · 3 OK · 8 VIOLADO ==
+
+VIOLADO  [TC-32] S3 joelho "recovering" (valor real do banco) :: corrida restrita (outro motor do app já classifica como restricted)
+         → cardio-safety-planner → caution; physical-condition-engine.evaluateCardioSafety → restricted. "recovering"/"rehab" não casam o regex de gravidade (acute|fratura|injur|lesa).
+VIOLADO  [TC-33] S3b ombro "rehab" :: lesão de ombro não restringe corrida
+         → running=caution; 'shoulder'/'spine' não casam os regex em PT (ombro/lombar) e caem no padrão "lower"
+VIOLADO  [TC-34] S3c joelho "partial" (liberação parcial) :: condição parcial gera ao menos cautela
+         → running=compatible (status partial/unknown ignorados pelo planner)
+OK       [TC-35] S3d joelho em PT + "injury" (vocabulário dos testes antigos) :: controle: restrição funciona com o vocabulário que o regex espera
+         → running=restricted
+VIOLADO  [TC-36] S3 planner :: HIIT/pliometria avaliados (modalidade de alto impacto)
+         → modalidades avaliadas: running,walking,cycling,swimming,elliptical,rowing
+VIOLADO  [TC-37] S3 plano de cardio com joelho restrito :: plano troca modalidade / remove longão e intervalado de corrida
+         → buildCardioPlan não recebe condições: modalidade=running, longão=3 km, intervalado="4–6× 800m a ritmo forte, trote de recuperação"
+OK       [TC-38] atleta estável 30 km/sem :: cada semana sobe ≤ 10%
+         → passos: 8%, 10%, 9%; metas 30/33/36/17
+OK       [TC-39] atleta estável (semana 3 do plano) :: ACWR da própria progressão fica ≤ 1,3
+         → ACWR semana 3 = 1.14 (ideal)
+VIOLADO  [TC-40] pico +75% na semana, sem relógio :: aumento brusco de volume bloqueia nova progressão mesmo sem FC
+         → ACWR=1.47 (elevado); validateIncrease=true (exige ramp>10% E FC↑ E pace↓ simultâneos) ⇒ metas 10/11/12/5
+OK       [TC-41] 10 km em 55 min :: pace = duração ÷ distância e tempo = pace × distância
+         → pace 5.5 min/km; "recorde de 5 km" = 27.5 min (extrapolado da média dos 10 km, não medido)
+OK       [TC-42] 5 km em 30 min :: formatação pace/velocidade coerente (6:00/km ⇔ 10,0 km/h)
+         → 6:00 · 10,0 km/h
+VIOLADO  [TC-43] 10 km em 69,95 min (réplica analyze-cardio) :: pace formatado nunca mostra ":60"
+         → exibido "6:60 /km" (correto 7:00)
+VIOLADO  [TC-44] pace médio 2 km@8:00 + 15 km@5:00 (réplica analyze-cardio:70-73) :: pace médio = tempo total ÷ distância total
+         → média simples 6.50 min/km vs ponderada 5.35 min/km
+OK       [TC-45] trilha GPS sintética 999 m :: distância Haversine filtrada ≈ real (erro < 3%)
+         → 0.998 km
+VIOLADO  [TC-46] corredor de 3:45/km rodando leve a 13 km/h :: classificação de intensidade relativa ao atleta (pace/FC individuais)
+         → classifySpeed(13)=hard; classifySpeed(9) para sedentário em esforço alto = easy (faixas absolutas 7/10/13/16 km/h)
+
+== 04-restricao-progressao-matematica: 15 checks · 6 OK · 9 VIOLADO ==
+
+
+#### CARDIO TOTAL: 46 checks · 12 OK · 34 VIOLADO
+VIOLADOS: TC-01, TC-03, TC-04, TC-05, TC-06, TC-07, TC-08, TC-09, TC-10, TC-11, TC-12, TC-13, TC-14, TC-16, TC-17, TC-18, TC-19, TC-22, TC-23, TC-24, TC-25, TC-26, TC-28, TC-30, TC-31, TC-32, TC-33, TC-34, TC-36, TC-37, TC-40, TC-43, TC-44, TC-46

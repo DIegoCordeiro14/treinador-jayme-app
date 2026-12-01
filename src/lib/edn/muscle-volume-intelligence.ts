@@ -53,23 +53,29 @@ export interface VolumeIntelligenceInput {
   individualLandmarks?: Record<string, VolumeLandmarks>; // override do training-response-profile
 }
 
-// Landmarks base (intermediário) em séries/semana. Fonte: literatura de
-// hipertrofia (faixas conservadoras). São ajustados por experiência.
+// Landmarks base (intermediário) em séries/semana.
+// TR-08/11 — FIEL AO CURSO EDN ("Volume de treino"): a faixa recomendada é 10 a 20
+// séries por grupo muscular por semana (mais perto de 10 iniciante, 20 avançado), e
+// acima de ~20–30 raramente é necessário. Os valores por músculo são um refinamento de
+// engenharia DENTRO dessa faixa; o teto (mrv) do avançado é limitado a 20 em landmarksFor.
 const BASE_LANDMARKS: Record<string, VolumeLandmarks> = {
-  chest: { mev: 10, mav: 16, mrv: 22 },
-  back: { mev: 10, mav: 18, mrv: 25 },
-  shoulders: { mev: 8, mav: 16, mrv: 24 },
-  biceps: { mev: 8, mav: 14, mrv: 20 },
-  triceps: { mev: 8, mav: 14, mrv: 20 },
-  legs: { mev: 10, mav: 18, mrv: 25 },
-  glutes: { mev: 6, mav: 12, mrv: 18 },
-  abs: { mev: 6, mav: 16, mrv: 25 },
-  calves: { mev: 8, mav: 14, mrv: 20 },
-  forearms: { mev: 6, mav: 12, mrv: 18 },
-  full_body: { mev: 10, mav: 18, mrv: 25 },
+  chest: { mev: 10, mav: 16, mrv: 18 },
+  back: { mev: 10, mav: 16, mrv: 18 },
+  shoulders: { mev: 8, mav: 16, mrv: 18 },
+  biceps: { mev: 8, mav: 14, mrv: 18 },
+  triceps: { mev: 8, mav: 14, mrv: 18 },
+  legs: { mev: 10, mav: 16, mrv: 18 },
+  glutes: { mev: 8, mav: 14, mrv: 18 },
+  abs: { mev: 8, mav: 14, mrv: 18 },
+  calves: { mev: 8, mav: 14, mrv: 18 },
+  forearms: { mev: 6, mav: 12, mrv: 16 },
+  full_body: { mev: 10, mav: 16, mrv: 18 },
 };
 
-const DEFAULT_LM: VolumeLandmarks = { mev: 8, mav: 14, mrv: 20 };
+const DEFAULT_LM: VolumeLandmarks = { mev: 8, mav: 14, mrv: 18 };
+
+// Teto do curso: a faixa prática vai até ~20 séries/sem (avançado). Nunca ultrapassa 20.
+const COURSE_CEILING = 20;
 
 function experienceScale(exp: ExperienceLevel): number {
   // iniciantes toleram/precisam menos volume; avançados um pouco mais
@@ -86,11 +92,11 @@ export function landmarksFor(
   if (override) return override;
   const base = BASE_LANDMARKS[muscle] ?? DEFAULT_LM;
   const s = experienceScale(exp);
-  return {
-    mev: Math.round(base.mev * s),
-    mav: Math.round(base.mav * s),
-    mrv: Math.round(base.mrv * s),
-  };
+  // Teto do curso (20 séries/sem) nunca é ultrapassado, nem no avançado.
+  const mrv = Math.min(COURSE_CEILING, Math.round(base.mrv * s));
+  const mav = Math.min(mrv, Math.round(base.mav * s));
+  const mev = Math.min(mav, Math.round(base.mev * s));
+  return { mev, mav, mrv };
 }
 
 function statusFor(sets: number, lm: VolumeLandmarks): VolumeStatus {

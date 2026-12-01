@@ -18,6 +18,8 @@ import { logDecision } from '@/lib/edn/decision-log';
 import { computeExerciseDeload, deloadSignal, type DeloadSetRecord } from '@/lib/edn/deload-engine';
 import { computeFingerprint } from '@/lib/cardio/activity-fingerprint';
 import { computeCardioRecommendationPatch } from '@/lib/edn/cardio-recommendation';
+import { evaluateExerciseSafety } from '@/lib/edn/physical-condition-engine';
+import { normalizeRegion, type PhysicalCondition, type ConditionStatus } from '@/lib/edn/condition-mapping';
 
 import type { WorkoutAction, WorkoutActionType } from './workout-action-types';
 export type { WorkoutAction, WorkoutActionType } from './workout-action-types';
@@ -61,6 +63,52 @@ async function exerciseName(supabase: any, exerciseId: string): Promise<string |
   return data ? (data as any).name : null;
 }
 
+/** Normaliza o status livre do banco para o enum do motor de segurança. */
+function normConditionStatus(raw: string | null | undefined): ConditionStatus {
+  const s = (raw ?? '').toLowerCase();
+  if (/reabil|rehab/.test(s)) return 'rehab';
+  if (/recover|recupera/.test(s)) return 'recovering';
+  if (/cleared|liberad|alta/.test(s)) return 'cleared';
+  if (/partial|parcial/.test(s)) return 'partial';
+  if (/injur|lesa|lesã|acute|agud|fratura|entorse/.test(s)) return 'recovering';
+  return 'unknown';
+}
+
+/** Condições físicas ATIVAS e CONFIRMADAS do usuário (SF-04: só user_confirmed === true). */
+async function confirmedConditions(supabase: any, userId: string): Promise<PhysicalCondition[]> {
+  try {
+    const { data } = await supabase
+      .from('physical_conditions')
+      .select('id, body_region, status, restricted_movements, user_confirmed, active')
+      .eq('user_id', userId);
+    return (data ?? [])
+      .filter((c: any) => c.user_confirmed === true && c.active !== false)
+      .map((c: any): PhysicalCondition => ({
+        id: c.id,
+        conditionType: 'other',
+        bodyRegion: normalizeRegion(c.body_region),
+        side: 'na',
+        status: normConditionStatus(c.status),
+        restrictedMovements: c.restricted_movements ?? [],
+        userConfirmed: true,
+      }));
+  } catch { return []; }
+}
+
+/**
+ * Portão de segurança para ações do Coach que colocam um exercício no plano (SF-01).
+ * Retorna uma mensagem de bloqueio se o exercício for `restricted` por condição confirmada;
+ * null se puder seguir.
+ */
+async function exerciseSafetyBlock(supabase: any, userId: string, name: string): Promise<string | null> {
+  const conditions = await confirmedConditions(supabase, userId);
+  if (conditions.length === 0) return null;
+  const r = evaluateExerciseSafety({ name }, conditions);
+  if (r.status !== 'restricted') return null;
+  const motivo = r.reasons[0] ?? 'conflita com uma condição física ativa';
+  return `Não apliquei **${name}**: ${motivo} Escolha uma alternativa que não exija essa região, ou ajuste a condição em Condições.`;
+}
+
 async function activePlanId(supabase: any, userId: string): Promise<string | null> {
   const { data } = await supabase.from('workout_plans').select('id').eq('user_id', userId).eq('is_active', true).maybeSingle();
   return data ? (data as any).id : null;
@@ -80,6 +128,9 @@ async function applyOne(supabase: any, userId: string, a: WorkoutAction): Promis
         return { ok: false, message: 'Substituição: dia não encontrado ou não pertence a você.' };
       const newName = await exerciseName(supabase, a.newExerciseId);
       if (!newName) return { ok: false, message: 'Substituição: exercício novo não existe na biblioteca.' };
+
+      const block = await exerciseSafetyBlock(supabase, userId, newName);
+      if (block) return { ok: false, message: block };
 
       const { data: row } = await supabase
         .from('workout_exercises')
@@ -108,6 +159,9 @@ async function applyOne(supabase: any, userId: string, a: WorkoutAction): Promis
         return { ok: false, message: 'Adição: dia não encontrado ou não pertence a você.' };
       const newName = await exerciseName(supabase, a.newExerciseId);
       if (!newName) return { ok: false, message: 'Adição: exercício não existe na biblioteca.' };
+
+      const block = await exerciseSafetyBlock(supabase, userId, newName);
+      if (block) return { ok: false, message: block };
 
       const { data: last } = await supabase
         .from('workout_exercises')
@@ -288,12 +342,27 @@ async function applyOne(supabase: any, userId: string, a: WorkoutAction): Promis
 
       const { data: exs } = await supabase
         .from('workout_exercises')
-        .select('id, exercise_id, sets, reps_min, reps_max')
+        .select('id, exercise_id, sets, reps_min, reps_max, deload_active')
         .in('workout_day_id', dayIds);
       if (!exs || !exs.length) return { ok: false, message: 'Deload: nenhum exercício encontrado.' };
 
+      // PR-05: se já há deload ativo, não reaplica (preserva pre_deload_sets original).
+      if ((exs as any[]).every((e) => e.deload_active === true)) {
+        return { ok: false, message: 'Deload já está ativo no plano — não reapliquei (as séries originais estão preservadas).' };
+      }
+
+      // TR-16: a estratégia de deload depende do nível do atleta.
+      let experience: 'beginner' | 'intermediate' | 'advanced' = 'intermediate';
+      try {
+        const { data: prof } = await supabase.from('profiles').select('experience_level').eq('id', userId).maybeSingle();
+        const lv = String((prof as any)?.experience_level ?? '').toLowerCase();
+        if (lv.startsWith('begin') || lv.includes('inicia')) experience = 'beginner';
+        else if (lv.startsWith('adv') || lv.includes('avanc')) experience = 'advanced';
+      } catch { /* mantém intermediate */ }
+
       let changed = 0; let anySignal = false; const details: string[] = [];
       for (const e of exs as any[]) {
+        if (e.deload_active === true) continue; // já em deload: não sobrescreve a linha de base
         // histórico real desse exercício (carga/reps/RIR por série)
         const { data: sets } = await supabase
           .from('session_sets')
@@ -307,7 +376,7 @@ async function applyOne(supabase: any, userId: string, a: WorkoutAction): Promis
           rir: x.rir, setType: x.set_type, completed: x.completed !== false,
         }));
         if (deloadSignal(records).recommended) anySignal = true;
-        const d = computeExerciseDeload(records, e.sets ?? 3, e.reps_min ?? 8, e.reps_max ?? 12);
+        const d = computeExerciseDeload(records, e.sets ?? 3, e.reps_min ?? 8, e.reps_max ?? 12, { experience });
         const { error } = await supabase.from('workout_exercises').update({
           sets: d.deloadSets,
           pre_deload_sets: e.sets ?? null,
@@ -583,6 +652,29 @@ async function applyOne(supabase: any, userId: string, a: WorkoutAction): Promis
 }
 
 /** Aplica uma lista de ações em sequência e devolve os resultados. */
+// PR-05: idempotência das ações que mudam volume/carga. A MESMA ação aplicada duas
+// vezes (duplo toque / repetição da proposta) é consumida uma só vez, via registro em
+// coach_proposals. Degrada com segurança se a tabela ainda não existir (migração).
+const DEDUPABLE: ReadonlySet<string> = new Set(['adjust_volume', 'create_deload', 'increase_muscle_volume', 'upgrade_training_level']);
+
+function actionFingerprint(a: WorkoutAction): string {
+  const rest: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(a as unknown as Record<string, unknown>)) { if (k !== 'reason') rest[k] = v; }
+  return JSON.stringify(rest, Object.keys(rest).sort());
+}
+
+async function alreadyApplied(supabase: any, userId: string, fp: string): Promise<boolean> {
+  try {
+    const since = new Date(Date.now() - 10 * 60000).toISOString();
+    const { data } = await supabase.from('coach_proposals').select('id').eq('user_id', userId).eq('fingerprint', fp).gte('applied_at', since).limit(1).maybeSingle();
+    return !!data;
+  } catch { return false; }
+}
+
+async function markApplied(supabase: any, userId: string, fp: string, type: string): Promise<void> {
+  try { await supabase.from('coach_proposals').insert({ user_id: userId, fingerprint: fp, action_type: type, status: 'applied', applied_at: new Date().toISOString() }); } catch { /* tabela pode faltar */ }
+}
+
 export async function applyWorkoutActions(
   supabase: any,
   userId: string,
@@ -590,8 +682,16 @@ export async function applyWorkoutActions(
 ): Promise<WorkoutActionResult[]> {
   const results: WorkoutActionResult[] = [];
   for (const a of actions) {
+    const dedupable = DEDUPABLE.has(a.type);
+    const fp = dedupable ? actionFingerprint(a) : '';
+    if (dedupable && await alreadyApplied(supabase, userId, fp)) {
+      results.push({ ok: false, message: 'Essa mesma mudança já foi aplicada há pouco — não repeti.' });
+      continue;
+    }
     try {
-      results.push(await applyOne(supabase, userId, a));
+      const r = await applyOne(supabase, userId, a);
+      results.push(r);
+      if (r.ok && dedupable) await markApplied(supabase, userId, fp, a.type);
     } catch (err: any) {
       results.push({ ok: false, message: err?.message ?? 'Erro ao aplicar ação.' });
     }

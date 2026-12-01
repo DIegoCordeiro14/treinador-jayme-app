@@ -4,9 +4,19 @@
 // progressão, adição de série, mudança de tipo, cardio, especialização, ações do
 // Coach). Hierarquia: segurança > restrições > recuperação > objetivo > preferências
 // > performance. NÃO diagnostica; só aplica restrições CONFIRMADAS.
+//
+// APEX V14 (SF-05): deixou de ter lógica própria e passou a DELEGAR ao motor
+// canônico (physical-condition-engine + condition-mapping). Assim as rotas que
+// decidem (geração, Coach, pré-treino, cardio, progressão) compartilham a MESMA
+// classificação de segurança. Fonte única.
+import {
+  evaluateExerciseSafety, evaluateCardioSafety, type SafetyStatus,
+} from './physical-condition-engine';
+import { normalizeRegion, type PhysicalCondition, type ConditionStatus } from './condition-mapping';
+
 export interface ConfirmedCondition {
-  region: string;                 // ombro, joelho, coluna...
-  status: string;                 // recovering | rehab | cleared | partial | unknown
+  region: string;                 // ombro, joelho, coluna, knee, shoulder...
+  status: string;                 // recovering | rehab | cleared | partial | unknown | injury...
   restrictedMovements: string[];  // ex.: ['overhead','agachamento livre']
   confirmed: boolean;
 }
@@ -18,7 +28,7 @@ export interface SafetyContext {
 
 export interface ActionToGate {
   kind: 'exercise' | 'progression' | 'add_set' | 'set_type_change' | 'cardio' | 'specialization';
-  movements?: string[];           // padrões/movimentos envolvidos
+  movements?: string[];           // padrões/movimentos/nome do exercício ou modalidade
   bodyRegions?: string[];         // regiões exigidas
   intensityUp?: boolean;          // aumenta carga/esforço?
 }
@@ -32,33 +42,71 @@ export interface SafetyDecision {
   requiresAlternative: boolean;
 }
 
-const norm = (s: string) => s.toLowerCase().trim();
+const norm = (s: string) => (s ?? '').toLowerCase().trim();
+
+function normalizeStatus(raw: string | null | undefined): ConditionStatus {
+  const s = norm(raw ?? '');
+  if (/reabil|rehab/.test(s)) return 'rehab';
+  if (/recover|recupera/.test(s)) return 'recovering';
+  if (/cleared|liberad|alta/.test(s)) return 'cleared';
+  if (/partial|parcial/.test(s)) return 'partial';
+  if (/injur|lesa|lesã|acute|agud|fratura|entorse/.test(s)) return 'recovering';
+  return 'unknown';
+}
+
+function toCanonical(c: ConfirmedCondition): PhysicalCondition {
+  return {
+    conditionType: 'other',
+    bodyRegion: normalizeRegion(c.region),
+    side: 'na',
+    status: normalizeStatus(c.status),
+    restrictedMovements: c.restrictedMovements ?? [],
+    userConfirmed: c.confirmed === true,
+  };
+}
+
+const worst = (a: SafetyStatus, b: SafetyStatus): SafetyStatus =>
+  a === 'restricted' || b === 'restricted' ? 'restricted' : a === 'caution' || b === 'caution' ? 'caution' : 'compatible';
 
 export function evaluateSafety(ctx: SafetyContext, action: ActionToGate): SafetyDecision {
+  const conditions = (ctx.conditions ?? []).filter(c => c.confirmed === true).map(toCanonical);
+  const moves = action.movements ?? [];
+  const regions = (action.bodyRegions ?? []).map(normalizeRegion);
+
+  let status: SafetyStatus = 'compatible';
   const reasons: string[] = [];
   const blockedBy: string[] = [];
-  const active = (ctx.conditions ?? []).filter(c => c.confirmed && (c.status === 'recovering' || c.status === 'rehab' || c.status === 'partial'));
 
-  const moves = (action.movements ?? []).map(norm);
-  const regions = (action.bodyRegions ?? []).map(norm);
-
-  for (const c of active) {
-    const restricted = (c.restrictedMovements ?? []).map(norm);
-    const hitMove = moves.some(m => restricted.some(r => m.includes(r) || r.includes(m)));
-    const hitRegion = regions.some(rg => norm(c.region) === rg || rg.includes(norm(c.region)));
-    if (hitMove) { blockedBy.push(`${c.region}:${c.status}`); reasons.push(`Movimento conflita com restrição confirmada (${c.region}).`); }
-    else if (hitRegion && action.intensityUp) { blockedBy.push(`${c.region}:intensity`); reasons.push(`Aumento de intensidade sobre região em ${c.status} (${c.region}).`); }
+  // 1) Avaliação pelo motor canônico, por movimento/modalidade.
+  for (const mv of moves.length ? moves : ['']) {
+    const r = action.kind === 'cardio'
+      ? evaluateCardioSafety(mv, conditions)
+      : evaluateExerciseSafety({ name: mv }, conditions);
+    status = worst(status, r.status);
+    for (const reason of r.reasons) if (!reasons.includes(reason)) reasons.push(reason);
+    for (const b of r.restrictions) if (!blockedBy.includes(b)) blockedBy.push(b);
   }
 
-  // Desconforto recorrente na região → adaptar (não bloquear totalmente)
-  const discomfortHit = (ctx.recurringDiscomfortRegions ?? []).map(norm).some(rg => regions.includes(rg));
-  if (discomfortHit) reasons.push('Desconforto recorrente na região — preferir adaptação.');
-
-  if (blockedBy.some(b => b.endsWith(':recovering') || b.endsWith(':rehab') || b.includes(':') && !b.endsWith(':intensity'))) {
-    // conflito direto de movimento com condição ativa → bloqueia o exercício específico (há alternativa)
-    const hardBlock = reasons.some(r => r.startsWith('Movimento conflita'));
-    if (hardBlock) return { verdict: 'block', reasonCodes: reasons, blockedBy, requiresAlternative: true };
+  // 2) Progressão/aumento de intensidade sobre uma região em recuperação/reabilitação → bloqueia.
+  if (action.intensityUp) {
+    for (const c of conditions) {
+      if ((c.status === 'rehab' || c.status === 'recovering') && regions.includes(c.bodyRegion)) {
+        status = 'restricted';
+        const tag = `${c.bodyRegion}:intensity`;
+        if (!blockedBy.includes(tag)) blockedBy.push(tag);
+        reasons.push(`Aumento de intensidade sobre região em ${c.status} (${c.bodyRegion}).`);
+      }
+    }
   }
-  if (blockedBy.length > 0 || discomfortHit) return { verdict: 'adapt', reasonCodes: reasons, blockedBy, requiresAlternative: reasons.some(r=>r.startsWith('Movimento')) };
+
+  // 3) Desconforto recorrente na região → adaptar (não bloqueia sozinho).
+  const discomfortHit = (ctx.recurringDiscomfortRegions ?? []).map(normalizeRegion).some(rg => regions.includes(rg));
+  if (discomfortHit && status === 'compatible') {
+    reasons.push('Desconforto recorrente na região — preferir adaptação.');
+    return { verdict: 'adapt', reasonCodes: reasons, blockedBy, requiresAlternative: false };
+  }
+
+  if (status === 'restricted') return { verdict: 'block', reasonCodes: reasons, blockedBy, requiresAlternative: true };
+  if (status === 'caution' || discomfortHit) return { verdict: 'adapt', reasonCodes: reasons.length ? reasons : ['Cautela recomendada.'], blockedBy, requiresAlternative: false };
   return { verdict: 'allow', reasonCodes: ['Sem restrições confirmadas conflitantes.'], blockedBy: [], requiresAlternative: false };
 }

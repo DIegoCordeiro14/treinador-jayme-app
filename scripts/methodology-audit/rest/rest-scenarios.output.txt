@@ -1,0 +1,90 @@
+
+=== Metadados derivados por exercício (exerciseRestMeta) ===
+  · Agachamento livre: {"isCompound":true,"isIsolation":false,"systemicDemand":0.85,"technicalDifficulty":0.75}
+  · Leg press 45: {"isCompound":true,"isIsolation":false,"systemicDemand":0.85,"technicalDifficulty":0.3}
+  · Remada baixa na polia: {"isCompound":true,"isIsolation":false,"systemicDemand":0.6,"technicalDifficulty":0.3}
+  · Rosca direta: {"isCompound":false,"isIsolation":true,"systemicDemand":0.2,"technicalDifficulty":0.3}
+  · Elevação lateral: {"isCompound":false,"isIsolation":true,"systemicDemand":0.2,"technicalDifficulty":0.3}
+  · Movimento X: {"isCompound":true,"isIsolation":false,"systemicDemand":0.6,"technicalDifficulty":0.5}
+
+=== C1 Top set agachamento RIR 0 (planejado 1) → back-off ===
+  · prescrição: {"recommendedSeconds":285,"minimumSeconds":90,"preferredRange":{"min":255,"max":330},"confidence":"medium","reasonCodes":["Exercício multiarticular de maior demanda.","Série anterior mais intensa que o planejado.","Preservar a qualidade da próxima série efetiva."],"methodologyRuleIds":["rest.contextual_not_fixed","rest.compound_heavy","rest.effort_increases_rest","rest.preserve_next_effective"],"adjustments":[{"reason":"Alta complexidade técnica","seconds":20},{"reason":"Esforço acima do planejado (RIR 0 < 1)","seconds":45},{"reason":"Série levada à/near falha","seconds":25}]}
+[OK  ] C1a top RIR0 recebe descanso >= 180 s :: 285s
+  · top RIR0 planejado 0 (sem desvio): 240
+
+=== C2 Back-off (RIR 2 = plano) → back-off ===
+  · prescrição: {"recommendedSeconds":215,"minimumSeconds":90,"preferredRange":{"min":185,"max":260},"confidence":"medium","reasonCodes":["Exercício multiarticular de maior demanda.","Preservar a qualidade da próxima série efetiva."],"methodologyRuleIds":["rest.contextual_not_fixed","rest.compound_heavy","rest.preserve_next_effective"],"adjustments":[{"reason":"Alta complexidade técnica","seconds":20}]}
+[OK  ] C2 back-off após top recebe descanso diferente do top (motor distingue tipo) :: backoff=215s vs top(RIR0 plan0)=240s
+[ACHADO] C2b com o MESMO RIR, top e back-off recebem descansos diferentes :: top RIR2=215s, back-off RIR2=215s (diferença do C2 vem só do RIR)
+
+=== C3 Feeder (agachamento) → top set ===
+  · prescrição: {"recommendedSeconds":88,"minimumSeconds":30,"preferredRange":{"min":58,"max":133},"confidence":"medium","reasonCodes":["Exercício multiarticular de maior demanda.","Preservar a qualidade da próxima série efetiva."],"methodologyRuleIds":["rest.contextual_not_fixed","rest.preserve_next_effective"],"adjustments":[{"reason":"Alta complexidade técnica","seconds":20}]}
+[ACHADO] C3a feeder→top: próxima série efetiva muda o tempo (regra preserve_next_effective) :: feeder→top=88s; feeder→feeder=88s
+[ACHADO] C3b feeder→top em multiarticular pesado >= 90 s :: 88s
+
+=== C4 Aquecimento → feeder ===
+  · motor (a tela NÃO chama: page.tsx:562 "Sem timer após aquecimento"): 88
+
+=== C5 Rosca direta working RIR 2 (=plano) → working ===
+  · prescrição: {"recommendedSeconds":90,"minimumSeconds":45,"preferredRange":{"min":60,"max":135},"confidence":"medium","reasonCodes":["Exercício isolador de menor demanda.","Preservar a qualidade da próxima série efetiva."],"methodologyRuleIds":["rest.contextual_not_fixed","rest.isolation_light","rest.preserve_next_effective"],"adjustments":[]}
+  · rosca RIR0 (plano 2): 175
+  · rosca RIR4 (plano 2) — esforço ABAIXO do plano: 90
+[ACHADO] C5 RIR acima do planejado (série mais fácil) reduz descanso :: RIR4=90s vs RIR2=90s
+
+=== C6 Sensibilidade a reps/carga (agachamento working, RIR=plano) ===
+[ACHADO] C6 série de 3 reps pesada descansa diferente de série de 20 reps leve :: 3 reps@160=215s, 20 reps@80=215s
+
+=== C7 Demanda sistêmica entre compostos (mesma série working RIR=plano) ===
+  · agachamento/leg press/remada: {"tSquat":215,"tLeg":195,"tRow":195}
+[ACHADO] C7 systemicDemand diferencia compostos (agachamento x remada) :: mesma dificuldade: agach=195s remada=195s
+
+=== C8 Técnicas especiais ===
+  · rest-pause (sem campo de técnica: modelado como working RIR0 → working): 115
+[ACHADO] C8a rest-pause recebe pausa intra-série de 10–20 s :: 115s
+[ACHADO] C8b drop set recebe 0 s entre reduções :: 115s
+  · tipo de série desconhecido "rest_pause" mapeia para: "working"
+  · tipo "drop" mapeia para: "working"
+
+=== C9 Fadiga acumulada: mesma série (rosca working RIR=plano) ao longo da sessão ===
+  · séries efetivas feitas → descanso: {"0":"90s (fadiga 0.00)","6":"90s (fadiga 0.25)","12":"90s (fadiga 0.50)","16":"90s (fadiga 0.67)","17":"110s (fadiga 0.71)","24":"110s (fadiga 1.00)","40":"110s (fadiga 1.00)"}
+[ACHADO] C9 fadiga cresce de forma gradual (não degrau único) :: 0→90s (fadiga 0.00), 12→90s (fadiga 0.50), 16→90s (fadiga 0.67), 17→110s (fadiga 0.71)
+  · estimateSessionFatigue(17), (24): [0.7083333333333334,1]
+
+=== C10 Usuário que sempre estende (+30 s × 2) e mantém rendimento ===
+  · sem histórico: 215
+  · após 4 obs (+60 s): {"rec":245,"learned":{"learnedPreferredSeconds":275,"sampleSize":4,"rationale":"Descanso médio das séries com rendimento preservado."},"conf":"medium"}
+  · após 8 obs (+60 s): {"rec":245,"conf":"high"}
+[OK  ] C10a ajuste manual do usuário realimenta a prescrição :: 215s → 245s
+[ACHADO] C10b converge para o descanso que o usuário de fato usa :: alvo 275s, recomendado 245s (puxa só 50% — nunca converge)
+  · deriva sessão a sessão (usuário sempre +60 s): [215,245,260,268,272,274,275]
+[OK  ] C10c aprendizado tem teto/estabilidade contra deriva :: trajetória 215→245→260→268→272→274→275
+
+=== C11 Pular descanso imediatamente (actual ~3 s) e manter reps ===
+  · aprendido / recomendado: {"learned":3,"rec":109}
+[ACHADO] C11 observação de 3 s (pulo de timer) é descartada como implausível :: learned=3s, rec=109s
+
+=== C12 Aprendizado para top set ===
+  · par top→back-off: "not_comparable"
+[ACHADO] C12 há aprendizado individual para o descanso após top set :: sampleSize=0: Amostra insuficiente (precisa de ≥4 observações comparáveis).
+
+=== C13 Última série de rosca → próximo exercício = agachamento ===
+  · nextSetIdx / rec: {"next":null,"rec":90}
+[ACHADO] C13 transição considera o exercício seguinte (agachamento pesado) :: 90s (motor não recebe o próximo exercício)
+
+=== C14 Queda de rendimento ===
+  · queda de 1 rep / 2 reps: [[{"reason":"Alta complexidade técnica","seconds":20},{"reason":"Esforço acima do planejado (RIR 1 < 2)","seconds":45}],[{"reason":"Alta complexidade técnica","seconds":20},{"reason":"Esforço acima do planejado (RIR 1 < 2)","seconds":45},{"reason":"Queda de rendimento vs série equivalente","seconds":25}]]
+  · classifyPerformanceChange 8→7 mesma carga: "maintained"
+
+=== C15 Limites ===
+  · caso extremo: {"rec":420,"range":{"min":390,"max":420},"adj":[{"reason":"Alta complexidade técnica","seconds":20},{"reason":"Esforço acima do planejado (RIR 0 < 4)","seconds":90},{"reason":"Série levada à/near falha","seconds":25},{"reason":"Queda de rendimento vs série equivalente","seconds":25},{"reason":"Fadiga acumulada alta na sessão","seconds":20},{"reason":"Resposta histórica individual ao descanso","seconds":113}]}
+  · composto com aprendizado 30 s: {"rec":123,"min":90,"range":{"min":93,"max":168}}
+  · feeder→top com aprendizado 20 s: {"rec":54,"min":30}
+[ACHADO] C15 feeder→top nunca cai abaixo do mínimo "decente" de 60 s :: 54s (o max(mid,60) é aplicado ANTES do aprendizado)
+
+=== C16 Mapeamento de tipos ===
+  · corrective é efetiva?: ["corrective→corrective","backoff→backoff","qualquer→working"]
+
+=== C17 Usuário vai à falha mas não edita o RIR pré-preenchido ===
+[ACHADO] C17 descanso reflete o esforço real mesmo sem edição manual do RIR :: RIR não editado (=2)=215s vs RIR 0 informado=300s
+
+=== RESUMO: 4 OK, 15 ACHADOS (checagens que expõem lacuna), total 19 ===

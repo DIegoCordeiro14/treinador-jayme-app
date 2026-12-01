@@ -28,7 +28,7 @@ export const REGION_SENSITIVE_KEYWORDS: Record<BodyRegion, string[]> = {
   wrist:    ['rosca direta', 'extensão punho', 'flexão punho', 'rosca inversa'],
   spine:    ['terra convencional', 'levantamento terra', 'good morning', 'hiperextensão', 'agachamento livre', 'remada curvada', 'stiff'],
   hip:      ['agachamento', 'afundo', 'lunge', 'búlgaro', 'terra', 'step up', 'hip thrust'],
-  knee:     ['agachamento', 'afundo', 'lunge', 'step up', 'extensora', 'hack squat', 'leg press', 'pulo', 'salto', 'pistol'],
+  knee:     ['agachamento', 'afundo', 'avanço', 'avanco', 'passada', 'lunge', 'reverse lunge', 'recuo', 'búlgaro', 'bulgaro', 'step up', 'sissy', 'extensora', 'hack', 'leg press', 'pulo', 'salto', 'pistol', 'cadeira extensora'],
   ankle:    ['pulo', 'salto', 'corrida', 'panturrilha em pé', 'afundo', 'agachamento livre'],
   foot:     ['pulo', 'salto', 'corrida', 'panturrilha em pé'],
   other:    [],

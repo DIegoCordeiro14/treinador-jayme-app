@@ -91,9 +91,16 @@ export interface ZonesResult {
 }
 
 export function computeTrainingZones(i: ZonesInput): ZonesResult | null {
-  const maxHr = i.maxHrMeasured ?? (i.age ? 220 - i.age : null);
+  // CA-04: uma FCmáx "medida" só vale como medida se for plausível vs idade. Uma FC máxima
+  // vinda de médias (ex.: maior FC média ÷ 0,92) costuma ficar bem abaixo da estimativa por
+  // idade — nesse caso ela NÃO é um pico real: caímos para a estimativa e rotulamos "estimado".
+  const ageEst = i.age ? 220 - i.age : null;
+  const measuredPlausible = i.maxHrMeasured != null
+    && i.maxHrMeasured <= 225
+    && (ageEst == null || i.maxHrMeasured >= ageEst - 25);
+  const maxHr = measuredPlausible ? i.maxHrMeasured! : ageEst;
   if (!maxHr) return null;
-  const source: ZonesResult['source'] = i.maxHrMeasured ? 'medido' : 'estimado';
+  const source: ZonesResult['source'] = measuredPlausible ? 'medido' : 'estimado';
   const rest = i.restingHr ?? null;
   // Karvonen quando há FC repouso; senão % da FC máx
   const at = (pct: number) => rest != null ? Math.round(rest + (maxHr - rest) * pct) : Math.round(maxHr * pct);

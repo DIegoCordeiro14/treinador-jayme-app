@@ -23,6 +23,8 @@ import {
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
+import { evaluateExerciseSafety } from "@/lib/edn/physical-condition-engine";
+import { normalizeRegion } from "@/lib/edn/condition-mapping";
 import { MUSCLE_GROUP_LABELS, MUSCLE_GROUP_COLORS, GOAL_LABELS } from "@/types";
 import type { WorkoutPlan, Exercise, WorkoutExerciseWithExercise, MuscleGroup } from "@/types";
 import { cn } from "@/lib/utils";
@@ -72,11 +74,14 @@ type AutoExercise = {
 type DayPlan = { dayId:string; dayName:string; focusLabel:string; muscleGroups:MuscleGroup[]; exercises:AutoExercise[] };
 
 // ─── Fallback generator ───────────────────────────────────────────────────────
-function generateFallback(sortedDays:{id:string;name:string}[], daysPerWeek:number, goal:string, pool:Exercise[], level:string, highBMI:boolean): DayPlan[] {
+function generateFallback(sortedDays:{id:string;name:string}[], daysPerWeek:number, goal:string, pool:Exercise[], level:string, highBMI:boolean, excluded:Set<string>=new Set()): DayPlan[] {
   const template = SPLIT_TEMPLATES[Math.min(daysPerWeek,6)] ?? SPLIT_TEMPLATES[3];
   let effectiveGoal = goal; if(level==="beginner"&&goal==="hypertrophy") effectiveGoal="hypertrophy";
   const params = GOAL_PARAMS[effectiveGoal] ?? GOAL_PARAMS["hypertrophy"];
-  const filtered = pool.filter(ex => level!=="beginner"||ex.difficulty!=="advanced");
+  // TR-02: o gerador reserva aplica os mesmos filtros de segurança — nunca usa um exercício
+  // proibido pelo atleta ou restrito por condição física confirmada.
+  const safePool = excluded.size ? pool.filter(ex => !excluded.has(ex.name.toLowerCase())) : pool;
+  const filtered = safePool.filter(ex => level!=="beginner"||ex.difficulty!=="advanced");
   return sortedDays.map((day,i) => {
     const mgs = template[i%template.length];
     const dayEx: AutoExercise[] = [];
@@ -297,6 +302,23 @@ export default function PlanDetailPage() {
     const sortedDays = [...(plan.workout_days??[])].sort((a,b)=>a.order_index-b.order_index);
 
     try {
+      // ── TR-02: exercícios restritos por condição física confirmada (p/ o fallback) ──
+      const excludedEx = new Set<string>();
+      try {
+        const { data: { user: u2 } } = await supabase.auth.getUser();
+        if (u2) {
+          const { data: pc } = await supabase.from("physical_conditions").select("body_region,status,restricted_movements,user_confirmed,active").eq("user_id", u2.id);
+          const conds = (pc ?? []).filter((c:any)=>c.user_confirmed===true && c.active!==false).map((c:any)=>{
+            const s = String(c.status ?? "").toLowerCase();
+            const status = /reabil|rehab/.test(s) ? "rehab" : /recover|recupera|injur|lesa|acute|agud|fratura|entorse/.test(s) ? "recovering" : /partial|parcial/.test(s) ? "partial" : /cleared|liberad/.test(s) ? "cleared" : "unknown";
+            return { conditionType:"other" as const, bodyRegion: normalizeRegion(c.body_region), side:"na" as const, status: status as any, restrictedMovements: c.restricted_movements ?? [], userConfirmed: true };
+          });
+          if (conds.length) for (const ex of exercises) {
+            if (evaluateExerciseSafety({ name: ex.name, muscle_group: ex.muscle_group }, conds).status === "restricted") excludedEx.add(ex.name.toLowerCase());
+          }
+        }
+      } catch { /* sem condições — segue sem exclusão */ }
+
       // ── Try AI generation ──────────────────────────────────────────────────
       // Read V3 config stored in schedule_config
       const v3cfg = (plan as any).schedule_config ?? {};
@@ -337,7 +359,7 @@ export default function PlanDetailPage() {
         if (json.generationExplanation) setGenExplanation(json.generationExplanation);
         if (json.aiError) {
           setAiError("IA indisponível — usando algoritmo EDN padrão");
-          preview = generateFallback(sortedDays, plan.days_per_week, plan.goal, exercises, experienceLevel, highBMI);
+          preview = generateFallback(sortedDays, plan.days_per_week, plan.goal, exercises, experienceLevel, highBMI, excludedEx);
         } else {
           setAiError(null);
           // V3: store builder reasoning
@@ -351,14 +373,14 @@ export default function PlanDetailPage() {
           if (errJson?.whyText) setWhyText(errJson.whyText);
         } catch {}
         setAiError("IA indisponível — usando algoritmo EDN padrão");
-        preview = generateFallback(sortedDays, plan.days_per_week, plan.goal, exercises, experienceLevel, highBMI);
+        preview = generateFallback(sortedDays, plan.days_per_week, plan.goal, exercises, experienceLevel, highBMI, excludedEx);
       }
 
       setAutoPreview(preview);
       setExpandedDay(preview[0]?.dayId??null);
       setShowAutoDialog(true);
     } catch (err) {
-      const fallback = generateFallback(sortedDays, plan.days_per_week, plan.goal, exercises, experienceLevel, highBMI);
+      const fallback = generateFallback(sortedDays, plan.days_per_week, plan.goal, exercises, experienceLevel, highBMI, new Set<string>());
       setAiError("Erro na IA — usando algoritmo EDN padrão");
       setWhyText(null);
       setAutoPreview(fallback);

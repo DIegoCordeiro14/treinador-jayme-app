@@ -44,14 +44,15 @@ const SET_TYPE_CONFIG: Record<SetType, { label: string; color: string; bg: strin
 const SET_TYPE_CYCLE: SetType[] = ['aquecimento', 'feeder', 'top', 'working', 'backoff', 'corrective'];
 
 function autoSetTypes(count: number): SetType[] {
-  if (count === 1) return ['top'];
-  if (count === 2) return ['aquecimento', 'top'];
-  if (count === 3) return ['aquecimento', 'top', 'working'];
-  if (count === 4) return ['aquecimento', 'feeder', 'top', 'working'];
-  // 5+: aquecimento(s) + feeder + top + working(s)
-  const types: SetType[] = ['aquecimento', 'aquecimento', 'feeder', 'top'];
-  for (let i = 4; i < count; i++) types.push('working');
-  return types;
+  // TR-01: `count` são as séries EFETIVAS prescritas pelo gerador (= o volume contado).
+  // Aquecimento e feeder são ADICIONADOS à parte (preparação) e NÃO contam como volume —
+  // antes eram descontados do total, o que subcontava o volume (ex.: 4 prescritas viravam
+  // 2 efetivas). Agora N prescritas = N efetivas, com aquecimentos no topo.
+  const n = Math.max(1, count);
+  const warm: SetType[] = n >= 4 ? ['aquecimento', 'feeder'] : n >= 2 ? ['aquecimento'] : [];
+  const effective: SetType[] = ['top'];
+  for (let i = 1; i < n; i++) effective.push('working');
+  return [...warm, ...effective];
 }
 interface ExState {
   sets: SetEntry[];
@@ -118,10 +119,11 @@ const MUSCLE_PT: Record<string, string> = {
 const RIR_OPTS = ['0', '1', '2', '3', '4'];
 
 function defaultSets(count: number, prevW: number | null): SetEntry[] {
-  const types = autoSetTypes(count);
-  return Array.from({ length: count }, (_, i) => {
-    const rir = types[i] === 'aquecimento' ? '4' : types[i] === 'feeder' ? '3' : '2';
-    return { weight: '', reps: '', rir, plannedRir: rir, completed: false, setType: types[i] };
+  const types = autoSetTypes(count); // já inclui aquecimentos à parte (TR-01)
+  void prevW;
+  return types.map((t) => {
+    const rir = t === 'aquecimento' ? '4' : t === 'feeder' ? '3' : '2';
+    return { weight: '', reps: '', rir, plannedRir: rir, completed: false, setType: t };
   });
 }
 

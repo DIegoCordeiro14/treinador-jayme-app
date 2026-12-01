@@ -39,6 +39,26 @@ function anyKeyword(haystack: string, keywords: string[]): string | null {
   return null;
 }
 
+// Palavras comuns que não devem, sozinhas, casar um movimento restrito de laudo.
+const STOPWORDS = new Set(['com', 'sem', 'para', 'livre', 'maquina', 'halter', 'halteres', 'barra', 'polia', 'banco', 'unilateral', 'bilateral', 'direito', 'esquerdo']);
+
+/**
+ * Casa um movimento restrito em texto livre (laudo) com o nome do exercício por TOKEN.
+ * Ex.: "agachamento profundo" bloqueia "Agachamento livre" (token "agachamento"). Conservador:
+ * só tokens com 4+ letras e fora da lista de palavras comuns.
+ */
+function freeTextRestrictedMatch(exerciseName: string, restrictedMovements: string[] | undefined): string | null {
+  const name = norm(exerciseName);
+  for (const phrase of restrictedMovements ?? []) {
+    const p = norm(phrase);
+    if (p && name.includes(p)) return phrase;              // frase inteira contida
+    for (const tok of p.split(/[^a-z0-9]+/)) {
+      if (tok.length >= 4 && !STOPWORDS.has(tok) && name.includes(tok)) return phrase;
+    }
+  }
+  return null;
+}
+
 /** Avalia um exercício (por nome/grupo) contra as condições confirmadas. */
 export function evaluateExerciseSafety(
   exercise: { name: string; muscle_group?: string | null },
@@ -51,11 +71,11 @@ export function evaluateExerciseSafety(
   let requiresProfessionalReview = false;
 
   // Só considera condições ATIVAS e CONFIRMADAS pelo usuário.
-  const active = (conditions ?? []).filter(c => c.userConfirmed !== false);
+  const active = (conditions ?? []).filter(c => c.userConfirmed === true);
 
   for (const c of active) {
     // 1) Movimento explicitamente restrito confirmado
-    const restrictedMatch = c.restrictedMovements?.map(m => anyKeyword(exercise.name, [m])).find(Boolean) ?? null;
+    const restrictedMatch = freeTextRestrictedMatch(exercise.name, c.restrictedMovements);
     if (restrictedMatch) {
       status = 'restricted';
       reasons.push(`Movimento "${restrictedMatch}" está na lista de restritos (${c.bodyRegion}).`);
@@ -100,7 +120,7 @@ export function evaluateCardioSafety(
   const matchedRegions: BodyRegion[] = [];
   let status: SafetyStatus = 'compatible';
   let requiresProfessionalReview = false;
-  const active = (conditions ?? []).filter(c => c.userConfirmed !== false);
+  const active = (conditions ?? []).filter(c => c.userConfirmed === true);
 
   for (const c of active) {
     const kw = anyKeyword(cardioType, REGION_SENSITIVE_CARDIO[c.bodyRegion] ?? []);
@@ -115,7 +135,7 @@ export function evaluateCardioSafety(
 
 /** Resumo para o dashboard: 🟢 sem restrições / 🟡 acompanhamento / 🔴 restrições ativas. */
 export function trainingSafetyStatus(conditions: PhysicalCondition[]): { level: 'none' | 'watch' | 'restricted'; activeCount: number; label: string } {
-  const active = (conditions ?? []).filter(c => c.userConfirmed !== false);
+  const active = (conditions ?? []).filter(c => c.userConfirmed === true);
   if (active.length === 0) return { level: 'none', activeCount: 0, label: 'Sem restrições ativas' };
   const hard = active.some(c => c.status === 'recovering' || c.status === 'rehab' || (c.restrictedMovements?.length ?? 0) > 0);
   if (hard) return { level: 'restricted', activeCount: active.length, label: 'Existem restrições que afetam o treino' };

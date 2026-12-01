@@ -212,7 +212,7 @@ async function computeAthlete360(persist: boolean) {
       fat: Math.round(rows.reduce((a, r) => a + (r.fat_g ?? 0), 0)),
     };
   } catch { /* food_logs pode faltar */ }
-  const conditionSnaps = pcRows.map((c) => ({ id: c.id, region: c.body_region, side: c.side, status: c.status, restricted: c.restricted_movements ?? [], confirmed: c.user_confirmed !== false }));
+  const conditionSnaps = pcRows.map((c) => ({ id: c.id, region: c.body_region, side: c.side, status: c.status, restricted: c.restricted_movements ?? [], confirmed: c.user_confirmed === true }));
   const discomfortSignals = detectRecurringDiscomfort(dlRows.map((x) => ({ bodyRegion: x.body_region, severity: x.severity, createdAt: x.created_at })));
   const physicalRestricted = conditionSnaps.some((c) => c.confirmed && (c.status === 'recovering' || c.status === 'rehab' || (c.restricted?.length ?? 0) > 0));
   const recurringDiscomfort = discomfortSignals.some((d) => d.recommend);

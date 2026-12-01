@@ -102,13 +102,28 @@ export async function GET(req: NextRequest) {
 
   // Mapeia categoria de recuperação → ajuste do treino de hoje
   type Adjustment = 'progress' | 'maintain' | 'reduce_10' | 'reduce_25' | 'rest';
-  const adjustment: Adjustment =
+  let adjustment: Adjustment =
     r.days_since_last_workout >= 999 ? 'maintain' : // primeiro treino: seguir o plano
     rec.category === 'critical' ? 'rest' :
     rec.category === 'low' ? 'reduce_25' :
     rec.category === 'moderate' ? 'reduce_10' :
     rec.category === 'excellent' ? 'progress' :
     'maintain';
+
+  // SF-03: segurança antes de progressão. Com uma condição física CONFIRMADA em
+  // reabilitação/recuperação ativa, o dia não manda subir carga — a progressão de
+  // carga sobre uma região lesionada é exatamente o que o portão de segurança evita.
+  let safetyHold = false;
+  try {
+    const { data: pc } = await supabase
+      .from('physical_conditions')
+      .select('status, user_confirmed, active')
+      .eq('user_id', user.id);
+    safetyHold = (pc ?? []).some((c: any) =>
+      c.user_confirmed === true && c.active !== false &&
+      /rehab|reabil|recover|recupera|injur|lesa|acute|agud|fratura/i.test(String(c.status ?? '')));
+  } catch { /* tabela pode faltar */ }
+  if (safetyHold && adjustment === 'progress') adjustment = 'maintain';
 
   const messages: Record<Adjustment, string> = {
     progress:  `Recuperação ${RECOVERY_CATEGORY_LABELS[rec.category].toLowerCase()} (${rec.score}/100). Dia ideal para progressão: suba ~2,5% de carga nos compostos principais.`,
@@ -132,7 +147,10 @@ export async function GET(req: NextRequest) {
 
   return Response.json({
     adjustment,
-    message: messages[adjustment],
+    message: safetyHold
+      ? `${messages[adjustment]} Há uma condição física em acompanhamento: não aumente a carga sobre a região afetada hoje.`
+      : messages[adjustment],
+    safetyHold,
     session, // V8: adaptação integrada (recuperação + ACWR + performance + demanda do dia)
     signals: { cardioAcwr, recentPerformanceDeltaPct, primaryMuscleToday, todayIsHeavyCompound },
     recovery: rec,
