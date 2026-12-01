@@ -1,0 +1,58 @@
+# Coach EDN V10 — Checklist do frontend (77 blocos)
+
+> Especificação: `COACH-EDN-V10-FRONTEND-CLAUDE-CODE.md`. Escopo: só apresentação/navegação/acessibilidade/nativo.
+> Motores, APIs, banco e regras **não** mudam no V10 — bloqueios de backend vão para a seção própria.
+> **Retomar:** leia este arquivo e `docs/FRONTEND-V10-AUDIT-01.md`; suba `npm run build && npx next start`;
+> capture com `scripts/v10/capture.mjs` (variáveis `V10_EMAIL`, `V10_PASSWORD`, `V10_PLAN`, `V10_DAY` da conta sintética).
+> Legenda: ✅ feito e verificado · 🟡 parcial · ⬜ pendente · ⛔ bloqueado · 📱 exige aparelho físico.
+
+**Etapa atual (Bloco 75): 1 — baseline concluída.** Próxima: 2 — tokens, primitives, shell.
+
+## Bloqueios de backend (fora do V10)
+| Item | Arquivo preparado | Status |
+|---|---|---|
+| Privacidade P0 (perfil/feed/funções) | branch `v9/p0-privacy` | ⛔ escrita no Supabase recusada na permissão — aplicar pelo SQL Editor |
+| Completude do perfil (linha antiga) | `supabase/migrations/20261201_v10_profile_completion_row.sql` | ⛔ idem |
+| Ranking ignora preferência | `supabase/migrations/20261201_v10_ranking_respects_preference.sql` | ⛔ idem |
+| equipes 500; perfil/desafios/conquistas 406 | — | ⬜ investigar |
+| EDN 360 com dois valores no dashboard | — | ⬜ investigar a origem |
+
+| Bloco | Nome | Status | Evidência / próximo passo |
+|---|---|---|---|
+| 01 | Frontend Audit | ✅ | `docs/FRONTEND-V10-AUDIT-01.md`; 110 capturas; 0 overflow; erros de console mapeados |
+| 02 | Product Experience References | ⬜ | |
+| 03 | EDN Design System 3.0 | ⬜ | laranja sem token (458×) |
+| 04 | Canonical UI Components | ⬜ | |
+| 05 | Typography & Hierarchy | ⬜ | 165 textos 8–10 px |
+| 06 | Mobile-first | 🟡 | 0 overflow em 360/412/768/1280/1440; faltam 320/375/390/430/1024/1920 |
+| 07 | Adaptive App Shell | ⬜ | 6 abas → 5 + Mais; conteúdo desktop 1024 px |
+| 08 | Quick Actions | ⬜ | |
+| 09 | Active Session Bar | ⬜ | |
+| 10 | Operational Dashboard | ⬜ | 5,2 telas, 8 painéis |
+| 11 | Athlete Readiness UI | ⬜ | |
+| 12 | EDN 360 Experience | ⬜ | dois valores (bloqueio) |
+| 13 | Training Home | ⬜ | |
+| 14 | Workout Plan Builder | ⬜ | |
+| 15 | Workout Execution Mode | ⬜ | séries abaixo da dobra |
+| 16 | Exercise Execution Card | ⬜ | |
+| 17 | Set Logger 3.0 | ⬜ | RIR cortado; concluir = círculo sem rótulo |
+| 18 | Load Suggestion UI | ⬜ | |
+| 19 | Adaptive Rest Timer UI | 🟡 | motor + motivos + ±tempo já existem (V9); falta notificação 📱 |
+| 20 | In-session Coach | ⬜ | |
+| 21 | Muscle Map | ⬜ | |
+| 22 | Workout Summary | ⬜ | |
+| 23–25 | Biblioteca, detalhe, comparação | ⬜ | exercícios = 9,6 telas |
+| 26–29 | Cardio | ⬜ | |
+| 30–33 | Nutrição | ⬜ | |
+| 34–38 | Evolução | ⬜ | |
+| 39–42 | Coach | ⬜ | |
+| 43–46 | Calendário, perfil, dados | ⬜ | |
+| 47–50 | Recuperação e wearables | ⬜ | |
+| 51–53 | Gamificação e comunidade | ⬜ | feed 400 (bloqueio) |
+| 54–61 | Android nativo | ⬜📱 | |
+| 62–64 | Offline | ⬜ | |
+| 65–69 | Performance | ⬜ | |
+| 70–74 | Acessibilidade e PT-BR | ⬜ | 42 campos sem rótulo; textos sem acento |
+| 75 | Sequência de entrega | 🟡 | etapa 1 de 7 |
+| 76 | Critérios verificáveis | 🟡 | ferramenta de captura/overflow pronta |
+| 77 | Entregáveis | ⬜ | |
