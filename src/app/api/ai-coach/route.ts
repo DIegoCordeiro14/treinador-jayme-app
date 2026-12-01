@@ -139,8 +139,8 @@ Considere estas restrições ANTES de recomendar treino/cardio. Para alterar res
         for (let w = 0; w < 8; w++) { const end = now - w * 7 * 86400000; if (L.some(r => dm(r) <= end && dm(r) > end - 7 * 86400000)) weeksConsistent++; }
         const runner = classifyRunner({ weeklyKmAvg, sessionsPerWeek: L.filter(r => dm(r) >= now - 28 * 86400000).length / 4, weeksConsistent, longestKm });
         const load = computeCardioLoad({ km7, km28, km90, sessions7: L.filter(r => dm(r) >= now - 7 * 86400000).length });
-        const maxHrSeen = L.reduce((m, r) => Math.max(m, r.avg_hr ?? r.avg_heart_rate ?? 0), 0);
-        const zones = computeTrainingZones({ age: (prof as any)?.age ?? null, maxHrMeasured: maxHrSeen > 0 ? Math.round(maxHrSeen / 0.92) : null, restingHr: (wm as any)?.resting_hr ?? null });
+        const maxHrSeen = L.reduce((m, r) => Math.max(m, (r as any).max_hr ?? (r as any).max_heart_rate ?? 0), 0); // CA-04: FCmáx real, nunca média ÷0,92
+        const zones = computeTrainingZones({ age: (prof as any)?.age ?? null, maxHrMeasured: maxHrSeen > 0 ? maxHrSeen : null, restingHr: (wm as any)?.resting_hr ?? null });
         const raceDate = (prof as any)?.target_race_date ? new Date((prof as any).target_race_date) : null;
         const weeksToRace = raceDate && raceDate.getTime() >= now - 86400000 ? Math.max(0, Math.ceil((raceDate.getTime() - now) / (7 * 86400000))) : null;
         const racePhase = deriveRacePhase({ weeksToRace });

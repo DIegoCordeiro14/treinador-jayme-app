@@ -84,11 +84,12 @@ export async function GET(_req: NextRequest) { try {
   });
   const recCat = (recovery?.category ?? 'moderate') as RecoveryCategory;
 
-  // Zonas (FC máx do relógio se houver pico recente; senão idade)
-  const maxHrSeen = list.reduce((m, r) => Math.max(m, r.avg_hr ?? r.avg_heart_rate ?? 0), 0);
+  // Zonas (CA-04: FC máx REAL do relógio quando houver pico registrado; senão estimativa por idade).
+  // Nunca derivar FCmáx de FC média (÷0,92) e rotular como medida.
+  const maxHrSeen = list.reduce((m, r) => Math.max(m, (r as any).max_hr ?? (r as any).max_heart_rate ?? 0), 0);
   const zones = computeTrainingZones({
     age: (profile as any)?.age ?? null,
-    maxHrMeasured: maxHrSeen > 0 ? Math.round(maxHrSeen / 0.92) : null, // estimativa de máx a partir do maior avg observado
+    maxHrMeasured: maxHrSeen > 0 ? maxHrSeen : null,
     restingHr: (wearable as any)?.resting_hr ?? null,
   });
 
@@ -160,7 +161,9 @@ export async function GET(_req: NextRequest) { try {
 
   // ── Safety planner (condições físicas → modalidades) ──
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const safety = planCardioSafety(((pcRows ?? []) as any[]).map((c) => ({ bodyRegion: c.body_region, status: c.status, active: c.active !== false })));
+  const safety = planCardioSafety(((pcRows ?? []) as any[])
+    .filter((c) => c.user_confirmed === true) // SF-04: só condição confirmada restringe
+    .map((c) => ({ bodyRegion: c.body_region, status: c.status, active: c.active !== false })));
 
   // ── Write path: cardio-response-profile (best-effort, observações mensais) ──
   try {

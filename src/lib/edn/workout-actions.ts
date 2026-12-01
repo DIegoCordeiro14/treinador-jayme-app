@@ -18,6 +18,8 @@ import { logDecision } from '@/lib/edn/decision-log';
 import { computeExerciseDeload, deloadSignal, type DeloadSetRecord } from '@/lib/edn/deload-engine';
 import { computeFingerprint } from '@/lib/cardio/activity-fingerprint';
 import { computeCardioRecommendationPatch } from '@/lib/edn/cardio-recommendation';
+import { evaluateExerciseSafety } from '@/lib/edn/physical-condition-engine';
+import { normalizeRegion, type PhysicalCondition, type ConditionStatus } from '@/lib/edn/condition-mapping';
 
 import type { WorkoutAction, WorkoutActionType } from './workout-action-types';
 export type { WorkoutAction, WorkoutActionType } from './workout-action-types';
@@ -61,6 +63,52 @@ async function exerciseName(supabase: any, exerciseId: string): Promise<string |
   return data ? (data as any).name : null;
 }
 
+/** Normaliza o status livre do banco para o enum do motor de segurança. */
+function normConditionStatus(raw: string | null | undefined): ConditionStatus {
+  const s = (raw ?? '').toLowerCase();
+  if (/reabil|rehab/.test(s)) return 'rehab';
+  if (/recover|recupera/.test(s)) return 'recovering';
+  if (/cleared|liberad|alta/.test(s)) return 'cleared';
+  if (/partial|parcial/.test(s)) return 'partial';
+  if (/injur|lesa|lesã|acute|agud|fratura|entorse/.test(s)) return 'recovering';
+  return 'unknown';
+}
+
+/** Condições físicas ATIVAS e CONFIRMADAS do usuário (SF-04: só user_confirmed === true). */
+async function confirmedConditions(supabase: any, userId: string): Promise<PhysicalCondition[]> {
+  try {
+    const { data } = await supabase
+      .from('physical_conditions')
+      .select('id, body_region, status, restricted_movements, user_confirmed, active')
+      .eq('user_id', userId);
+    return (data ?? [])
+      .filter((c: any) => c.user_confirmed === true && c.active !== false)
+      .map((c: any): PhysicalCondition => ({
+        id: c.id,
+        conditionType: 'other',
+        bodyRegion: normalizeRegion(c.body_region),
+        side: 'na',
+        status: normConditionStatus(c.status),
+        restrictedMovements: c.restricted_movements ?? [],
+        userConfirmed: true,
+      }));
+  } catch { return []; }
+}
+
+/**
+ * Portão de segurança para ações do Coach que colocam um exercício no plano (SF-01).
+ * Retorna uma mensagem de bloqueio se o exercício for `restricted` por condição confirmada;
+ * null se puder seguir.
+ */
+async function exerciseSafetyBlock(supabase: any, userId: string, name: string): Promise<string | null> {
+  const conditions = await confirmedConditions(supabase, userId);
+  if (conditions.length === 0) return null;
+  const r = evaluateExerciseSafety({ name }, conditions);
+  if (r.status !== 'restricted') return null;
+  const motivo = r.reasons[0] ?? 'conflita com uma condição física ativa';
+  return `Não apliquei **${name}**: ${motivo} Escolha uma alternativa que não exija essa região, ou ajuste a condição em Condições.`;
+}
+
 async function activePlanId(supabase: any, userId: string): Promise<string | null> {
   const { data } = await supabase.from('workout_plans').select('id').eq('user_id', userId).eq('is_active', true).maybeSingle();
   return data ? (data as any).id : null;
@@ -80,6 +128,9 @@ async function applyOne(supabase: any, userId: string, a: WorkoutAction): Promis
         return { ok: false, message: 'Substituição: dia não encontrado ou não pertence a você.' };
       const newName = await exerciseName(supabase, a.newExerciseId);
       if (!newName) return { ok: false, message: 'Substituição: exercício novo não existe na biblioteca.' };
+
+      const block = await exerciseSafetyBlock(supabase, userId, newName);
+      if (block) return { ok: false, message: block };
 
       const { data: row } = await supabase
         .from('workout_exercises')
@@ -108,6 +159,9 @@ async function applyOne(supabase: any, userId: string, a: WorkoutAction): Promis
         return { ok: false, message: 'Adição: dia não encontrado ou não pertence a você.' };
       const newName = await exerciseName(supabase, a.newExerciseId);
       if (!newName) return { ok: false, message: 'Adição: exercício não existe na biblioteca.' };
+
+      const block = await exerciseSafetyBlock(supabase, userId, newName);
+      if (block) return { ok: false, message: block };
 
       const { data: last } = await supabase
         .from('workout_exercises')

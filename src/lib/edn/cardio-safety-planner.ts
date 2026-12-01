@@ -5,14 +5,23 @@
 // A partir das condições físicas ativas, classifica cada modalidade de cardio como
 // restricted / caution / compatible e sugere a alternativa mais segura. NUNCA
 // prescreve conduta clínica nem substitui médico. Puro/determinístico.
+//
+// APEX V14 (SF-02/SF-05/CA-01): deixou de ter lógica própria de região (regex PT).
+// Agora DELEGA ao motor canônico `evaluateCardioSafety` (physical-condition-engine +
+// condition-mapping), que entende o vocabulário real do banco (knee/shoulder,
+// rehab/recovering) e trata reabilitação/recuperação como restritivo. Fonte única.
 // ─────────────────────────────────────────────────────────────────────────────
+
+import { evaluateCardioSafety } from './physical-condition-engine';
+import { normalizeRegion, type PhysicalCondition, type ConditionStatus } from './condition-mapping';
 
 export type SafetyLevel = 'restricted' | 'caution' | 'compatible';
 
 export interface PhysicalConditionLite {
-  bodyRegion: string;              // ex: joelho, tornozelo, pe, lombar, ombro
-  status: string;                  // injury | rehab | recovery | acute...
+  bodyRegion: string;              // ex: knee, shoulder (banco) ou texto livre
+  status: string;                  // rehab | recovering | injury | acute | cleared | partial...
   active: boolean;
+  userConfirmed?: boolean;
 }
 
 export type CardioModalityKey = 'running' | 'walking' | 'cycling' | 'swimming' | 'elliptical' | 'rowing';
@@ -26,35 +35,41 @@ export interface CardioSafetyResult {
   disclaimer: string;
 }
 
-// impacto de cada modalidade sobre regiões (para inferir risco)
-const IMPACT: Record<CardioModalityKey, { lower: number; lumbar: number; upper: number }> = {
-  running: { lower: 1.0, lumbar: 0.4, upper: 0.1 },
-  walking: { lower: 0.5, lumbar: 0.2, upper: 0.05 },
-  cycling: { lower: 0.4, lumbar: 0.5, upper: 0.1 },
-  swimming: { lower: 0.1, lumbar: 0.2, upper: 0.5 },
-  elliptical: { lower: 0.5, lumbar: 0.2, upper: 0.1 },
-  rowing: { lower: 0.3, lumbar: 0.7, upper: 0.5 },
+// Modalidade → termo em PT que o motor canônico reconhece por região.
+const MODALITY_TERM: Record<CardioModalityKey, string> = {
+  running: 'corrida', walking: 'caminhada', cycling: 'bicicleta',
+  swimming: 'natação', elliptical: 'elíptico', rowing: 'remo',
 };
 
-const REGION_LOWER = /joelho|tornozelo|\bpe\b|pé|perna|coxa|quadril|panturr|canela|tibia/i;
-const REGION_LUMBAR = /lombar|coluna|costas baixa|hernia/i;
-const REGION_UPPER = /ombro|braco|braço|cotovelo|punho|mao|mão/i;
-const ACTIVE_STATUS = /injur|lesa|lesã|rehab|reabil|recover|recupera|acute|agud|fratura|entorse/i;
+/** Normaliza o status livre do banco para o enum ConditionStatus do motor. */
+function normalizeStatus(raw: string | null | undefined): ConditionStatus {
+  const s = (raw ?? '').toLowerCase();
+  if (/reabil|rehab/.test(s)) return 'rehab';
+  if (/recover|recupera/.test(s)) return 'recovering';
+  if (/cleared|liberad|alta/.test(s)) return 'cleared';
+  if (/partial|parcial/.test(s)) return 'partial';
+  // injury | acute | agudo | fratura | entorse | lesão → restritivo (tratado como recovering)
+  if (/injur|lesa|lesã|acute|agud|fratura|entorse/.test(s)) return 'recovering';
+  return 'unknown';
+}
+
+function toCanonical(c: PhysicalConditionLite): PhysicalCondition {
+  return {
+    conditionType: 'other',
+    bodyRegion: normalizeRegion(c.bodyRegion),
+    side: 'na',
+    status: normalizeStatus(c.status),
+    userConfirmed: c.userConfirmed ?? true,
+  };
+}
 
 export function planCardioSafety(conditions: PhysicalConditionLite[]): CardioSafetyResult {
-  const active = (conditions ?? []).filter((c) => c.active && ACTIVE_STATUS.test(String(c.status ?? '')));
-  const severe = (c: PhysicalConditionLite) => /acute|agud|fratura|injur|lesa|lesã/.test(String(c.status ?? ''));
+  const active = (conditions ?? []).filter((c) => c.active).map(toCanonical);
 
-  const modalities: CardioModalitySafety[] = (Object.keys(IMPACT) as CardioModalityKey[]).map((m) => {
-    let level: SafetyLevel = 'compatible';
-    let reason = 'Sem conflito com as condições ativas.';
-    for (const c of active) {
-      const region = REGION_LUMBAR.test(c.bodyRegion) ? 'lumbar' : REGION_UPPER.test(c.bodyRegion) ? 'upper' : REGION_LOWER.test(c.bodyRegion) ? 'lower' : 'lower';
-      const load = IMPACT[m][region as 'lower' | 'lumbar' | 'upper'] ?? 0;
-      if (load >= 0.7 && severe(c)) { level = 'restricted'; reason = `${c.bodyRegion} (${c.status}) — evitar ${m} por alto impacto na região.`; break; }
-      else if (load >= 0.7) { level = 'caution'; reason = `${c.bodyRegion} — usar ${m} com cautela.`; }
-      else if (load >= 0.4 && severe(c)) { if (level === 'compatible') { level = 'caution'; reason = `${c.bodyRegion} — ${m} com cautela.`; } }
-    }
+  const modalities: CardioModalitySafety[] = (Object.keys(MODALITY_TERM) as CardioModalityKey[]).map((m) => {
+    const r = evaluateCardioSafety(MODALITY_TERM[m], active);
+    const level: SafetyLevel = r.status === 'restricted' ? 'restricted' : r.status === 'caution' ? 'caution' : 'compatible';
+    const reason = r.reasons[0] ?? 'Sem conflito com as condições ativas.';
     return { modality: m, level, reason };
   });
 

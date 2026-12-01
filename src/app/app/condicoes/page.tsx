@@ -166,7 +166,7 @@ export default function ConditionsPage() {
               {(c.restricted_movements?.length ?? 0) > 0 && <p className="text-[11px] text-red-300/80 mt-1">Evitar: {c.restricted_movements!.join(', ')}</p>}
               {c.source==='document' && <button type="button" onClick={() => openDoc(c.id)} className="text-[11px] text-sky-300 mt-1 flex items-center gap-1 underline min-h-[32px]"><FileText className="h-3 w-3" aria-hidden="true" />Extraído de documento · ver original</button>}
               {planExercises && planExercises.length > 0 && (() => {
-                const cond = { id: c.id, conditionType: c.condition_type, bodyRegion: c.body_region, side: c.side, status: c.status, restrictedMovements: c.restricted_movements ?? [], userConfirmed: c.user_confirmed !== false };
+                const cond = { id: c.id, conditionType: c.condition_type, bodyRegion: c.body_region, side: c.side, status: c.status, restrictedMovements: c.restricted_movements ?? [], userConfirmed: c.user_confirmed === true };
                 const eff = planExercises.map((ex) => ({ ex, r: evaluateExerciseSafety(ex, [cond]) })).filter((x) => x.r.status !== 'compatible');
                 const blocked = eff.filter((x) => x.r.status === 'restricted').map((x) => x.ex.name);
                 const caution = eff.filter((x) => x.r.status === 'caution').map((x) => x.ex.name);

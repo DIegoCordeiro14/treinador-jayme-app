@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
     training_restrictions: b.training_restrictions ?? null,
     source: b.source ?? 'manual',
     source_document_id: b.source_document_id ?? null,
-    user_confirmed: b.user_confirmed ?? true,
+    user_confirmed: b.user_confirmed === true,
     professional_validated: b.professional_validated ?? false,
     reviewed_at: new Date().toISOString(),
   };

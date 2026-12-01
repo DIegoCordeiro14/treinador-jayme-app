@@ -317,7 +317,7 @@ export async function POST(req: NextRequest) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const conditions = ((pcRows ?? []) as any[]).map((c) => ({
       id: c.id, conditionType: 'injury' as const, bodyRegion: c.body_region, side: c.side, status: c.status,
-      restrictedMovements: c.restricted_movements ?? [], userConfirmed: c.user_confirmed !== false,
+      restrictedMovements: c.restricted_movements ?? [], userConfirmed: c.user_confirmed === true,
     }));
     let conditionStr = '';
     let safeExercises = allowedExercises;
