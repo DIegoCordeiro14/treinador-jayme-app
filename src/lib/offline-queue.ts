@@ -7,6 +7,8 @@
 // (PK duplicada -> erro 23505 é tratado como sucesso).
 
 const KEY = 'edn_offline_queue_v1';
+/** Disparado em window sempre que a fila muda (detail = tamanho). */
+export const QUEUE_EVENT = 'edn-offline-queue-changed';
 
 export interface QueuedInsert {
   table: string;
@@ -32,6 +34,7 @@ function read(): QueuedTx[] {
 function write(q: QueuedTx[]): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(q));
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(QUEUE_EVENT, { detail: q.length }));
   } catch {
     /* ignore */
   }

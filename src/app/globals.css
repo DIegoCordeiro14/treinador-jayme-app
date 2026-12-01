@@ -233,3 +233,23 @@ h3 {
 input, select, textarea {
   color-scheme: dark;
 }
+
+/* ── V10 · acessibilidade transversal ── */
+/* Foco visível para teclado/leitor de tela (não aparece no toque/clique). */
+:where(a, button, [role="button"], [role="switch"], [role="tab"], input, select, textarea, summary):focus-visible {
+  outline: 2px solid rgb(var(--edn-primary));
+  outline-offset: 2px;
+}
+/* Respeita "reduzir movimento" do sistema (Android: Remover animações). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* iOS faz zoom automático ao focar campo com fonte < 16px; com o zoom liberado, evita isso só no iOS. */
+@supports (-webkit-touch-callout: none) {
+  input, select, textarea { font-size: 16px !important; }
+}

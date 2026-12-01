@@ -53,9 +53,11 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  // V10 a11y: zoom liberado (WCAG 1.4.4). O auto-zoom do iOS em campos é evitado no CSS (16px só no iOS).
+  maximumScale: 5,
   viewportFit: "cover",
+  // teclado virtual encolhe o layout em vez de cobrir o campo/rodapé (Android Chrome/WebView)
+  interactiveWidget: "resizes-content",
   themeColor: [
     { media: "(prefers-color-scheme: dark)", color: "#09090b" },
     { media: "(prefers-color-scheme: light)", color: "#09090b" },
