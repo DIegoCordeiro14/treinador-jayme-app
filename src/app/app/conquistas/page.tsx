@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Trophy, Star, Zap, Lock } from 'lucide-react';
+import { Trophy, Zap, Lock } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { xpProgress } from '@/lib/edn/progression';
 import { cn } from '@/lib/utils';
@@ -67,100 +67,95 @@ export default function ConquistasPage() {
   const earnedIds = new Set(earned.map((a) => a.type));
   const progress = xpProgress(userXP?.xp_total ?? 0);
 
+  const fmt = (n: number) => n.toLocaleString('pt-BR');
+  const R = 34, C = 2 * Math.PI * R;
+  const sorted = [...ALL_ACHIEVEMENTS].sort((a, b) => Number(earnedIds.has(b.id)) - Number(earnedIds.has(a.id)));
+
   return (
-    <div className="space-y-6 animate-in fade-in-0 duration-300">
+    <div className="space-y-4 animate-in fade-in-0 duration-300">
       <div>
         <h1 className="text-2xl font-bold text-zinc-100">Conquistas</h1>
-        <p className="text-sm text-zinc-500 mt-0.5">Progresso, XP e recompensas da sua jornada</p>
+        <p className="mt-0.5 text-sm text-zinc-400">Nível, XP e medalhas da sua jornada.</p>
       </div>
 
-      {/* XP Card */}
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-6">
-        <div className="flex items-center gap-4">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-edn-primary/15 border border-edn-primary/30">
-            <span className="text-2xl font-bold text-edn-primary">{progress.level}</span>
-          </div>
-          <div className="flex-1">
-            <div className="flex items-center justify-between mb-2">
-              <div>
-                <p className="font-bold text-zinc-100">Nível {progress.level}</p>
-                <p className="text-xs text-zinc-500">{userXP?.xp_total ?? 0} XP total</p>
-              </div>
-              <div className="text-right">
-                <p className="text-sm text-zinc-300">{progress.current} / {progress.needed} XP</p>
-                <p className="text-xs text-zinc-500">para nível {progress.level + 1}</p>
+      {/* Nível + XP */}
+      <section aria-label="Nível e XP" className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+        {loading ? (
+          <div className="h-20 animate-pulse rounded-lg bg-zinc-800" aria-busy="true" />
+        ) : (
+          <div className="flex flex-wrap items-center gap-5">
+            <div className="relative h-20 w-20 shrink-0" role="img" aria-label={`Nível ${progress.level}, ${Math.round(progress.pct)}% até o próximo`}>
+              <svg viewBox="0 0 80 80" className="h-20 w-20 -rotate-90" aria-hidden="true">
+                <circle cx="40" cy="40" r={R} fill="none" strokeWidth="7" className="stroke-zinc-800" />
+                <circle cx="40" cy="40" r={R} fill="none" strokeWidth="7" strokeLinecap="round" className="stroke-edn-primary"
+                  strokeDasharray={C} strokeDashoffset={C * (1 - Math.min(100, Math.max(0, progress.pct)) / 100)} />
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center" aria-hidden="true">
+                <span className="text-2xl font-bold leading-none text-zinc-100">{progress.level}</span>
+                <span className="text-[10px] text-zinc-400">nível</span>
               </div>
             </div>
-            <div className="h-2.5 rounded-full bg-zinc-800 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-edn-primary to-edn-primary-soft transition-all duration-500"
-                style={{ width: `${progress.pct}%` }}
-              />
+            <div className="min-w-[200px] flex-1">
+              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+                <span className="font-semibold text-zinc-100">{fmt(userXP?.xp_total ?? 0)} XP</span>
+                <span className="text-zinc-400">faltam {fmt(Math.max(0, progress.needed - progress.current))} para o nível {progress.level + 1}</span>
+              </div>
+              <div className="h-2.5 overflow-hidden rounded-full bg-zinc-800" role="progressbar" aria-label="Progresso de XP no nível" aria-valuemin={0} aria-valuemax={progress.needed} aria-valuenow={progress.current}>
+                <div className="h-full rounded-full bg-edn-primary transition-all duration-500" style={{ width: `${progress.pct}%` }} />
+              </div>
+              <p className="mt-1.5 text-xs text-zinc-400">{earnedIds.size} de {ALL_ACHIEVEMENTS.length} conquistas</p>
             </div>
           </div>
-        </div>
-      </div>
+        )}
+      </section>
 
-      {/* Achievements grid */}
-      <div>
-        <h2 className="font-semibold text-zinc-100 mb-3">
-          Conquistas ({earnedIds.size}/{ALL_ACHIEVEMENTS.length})
-        </h2>
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-          {ALL_ACHIEVEMENTS.map((def) => {
+      {/* Medalhas */}
+      <section aria-label="Medalhas">
+        <h2 className="sr-only">Medalhas</h2>
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {sorted.map((def) => {
             const isEarned = earnedIds.has(def.id);
             const earnedRecord = earned.find((a) => a.type === def.id);
             return (
-              <div
+              <li
                 key={def.id}
                 className={cn(
-                  'rounded-xl border p-4 transition-all',
-                  isEarned
-                    ? 'border-edn-primary/30 bg-edn-primary/5 shadow-sm'
-                    : 'border-zinc-800 bg-zinc-900 opacity-50'
+                  'flex flex-col items-center rounded-xl border p-4 text-center',
+                  isEarned ? 'border-edn-primary/30 bg-edn-primary/5' : 'border-zinc-800 bg-zinc-900 opacity-60'
                 )}
               >
-                <div className="flex items-start justify-between mb-2">
-                  <span className={cn('text-2xl', !isEarned && 'grayscale')}>{def.icon}</span>
-                  {isEarned ? (
-                    <span className="text-[10px] font-bold text-edn-primary bg-edn-primary/10 px-1.5 py-0.5 rounded">
-                      +{def.xp} XP
-                    </span>
-                  ) : (
-                    <Lock className="h-3.5 w-3.5 text-zinc-600" />
-                  )}
-                </div>
-                <p className="text-sm font-semibold text-zinc-200 leading-tight">{def.title}</p>
-                <p className="text-xs text-zinc-500 mt-0.5 leading-tight">{def.description}</p>
-                {isEarned && earnedRecord && (
-                  <p className="text-[10px] text-zinc-600 mt-2">
-                    {new Date(earnedRecord.earned_at).toLocaleDateString('pt-BR')}
-                  </p>
-                )}
-              </div>
+                <span className={cn('flex h-11 w-11 items-center justify-center rounded-xl', isEarned ? 'bg-amber-400/15 text-amber-400' : 'bg-zinc-800 text-zinc-400')} aria-hidden="true">
+                  {isEarned ? <Trophy className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
+                </span>
+                <p className="mt-2 text-sm font-semibold leading-tight text-zinc-100">{def.title}</p>
+                <p className="mt-0.5 text-xs leading-tight text-zinc-400">{def.description}</p>
+                <p className={cn('mt-2 text-[11px] font-semibold', isEarned ? 'text-edn-primary' : 'text-zinc-400')}>
+                  {isEarned
+                    ? `conquistada${earnedRecord ? ' · ' + new Date(earnedRecord.earned_at).toLocaleDateString('pt-BR') : ''} · +${def.xp} XP`
+                    : `bloqueada · ${def.xp} XP`}
+                </p>
+              </li>
             );
           })}
-        </div>
-      </div>
+        </ul>
+      </section>
 
-      {/* XP log */}
+      {/* Histórico de XP */}
       {xpLogs.length > 0 && (
-        <div>
-          <h2 className="font-semibold text-zinc-100 mb-3">Histórico de XP</h2>
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900 divide-y divide-zinc-800 overflow-hidden">
+        <details className="rounded-xl border border-zinc-800 bg-zinc-900">
+          <summary className="flex min-h-[48px] cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold text-zinc-200">
+            <Zap className="h-4 w-4 text-amber-400" aria-hidden="true" /> Histórico de XP
+            <span className="ml-auto text-xs font-normal text-zinc-400">{xpLogs.length} registros</span>
+          </summary>
+          <ul className="divide-y divide-zinc-800 border-t border-zinc-800">
             {xpLogs.map((log, i) => (
-              <div key={i} className="flex items-center justify-between px-4 py-3">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-800">
-                    <Zap className="h-3.5 w-3.5 text-yellow-400" />
-                  </div>
-                  <span className="text-sm text-zinc-300">{log.reason}</span>
-                </div>
-                <span className="text-sm font-semibold text-edn-primary">+{log.xp_earned} XP</span>
-              </div>
+              <li key={i} className="flex items-center justify-between gap-3 px-4 py-3">
+                <span className="min-w-0 text-sm text-zinc-300">{log.reason}</span>
+                <span className="shrink-0 text-sm font-semibold text-edn-primary">+{fmt(log.xp_earned)} XP</span>
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+        </details>
       )}
     </div>
   );

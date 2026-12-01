@@ -1,15 +1,13 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Save, LogOut, Zap, Bell, Shield, Trash2, Activity, Target, Dumbbell, CalendarClock, HeartPulse, CheckCircle2, AlertCircle, User } from 'lucide-react';
-import { CanonicalBodyCard } from '@/components/edn/canonical-body-card';
-import { Button } from '@/components/ui/button';
+import Link from 'next/link';
+import { Save, LogOut, Zap, Bell, Shield, Trash2, Activity, Target, Dumbbell, CalendarClock, HeartPulse, User, ChevronRight, Mail } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AvatarUploader } from '@/components/edn/avatar-uploader';
 import { createClient } from '@/lib/supabase/client';
-import { emitWeightUpdated } from '@/lib/athlete-data';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import { xpProgress } from '@/lib/edn/progression';
@@ -26,19 +24,19 @@ import {
 } from '@/types';
 
 // ────────────────────────────────────────────────────────────────────────────
-// Módulo 0 — Perfil Inteligente (Anamnese Esportiva)
-// 5 abas · indicador de completude · avaliação automática EDN
+// Perfil e anamnese (APEX V14 · J03) + Configurações e privacidade (J46)
+// 5 abas · completude real da anamnese · peso vem da Central de dados (fonte única)
 // NADA vem pré-preenchido — o atleta informa tudo ativamente
 // ────────────────────────────────────────────────────────────────────────────
 
 type TabKey = 'basico' | 'objetivos' | 'experiencia' | 'rotina' | 'saude';
 
 const TABS: Array<{ key: TabKey; label: string; icon: React.ReactNode }> = [
-  { key: 'basico',      label: 'Básico',      icon: <User className="h-3.5 w-3.5" /> },
-  { key: 'objetivos',   label: 'Objetivos',   icon: <Target className="h-3.5 w-3.5" /> },
-  { key: 'experiencia', label: 'Experiência', icon: <Dumbbell className="h-3.5 w-3.5" /> },
-  { key: 'rotina',      label: 'Rotina',      icon: <CalendarClock className="h-3.5 w-3.5" /> },
-  { key: 'saude',       label: 'Saúde',       icon: <HeartPulse className="h-3.5 w-3.5" /> },
+  { key: 'basico',      label: 'Básico',      icon: <User className="h-3.5 w-3.5" aria-hidden="true" /> },
+  { key: 'objetivos',   label: 'Objetivos',   icon: <Target className="h-3.5 w-3.5" aria-hidden="true" /> },
+  { key: 'experiencia', label: 'Experiência', icon: <Dumbbell className="h-3.5 w-3.5" aria-hidden="true" /> },
+  { key: 'rotina',      label: 'Rotina',      icon: <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" /> },
+  { key: 'saude',       label: 'Saúde',       icon: <HeartPulse className="h-3.5 w-3.5" aria-hidden="true" /> },
 ];
 
 const PRIORITY_MUSCLES: MuscleGroup[] = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'legs', 'glutes', 'abs', 'calves'];
@@ -46,27 +44,17 @@ const PRIORITY_MUSCLES: MuscleGroup[] = ['chest', 'back', 'shoulders', 'biceps',
 interface ExerciseLite { id: string; name: string; muscle_group: MuscleGroup; }
 
 interface AnamneseForm {
-  // Bloco 1 — Dados básicos
   name: string; age: string; gender: string; weight_kg: string; height_cm: string; target_weight_kg: string;
-  // Bloco 3 — Objetivos
   main_goal: string; aesthetic_goal: string; athlete_sport: string; priority_muscle_1: string; priority_muscle_2: string;
-  // Bloco 4 — Experiência real
   experience_level: string; training_years: string;
   has_periodization_exp: boolean; knows_rir: boolean;
   has_used_top_set: boolean; has_used_back_off: boolean; has_used_deload: boolean;
-  // Bloco 5 — Disponibilidade
   weekly_frequency: string; session_duration_min: string; preferred_time: string;
-  // Bloco 6 — Estrutura
   training_location: string; available_equipment: string[];
-  // Bloco 7 — Recuperação
   sleep_hours: string; sleep_quality: string; stress_level: string; work_type: string;
-  // Bloco 8 — Cardio
   cardio_frequency: string; cardio_types: string[];
-  // Bloco 9 — Limitações
   limitations: string[]; limitation_description: string;
-  // Bloco 10 — Preferências
   favorite_exercises: string[]; disliked_exercises: string[]; forbidden_exercises: string[];
-  // misc
   meals_per_day: string;
 }
 
@@ -74,6 +62,11 @@ const SPORT_LABELS: Record<string, string> = {
   musculacao: 'Musculação', corrida_recreativa: 'Corrida recreativa', meia_maratona: 'Meia maratona',
   maratona: 'Maratona', triathlon: 'Triathlon', ciclismo: 'Ciclismo', natacao: 'Natação',
   futebol: 'Futebol', artes_marciais: 'Artes marciais', cross_training: 'Cross training', outro: 'Outro',
+};
+
+const SOURCE_LABELS: Record<string, string> = {
+  manual: 'Registro manual', profile: 'Perfil', evolution: 'Evolução', bioimpedance: 'Bioimpedância', wearable: 'Relógio',
+  health_connect: 'Health Connect', estimated: 'Estimativa', body_measurements: 'Medidas', weight_log: 'Registro de peso',
 };
 
 const EMPTY_FORM: AnamneseForm = {
@@ -93,13 +86,62 @@ const EMPTY_FORM: AnamneseForm = {
 
 // Sincroniza o campo legado `goal` (enum) a partir do main_goal da anamnese
 function mainGoalToLegacyGoal(mainGoal: string): string | undefined {
-  const map: Record<string, string> = {
-    fat_loss: 'weight_loss',
-    hypertrophy: 'hypertrophy',
-    recomposition: 'definition',
-    performance: 'strength',
-  };
+  const map: Record<string, string> = { fat_loss: 'weight_loss', hypertrophy: 'hypertrophy', recomposition: 'definition', performance: 'strength' };
   return map[mainGoal];
+}
+
+const br1 = (v: number) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+function agoLabel(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+  return d <= 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${d} dias`;
+}
+
+const inputCls = 'flex h-11 w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-edn-primary';
+const chipCls = (active: boolean) =>
+  `inline-flex min-h-[44px] items-center px-3 rounded-full text-xs font-medium border transition-colors ${active ? 'bg-edn-primary/20 text-edn-primary-soft border-edn-primary/40' : 'bg-zinc-800 text-zinc-300 border-zinc-700 hover:border-zinc-600'}`;
+
+function SelectField({ id, label, value, onChange, options, placeholder }: { id: string; label: string; value: string; onChange: (v: string) => void; options: Record<string, string>; placeholder?: string }) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger id={id} className="h-11 bg-zinc-800 border-zinc-700 text-zinc-100">
+          <SelectValue placeholder={placeholder ?? 'Selecionar…'} />
+        </SelectTrigger>
+        <SelectContent className="bg-zinc-800 border-zinc-700">
+          {Object.entries(options).map(([k, v]) => (
+            <SelectItem key={k} value={k} className="text-zinc-100">{v}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+function BoolToggle({ label, value, onToggle }: { label: string; value: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" aria-pressed={value} onClick={onToggle} className={chipCls(value)}>
+      {value ? '✓ ' : ''}{label}
+    </button>
+  );
+}
+
+function SwitchRow({ label, sub, checked, onChange }: { label: string; sub: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-2.5">
+      <div className="min-w-0">
+        <p className="text-sm text-zinc-200">{label}</p>
+        <p className="text-xs text-zinc-500">{sub}</p>
+      </div>
+      <button type="button" onClick={() => onChange(!checked)} role="switch" aria-checked={checked} aria-label={label}
+        className="inline-flex min-h-[44px] min-w-[52px] shrink-0 items-center justify-center">
+        <span className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${checked ? 'bg-edn-primary' : 'bg-zinc-700'}`}>
+          <span className={`inline-block h-4 w-4 transform rounded-full shadow transition-transform ${checked ? 'translate-x-6 bg-edn-on-primary' : 'translate-x-1 bg-zinc-300'}`} />
+        </span>
+      </button>
+    </div>
+  );
 }
 
 export default function PerfilPage() {
@@ -114,6 +156,7 @@ export default function PerfilPage() {
   const [saving, setSaving] = useState(false);
   const [hasBio, setHasBio] = useState(false);
   const [bioSummary, setBioSummary] = useState<string | null>(null);
+  const [weightProv, setWeightProv] = useState<{ source: string; measuredAtISO: string | null } | null>(null);
   const [evaluation, setEvaluation] = useState<{ phase?: string; recovery_score?: number; progression_potential?: number; recommended_complexity?: string; profile_completion_pct?: number } | null>(null);
   const [exercises, setExercises] = useState<ExerciseLite[]>([]);
   const [exSearch, setExSearch] = useState('');
@@ -122,6 +165,7 @@ export default function PerfilPage() {
   const [notifChallenge, setNotifChallenge] = useState(true);
   const [notifLevel, setNotifLevel] = useState(true);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteText, setDeleteText] = useState('');
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
@@ -140,6 +184,7 @@ export default function PerfilPage() {
       if (prof) {
         const p = prof as Profile;
         setProfile(p);
+        /* eslint-disable @typescript-eslint/no-explicit-any */
         setShowInRanking((prof as any).show_in_ranking ?? true);
         setNotifTraining((prof as any).notif_training ?? true);
         setNotifChallenge((prof as any).notif_challenge ?? true);
@@ -154,6 +199,7 @@ export default function PerfilPage() {
           main_goal: p.main_goal ?? '',
           aesthetic_goal: p.aesthetic_goal ?? '',
           athlete_sport: (p as any).athlete_sport ?? '',
+          /* eslint-enable @typescript-eslint/no-explicit-any */
           priority_muscle_1: p.priority_muscle_1 ?? '',
           priority_muscle_2: p.priority_muscle_2 ?? '',
           experience_level: p.experience_level ?? '',
@@ -191,27 +237,29 @@ export default function PerfilPage() {
       if (xpData) setXp(xpData);
       if (bio) {
         setHasBio(true);
-        const br = (v: number) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
         const parts = [
-          bio.weight_kg ? `${br(bio.weight_kg)} kg` : null,
-          bio.body_fat_pct ? `gordura ${br(bio.body_fat_pct)}%` : null,
-          bio.skeletal_muscle_mass_kg ? `músculo ${br(bio.skeletal_muscle_mass_kg)} kg` : null,
-          bio.basal_metabolic_rate_kcal ? `TMB ${br(bio.basal_metabolic_rate_kcal)} kcal` : null,
+          bio.weight_kg ? `${br1(bio.weight_kg)} kg` : null,
+          bio.body_fat_pct ? `gordura ${br1(bio.body_fat_pct)}%` : null,
+          bio.skeletal_muscle_mass_kg ? `músculo ${br1(bio.skeletal_muscle_mass_kg)} kg` : null,
+          bio.basal_metabolic_rate_kcal ? `TMB ${br1(bio.basal_metabolic_rate_kcal)} kcal` : null,
         ].filter(Boolean);
         setBioSummary(parts.join(' · '));
       }
       if (exList) setExercises(exList as ExerciseLite[]);
 
-      // Peso canônico (fonte única): o campo editável reflete o MESMO valor que
-      // Dashboard/Evolução exibem, evitando divergência entre abas.
+      // Peso canônico (fonte única): o Perfil mostra o MESMO valor que Início/Evolução/Central de dados.
+      // Ele é só leitura aqui — atualiza-se registrando peso em Evolução (nada é sobrescrito).
       try {
         const bs = await getJSON('/api/body-state').catch(() => null);
-        const canonical = bs?.bodyState?.currentWeightKg?.value;
-        if (canonical != null) setForm((f) => ({ ...f, weight_kg: String(canonical) }));
+        const cw = bs?.bodyState?.currentWeightKg;
+        if (cw?.value != null) {
+          setForm((f) => ({ ...f, weight_kg: String(cw.value) }));
+          setWeightProv({ source: cw.source, measuredAtISO: cw.measuredAtISO ?? null });
+        }
       } catch { /* best-effort */ }
     }
     load();
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const completionPct = evaluation?.profile_completion_pct ?? profile?.profile_completion_pct ?? 0;
   const profileReady = completionPct >= 80;
@@ -226,12 +274,14 @@ export default function PerfilPage() {
     });
 
   async function saveProfile() {
+    if (saving) return;
     setSaving(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setSaving(false); return; }
 
     if (form.priority_muscle_1 && form.priority_muscle_1 === form.priority_muscle_2) {
       toast.error('As duas prioridades musculares devem ser diferentes');
+      setTab('objetivos');
       setSaving(false);
       return;
     }
@@ -241,6 +291,7 @@ export default function PerfilPage() {
       name: form.name,
       age: form.age ? parseInt(form.age) : null,
       gender: (form.gender as GenderType) || null,
+      // peso: espelha o valor canônico (só leitura nesta tela) — não cria medição nova
       weight_kg: form.weight_kg ? parseFloat(form.weight_kg) : null,
       target_weight_kg: form.target_weight_kg ? parseFloat(form.target_weight_kg) : null,
       height_cm: form.height_cm ? parseFloat(form.height_cm) : null,
@@ -274,7 +325,6 @@ export default function PerfilPage() {
       disliked_exercises: form.disliked_exercises,
       forbidden_exercises: form.forbidden_exercises,
       meals_per_day: form.meals_per_day ? parseInt(form.meals_per_day) : null,
-      // privacidade/notificações (agora persistidos)
       show_in_ranking: showInRanking,
       notif_training: notifTraining,
       notif_challenge: notifChallenge,
@@ -287,34 +337,21 @@ export default function PerfilPage() {
     const reminderHour = form.preferred_time === 'morning' ? 7 : form.preferred_time === 'afternoon' ? 16 : 18;
     setTrainingReminder(notifTraining, reminderHour).catch(() => {});
 
-    // Propaga o peso editado como medição (fonte única) para que Dashboard,
-    // Evolução, Nutrição e Coach vejam imediatamente o mesmo valor.
-    if (form.weight_kg) {
-      const w = parseFloat(form.weight_kg);
-      if (Number.isFinite(w)) {
-        const today = new Date().toISOString().slice(0, 10);
-        await supabase.from('body_weight_logs').upsert(
-          { user_id: user.id, weight_kg: w, log_date: today },
-          { onConflict: 'user_id,log_date' },
-        );
-        emitWeightUpdated('self', 'profile');
-      }
-    }
-
-    // Bloco 11 — Avaliação automática EDN
+    // Avaliação automática EDN
     const { data: evalData, error: evalErr } = await supabase.rpc('evaluate_athlete', { p_user_id: user.id });
     if (!evalErr && evalData) {
-      setEvaluation(evalData as any);
-      const pct = (evalData as any).profile_completion_pct ?? 0;
-      if (pct >= 80) toast.success(`Perfil salvo! Anamnese ${pct}% completa — Coach EDN liberado para prescrição personalizada.`);
-      else toast.success(`Perfil salvo! Anamnese ${pct}% completa — complete 80% para liberar treinos altamente personalizados.`);
+      setEvaluation(evalData as typeof evaluation);
+      const pct = (evalData as { profile_completion_pct?: number }).profile_completion_pct ?? 0;
+      if (pct >= 80) toast.success(`Perfil salvo. Anamnese ${pct}% completa.`);
+      else toast.success(`Perfil salvo. Anamnese ${pct}% completa — com 80% ou mais, o gerador e o Coach ficam mais precisos.`);
     } else {
-      toast.success('Perfil salvo!');
+      toast.success('Perfil salvo');
     }
     setSaving(false);
   }
 
   async function handleDeleteAccount() {
+    if (deleteText.trim().toUpperCase() !== 'EXCLUIR') return;
     setDeleting(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setDeleting(false); return; }
@@ -322,8 +359,7 @@ export default function PerfilPage() {
       const res = await fetch('/api/delete-account', { method: 'POST' });
       const body = await res.json().catch(() => ({}));
       if (!res.ok || body?.ok === false) {
-        // 207 = purga parcial; ainda assim seguimos com o logout para não
-        // deixar o usuário preso numa conta em estado inconsistente.
+        // 207 = purga parcial; seguimos com o logout para não deixar a conta em estado inconsistente.
         toast.error(body?.error || 'Exclusão parcial — alguns dados podem levar alguns minutos a sumir.');
       } else {
         toast.success('Conta e todos os dados excluídos');
@@ -344,7 +380,6 @@ export default function PerfilPage() {
   }
 
   const progress = xpProgress(xp.xp_total);
-
   const aestheticLabels = form.gender === 'female' ? AESTHETIC_GOAL_LABELS_FEMALE : AESTHETIC_GOAL_LABELS_MALE;
 
   const filteredExercises = useMemo(() => {
@@ -354,91 +389,44 @@ export default function PerfilPage() {
   }, [exSearch, exercises]);
 
   const exName = (id: string) => exercises.find((e) => e.id === id)?.name ?? '—';
+  const samePriority = !!form.priority_muscle_1 && form.priority_muscle_1 === form.priority_muscle_2;
 
-  const inputCls = 'flex h-9 w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-edn-primary';
-  const chipCls = (active: boolean) =>
-    `px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${active ? 'bg-edn-primary/20 text-edn-primary-soft border-edn-primary/40' : 'bg-zinc-800 text-zinc-400 border-zinc-700 hover:border-zinc-600'}`;
-
-  function SelectField({ label, value, onChange, options, placeholder }: { label: string; value: string; onChange: (v: string) => void; options: Record<string, string>; placeholder?: string }) {
-    return (
-      <div className="space-y-1.5">
-        <Label>{label}</Label>
-        <Select value={value} onValueChange={onChange}>
-          <SelectTrigger className="bg-zinc-800 border-zinc-700 text-zinc-100">
-            <SelectValue placeholder={placeholder ?? 'Selecionar…'} />
-          </SelectTrigger>
-          <SelectContent className="bg-zinc-800 border-zinc-700">
-            {Object.entries(options).map(([k, v]) => (
-              <SelectItem key={k} value={k} className="text-zinc-100">{v}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-    );
-  }
-
-  function BoolToggle({ label, value, onToggle }: { label: string; value: boolean; onToggle: () => void }) {
-    return (
-      <button onClick={onToggle} className={chipCls(value)}>
-        {value ? '✓ ' : ''}{label}
-      </button>
-    );
-  }
+  const card = 'rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5';
+  const h2 = 'text-sm font-semibold text-zinc-100';
 
   return (
-    <div className="space-y-6 animate-in fade-in-0 duration-300 max-w-2xl">
-      <h1 className="text-2xl font-bold text-zinc-100">Perfil</h1>
-      <a href="/app/condicoes" className="flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 p-3 text-sm text-zinc-200 hover:border-edn-primary/40"><span>🛡️</span><span className="flex-1">Condições e Restrições Físicas</span><span className="text-zinc-500">›</span></a>
-
-      {/* Avatar + XP */}
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-6">
-        <div className="flex items-center gap-5">
-          <AvatarUploader
-            initialUrl={profile?.avatar_url}
-            name={form.name}
-            onChange={(u) => setProfile((p) => (p ? { ...p, avatar_url: u } : p))}
-          />
-          <div className="flex-1">
-            <p className="font-bold text-zinc-100 text-lg">{form.name || 'Atleta'}</p>
-            <p className="text-sm text-zinc-500">{email}</p>
-            <div className="flex items-center gap-2 mt-2">
-              <Badge className="bg-edn-primary/15 text-edn-primary border-edn-primary/30">
-                <Zap className="h-3 w-3 mr-1" />
-                Nível {progress.level}
-              </Badge>
-              <span className="text-xs text-zinc-500">{xp.xp_total} XP total</span>
-            </div>
-            <div className="mt-2 h-1.5 w-48 rounded-full bg-zinc-800">
-              <div className="h-full rounded-full bg-edn-primary" style={{ width: `${progress.pct}%` }} />
-            </div>
-            <p className="text-[10px] text-zinc-600 mt-0.5">{progress.current}/{progress.needed} XP para nível {progress.level + 1}</p>
-          </div>
+    <div className="space-y-4 animate-in fade-in-0 duration-300 max-w-5xl pb-10">
+      {/* Cabeçalho */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold text-zinc-100">Perfil</h1>
+          <p className="text-sm text-zinc-400 mt-0.5">Anamnese {completionPct}% completa. Ela alimenta o gerador de treinos e o Coach.</p>
         </div>
+        <button type="button" onClick={saveProfile} disabled={saving}
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-edn-primary px-4 text-sm font-bold text-edn-on-primary disabled:opacity-60">
+          <Save className="h-4 w-4" aria-hidden="true" />{saving ? 'Salvando…' : 'Salvar'}
+        </button>
       </div>
 
-      {/* Módulo 0 — Indicador de Perfil Completo */}
-      <div className={`rounded-xl border p-5 ${profileReady ? 'border-emerald-700/40 bg-emerald-950/20' : 'border-amber-700/40 bg-amber-950/20'}`}>
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-2">
-            {profileReady
-              ? <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-              : <AlertCircle className="h-4 w-4 text-amber-400" />}
-            <p className="text-sm font-semibold text-zinc-100">Perfil Completo: {completionPct}%</p>
-          </div>
-          <span className={`text-[11px] font-medium ${profileReady ? 'text-emerald-400' : 'text-amber-400'}`}>
-            {profileReady ? 'Anamnese liberada para o Coach EDN' : 'Mínimo 80% para treinos personalizados'}
-          </span>
+      {/* Completude da anamnese */}
+      <section aria-label="Anamnese" className={card}>
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-zinc-300">Anamnese</span>
+          <b className="tabular-nums text-zinc-100">{completionPct}%</b>
         </div>
-        <div className="h-2 w-full rounded-full bg-zinc-800 overflow-hidden">
-          <div className={`h-full rounded-full transition-all ${profileReady ? 'bg-emerald-500' : 'bg-amber-500'}`} style={{ width: `${completionPct}%` }} />
+        <div className="mt-2 h-2 w-full rounded-full bg-zinc-800 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={completionPct} aria-label="Completude da anamnese">
+          <div className={`h-full rounded-full transition-all ${profileReady ? 'bg-edn-success' : 'bg-edn-warning'}`} style={{ width: `${completionPct}%` }} />
         </div>
+        <p className="mt-1.5 text-xs text-zinc-500">
+          {profileReady ? 'Anamnese suficiente para prescrição personalizada.' : 'Abaixo de 80%, o gerador e o Coach avisam que as recomendações são menos precisas.'}
+        </p>
         {evaluation?.phase && (
           <div className="flex flex-wrap gap-2 mt-3">
             <Badge className="bg-edn-primary/15 text-edn-primary border-edn-primary/30">
-              <Activity className="h-3 w-3 mr-1" /> Fase: {EDN_PHASE_LABELS[evaluation.phase as keyof typeof EDN_PHASE_LABELS] ?? evaluation.phase}
+              <Activity className="h-3 w-3 mr-1" aria-hidden="true" /> Fase: {EDN_PHASE_LABELS[evaluation.phase as keyof typeof EDN_PHASE_LABELS] ?? evaluation.phase}
             </Badge>
             {typeof evaluation.recovery_score === 'number' && (
-              <Badge className="bg-purple-600/15 text-purple-400 border-purple-600/30">Recovery {evaluation.recovery_score}/100</Badge>
+              <Badge className="bg-purple-600/15 text-purple-400 border-purple-600/30">Recuperação {evaluation.recovery_score}/100</Badge>
             )}
             {typeof evaluation.progression_potential === 'number' && (
               <Badge className="bg-emerald-600/15 text-emerald-400 border-emerald-600/30">Potencial {evaluation.progression_potential}/100</Badge>
@@ -450,298 +438,318 @@ export default function PerfilPage() {
             )}
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Wizard — Anamnese Esportiva */}
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-6 space-y-5">
-        <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
+      {/* Abas da anamnese */}
+      <section aria-label="Anamnese esportiva" className={`${card} space-y-4`}>
+        <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1" role="tablist" aria-label="Seções do perfil">
           {TABS.map((t) => (
             <button
               key={t.key}
+              type="button"
+              role="tab"
+              id={`tab-${t.key}`}
+              aria-selected={tab === t.key}
+              aria-controls={`panel-${t.key}`}
               onClick={() => setTab(t.key)}
-              className={`flex shrink-0 items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${tab === t.key ? 'bg-edn-primary text-edn-on-primary' : 'bg-zinc-800 text-zinc-400 hover:text-zinc-200'}`}
+              className={`flex min-h-[44px] shrink-0 items-center gap-1.5 px-3 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${tab === t.key ? 'bg-edn-primary text-edn-on-primary' : 'bg-zinc-800 text-zinc-300 hover:text-zinc-100'}`}
             >
               {t.icon} {t.label}
             </button>
           ))}
         </div>
 
-        {/* ── Aba 1: Básico (Blocos 1 + 2) ── */}
-        {tab === 'basico' && (
-          <div className="space-y-5">
-            <h2 className="font-semibold text-zinc-100">Dados Básicos</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label>Nome</Label>
-                <input aria-label="Nome" value={form.name} onChange={setInput('name')} placeholder="Seu nome" className={inputCls} />
+        <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+          {/* ── Básico ── */}
+          {tab === 'basico' && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center gap-4">
+                <AvatarUploader
+                  initialUrl={profile?.avatar_url}
+                  name={form.name}
+                  onChange={(u) => setProfile((p) => (p ? { ...p, avatar_url: u } : p))}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold text-zinc-100 text-lg truncate">{form.name || 'Atleta'}</p>
+                  <div className="flex flex-wrap items-center gap-2 mt-1">
+                    <Badge className="bg-edn-primary/15 text-edn-primary border-edn-primary/30">
+                      <Zap className="h-3 w-3 mr-1" aria-hidden="true" /> Nível {progress.level}
+                    </Badge>
+                    <span className="text-xs text-zinc-400 tabular-nums">{xp.xp_total.toLocaleString('pt-BR')} XP</span>
+                  </div>
+                  <div className="mt-2 h-1.5 w-full max-w-[12rem] rounded-full bg-zinc-800">
+                    <div className="h-full rounded-full bg-edn-primary" style={{ width: `${progress.pct}%` }} />
+                  </div>
+                  <p className="text-[11px] text-zinc-500 mt-0.5 tabular-nums">{progress.current.toLocaleString('pt-BR')}/{progress.needed.toLocaleString('pt-BR')} XP para o nível {progress.level + 1}</p>
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label>Idade</Label>
-                <input aria-label="Idade" type="number" value={form.age} onChange={setInput('age')} placeholder="25" min={1} className={inputCls} />
-              </div>
-              <SelectField label="Sexo" value={form.gender} onChange={set('gender')} options={{ male: 'Masculino', female: 'Feminino', other: 'Outro' }} />
-              <div className="space-y-1.5">
-                <Label>Peso (kg)</Label>
-                <input aria-label="Peso (kg)" type="number" inputMode="decimal" value={form.weight_kg} onChange={setInput('weight_kg')} placeholder="75" min={1} className={inputCls} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Altura (cm)</Label>
-                <input aria-label="Altura (cm)" type="number" value={form.height_cm} onChange={setInput('height_cm')} placeholder="175" min={1} className={inputCls} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Refeições/dia</Label>
-                <input aria-label="Refeições por dia" type="number" value={form.meals_per_day} onChange={setInput('meals_per_day')} placeholder="3" min={1} className={inputCls} />
-              </div>
-            </div>
 
-            {/* Bloco 2 — Composição corporal */}
-            <div className={`rounded-lg border p-4 ${hasBio ? 'border-emerald-700/40 bg-emerald-950/15' : 'border-zinc-700 bg-zinc-800/50'}`}>
-              <p className="text-sm font-semibold text-zinc-100 mb-1">Composição Corporal</p>
-              {hasBio ? (
-                <>
-                  <p className="text-xs text-emerald-400">✓ Bioimpedância encontrada — dados usados automaticamente pelo Coach EDN</p>
-                  {bioSummary && <p className="text-xs text-zinc-400 mt-1">{bioSummary}</p>}
-                </>
-              ) : (
-                <p className="text-xs text-amber-400">Composição Corporal Parcial — sem bioimpedância. Importe uma na aba Evolução ou mantenha o peso atualizado.</p>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* ── Aba 2: Objetivos (Bloco 3) ── */}
-        {tab === 'objetivos' && (
-          <div className="space-y-5">
-            <h2 className="font-semibold text-zinc-100">Objetivos</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <SelectField label="Objetivo Principal" value={form.main_goal} onChange={set('main_goal')} options={MAIN_GOAL_LABELS as Record<string, string>} />
-              <SelectField label="Objetivo Estético" value={form.aesthetic_goal} onChange={set('aesthetic_goal')} options={aestheticLabels as Record<string, string>} placeholder={form.gender ? 'Selecionar…' : 'Informe o sexo primeiro'} />
-              <SelectField label="Modalidade Esportiva" value={form.athlete_sport} onChange={set('athlete_sport')} options={SPORT_LABELS} placeholder="Selecionar…" />
-              <div>
-                <label className="text-xs text-zinc-400">Peso Meta (kg)</label>
-                <input type="number" value={form.target_weight_kg} onChange={setInput('target_weight_kg')} placeholder="ex: 82" min={1} className={inputCls} />
-              </div>
-            </div>
-            <div>
-              <Label className="mb-2 block">Prioridades Musculares (até 2 — recebem mais frequência e volume)</Label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <SelectField label="Prioridade 1" value={form.priority_muscle_1} onChange={set('priority_muscle_1')} options={Object.fromEntries(PRIORITY_MUSCLES.map((m) => [m, MUSCLE_GROUP_LABELS[m]]))} />
-                <SelectField label="Prioridade 2" value={form.priority_muscle_2} onChange={set('priority_muscle_2')} options={Object.fromEntries(PRIORITY_MUSCLES.filter((m) => m !== form.priority_muscle_1).map((m) => [m, MUSCLE_GROUP_LABELS[m]]))} />
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="p-name">Nome</Label>
+                  <input id="p-name" value={form.name} onChange={setInput('name')} placeholder="Seu nome" autoComplete="name" className={inputCls} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="p-age">Idade</Label>
+                  <input id="p-age" type="number" inputMode="numeric" value={form.age} onChange={setInput('age')} placeholder="25" min={1} className={inputCls} />
+                </div>
+                <SelectField id="p-gender" label="Sexo" value={form.gender} onChange={set('gender')} options={{ male: 'Masculino', female: 'Feminino', other: 'Outro' }} />
+                <div className="space-y-1.5">
+                  <Label htmlFor="p-height">Altura (cm)</Label>
+                  <input id="p-height" type="number" inputMode="numeric" value={form.height_cm} onChange={setInput('height_cm')} placeholder="175" min={1} className={inputCls} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="p-meals">Refeições por dia</Label>
+                  <input id="p-meals" type="number" inputMode="numeric" value={form.meals_per_day} onChange={setInput('meals_per_day')} placeholder="3" min={1} className={inputCls} />
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <span className="text-sm font-medium text-zinc-300">Peso atual</span>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-zinc-800 bg-zinc-950/40 px-3 py-2.5">
+                    {form.weight_kg
+                      ? <b className="tabular-nums text-zinc-100">{br1(parseFloat(form.weight_kg))} kg</b>
+                      : <span className="text-sm text-zinc-400">Sem registro de peso</span>}
+                    {weightProv && <span className="text-xs text-zinc-500">· {SOURCE_LABELS[weightProv.source] ?? weightProv.source}{weightProv.measuredAtISO ? ` · ${agoLabel(weightProv.measuredAtISO)}` : ''}</span>}
+                    <span className="text-xs text-zinc-500">· <Link href="/app/dados" className="underline underline-offset-2 hover:text-zinc-300">Central de dados</Link></span>
+                    <Link href="/app/evolucao" className="ml-auto inline-flex min-h-[44px] items-center text-xs font-semibold text-edn-primary hover:underline">
+                      {form.weight_kg ? 'Atualizar peso' : 'Registrar peso'}
+                    </Link>
+                  </div>
+                </div>
+              </div>
+
+              <div className={`rounded-lg border p-4 ${hasBio ? 'border-edn-success/30 bg-edn-success/5' : 'border-zinc-700 bg-zinc-800/50'}`}>
+                <p className="text-sm font-semibold text-zinc-100 mb-1">Composição corporal</p>
+                {hasBio ? (
+                  <>
+                    <p className="text-xs text-edn-success">✓ Bioimpedância encontrada — usada pelo gerador e pelo Coach</p>
+                    {bioSummary && <p className="text-xs text-zinc-400 mt-1">{bioSummary}</p>}
+                  </>
+                ) : (
+                  <p className="text-xs text-zinc-400">Sem bioimpedância. Importe uma em <Link href="/app/evolucao" className="underline underline-offset-2">Evolução</Link> ou mantenha o peso atualizado.</p>
+                )}
               </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* ── Aba 3: Experiência (Bloco 4) ── */}
-        {tab === 'experiencia' && (
-          <div className="space-y-5">
-            <h2 className="font-semibold text-zinc-100">Experiência Real</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <SelectField label="Nível" value={form.experience_level} onChange={set('experience_level')} options={EXPERIENCE_LABELS as Record<string, string>} />
-              <SelectField label="Tempo de treino" value={form.training_years} onChange={set('training_years')} options={TRAINING_YEARS_LABELS as Record<string, string>} />
-            </div>
-            <div className="space-y-2">
-              <Label>Conhecimento técnico</Label>
-              <div className="flex flex-wrap gap-2">
-                <BoolToggle label="Já treinou com periodização" value={form.has_periodization_exp} onToggle={() => toggleBool('has_periodization_exp')} />
-                <BoolToggle label="Conhece RIR" value={form.knows_rir} onToggle={() => toggleBool('knows_rir')} />
-                <BoolToggle label="Já usou Top Set" value={form.has_used_top_set} onToggle={() => toggleBool('has_used_top_set')} />
-                <BoolToggle label="Já usou Back Off" value={form.has_used_back_off} onToggle={() => toggleBool('has_used_back_off')} />
-                <BoolToggle label="Já usou Deload" value={form.has_used_deload} onToggle={() => toggleBool('has_used_deload')} />
+          {/* ── Objetivos ── */}
+          {tab === 'objetivos' && (
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <SelectField id="p-goal" label="Objetivo principal" value={form.main_goal} onChange={set('main_goal')} options={MAIN_GOAL_LABELS as Record<string, string>} />
+                <SelectField id="p-aesthetic" label="Objetivo estético" value={form.aesthetic_goal} onChange={set('aesthetic_goal')} options={aestheticLabels as Record<string, string>} placeholder={form.gender ? 'Selecionar…' : 'Informe o sexo primeiro'} />
+                <SelectField id="p-sport" label="Modalidade esportiva" value={form.athlete_sport} onChange={set('athlete_sport')} options={SPORT_LABELS} />
+                <div className="space-y-1.5">
+                  <Label htmlFor="p-target">Peso meta (kg)</Label>
+                  <input id="p-target" type="number" inputMode="decimal" value={form.target_weight_kg} onChange={setInput('target_weight_kg')} placeholder="ex.: 82" min={1} className={inputCls} />
+                </div>
+              </div>
+              <div>
+                <p className="mb-2 text-sm font-medium text-zinc-300">Prioridades musculares <span className="text-xs font-normal text-zinc-500">(até 2 — recebem mais frequência e volume)</span></p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <SelectField id="p-pm1" label="Prioridade 1" value={form.priority_muscle_1} onChange={set('priority_muscle_1')} options={Object.fromEntries(PRIORITY_MUSCLES.map((m) => [m, MUSCLE_GROUP_LABELS[m]]))} />
+                  <div>
+                    <SelectField id="p-pm2" label="Prioridade 2" value={form.priority_muscle_2} onChange={set('priority_muscle_2')} options={Object.fromEntries(PRIORITY_MUSCLES.filter((m) => m !== form.priority_muscle_1).map((m) => [m, MUSCLE_GROUP_LABELS[m]]))} />
+                    {samePriority && <p className="mt-1 text-xs text-edn-danger" role="alert">Escolha um grupo diferente da prioridade 1</p>}
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* ── Aba 4: Rotina (Blocos 5 + 6 + 8) ── */}
-        {tab === 'rotina' && (
-          <div className="space-y-5">
-            <h2 className="font-semibold text-zinc-100">Disponibilidade</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <SelectField label="Treinos/semana" value={form.weekly_frequency} onChange={set('weekly_frequency')} options={{ '2': '2', '3': '3', '4': '4', '5': '5', '6': '6' }} />
-              <SelectField label="Tempo por sessão" value={form.session_duration_min} onChange={set('session_duration_min')} options={{ '30': '30 min', '45': '45 min', '60': '60 min', '75': '75 min', '90': '90 min' }} />
-              <SelectField label="Horário habitual" value={form.preferred_time} onChange={set('preferred_time')} options={PREFERRED_TIME_LABELS as Record<string, string>} />
-            </div>
-
-            <h2 className="font-semibold text-zinc-100 pt-2">Estrutura Disponível</h2>
-            <SelectField label="Onde treina?" value={form.training_location} onChange={set('training_location')} options={TRAINING_LOCATION_LABELS as Record<string, string>} />
-            <div className="space-y-2">
-              <Label>Equipamentos disponíveis</Label>
-              <div className="flex flex-wrap gap-2">
-                {Object.entries(EQUIPMENT_LABELS).map(([k, v]) => (
-                  <button key={k} onClick={() => toggleInList('available_equipment', k)} className={chipCls(form.available_equipment.includes(k))}>{v}</button>
-                ))}
+          {/* ── Experiência ── */}
+          {tab === 'experiencia' && (
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <SelectField id="p-level" label="Nível" value={form.experience_level} onChange={set('experience_level')} options={EXPERIENCE_LABELS as Record<string, string>} />
+                <SelectField id="p-years" label="Tempo de treino" value={form.training_years} onChange={set('training_years')} options={TRAINING_YEARS_LABELS as Record<string, string>} />
               </div>
-            </div>
-
-            <h2 className="font-semibold text-zinc-100 pt-2">Cardio</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <SelectField label="Frequência atual" value={form.cardio_frequency} onChange={set('cardio_frequency')} options={CARDIO_FREQUENCY_LABELS as Record<string, string>} />
               <div className="space-y-2">
-                <Label>Tipos</Label>
+                <p className="text-sm font-medium text-zinc-300">Conhecimento técnico</p>
                 <div className="flex flex-wrap gap-2">
-                  {Object.entries(CARDIO_TYPE_LABELS).map(([k, v]) => (
-                    <button key={k} onClick={() => toggleInList('cardio_types', k)} className={chipCls(form.cardio_types.includes(k))}>{v}</button>
-                  ))}
+                  <BoolToggle label="Já treinei com periodização" value={form.has_periodization_exp} onToggle={() => toggleBool('has_periodization_exp')} />
+                  <BoolToggle label="Conheço RIR" value={form.knows_rir} onToggle={() => toggleBool('knows_rir')} />
+                  <BoolToggle label="Já usei top set" value={form.has_used_top_set} onToggle={() => toggleBool('has_used_top_set')} />
+                  <BoolToggle label="Já usei back-off" value={form.has_used_back_off} onToggle={() => toggleBool('has_used_back_off')} />
+                  <BoolToggle label="Já fiz deload" value={form.has_used_deload} onToggle={() => toggleBool('has_used_deload')} />
                 </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* ── Aba 5: Saúde (Blocos 7 + 9 + 10) ── */}
-        {tab === 'saude' && (
-          <div className="space-y-5">
-            <h2 className="font-semibold text-zinc-100">Recuperação</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <SelectField label="Horas de sono" value={form.sleep_hours} onChange={set('sleep_hours')} options={SLEEP_HOURS_LABELS as Record<string, string>} />
-              <SelectField label="Qualidade do sono" value={form.sleep_quality} onChange={set('sleep_quality')} options={SLEEP_QUALITY_LABELS as Record<string, string>} />
-              <SelectField label="Nível de estresse" value={form.stress_level} onChange={set('stress_level')} options={STRESS_LEVEL_LABELS as Record<string, string>} />
-              <SelectField label="Tipo de trabalho" value={form.work_type} onChange={set('work_type')} options={WORK_TYPE_LABELS as Record<string, string>} />
-            </div>
+          {/* ── Rotina ── */}
+          {tab === 'rotina' && (
+            <div className="space-y-5">
+              <h2 className={h2}>Disponibilidade</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <SelectField id="p-freq" label="Treinos por semana" value={form.weekly_frequency} onChange={set('weekly_frequency')} options={{ '2': '2', '3': '3', '4': '4', '5': '5', '6': '6' }} />
+                <SelectField id="p-dur" label="Tempo por sessão" value={form.session_duration_min} onChange={set('session_duration_min')} options={{ '30': '30 min', '45': '45 min', '60': '60 min', '75': '75 min', '90': '90 min' }} />
+                <SelectField id="p-time" label="Horário habitual" value={form.preferred_time} onChange={set('preferred_time')} options={PREFERRED_TIME_LABELS as Record<string, string>} />
+              </div>
 
-            <h2 className="font-semibold text-zinc-100 pt-2">Limitações</h2>
-            <div className="flex flex-wrap gap-2">
-              {Object.entries(LIMITATION_LABELS).map(([k, v]) => (
-                <button key={k} onClick={() => toggleInList('limitations', k)} className={chipCls(form.limitations.includes(k))}>{v}</button>
-              ))}
-            </div>
-            <div className="space-y-1.5">
-              <Label>Descreva sua limitação (opcional)</Label>
-              <textarea
-                value={form.limitation_description}
-                onChange={(e) => setForm((f) => ({ ...f, limitation_description: e.target.value }))}
-                placeholder="Ex: dor no ombro direito ao elevar acima de 90°"
-                rows={2}
-                className="flex w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-edn-primary resize-none"
-              />
-            </div>
-
-            <h2 className="font-semibold text-zinc-100 pt-2">Preferências de Exercícios</h2>
-            <div className="space-y-1.5">
-              <Label>Buscar exercício na biblioteca</Label>
-              <input value={exSearch} onChange={(e) => setExSearch(e.target.value)} placeholder="Ex: barra fixa, supino…" className={inputCls} />
-              {filteredExercises.length > 0 && (
-                <div className="rounded-lg border border-zinc-700 bg-zinc-800 divide-y divide-zinc-700/60 overflow-hidden">
-                  {filteredExercises.map((ex) => (
-                    <div key={ex.id} className="flex items-center justify-between px-3 py-2 gap-2">
-                      <div className="min-w-0">
-                        <p className="text-sm text-zinc-200 truncate">{ex.name}</p>
-                        <p className="text-[10px] text-zinc-500">{MUSCLE_GROUP_LABELS[ex.muscle_group]}</p>
-                      </div>
-                      <div className="flex gap-1 shrink-0">
-                        <button title="Favorito" onClick={() => toggleInList('favorite_exercises', ex.id)} className={`px-2 py-1 rounded text-[10px] font-semibold border ${form.favorite_exercises.includes(ex.id) ? 'bg-emerald-600/20 text-emerald-300 border-emerald-500/40' : 'bg-zinc-900 text-zinc-500 border-zinc-700'}`}>♥</button>
-                        <button title="Não gosto" onClick={() => toggleInList('disliked_exercises', ex.id)} className={`px-2 py-1 rounded text-[10px] font-semibold border ${form.disliked_exercises.includes(ex.id) ? 'bg-amber-600/20 text-amber-300 border-amber-500/40' : 'bg-zinc-900 text-zinc-500 border-zinc-700'}`}>✕</button>
-                        <button title="Proibido (nunca sugerir)" onClick={() => toggleInList('forbidden_exercises', ex.id)} className={`px-2 py-1 rounded text-[10px] font-semibold border ${form.forbidden_exercises.includes(ex.id) ? 'bg-red-600/20 text-red-300 border-red-500/40' : 'bg-zinc-900 text-zinc-500 border-zinc-700'}`}>⛔</button>
-                      </div>
-                    </div>
+              <h2 className={`${h2} pt-1`}>Estrutura disponível</h2>
+              <SelectField id="p-loc" label="Onde treina?" value={form.training_location} onChange={set('training_location')} options={TRAINING_LOCATION_LABELS as Record<string, string>} />
+              <div className="space-y-2">
+                <p className="text-sm font-medium text-zinc-300">Equipamentos disponíveis</p>
+                <div className="flex flex-wrap gap-2">
+                  {Object.entries(EQUIPMENT_LABELS).map(([k, v]) => (
+                    <button key={k} type="button" aria-pressed={form.available_equipment.includes(k)} onClick={() => toggleInList('available_equipment', k)} className={chipCls(form.available_equipment.includes(k))}>{v}</button>
                   ))}
                 </div>
-              )}
-            </div>
-            {([['favorite_exercises', 'Favoritos', 'text-emerald-400'], ['disliked_exercises', 'Não gosta', 'text-amber-400'], ['forbidden_exercises', 'Proibidos — nunca sugeridos', 'text-red-400']] as const).map(([key, label, color]) => (
-              (form[key] as string[]).length > 0 && (
-                <div key={key} className="space-y-1.5">
-                  <p className={`text-xs font-semibold ${color}`}>{label}</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(form[key] as string[]).map((id) => (
-                      <button key={id} onClick={() => toggleInList(key, id)} className="px-2.5 py-1 rounded-full text-[11px] bg-zinc-800 text-zinc-300 border border-zinc-700 hover:border-red-500/50">
-                        {exName(id)} ✕
-                      </button>
+              </div>
+
+              <h2 className={`${h2} pt-1`}>Cardio</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <SelectField id="p-cfreq" label="Frequência atual" value={form.cardio_frequency} onChange={set('cardio_frequency')} options={CARDIO_FREQUENCY_LABELS as Record<string, string>} />
+                <div className="space-y-2">
+                  <p className="text-sm font-medium text-zinc-300">Tipos</p>
+                  <div className="flex flex-wrap gap-2">
+                    {Object.entries(CARDIO_TYPE_LABELS).map(([k, v]) => (
+                      <button key={k} type="button" aria-pressed={form.cardio_types.includes(k)} onClick={() => toggleInList('cardio_types', k)} className={chipCls(form.cardio_types.includes(k))}>{v}</button>
                     ))}
                   </div>
                 </div>
-              )
-            ))}
-          </div>
-        )}
-
-        <Button className="w-full gap-2" onClick={saveProfile} disabled={saving}>
-          <Save className="h-4 w-4" />
-          {saving ? 'Salvando…' : 'Salvar Perfil'}
-        </Button>
-      </div>
-
-      {/* Privacidade */}
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
-        <h2 className="font-semibold text-zinc-100 mb-4 flex items-center gap-2">
-          <Shield className="h-4 w-4 text-zinc-400" /> Privacidade
-        </h2>
-        <div className="flex items-center justify-between py-2">
-          <div>
-            <p className="text-sm text-zinc-300">Aparecer no ranking público</p>
-            <p className="text-xs text-zinc-500">Outros usuários poderão ver seu score</p>
-          </div>
-          <button
-            onClick={() => setShowInRanking(v => !v)}
-            role="switch" aria-checked={showInRanking} aria-label="Aparecer no ranking público"
-            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${showInRanking ? 'bg-edn-primary' : 'bg-zinc-700'}`}
-          >
-            <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${showInRanking ? 'translate-x-6' : 'translate-x-1'}`} />
-          </button>
-        </div>
-      </div>
-
-      {/* Notificações */}
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
-        <h2 className="font-semibold text-zinc-100 mb-4 flex items-center gap-2">
-          <Bell className="h-4 w-4 text-zinc-400" /> Notificações
-        </h2>
-        <div className="space-y-3 divide-y divide-zinc-800">
-          {[
-            { label: 'Lembrete de treino', sub: 'Notificação diária para não perder o treino', state: notifTraining, set: setNotifTraining },
-            { label: 'Desafio próximo do prazo', sub: 'Alerta quando um desafio vence em ≤ 2 dias', state: notifChallenge, set: setNotifChallenge },
-            { label: 'Subiu de nível', sub: 'Comemoração ao atingir um novo nível de XP', state: notifLevel, set: setNotifLevel },
-          ].map(n => (
-            <div key={n.label} className="flex items-center justify-between py-2.5 first:pt-0">
-              <div>
-                <p className="text-sm text-zinc-300">{n.label}</p>
-                <p className="text-xs text-zinc-500">{n.sub}</p>
               </div>
-              <button
-                onClick={() => n.set(v => !v)}
-                role="switch" aria-checked={n.state} aria-label={n.label}
-                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${n.state ? 'bg-edn-primary' : 'bg-zinc-700'}`}
-              >
-                <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${n.state ? 'translate-x-6' : 'translate-x-1'}`} />
-              </button>
             </div>
-          ))}
-        </div>
-      </div>
+          )}
 
-      {/* Account */}
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
-        <h2 className="font-semibold text-zinc-100 mb-4">Conta</h2>
-        <div className="space-y-2">
-          <div className="flex items-center justify-between py-2">
-            <div>
-              <p className="text-sm text-zinc-300">E-mail</p>
-              <p className="text-xs text-zinc-500">{email}</p>
+          {/* ── Saúde ── */}
+          {tab === 'saude' && (
+            <div className="space-y-5">
+              <Link href="/app/condicoes" className="flex min-h-[56px] items-center gap-3 rounded-lg border border-edn-cardio/30 bg-edn-cardio/5 px-3 py-2.5 hover:border-edn-cardio/60">
+                <Shield className="h-5 w-5 shrink-0 text-edn-cardio" aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-zinc-100">Condições físicas e restrições</span>
+                  <span className="block text-xs text-zinc-400">Laudos, desconfortos e exames de imagem ficam em Condições.</span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" aria-hidden="true" />
+              </Link>
+
+              <h2 className={h2}>Recuperação</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <SelectField id="p-sleep" label="Horas de sono" value={form.sleep_hours} onChange={set('sleep_hours')} options={SLEEP_HOURS_LABELS as Record<string, string>} />
+                <SelectField id="p-sleepq" label="Qualidade do sono" value={form.sleep_quality} onChange={set('sleep_quality')} options={SLEEP_QUALITY_LABELS as Record<string, string>} />
+                <SelectField id="p-stress" label="Nível de estresse" value={form.stress_level} onChange={set('stress_level')} options={STRESS_LEVEL_LABELS as Record<string, string>} />
+                <SelectField id="p-work" label="Tipo de trabalho" value={form.work_type} onChange={set('work_type')} options={WORK_TYPE_LABELS as Record<string, string>} />
+              </div>
+
+              <h2 className={`${h2} pt-1`}>Limitações</h2>
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(LIMITATION_LABELS).map(([k, v]) => (
+                  <button key={k} type="button" aria-pressed={form.limitations.includes(k)} onClick={() => toggleInList('limitations', k)} className={chipCls(form.limitations.includes(k))}>{v}</button>
+                ))}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="p-limdesc">Descreva sua limitação (opcional)</Label>
+                <textarea
+                  id="p-limdesc"
+                  value={form.limitation_description}
+                  onChange={(e) => setForm((f) => ({ ...f, limitation_description: e.target.value }))}
+                  placeholder="Ex.: dor no ombro direito ao elevar acima de 90°"
+                  rows={2}
+                  className="flex w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-edn-primary resize-none"
+                />
+              </div>
+
+              <h2 className={`${h2} pt-1`}>Preferências de exercícios</h2>
+              <div className="space-y-1.5">
+                <Label htmlFor="p-exsearch">Buscar exercício na biblioteca</Label>
+                <input id="p-exsearch" value={exSearch} onChange={(e) => setExSearch(e.target.value)} placeholder="Ex.: barra fixa, supino…" className={inputCls} />
+                {filteredExercises.length > 0 && (
+                  <div className="rounded-lg border border-zinc-700 bg-zinc-800 divide-y divide-zinc-700/60 overflow-hidden">
+                    {filteredExercises.map((ex) => (
+                      <div key={ex.id} className="flex items-center justify-between px-3 py-1.5 gap-2">
+                        <div className="min-w-0">
+                          <p className="text-sm text-zinc-200 truncate">{ex.name}</p>
+                          <p className="text-[11px] text-zinc-500">{MUSCLE_GROUP_LABELS[ex.muscle_group]}</p>
+                        </div>
+                        <div className="flex gap-1 shrink-0">
+                          <button type="button" aria-label={`Favorito: ${ex.name}`} aria-pressed={form.favorite_exercises.includes(ex.id)} onClick={() => toggleInList('favorite_exercises', ex.id)} className={`min-h-[44px] min-w-[44px] rounded text-xs font-semibold border ${form.favorite_exercises.includes(ex.id) ? 'bg-edn-success/20 text-edn-success border-edn-success/40' : 'bg-zinc-900 text-zinc-400 border-zinc-700'}`}>♥</button>
+                          <button type="button" aria-label={`Não gosto: ${ex.name}`} aria-pressed={form.disliked_exercises.includes(ex.id)} onClick={() => toggleInList('disliked_exercises', ex.id)} className={`min-h-[44px] min-w-[44px] rounded text-xs font-semibold border ${form.disliked_exercises.includes(ex.id) ? 'bg-edn-warning/20 text-edn-warning border-edn-warning/40' : 'bg-zinc-900 text-zinc-400 border-zinc-700'}`}>✕</button>
+                          <button type="button" aria-label={`Proibido (nunca sugerir): ${ex.name}`} aria-pressed={form.forbidden_exercises.includes(ex.id)} onClick={() => toggleInList('forbidden_exercises', ex.id)} className={`min-h-[44px] min-w-[44px] rounded text-xs font-semibold border ${form.forbidden_exercises.includes(ex.id) ? 'bg-edn-danger/20 text-edn-danger border-edn-danger/40' : 'bg-zinc-900 text-zinc-400 border-zinc-700'}`}>⛔</button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {([['favorite_exercises', 'Favoritos', 'text-edn-success'], ['disliked_exercises', 'Não gosto', 'text-edn-warning'], ['forbidden_exercises', 'Proibidos — nunca sugeridos', 'text-edn-danger']] as const).map(([key, label, color]) => (
+                (form[key] as string[]).length > 0 && (
+                  <div key={key} className="space-y-1.5">
+                    <p className={`text-xs font-semibold ${color}`}>{label}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(form[key] as string[]).map((id) => (
+                        <button key={id} type="button" aria-label={`Remover ${exName(id)} de ${label}`} onClick={() => toggleInList(key, id)} className="inline-flex min-h-[44px] items-center px-3 rounded-full text-xs bg-zinc-800 text-zinc-300 border border-zinc-700 hover:border-edn-danger/50">
+                          {exName(id)} ✕
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )
+              ))}
+            </div>
+          )}
+        </div>
+
+        <button type="button" onClick={saveProfile} disabled={saving}
+          className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-edn-primary text-sm font-bold text-edn-on-primary disabled:opacity-60">
+          <Save className="h-4 w-4" aria-hidden="true" />{saving ? 'Salvando…' : 'Salvar perfil'}
+        </button>
+      </section>
+
+      {/* Configurações e privacidade (J46) */}
+      <h2 className="pt-2 text-lg font-bold text-zinc-100">Configurações</h2>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="space-y-4">
+          <section aria-label="Privacidade" className={card}>
+            <h3 className={`${h2} mb-1 flex items-center gap-2`}><Shield className="h-4 w-4 text-zinc-400" aria-hidden="true" /> Privacidade</h3>
+            <div className="divide-y divide-zinc-800">
+              <SwitchRow label="Aparecer no ranking" sub="Outros veem seu score, nunca dados corporais" checked={showInRanking} onChange={setShowInRanking} />
+            </div>
+          </section>
+          <section aria-label="Notificações" className={card}>
+            <h3 className={`${h2} mb-1 flex items-center gap-2`}><Bell className="h-4 w-4 text-zinc-400" aria-hidden="true" /> Notificações</h3>
+            <div className="divide-y divide-zinc-800">
+              <SwitchRow label="Lembrete de treino" sub="Aviso diário no seu horário habitual (Android)" checked={notifTraining} onChange={setNotifTraining} />
+              <SwitchRow label="Desafio perto do prazo" sub="Quando um desafio vence em até 2 dias" checked={notifChallenge} onChange={setNotifChallenge} />
+              <SwitchRow label="Subiu de nível" sub="Ao atingir um novo nível de XP" checked={notifLevel} onChange={setNotifLevel} />
+            </div>
+          </section>
+          <p className="text-xs text-zinc-500">Privacidade e notificações valem depois de tocar em Salvar.</p>
+        </div>
+
+        <section aria-label="Conta" className={`${card} h-fit`}>
+          <h3 className={`${h2} mb-2`}>Conta</h3>
+          <div className="flex items-center gap-3 py-2">
+            <Mail className="h-4 w-4 shrink-0 text-zinc-500" aria-hidden="true" />
+            <div className="min-w-0">
+              <p className="text-sm text-zinc-200">E-mail</p>
+              <p className="text-xs text-zinc-500 truncate">{email}</p>
             </div>
           </div>
-        </div>
-        <Button variant="outline" className="w-full mt-4 gap-2 border-red-800 text-red-400 hover:bg-red-600/10" onClick={handleLogout}>
-          <LogOut className="h-4 w-4" /> Sair da conta
-        </Button>
-        <div className="mt-3 pt-3 border-t border-zinc-800">
+          <button type="button" onClick={handleLogout} className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-zinc-700 text-sm font-semibold text-zinc-200 hover:bg-zinc-800">
+            <LogOut className="h-4 w-4" aria-hidden="true" /> Sair da conta
+          </button>
           {!showDeleteConfirm ? (
-            <button onClick={() => setShowDeleteConfirm(true)} className="w-full text-xs text-zinc-600 hover:text-red-400 transition-colors py-1">
-              Excluir minha conta
+            <button type="button" onClick={() => setShowDeleteConfirm(true)} className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-edn-danger/40 text-sm font-semibold text-edn-danger hover:bg-edn-danger/10">
+              <Trash2 className="h-4 w-4" aria-hidden="true" /> Excluir conta
             </button>
           ) : (
-            <div className="rounded-lg border border-red-500/30 bg-red-500/5 p-3 space-y-3">
-              <p className="text-sm text-red-300 font-semibold">Tem certeza? Esta ação é irreversível.</p>
-              <p className="text-xs text-zinc-500">Todos os seus dados (treinos, evolução, XP) serão excluídos permanentemente.</p>
+            <div className="mt-3 rounded-lg border border-edn-danger/40 bg-edn-danger/5 p-3 space-y-3" role="alertdialog" aria-label="Excluir conta">
+              <p className="text-sm font-semibold text-edn-danger">Excluir conta definitivamente?</p>
+              <p className="text-xs text-zinc-400">Apaga treinos, refeições, fotos, documentos médicos e o seu login. Não dá para desfazer.</p>
+              <div className="space-y-1.5">
+                <Label htmlFor="p-delete">Digite EXCLUIR para confirmar</Label>
+                <input id="p-delete" value={deleteText} onChange={(e) => setDeleteText(e.target.value)} autoComplete="off" className={inputCls} />
+              </div>
               <div className="flex gap-2">
-                <button onClick={() => setShowDeleteConfirm(false)} className="flex-1 py-2 rounded-lg border border-zinc-700 text-zinc-400 text-sm hover:bg-zinc-800 transition-colors">Cancelar</button>
-                <button onClick={handleDeleteAccount} disabled={deleting} className="flex-1 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 disabled:opacity-60">
-                  <Trash2 className="h-3.5 w-3.5" /> {deleting ? 'Excluindo...' : 'Excluir'}
+                <button type="button" onClick={() => { setShowDeleteConfirm(false); setDeleteText(''); }} className="flex-1 min-h-[44px] rounded-lg border border-zinc-700 text-sm text-zinc-300 hover:bg-zinc-800">Cancelar</button>
+                <button type="button" onClick={handleDeleteAccount} disabled={deleting || deleteText.trim().toUpperCase() !== 'EXCLUIR'} className="flex-1 min-h-[44px] rounded-lg bg-edn-danger text-sm font-semibold text-edn-on-primary flex items-center justify-center gap-1.5 disabled:opacity-50">
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> {deleting ? 'Excluindo…' : 'Excluir conta'}
                 </button>
               </div>
             </div>
           )}
-        </div>
+        </section>
       </div>
     </div>
   );

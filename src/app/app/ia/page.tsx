@@ -1,26 +1,83 @@
 'use client';
 
+// Coach EDN (APEX V14 · J37): cabeçalho com contexto real, chat em altura cheia, sugestões em chips,
+// barra de entrada com anexo/enviar; no desktop, coluna com Conversas e Decisões recentes.
 import { useState, useRef, useEffect } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Bot, Send, Plus, Trash2, Brain, RefreshCw, X, History, Paperclip } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Bot, Send, Plus, Trash2, RefreshCw, X, History, Paperclip, CloudOff, FileText, MessageSquare, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
 import type { AIMessage } from '@/lib/ai-coach';
-import { detectAgent, AGENT_CONFIGS, type AgentType } from '@/lib/ai-coach/agents';
+import { detectAgent } from '@/lib/ai-coach/agents';
 import { MarkdownText } from '@/components/ai/markdown-text';
 import { ActionProposals, type CoachProposal } from '@/components/ai/action-proposals';
 import { getJSON } from '@/lib/ui/fetch-cache';
 
 const QUICK_PROMPTS = [
-  { icon: '💪', label: 'Analisar meu treino', prompt: 'Analise meu histórico de treino recente e diga o que posso melhorar segundo a metodologia EDN.' },
-  { icon: '📈', label: 'Progressão travada', prompt: 'Minha progressão travou. Como devo proceder segundo a EDN?' },
-  { icon: '🔄', label: 'Preciso fazer deload?', prompt: 'Como sei quando preciso fazer um deload? Quais sinais devo observar?' },
-  { icon: '🍽️', label: 'Nutrição para natural', prompt: 'Qual deve ser minha estratégia nutricional para hipertrofia como natural?' },
-  { icon: '📅', label: 'Montar mesociclo', prompt: 'Me ajude a estruturar um mesociclo de 10 semanas com foco em hipertrofia para intermediário.' },
-  { icon: '❓', label: 'RIR na prática', prompt: 'Como aplicar o sistema RIR no dia a dia? Dê exemplos práticos.' },
+  { label: 'Analisar meu treino', prompt: 'Analise meu histórico de treino recente e diga o que posso melhorar segundo a metodologia EDN.' },
+  { label: 'Progressão travada', prompt: 'Minha progressão travou. Como devo proceder segundo a EDN?' },
+  { label: 'Preciso fazer deload?', prompt: 'Como sei quando preciso fazer um deload? Quais sinais devo observar?' },
+  { label: 'Minha meta calórica está certa?', prompt: 'Minha meta calórica e de proteína estão adequadas ao meu objetivo atual?' },
+  { label: 'Reorganizar minha semana', prompt: 'Me ajude a reorganizar minha semana de treinos considerando minha rotina e recuperação.' },
+  { label: 'RIR na prática', prompt: 'Como aplicar o sistema RIR no dia a dia? Dê exemplos práticos.' },
 ];
+
+type Conv = { id: string; created_at: string; updated_at?: string; messages: AIMessage[] };
+type Decision = { id: string; domain: string | null; decision: string; reason: string | null; created_at: string };
+
+const fmtDate = (iso: string) => {
+  const d = new Date(iso); const today = new Date();
+  const diff = Math.round((new Date(today.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86400000);
+  return diff === 0 ? 'hoje' : diff === 1 ? 'ontem' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+};
+const convTitle = (c: Conv, n = 42) => {
+  const t = c.messages.find((m) => m.role === 'user')?.content ?? 'Conversa';
+  return t.length > n ? t.slice(0, n) + '…' : t;
+};
+
+function ConversationList({ conversations, activeId, onOpen, onDelete, onNew, onClear }: {
+  conversations: Conv[]; activeId: string | null; onOpen: (c: Conv) => void; onDelete: (id: string) => void; onNew: () => void; onClear: () => void;
+}) {
+  return (
+    <>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-zinc-100">Conversas</h2>
+        <button type="button" onClick={onNew} className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-edn-primary px-3 text-xs font-bold text-edn-on-primary">
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />Nova
+        </button>
+      </div>
+      {conversations.length === 0 ? (
+        <p className="py-4 text-center text-xs text-zinc-500">Nenhuma conversa ainda</p>
+      ) : (
+        <ul className="divide-y divide-zinc-800">
+          {conversations.map((c) => (
+            <li key={c.id} className="flex items-center gap-1">
+              <button type="button" onClick={() => onOpen(c)} aria-current={activeId === c.id ? 'true' : undefined}
+                className={cn('flex min-h-[48px] min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 text-left', activeId === c.id ? 'text-edn-primary' : 'text-zinc-300 hover:bg-zinc-800/60')}>
+                <MessageSquare className="h-4 w-4 shrink-0 text-zinc-500" aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm">{convTitle(c)}</span>
+                  <span className="block text-[11px] text-zinc-500">{fmtDate(c.updated_at ?? c.created_at)}</span>
+                </span>
+              </button>
+              <button type="button" onClick={() => onDelete(c.id)} aria-label={`Excluir conversa ${convTitle(c, 30)}`}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-zinc-500 hover:bg-edn-danger/10 hover:text-edn-danger">
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {conversations.length > 0 && (
+        <button type="button" onClick={onClear} className="mt-1 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-edn-danger/40 text-xs font-semibold text-edn-danger hover:bg-edn-danger/10">
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />Limpar histórico
+        </button>
+      )}
+    </>
+  );
+}
 
 export default function IAPage() {
   const supabase = createClient();
@@ -30,10 +87,13 @@ export default function IAPage() {
   const [conversationId, setConversationId] = useState<string | null>(null);
   // propostas de ação do Coach por índice de mensagem (portão de confirmação · APEX V14 M-01)
   const [proposalsByMsg, setProposalsByMsg] = useState<Record<number, CoachProposal[]>>({});
-  const [activeAgent, setActiveAgent] = useState<AgentType>('geral');
   const [showHistory, setShowHistory] = useState(false);
-  const [conversations, setConversations] = useState<{ id: string; created_at: string; messages: AIMessage[] }[]>([]);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const [conversations, setConversations] = useState<Conv[]>([]);
+  const [decisions, setDecisions] = useState<Decision[]>([]);
+  const [ctx, setCtx] = useState<{ plan: string | null; conditions: number; memory: number } | null>(null);
+  const [online, setOnline] = useState(true);
+  const [failedAsk, setFailedAsk] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const searchParams = useSearchParams();
   const askSentRef = useRef(false);
@@ -43,28 +103,35 @@ export default function IAPage() {
   const [brief, setBrief] = useState<any>(null);
   const fichaRef = useRef<HTMLInputElement>(null);
   const [importingFicha, setImportingFicha] = useState(false);
+
   async function importFicha(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]; e.target.value = '';
     if (!file) return;
-    if (file.size > 8 * 1024 * 1024) { alert('Imagem muito grande (máx 8MB).'); return; }
+    if (file.size > 8 * 1024 * 1024) { toast.error('Imagem muito grande (máx. 8 MB).'); return; }
     setImportingFicha(true);
     try {
       const b64 = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] ?? ''); r.onerror = rej; r.readAsDataURL(file); });
       const resp = await fetch('/api/extract-workout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: b64, mediaType: file.type || 'image/jpeg' }) });
       const data = await resp.json();
-      if (!resp.ok || !data?.plan) { alert(data?.error ?? 'Não consegui ler a ficha.'); return; }
+      if (!resp.ok || !data?.plan) { toast.error(data?.error ?? 'Não consegui ler a ficha.'); return; }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const days = (data.plan.days ?? []).map((d: any) => `${d.name}: ${(d.exercises ?? []).map((x: any) => `${x.name} ${x.sets ?? '?'}x${x.repsMin ?? '?'}-${x.repsMax ?? '?'}`).join('; ')}`).join('\n');
       const diag = data.plan.diagnosis ? `\nProblemas: ${(data.plan.diagnosis.problems ?? []).join('; ')}` : '';
       sendMessage(`Importei minha ficha atual. Analise (pontos fortes/problemas), proponha melhorias mantendo o que funciona e, se eu confirmar, aplique como plano:\n${days}${diag}`);
-    } catch { alert('Falha ao importar a ficha.'); }
+    } catch { toast.error('Falha ao importar a ficha.'); }
     finally { setImportingFicha(false); }
   }
 
   useEffect(() => {
     loadConversations();
+    loadContext();
     getJSON('/api/athlete-360').then(d => { if (d && !d.error) setCentral(d); }).catch(() => {});
     getJSON('/api/daily-briefing').then(d => { if (d && !d.error) setBrief(d); }).catch(() => {});
+    const upd = () => setOnline(navigator.onLine);
+    upd();
+    window.addEventListener('online', upd); window.addEventListener('offline', upd);
+    return () => { window.removeEventListener('online', upd); window.removeEventListener('offline', upd); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Prompt pré-preenchido vindo de outra tela (?ask=...) — envia uma vez
@@ -78,25 +145,39 @@ export default function IAPage() {
   }, [searchParams]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const el = scrollRef.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
   }, [messages]);
 
   async function loadConversations() {
     const { data } = await supabase
       .from('ai_conversations')
-      .select('id, created_at, messages')
+      .select('id, created_at, updated_at, messages')
       .order('updated_at', { ascending: false })
       .limit(10);
-    if (data) setConversations(data);
+    if (data) setConversations(data as Conv[]);
+  }
+
+  // Contexto que o Coach usa — só o que o app consegue afirmar (plano ativo, condições, memória).
+  async function loadContext() {
+    const [plan, cond, mem, dec] = await Promise.all([
+      supabase.from('workout_plans').select('name').eq('is_active', true).limit(1).maybeSingle(),
+      supabase.from('physical_conditions').select('id', { count: 'exact', head: true }).eq('active', true),
+      supabase.from('athlete_memory').select('id', { count: 'exact', head: true }),
+      supabase.from('coach_decisions').select('id, domain, decision, reason, created_at').order('created_at', { ascending: false }).limit(4),
+    ]);
+    setCtx({ plan: (plan.data as { name?: string } | null)?.name ?? null, conditions: cond.count ?? 0, memory: mem.count ?? 0 });
+    if (!dec.error && dec.data) setDecisions(dec.data as Decision[]);
   }
 
   async function sendMessage(content: string) {
     if (!content.trim() || isLoading) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) { setOnline(false); return; }
 
     const userMessage: AIMessage = { role: 'user', content };
     const newMessages = [...messages, userMessage];
     setMessages(newMessages);
     setInput('');
+    setFailedAsk(null);
     setIsLoading(true);
 
     try {
@@ -141,7 +222,7 @@ export default function IAPage() {
                   return updated;
                 });
               }
-            } catch (parseErr: any) {
+            } catch (parseErr: any) { // eslint-disable-line @typescript-eslint/no-explicit-any
               if (parseErr?.message && parseErr.message !== 'Stream failed') continue;
               if (parseErr?.message === 'Stream failed') throw parseErr;
             }
@@ -149,11 +230,15 @@ export default function IAPage() {
         }
       }
 
-      // After stream, reload conversations to get new ID
       await loadConversations();
-    } catch (err) {
-      toast.error('Erro ao conectar com o Coach EDN');
-      setMessages((prev) => prev.slice(0, -1)); // remove empty assistant message
+    } catch {
+      // a pergunta fica guardada para "Tentar de novo"
+      setMessages((prev) => {
+        const last = prev[prev.length - 1];
+        const trimmed = last?.role === 'assistant' && !last.content ? prev.slice(0, -1) : prev;
+        return trimmed[trimmed.length - 1]?.role === 'user' ? trimmed.slice(0, -1) : trimmed;
+      });
+      setFailedAsk(content);
     } finally {
       setIsLoading(false);
     }
@@ -166,27 +251,31 @@ export default function IAPage() {
     }
   }
 
-  function loadConversation(conv: { id: string; messages: AIMessage[] }) {
+  function loadConversation(conv: Conv) {
     setConversationId(conv.id);
     setMessages(conv.messages);
     setProposalsByMsg({});
+    setFailedAsk(null);
+    setShowHistory(false);
   }
 
   function newConversation() {
     setConversationId(null);
     setMessages([]);
     setProposalsByMsg({});
+    setFailedAsk(null);
+    setShowHistory(false);
   }
 
-  async function deleteConversation(id: string, e: React.MouseEvent) {
-    e.stopPropagation();
+  async function deleteConversation(id: string) {
     await supabase.from('ai_conversations').delete().eq('id', id);
     if (conversationId === id) newConversation();
     await loadConversations();
-    toast.success('Conversa removida');
+    toast.success('Conversa excluída');
   }
 
   async function clearAllHistory() {
+    if (!window.confirm('Apagar todas as conversas com o Coach? Não dá para desfazer.')) return;
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
     await supabase.from('ai_conversations').delete().eq('user_id', user.id);
@@ -195,278 +284,190 @@ export default function IAPage() {
     toast.success('Histórico limpo');
   }
 
+  const listProps = { conversations, activeId: conversationId, onOpen: loadConversation, onDelete: deleteConversation, onNew: newConversation, onClear: clearAllHistory };
+  const chip = 'inline-flex items-center rounded-full border border-zinc-700 px-2.5 py-1 text-[11px] text-zinc-300';
+
   return (
-    <div className="flex h-[calc(100vh-8rem)] md:h-[calc(100vh-5rem)] gap-4">
-      {/* Sidebar — conversation history (desktop) */}
-      <aside className="hidden lg:flex flex-col w-64 shrink-0 rounded-xl border border-zinc-800 bg-zinc-900 overflow-hidden">
-        <div className="flex items-center justify-between p-4 border-b border-zinc-800">
-          <span className="text-sm font-semibold text-zinc-300">Histórico</span>
-          <Button size="sm" variant="ghost" onClick={newConversation} aria-label="Nova conversa" title="Nova conversa" className="h-9 w-9 p-0">
-            <Plus className="h-4 w-4" />
-          </Button>
-        </div>
-        <div className="flex-1 overflow-y-auto p-2 space-y-1">
-          {conversations.length === 0 && (
-            <p className="text-xs text-zinc-600 text-center py-4">Nenhuma conversa ainda</p>
-          )}
-          {conversations.map((conv) => {
-            const firstUserMsg = conv.messages.find((m) => m.role === 'user');
-            return (
-              <div key={conv.id} className="group relative">
-                <button
-                  onClick={() => loadConversation(conv)}
-                  className={cn(
-                    'w-full text-left px-3 py-2.5 pr-8 rounded-lg text-xs transition-colors',
-                    conversationId === conv.id
-                      ? 'bg-edn-primary/20 text-edn-primary-soft border border-edn-primary/30'
-                      : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
-                  )}
-                >
-                  <p className="truncate font-medium">
-                    {firstUserMsg?.content.slice(0, 40) ?? 'Conversa'}{firstUserMsg && firstUserMsg.content.length > 40 ? '…' : ''}
-                  </p>
-                  <p className="text-zinc-600 mt-0.5">
-                    {new Date(conv.created_at).toLocaleDateString('pt-BR')}
-                  </p>
-                </button>
-                <button
-                  onClick={(e) => deleteConversation(conv.id, e)}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity h-6 w-6 flex items-center justify-center rounded text-zinc-500 hover:text-[#B07A7A] hover:bg-edn-danger/15"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </div>
-            );
-          })}
-        </div>
-        {conversations.length > 0 && (
-          <div className="p-2 border-t border-zinc-800">
-            <button
-              onClick={clearAllHistory}
-              className="w-full flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs text-zinc-500 hover:text-red-400 hover:bg-red-400/10 transition-colors"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Limpar histórico
+    <div className="flex h-[calc(100dvh-11.5rem)] min-h-[420px] gap-4 md:h-[calc(100dvh-4rem)]">
+      {/* Chat */}
+      <section aria-label="Conversa com o Coach EDN" className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900">
+        <header className="shrink-0 border-b border-zinc-800 px-4 py-3">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-edn-primary/15 text-edn-primary"><Bot className="h-5 w-5" aria-hidden="true" /></span>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-base font-bold text-zinc-100">Coach EDN</h1>
+              <p className="truncate text-[11px] text-zinc-500">Interpreta seus dados; os números vêm dos motores EDN</p>
+            </div>
+            <button type="button" onClick={() => setShowHistory(true)} className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg border border-zinc-700 px-3 text-xs font-semibold text-zinc-200 lg:hidden">
+              <History className="h-4 w-4" aria-hidden="true" />Conversas
+            </button>
+            <button type="button" onClick={newConversation} className="hidden min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg border border-zinc-700 px-3 text-xs font-semibold text-zinc-200 lg:inline-flex">
+              <Plus className="h-4 w-4" aria-hidden="true" />Nova conversa
             </button>
           </div>
-        )}
-      </aside>
-
-      {/* Main chat */}
-      <div className="flex-1 flex flex-col rounded-xl border border-zinc-800 bg-zinc-900 overflow-hidden min-w-0">
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-edn-primary/15 border border-edn-primary/30">
-              <Bot className="h-5 w-5 text-edn-primary" />
+          {ctx && (
+            <div className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Contexto usado pelo Coach">
+              <span className={chip}>{ctx.plan ? `Plano ativo: ${ctx.plan.length > 28 ? ctx.plan.slice(0, 28) + '…' : ctx.plan}` : 'Sem plano ativo'}</span>
+              {ctx.conditions > 0 && <span className={chip}>{ctx.conditions === 1 ? '1 restrição' : `${ctx.conditions} restrições`}</span>}
+              {ctx.memory > 0 && <span className={chip}>{ctx.memory === 1 ? '1 nota na memória' : `${ctx.memory} notas na memória`}</span>}
             </div>
-            <div>
-              <p className="font-semibold text-zinc-100 text-sm">
-                {AGENT_CONFIGS[activeAgent].emoji} {AGENT_CONFIGS[activeAgent].label}
-              </p>
-              <p className="text-xs text-zinc-500">{AGENT_CONFIGS[activeAgent].description}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Button size="sm" variant="ghost" onClick={() => setShowHistory(true)} aria-label="Histórico de conversas" className="lg:hidden h-11 w-11 p-0">
-              <History className="h-4 w-4" />
-            </Button>
-            <Button size="sm" variant="ghost" onClick={newConversation} className="gap-1.5 text-xs">
-              <Plus className="h-3.5 w-3.5" />
-              Nova
-            </Button>
-          </div>
-        </div>
+          )}
+        </header>
 
-        {/* Messages */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        {/* Mensagens */}
+        <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto p-4" aria-live="polite">
+          {!online && (
+            <div role="status" className="flex gap-3 rounded-xl border border-edn-warning/40 bg-edn-warning/10 p-3">
+              <CloudOff className="mt-0.5 h-5 w-5 shrink-0 text-edn-warning" aria-hidden="true" />
+              <div>
+                <p className="text-sm font-semibold text-zinc-100">Coach precisa de internet</p>
+                <p className="text-xs text-zinc-400">Sem conexão, as respostas da IA não funcionam. Treino, registros e números dos motores continuam disponíveis.</p>
+              </div>
+            </div>
+          )}
+
           {messages.length === 0 && (
-            <div className="h-full flex flex-col items-center justify-center text-center px-4 py-8">
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-edn-primary/10 border border-edn-primary/20 mb-4">
-                <Brain className="h-8 w-8 text-edn-primary" />
-              </div>
-              <h3 className="font-semibold text-zinc-100 mb-2">Olá! Sou o Coach EDN</h3>
-              <p className="text-sm text-zinc-400 max-w-sm mb-6">
-                Coach especialista em treinamento natural baseado na metodologia EDN.
-                Pergunte sobre treino, progressão, deload, nutrição ou qualquer dúvida sobre como treinar de verdade.
-              </p>
-              <blockquote className="text-sm text-zinc-500 italic border-l-2 border-edn-primary/40 pl-3 text-left max-w-xs">
-                &ldquo;Se o seu treino melhora, o seu físico melhora.&rdquo;
-              </blockquote>
+            <div className="mx-auto w-full max-w-xl space-y-3 py-2">
+              <p className="text-sm text-zinc-400">Pergunte sobre treino, progressão, deload, nutrição ou cardio. O Coach usa o seu histórico e só altera algo no app depois que você confirmar.</p>
               {brief && (brief.greeting || brief.alert || brief.todayAction) && (
-                <div className="w-full max-w-md mb-2 rounded-xl border border-edn-success/30 bg-edn-success/10 p-3 text-left">
-                  {brief.greeting && <p className="text-sm font-bold text-zinc-100">{brief.greeting}</p>}
-                  {brief.alert && <p className="text-[11px] text-[#E0A87A] mt-1" dangerouslySetInnerHTML={{ __html: String(brief.alert).replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') }} />}
-                  {brief.todayAction && <p className="text-[11px] text-zinc-300 mt-1" dangerouslySetInnerHTML={{ __html: String(brief.todayAction).replace(/\*\*(.*?)\*\*/g, '<strong class=\"text-zinc-100\">$1</strong>') }} />}
+                <div className="rounded-xl border border-zinc-800 bg-zinc-950/40 p-3">
+                  {brief.greeting && <p className="text-sm font-semibold text-zinc-100">{brief.greeting}</p>}
+                  {brief.alert && <p className="mt-1 text-xs text-edn-warning" dangerouslySetInnerHTML={{ __html: String(brief.alert).replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') }} />}
+                  {brief.todayAction && <p className="mt-1 text-xs text-zinc-300" dangerouslySetInnerHTML={{ __html: String(brief.todayAction).replace(/\*\*(.*?)\*\*/g, '<strong class="text-zinc-100">$1</strong>') }} />}
                 </div>
               )}
-              {central && (
-                <div className="w-full max-w-md mt-2 space-y-2">
-                  {central.edn360 && (
-                    <button onClick={() => sendMessage(`Meu EDN 360 está em ${central.edn360.overall}/100 e o principal limitador é ${central.edn360.limiterLabel}. ${central.edn360.nextAction} Pode analisar e aplicar se fizer sentido?`)} className="w-full text-left rounded-xl border border-edn-primary/30 bg-edn-primary/10 p-3 hover:bg-edn-primary/15 transition-colors">
-                      <p className="text-[11px] font-bold text-edn-primary-soft">🎯 Principal limitador: {central.edn360.limiterLabel} · EDN 360 {central.edn360.overall}/100</p>
-                      <p className="text-[11px] text-zinc-300 mt-0.5">{central.edn360.nextAction}</p>
-                    </button>
-                  )}
-                  {/* Coach proativo (AOS) */}
-                  {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                  {(central.notifications ?? []).slice(0, 2).map((n: any, i: number) => (
-                    <button key={'n'+i} onClick={() => sendMessage(n.ask)} className={`w-full text-left rounded-xl border p-3 transition-colors ${n.severity === 'critico' ? 'border-edn-danger/40 bg-edn-danger/10' : n.severity === 'positivo' ? 'border-edn-success/30 bg-edn-success/10' : 'border-edn-primary/30 bg-edn-primary/10'}`}>
-                      <p className="text-[11px] font-bold text-zinc-100">🤖 {n.title}</p>
-                      <p className="text-[11px] text-zinc-400 mt-0.5">{n.body}</p>
-                    </button>
-                  ))}
-                  {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                  {(central.alerts ?? []).slice(0, 2).map((a: any, i: number) => (
-                    <button key={i} onClick={() => sendMessage(a.ask)} className={`w-full text-left rounded-xl border p-3 transition-colors ${a.severity === 'critico' ? 'border-edn-danger/40 bg-edn-danger/10 hover:bg-edn-danger/15' : a.severity === 'positivo' ? 'border-edn-success/30 bg-edn-success/10 hover:bg-edn-success/15' : 'border-zinc-700 bg-zinc-900/60 hover:bg-zinc-800'}`}>
-                      <p className="text-[11px] font-bold text-zinc-100">{a.severity === 'critico' ? '⚠️' : a.severity === 'positivo' ? '✅' : '•'} {a.title}</p>
-                      <p className="text-[11px] text-zinc-400 mt-0.5">{a.reason} <span className="text-zinc-300">{a.action}</span></p>
-                    </button>
-                  ))}
-                </div>
+              {central?.edn360 && (
+                <button type="button" onClick={() => sendMessage(`Meu EDN 360 está em ${central.edn360.overall}/100 e o principal limitador é ${central.edn360.limiterLabel}. ${central.edn360.nextAction} Pode analisar e aplicar se fizer sentido?`)}
+                  className="w-full rounded-xl border border-edn-primary/30 bg-edn-primary/10 p-3 text-left hover:bg-edn-primary/15">
+                  <p className="text-xs font-bold text-edn-primary">Principal limitador: {central.edn360.limiterLabel} · EDN 360 {central.edn360.overall}/100</p>
+                  <p className="mt-0.5 text-xs text-zinc-300">{central.edn360.nextAction}</p>
+                </button>
               )}
-              <div className="grid grid-cols-2 gap-2 mt-4 w-full max-w-md">
-                {QUICK_PROMPTS.map((qp) => (
-                  <button
-                    key={qp.label}
-                    onClick={() => sendMessage(qp.prompt)}
-                    className="flex items-center gap-2 text-left rounded-lg border border-zinc-800 bg-zinc-900/50 hover:bg-zinc-800 hover:border-zinc-700 px-3 py-2.5 transition-all text-xs text-zinc-300"
-                  >
-                    <span className="text-base shrink-0">{qp.icon}</span>
-                    <span className="truncate">{qp.label}</span>
-                  </button>
-                ))}
-              </div>
+              {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+              {[...(central?.notifications ?? []).slice(0, 2), ...(central?.alerts ?? []).slice(0, 2)].map((n: any, i: number) => (
+                <button key={i} type="button" onClick={() => n.ask && sendMessage(n.ask)}
+                  className={cn('w-full rounded-xl border p-3 text-left', n.severity === 'critico' ? 'border-edn-danger/40 bg-edn-danger/10' : n.severity === 'positivo' ? 'border-edn-success/30 bg-edn-success/10' : 'border-zinc-800 bg-zinc-950/40 hover:bg-zinc-800/60')}>
+                  <p className="text-xs font-bold text-zinc-100">{n.title}</p>
+                  <p className="mt-0.5 text-xs text-zinc-400">{n.body ?? n.reason} {n.action && <span className="text-zinc-300">{n.action}</span>}</p>
+                </button>
+              ))}
             </div>
           )}
 
           {messages.map((msg, i) => (
-            <div
-              key={i}
-              className={cn(
-                'flex gap-3',
-                msg.role === 'user' ? 'justify-end' : 'justify-start'
-              )}
-            >
-              {msg.role === 'assistant' && (
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-edn-primary/15 border border-edn-primary/30 mt-0.5">
-                  <Bot className="h-3.5 w-3.5 text-edn-primary" />
-                </div>
-              )}
-              <div
-                className={cn(
-                  'max-w-[80%] rounded-xl px-4 py-3 text-sm leading-relaxed',
-                  msg.role === 'user'
-                    ? 'bg-edn-primary text-edn-on-primary rounded-br-sm'
-                    : 'bg-zinc-800 text-zinc-100 rounded-bl-sm border border-zinc-700'
-                )}
-              >
+            msg.role === 'user' ? (
+              <div key={i} className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-edn-primary px-4 py-2.5 text-sm text-edn-on-primary">
+                <span className="whitespace-pre-wrap break-words">{msg.content}</span>
+              </div>
+            ) : (
+              <div key={i} className="max-w-[92%] rounded-2xl rounded-bl-sm border border-zinc-800 bg-zinc-950/50 px-4 py-3 text-sm leading-relaxed text-zinc-100">
                 {msg.content ? (
-                  msg.role === 'assistant'
-                    ? <><MarkdownText content={msg.content} /><ActionProposals proposals={proposalsByMsg[i] ?? []} /></>
-                    : <span className="whitespace-pre-wrap">{msg.content}</span>
+                  <>
+                    <MarkdownText content={msg.content} />
+                    <ActionProposals proposals={proposalsByMsg[i] ?? []} />
+                  </>
                 ) : (
-                  <div className="flex gap-1 items-center py-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-edn-primary animate-bounce" style={{ animationDelay: '0ms' }} />
-                    <span className="w-1.5 h-1.5 rounded-full bg-edn-primary animate-bounce" style={{ animationDelay: '150ms' }} />
-                    <span className="w-1.5 h-1.5 rounded-full bg-edn-primary animate-bounce" style={{ animationDelay: '300ms' }} />
+                  <div className="flex items-center gap-1 py-1" aria-label="Coach respondendo">
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-edn-primary" style={{ animationDelay: '0ms' }} />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-edn-primary" style={{ animationDelay: '150ms' }} />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-edn-primary" style={{ animationDelay: '300ms' }} />
                   </div>
                 )}
               </div>
-              {msg.role === 'user' && (
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-zinc-700 mt-0.5">
-                  <span className="text-xs font-bold text-zinc-300">Eu</span>
-                </div>
-              )}
-            </div>
+            )
           ))}
-          <div ref={messagesEndRef} />
+
+          {failedAsk && (
+            <div role="alert" className="rounded-xl border border-edn-danger/40 bg-edn-danger/10 p-3">
+              <p className="text-sm font-semibold text-zinc-100">Não consegui responder agora</p>
+              <p className="text-xs text-zinc-400">Sua pergunta está guardada. Tente de novo em instantes.</p>
+              <button type="button" onClick={() => sendMessage(failedAsk)} className="mt-2 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-edn-primary px-3 text-xs font-bold text-edn-on-primary">
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />Tentar de novo
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* Input */}
-        <div className="p-4 border-t border-zinc-800 shrink-0">
-          <div className="flex gap-2 items-end">
+        {/* Sugestões + entrada */}
+        <div className="shrink-0 border-t border-zinc-800 px-3 pb-3 pt-2">
+          {messages.length === 0 && (
+            <div className="-mx-3 mb-2 flex gap-2 overflow-x-auto px-3 pb-1" aria-label="Sugestões de pergunta">
+              {QUICK_PROMPTS.map((qp) => (
+                <button key={qp.label} type="button" onClick={() => sendMessage(qp.prompt)} disabled={!online || isLoading}
+                  className="inline-flex min-h-[40px] shrink-0 items-center rounded-full border border-zinc-700 px-3 text-xs text-zinc-200 hover:border-edn-primary/60 disabled:opacity-50">
+                  {qp.label}
+                </button>
+              ))}
+              <Link href="/app/treinos/importar" className="inline-flex min-h-[40px] shrink-0 items-center rounded-full border border-zinc-700 px-3 text-xs text-zinc-200 hover:border-edn-primary/60">
+                Importar ficha de treino
+              </Link>
+            </div>
+          )}
+          <div className="flex items-end gap-2">
             <input ref={fichaRef} type="file" accept="image/*,application/pdf" onChange={importFicha} className="hidden" />
-            <Button variant="ghost" onClick={() => fichaRef.current?.click()} disabled={importingFicha || isLoading} title="Importar ficha (foto/PDF)" className="h-11 w-11 p-0 shrink-0">
-              {importingFicha ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
-            </Button>
+            <button type="button" onClick={() => fichaRef.current?.click()} disabled={importingFicha || isLoading || !online} aria-label="Anexar ficha ou foto" title="Anexar ficha (foto ou PDF)"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-zinc-700 text-zinc-300 disabled:opacity-50">
+              {importingFicha ? <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Paperclip className="h-4 w-4" aria-hidden="true" />}
+            </button>
             <textarea
               ref={textareaRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               aria-label="Mensagem para o Coach EDN"
-              placeholder="Pergunte algo sobre treino, progressão, deload…"
+              placeholder="Pergunte sobre treino, nutrição, cardio…"
               rows={1}
-              disabled={isLoading}
-              className="flex-1 resize-none rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-edn-primary focus:border-transparent transition-colors max-h-32 overflow-y-auto disabled:opacity-50"
-              style={{ minHeight: '44px' }}
+              disabled={isLoading || !online}
+              className="max-h-32 min-h-[44px] min-w-0 flex-1 resize-none overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-edn-primary disabled:opacity-50"
             />
-            <Button
-              onClick={() => sendMessage(input)}
-              aria-label="Enviar mensagem"
-              disabled={!input.trim() || isLoading}
-              className="h-11 w-11 p-0 shrink-0"
-            >
-              {isLoading ? (
-                <RefreshCw className="h-4 w-4 animate-spin" />
-              ) : (
-                <Send className="h-4 w-4" />
-              )}
-            </Button>
+            <button type="button" onClick={() => sendMessage(input)} aria-label="Enviar mensagem" disabled={!input.trim() || isLoading || !online}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-edn-primary text-edn-on-primary disabled:opacity-50">
+              {isLoading ? <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
+            </button>
           </div>
         </div>
-      </div>
-      {/* Mobile History Drawer */}
+      </section>
+
+      {/* Coluna lateral (desktop) */}
+      <aside className="hidden w-72 shrink-0 flex-col gap-4 overflow-y-auto lg:flex" aria-label="Conversas e decisões">
+        <div className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-900 p-3">
+          <ConversationList {...listProps} />
+        </div>
+        {decisions.length > 0 && (
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-3">
+            <h2 className="text-sm font-semibold text-zinc-100">Decisões recentes</h2>
+            <ul className="mt-2 space-y-2.5">
+              {decisions.map((d) => (
+                <li key={d.id} className="flex gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-edn-success" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="text-xs text-zinc-200">{d.decision}</p>
+                    <p className="text-[11px] text-zinc-500">{fmtDate(d.created_at)}{d.domain ? ` · ${d.domain}` : ''}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <Link href="/app/evolucao" className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-zinc-700 text-sm font-semibold text-zinc-200 hover:bg-zinc-800/60">
+          <FileText className="h-4 w-4" aria-hidden="true" />Relatório semanal (em Evolução)
+        </Link>
+      </aside>
+
+      {/* Conversas (mobile/tablet) */}
       {showHistory && (
-        <div className="lg:hidden fixed inset-0 z-50 flex">
-          <div className="absolute inset-0 bg-black/60" onClick={() => setShowHistory(false)} />
-          <div className="relative ml-auto w-72 max-w-[85vw] h-full bg-zinc-900 border-l border-zinc-800 flex flex-col">
-            <div className="flex items-center justify-between p-4 border-b border-zinc-800">
-              <span className="text-sm font-semibold text-zinc-300">Histórico</span>
-              <button onClick={() => setShowHistory(false)} className="h-7 w-7 flex items-center justify-center rounded-lg text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800 transition-colors">
-                <X className="h-4 w-4" />
+        <div className="fixed inset-0 z-50 flex flex-col justify-end lg:hidden" role="dialog" aria-modal="true" aria-label="Conversas">
+          <div className="absolute inset-0 bg-black/60" onClick={() => setShowHistory(false)} aria-hidden="true" />
+          <div className="relative max-h-[80dvh] space-y-2 overflow-y-auto rounded-t-2xl border-t border-zinc-800 bg-zinc-900 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <div className="flex justify-end">
+              <button type="button" onClick={() => setShowHistory(false)} aria-label="Fechar" className="flex h-11 w-11 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-800">
+                <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto p-2 space-y-1">
-              {conversations.length === 0 && (
-                <p className="text-xs text-zinc-600 text-center py-6">Nenhuma conversa ainda</p>
-              )}
-              {conversations.map((conv) => {
-                const firstUserMsg = conv.messages.find((m) => m.role === 'user');
-                return (
-                  <div key={conv.id} className="group relative">
-                    <button
-                      onClick={() => { loadConversation(conv); setShowHistory(false); }}
-                      className={cn('w-full text-left px-3 py-2.5 pr-8 rounded-lg text-xs transition-colors',
-                        conversationId === conv.id
-                          ? 'bg-edn-primary/20 text-edn-primary-soft border border-edn-primary/30'
-                          : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
-                      )}
-                    >
-                      <p className="truncate font-medium">
-                        {firstUserMsg?.content.slice(0, 45) ?? 'Conversa'}{firstUserMsg && firstUserMsg.content.length > 45 ? '…' : ''}
-                      </p>
-                      <p className="text-zinc-600 mt-0.5">{new Date(conv.created_at).toLocaleDateString('pt-BR')}</p>
-                    </button>
-                    <button
-                      onClick={(e) => { deleteConversation(conv.id, e); }}
-                      className="absolute right-1.5 top-1/2 -translate-y-1/2 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity h-6 w-6 flex items-center justify-center rounded text-zinc-500 hover:text-[#B07A7A] hover:bg-edn-danger/15"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-            {conversations.length > 0 && (
-              <div className="p-2 border-t border-zinc-800">
-                <button onClick={() => { clearAllHistory(); setShowHistory(false); }}
-                  className="w-full flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs text-zinc-500 hover:text-red-400 hover:bg-red-400/10 transition-colors">
-                  <Trash2 className="h-3.5 w-3.5" />Limpar histórico
-                </button>
-              </div>
-            )}
+            <ConversationList {...listProps} />
+            <Link href="/app/evolucao" className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-zinc-700 text-sm font-semibold text-zinc-200">
+              <FileText className="h-4 w-4" aria-hidden="true" />Relatório semanal (em Evolução)
+            </Link>
           </div>
         </div>
       )}

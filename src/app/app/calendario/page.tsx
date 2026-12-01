@@ -1,14 +1,20 @@
 'use client';
 
+// Calendário (APEX V14 · J06): planejado × realizado de musculação e cardio.
+// Cabeçalho com Mês/Semana + Programar; grade do mês (com eventos por dia no desktop) à esquerda;
+// detalhe do dia, indicadores do mês e linha do tempo à direita. O plano de cardio/nutrição
+// gerado na programação fica recolhido.
+
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, ChevronRight, Sparkles, CalendarDays, Loader2, X, Flame, Utensils, Dumbbell } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Sparkles, CalendarDays, Loader2, X, Flame, Utensils, Dumbbell, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import { planWeek, type RecoveryCategory } from '@/lib/edn/training-periodization-engine';
+import { planWeek, type RecoveryCategory, type WeekDayPlan } from '@/lib/edn/training-periodization-engine';
 import {
   format, startOfMonth, endOfMonth, startOfWeek, endOfWeek,
   eachDayOfInterval, isSameMonth, isToday, isSameDay,
-  parseISO, addMonths, subMonths, getDay, addDays,
+  parseISO, addMonths, subMonths, getDay, addDays, addWeeks, subWeeks,
 } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { cn, formatVolume } from '@/lib/utils';
@@ -16,7 +22,8 @@ import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { getJSON } from '@/lib/ui/fetch-cache';
 
-interface SessionDay { date: string; session_count: number; total_volume_kg: number; finished: boolean; }
+interface SessionDay { date: string; session_count: number; total_volume_kg: number; finished: boolean; names: string[]; }
+interface CardioDone { type: string; km: number | null; }
 interface CardioConfig {
   training_days: { type: string; duration_min: number; intensity: string; when: string; notes: string };
   rest_days: { type: string; duration_min: number; intensity: string; notes: string };
@@ -33,6 +40,7 @@ interface ScheduleConfig {
 
 const WEEKDAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const TODAY_START = new Date(new Date().setHours(0, 0, 0, 0));
+const RECOVERY_LABEL: Record<RecoveryCategory, string> = { excellent: 'excelente', good: 'boa', moderate: 'moderada', low: 'baixa', critical: 'crítica' };
 
 function jsToEdn(jsDay: number) { return jsDay === 0 ? 7 : jsDay; }
 function isScheduledDay(date: Date, cfg: ScheduleConfig | null) {
@@ -100,12 +108,30 @@ function shortLabel(label: string): string {
   return s.slice(0, 5);
 }
 
+const kmFmt = (km: number) => km.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+const ddmm = (iso?: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');
+
+type EvKind = 'str' | 'car' | 'plan' | 'plancar' | 'rest' | 'adapt';
+const EV_CLASS: Record<EvKind, string> = {
+  str: 'bg-edn-primary/15 text-edn-primary-soft',
+  car: 'bg-edn-cardio/15 text-edn-cardio',
+  plan: 'border border-dashed border-edn-primary/50 text-edn-primary-soft',
+  plancar: 'border border-dashed border-edn-cardio/50 text-edn-cardio',
+  rest: 'bg-zinc-800/60 text-zinc-400',
+  adapt: 'border border-edn-danger/40 bg-edn-danger/10 text-edn-danger-soft',
+};
+function Ev({ kind, children, block }: { kind: EvKind; children: React.ReactNode; block?: boolean }) {
+  return <span className={cn('rounded-md font-medium', block ? 'block px-2 py-1.5 text-[13px] leading-snug break-words' : 'block truncate px-1 py-px text-[10px] leading-tight', EV_CLASS[kind])}>{children}</span>;
+}
+
 export default function CalendarioPage() {
   const supabase = createClient();
   const router = useRouter();
+  const [view, setView] = useState<'mes' | 'semana'>('mes');
   const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [weekRef, setWeekRef] = useState(startOfWeek(new Date(), { weekStartsOn: 1 }));
   const [sessionDays, setSessionDays] = useState<Map<string, SessionDay>>(new Map());
-  const [cardioDays, setCardioDays] = useState<Set<string>>(new Set());
+  const [cardioDays, setCardioDays] = useState<Map<string, CardioDone[]>>(new Map());
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
   const [selectedSessions, setSelectedSessions] = useState<Record<string, unknown>[]>([]);
   const [selectedCardio, setSelectedCardio] = useState<Record<string, unknown>[]>([]);
@@ -127,7 +153,7 @@ export default function CalendarioPage() {
   const calEnd = endOfWeek(monthEnd, { weekStartsOn: 1 });
   const days = eachDayOfInterval({ start: calStart, end: calEnd });
 
-  useEffect(() => { loadData(); }, [currentMonth]);
+  useEffect(() => { loadData(); }, [currentMonth]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     getJSON('/api/athlete-360').then(d => { const c = d?.stateV2?.recovery?.category; if (c) setRecCat(c); }).catch(() => {});
     const loadTimeline = () => fetch('/api/athlete-timeline?days=45').then(r => r.json()).then(d => { if (d && !d.error) setTimeline({ events: d.events ?? [], interference: d.interference ?? [] }); }).catch(() => {});
@@ -135,7 +161,7 @@ export default function CalendarioPage() {
     const onEv = () => { loadTimeline(); loadData(); };
     if (typeof window !== 'undefined') window.addEventListener('athlete-event', onEv);
     return () => { if (typeof window !== 'undefined') window.removeEventListener('athlete-event', onEv); };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function loadData() {
     setLoading(true);
@@ -143,14 +169,14 @@ export default function CalendarioPage() {
     if (!user) return;
 
     const [{ data: sessions }, { data: plan }, { data: prof }, { data: cardioSessions }] = await Promise.all([
-      supabase.from('workout_sessions').select('started_at, finished_at, total_volume_kg')
+      supabase.from('workout_sessions').select('started_at, finished_at, total_volume_kg, workout_day:workout_days(name)')
         .eq('user_id', user.id)
         .gte('started_at', format(addDays(calStart, -1), 'yyyy-MM-dd'))
         .lte('started_at', format(addDays(calEnd, 1), 'yyyy-MM-dd') + 'T23:59:59'),
       supabase.from('workout_plans').select('id, name, days_per_week, goal, schedule_config')
         .eq('user_id', user.id).eq('is_active', true).maybeSingle(),
       supabase.from('profiles').select('train_weekends').eq('id', user.id).maybeSingle(),
-      supabase.from('cardio_sessions').select('performed_at')
+      supabase.from('cardio_sessions').select('performed_at, type, distance_km')
         .eq('user_id', user.id).is('deleted_at', null)
         .gte('performed_at', format(addDays(calStart, -1), 'yyyy-MM-dd'))
         .lte('performed_at', format(addDays(calEnd, 1), 'yyyy-MM-dd') + 'T23:59:59'),
@@ -159,29 +185,35 @@ export default function CalendarioPage() {
     const map = new Map<string, SessionDay>();
     (sessions ?? []).forEach((s: Record<string, unknown>) => {
       const dateStr = format(parseISO(s.started_at as string), 'yyyy-MM-dd');
+      const name = (s.workout_day as { name?: string } | null)?.name ?? 'Treino livre';
       const existing = map.get(dateStr);
-      if (existing) { existing.session_count++; existing.total_volume_kg += (s.total_volume_kg as number) ?? 0; }
-      else { map.set(dateStr, { date: dateStr, session_count: 1, total_volume_kg: (s.total_volume_kg as number) ?? 0, finished: !!s.finished_at }); }
+      if (existing) { existing.session_count++; existing.total_volume_kg += (s.total_volume_kg as number) ?? 0; existing.names.push(name); existing.finished = existing.finished || !!s.finished_at; }
+      else { map.set(dateStr, { date: dateStr, session_count: 1, total_volume_kg: (s.total_volume_kg as number) ?? 0, finished: !!s.finished_at, names: [name] }); }
     });
-
     setSessionDays(map);
-    const cardioSet = new Set<string>();
+
+    const cmap = new Map<string, CardioDone[]>();
     (cardioSessions ?? []).forEach((c: Record<string, unknown>) => {
-      if (c.performed_at) cardioSet.add(format(parseISO(c.performed_at as string), 'yyyy-MM-dd'));
+      if (!c.performed_at) return;
+      const ds = format(parseISO(c.performed_at as string), 'yyyy-MM-dd');
+      const km = c.distance_km != null && Number(c.distance_km) > 0 ? Number(c.distance_km) : null;
+      cmap.set(ds, [...(cmap.get(ds) ?? []), { type: (c.type as string) || 'Cardio', km }]);
     });
-    setCardioDays(cardioSet);
+    setCardioDays(cmap);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     setActivePlan(plan as any ?? null);
 
     // Mapa letra/nome do dia -> agrupamento muscular (derivado dos exercícios reais)
     if (plan) {
-      const { data: days } = await supabase
+      const { data: pdays } = await supabase
         .from('workout_days')
         .select('name, order_index, workout_exercises(exercise:exercises(muscle_group))')
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         .eq('plan_id', (plan as any).id)
         .order('order_index');
       const m: Record<string, string> = {};
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (days ?? []).forEach((d: any) => {
+      (pdays ?? []).forEach((d: any) => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const groups = (d.workout_exercises ?? []).map((we: any) => we.exercise?.muscle_group).filter(Boolean) as string[];
         const lbl = muscleLabelFromGroups(groups);
@@ -234,360 +266,434 @@ export default function CalendarioPage() {
       setActivePlan(prev => prev ? { ...prev, schedule_config: schedule } : null);
       // Atualiza o Dashboard (force-dynamic) ao voltar
       router.refresh();
-      toast.success('Plano completo gerado!');
+      toast.success('Treinos programados');
     } catch {
-      toast.error('Erro ao calcular. Tente novamente.');
+      toast.error('Não foi possível programar. Tente de novo.');
     } finally {
       setIsScheduling(false);
     }
   }
 
+  function moveWeek(dir: 1 | -1) {
+    const w = dir === 1 ? addWeeks(weekRef, 1) : subWeeks(weekRef, 1);
+    setWeekRef(w);
+    // a grade carrega semanas inteiras do mês; a quinta-feira garante que a semana esteja nela
+    const thu = addDays(w, 3);
+    if (!isSameMonth(thu, currentMonth)) setCurrentMonth(thu);
+  }
+
   const cfg = activePlan?.schedule_config ?? null;
   const today = new Date();
-  const daysElapsed = today <= monthEnd ? today.getDate() : monthEnd.getDate();
+
+  // ── indicadores do mês (só dias do mês exibido) ──
+  const monthDays = Array.from(sessionDays.values()).filter(d => isSameMonth(parseISO(d.date), currentMonth));
+  const lastCounted = today < monthEnd ? today : monthEnd;
+  const elapsed = today < monthStart ? [] : eachDayOfInterval({ start: monthStart, end: lastCounted });
+  const plannedElapsed = cfg ? elapsed.filter(d => isScheduledDay(d, cfg)) : [];
+  const plannedDone = plannedElapsed.filter(d => sessionDays.has(format(d, 'yyyy-MM-dd'))).length;
   const stats = {
-    total: sessionDays.size,
-    volume: Array.from(sessionDays.values()).reduce((s, d) => s + d.total_volume_kg, 0),
-    consistency: daysElapsed > 0 ? Math.round((sessionDays.size / daysElapsed) * 100) : 0,
+    total: monthDays.reduce((s, d) => s + d.session_count, 0),
+    volume: monthDays.reduce((s, d) => s + d.total_volume_kg, 0),
+    // com plano programado: dias planejados cumpridos; sem plano: dias com treino ÷ dias corridos
+    pct: plannedElapsed.length > 0
+      ? Math.round((plannedDone / plannedElapsed.length) * 100)
+      : elapsed.length > 0 ? Math.round((monthDays.length / elapsed.length) * 100) : 0,
+    pctLabel: plannedElapsed.length > 0 ? 'Aderência ao plano' : 'Consistência',
   };
 
+  // ── semana do atleta (motor de periodização) — vale para a semana atual ──
+  const curWeekStart = startOfWeek(today, { weekStartsOn: 1 });
+  let enginePlan: WeekDayPlan[] | null = null;
+  if (cfg?.pattern && cfg.pattern.length > 0) {
+    const set = new Set<number>();
+    for (let d = 0; d < 7; d++) {
+      const day = addDays(curWeekStart, d);
+      if (cardioDays.has(format(day, 'yyyy-MM-dd')) || plannedCardioForDay(day, cfg)) set.add(jsToEdn(getDay(day)));
+    }
+    enginePlan = planWeek({
+      pattern: cfg.pattern, dayAssignments: cfg.day_assignments ?? {}, cardioDays: [...set],
+      todayWeekday: jsToEdn(getDay(today)), recoveryCategory: recCat ?? 'good',
+    });
+  }
+  const adaptedToday = enginePlan?.find(d => d.adapted);
+
+  const workoutName = (d: Date) => { const w = getWorkoutLabel(d, cfg); return w ? (resolveMuscle(w, dayMuscleMap) ? `${w.replace(/^Treino\s+/i, '')} · ${resolveMuscle(w, dayMuscleMap)}` : w) : 'Treino'; };
+  const interference = (timeline?.interference ?? []).slice(0, 2);
+  const noPlanSchedule = !loading && !cfg;
+
   return (
-    <div className="space-y-6 animate-in fade-in-0 duration-300">
-      <div className="flex items-center justify-between">
-        <div>
+    <div className="space-y-4 animate-in fade-in-0 duration-300">
+      {/* Cabeçalho */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold text-zinc-100">Calendário</h1>
-          <p className="text-sm text-zinc-500 mt-0.5">Acompanhe sua consistência de treino</p>
+          <p className="text-sm text-zinc-400 mt-0.5">Planejado × realizado. Toque num dia para ver o detalhe.</p>
         </div>
-        {activePlan && (
-          <Button size="sm" onClick={() => setShowScheduleDialog(true)} className="gap-1.5">
-            <Sparkles className="h-3.5 w-3.5" />{cfg ? 'Reprogramar' : 'Programar treinos'}
-          </Button>
-        )}
-      </div>
-
-      {cfg?.pattern && cfg.pattern.length > 0 && (() => {
-        const week = planWeek({
-          pattern: cfg.pattern, dayAssignments: cfg.day_assignments ?? {},
-          cardioDays: (() => {
-            // dias EDN (1-7) com cardio REAL feito na semana atual + cardio planejado
-            const monday = startOfWeek(new Date(), { weekStartsOn: 1 });
-            const set = new Set<number>();
-            for (let d = 0; d < 7; d++) {
-              const day = addDays(monday, d);
-              const ds = format(day, 'yyyy-MM-dd');
-              if (cardioDays.has(ds) || plannedCardioForDay(day, cfg)) set.add(jsToEdn(getDay(day)));
-            }
-            return [...set];
-          })(),
-          todayWeekday: jsToEdn(getDay(new Date())),
-          recoveryCategory: recCat ?? 'good',
-        });
-        return (
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-2">
-            <div className="flex items-center gap-2">
-              <CalendarDays className="h-5 w-5 text-edn-primary" />
-              <span className="text-base font-extrabold italic text-zinc-100">Semana do atleta</span>
-              {recCat && <span className="ml-auto text-[10px] bg-black/30 text-zinc-400 px-2 py-0.5 rounded-full">Recuperação: {recCat}</span>}
-            </div>
-            <div className="grid grid-cols-7 gap-1">
-              {week.map((d) => (
-                <div key={d.weekday} className={cn('rounded-lg border px-0.5 py-1.5 text-center overflow-hidden min-w-0',
-                  d.adapted ? 'bg-edn-danger/10 border-edn-danger/30' :
-                  d.type === 'treino' ? 'bg-edn-primary/10 border-edn-primary/25' :
-                  d.type === 'cardio' ? 'bg-edn-success/10 border-edn-success/25' : 'bg-black/20 border-white/[0.06]')}>
-                  <p className="text-[10px] font-bold text-zinc-300">{d.label.split(':')[0]}</p>
-                  <p className="text-[10px] text-zinc-400 leading-tight break-words line-clamp-2">{shortLabel(d.label.split(':').slice(1).join(':').trim())}</p>
-                </div>
-              ))}
-            </div>
-            {week.find((d) => d.adapted) && (
-              <p className="text-[11px] text-edn-danger-soft">⚠ {week.find((d) => d.adapted)!.adapted}</p>
-            )}
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="group" aria-label="Visualização" className="inline-flex rounded-lg border border-zinc-700 bg-zinc-900 p-0.5">
+            {([['mes', 'Mês'], ['semana', 'Semana']] as const).map(([k, l]) => (
+              <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)}
+                className={cn('min-h-[40px] min-w-[72px] rounded-md px-3 text-sm font-semibold transition-colors', view === k ? 'bg-edn-primary text-edn-on-primary' : 'text-zinc-300 hover:text-zinc-100')}>{l}</button>
+            ))}
           </div>
-        );
-      })()}
-
-      <div className="grid grid-cols-3 gap-3">
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4"><p className="text-2xl font-bold text-edn-success">{stats.total}</p><p className="text-xs text-zinc-500 mt-0.5">Treinos no mês</p></div>
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4"><p className="text-2xl font-bold text-edn-primary">{stats.volume > 0 ? formatVolume(stats.volume) : '—'}</p><p className="text-xs text-zinc-500 mt-0.5">Volume total</p></div>
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4"><p className="text-2xl font-bold text-edn-recovery">{stats.consistency}%</p><p className="text-xs text-zinc-500 mt-0.5">Consistência</p></div>
-      </div>
-
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900 overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
-          <button onClick={() => setCurrentMonth(subMonths(currentMonth, 1))} aria-label="Mês anterior" className="p-2.5 rounded-lg hover:bg-zinc-800 transition-colors"><ChevronLeft className="h-4 w-4 text-zinc-400" /></button>
-          <h2 className="font-semibold text-zinc-100 capitalize">{format(currentMonth, 'MMMM yyyy', { locale: ptBR })}</h2>
-          <button onClick={() => setCurrentMonth(addMonths(currentMonth, 1))} aria-label="Próximo mês" className="p-2.5 rounded-lg hover:bg-zinc-800 transition-colors"><ChevronRight className="h-4 w-4 text-zinc-400" /></button>
-        </div>
-        <div className="grid grid-cols-7 px-4 pt-3 pb-1">
-          {WEEKDAYS.map(d => <div key={d} className="text-center text-[11px] font-medium text-zinc-600 pb-2">{d}</div>)}
-        </div>
-        <div className="grid grid-cols-7 px-4 pb-4 gap-1">
-          {days.map(day => {
-            const inMonth = isSameMonth(day, currentMonth);
-            const isSelected = selectedDay && isSameDay(day, selectedDay);
-            const dateStr = format(day, 'yyyy-MM-dd');
-            const session = sessionDays.get(dateStr);
-            const hasCardio = cardioDays.has(dateStr);
-            const planned = !session && !hasCardio && isScheduledDay(day, cfg) && day >= TODAY_START;
-            const plannedCardio = !session && !hasCardio && day >= TODAY_START ? plannedCardioForDay(day, cfg) : null;
-            const workoutLabel = getWorkoutLabel(day, cfg);
-            const isPast = day < TODAY_START;
-            return (
-              <button key={day.toISOString()} onClick={() => inMonth && loadDaySessions(day)} disabled={!inMonth}
-                aria-pressed={!!isSelected}
-                aria-label={format(day, "d 'de' MMMM", { locale: ptBR }) + (session ? ', treino feito' : '') + (hasCardio ? ', cardio feito' : '') + (planned ? ', treino planejado' : '') + (isToday(day) ? ', hoje' : '')}
-                className={cn('relative flex flex-col items-center justify-center rounded-lg p-1 min-h-[48px] transition-all text-sm font-medium',
-                  !inMonth && 'opacity-20 cursor-default', inMonth && 'hover:bg-zinc-800',
-                  isToday(day) && 'ring-1 ring-edn-primary', !isToday(day) && plannedCardio && !planned && 'ring-1 ring-edn-cardio/40', isSelected && 'bg-zinc-800',
-                  session && 'text-zinc-100', !session && hasCardio && 'text-[#A9D0FF]', planned && 'text-edn-primary-soft',
-                  !session && !planned && inMonth && (isPast ? 'text-zinc-500' : 'text-zinc-600'))}>
-                <span>{format(day, 'd')}</span>
-                {(session || hasCardio) && (
-                  <span className="absolute bottom-1 flex items-center gap-0.5">
-                    {session && <span className="w-1.5 h-1.5 rounded-full bg-green-400" />}
-                    {hasCardio && <span className="w-1.5 h-1.5 rounded-full bg-edn-cardio" />}
-                  </span>
-                )}
-                {planned && (
-                  <>
-                    <span className="absolute bottom-1 flex items-center gap-0.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-edn-primary/70" />
-                      {plannedCardio && <span className="w-1.5 h-1.5 rounded-full border border-edn-cardio/80" />}
-                    </span>
-                    {workoutLabel && <span className="absolute top-0.5 right-0.5 hidden sm:block text-[10px] text-edn-primary/70 font-medium leading-none truncate max-w-[46px]">{resolveMuscle(workoutLabel, dayMuscleMap) ?? shortLabel(workoutLabel)}</span>}
-                  </>
-                )}
-                {!planned && plannedCardio && (
-                  <span className="absolute bottom-1 w-1.5 h-1.5 rounded-full border border-edn-cardio/80" />
-                )}
-              </button>
-            );
-          })}
-        </div>
-        <div className="flex items-center gap-4 px-4 py-3 border-t border-zinc-800 flex-wrap">
-          <div className="flex items-center gap-1.5 text-xs text-zinc-500"><span className="w-2 h-2 rounded-full bg-green-400 inline-block" />Musculação</div>
-          <div className="flex items-center gap-1.5 text-xs text-zinc-500"><span className="w-2 h-2 rounded-full bg-edn-cardio inline-block" />Cardio</div>
-          <div className="flex items-center gap-1.5 text-xs text-zinc-500"><span className="w-2 h-2 rounded-full bg-edn-primary/70 inline-block" />Musculação planejada</div>
-          <div className="flex items-center gap-1.5 text-xs text-zinc-500"><span className="w-2 h-2 rounded-full border border-edn-cardio/80 inline-block" />Cardio planejado</div>
-          <div className="flex items-center gap-1.5 text-xs text-zinc-500"><span className="w-4 h-0.5 rounded bg-edn-primary inline-block" />Hoje</div>
-        </div>
-      </div>
-
-      {selectedDay && (
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
-          <h3 className="font-semibold text-zinc-100">{format(selectedDay, "EEEE, d 'de' MMMM", { locale: ptBR })}</h3>
-          {selectedSessions.length > 0 ? (
-            <div className="space-y-2">
-              {selectedSessions.map((s: Record<string, unknown>) => (
-                <div key={s.id as string} className="flex items-center gap-3 text-sm">
-                  <div className={cn('h-2 w-2 rounded-full shrink-0', s.finished_at ? 'bg-green-400' : 'bg-yellow-400')} />
-                  <span className="text-zinc-200">{(s.workout_day as { name: string } | null)?.name ?? 'Treino livre'}</span>
-                  {(s.total_volume_kg != null) && <span className="text-zinc-500 text-xs ml-auto">{formatVolume(s.total_volume_kg as number)}</span>}
-                </div>
-              ))}
-            </div>
-          ) : isScheduledDay(selectedDay, cfg) && selectedDay >= TODAY_START ? (
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 text-sm text-edn-primary-soft"><CalendarDays className="h-4 w-4" /><span>Treino planejado: <strong>{resolveMuscle(getWorkoutLabel(selectedDay, cfg), dayMuscleMap) ?? getWorkoutLabel(selectedDay, cfg)}</strong></span></div>
-              {cfg?.cardio && (
-                <div className="rounded-lg border border-orange-500/20 bg-orange-500/5 p-3 text-xs space-y-1">
-                  <div className="flex items-center gap-1.5 text-orange-400 font-semibold"><Flame className="h-3.5 w-3.5" />Cárdio recomendado</div>
-                  <p className="text-zinc-300">{cfg.cardio.training_days.type} · {cfg.cardio.training_days.duration_min}min · {cfg.cardio.training_days.intensity}</p>
-                  <p className="text-zinc-500">{cfg.cardio.training_days.when} — {cfg.cardio.training_days.notes}</p>
-                </div>
-              )}
-              {cfg?.nutrition && (
-                <div className="rounded-lg border border-green-500/20 bg-green-500/5 p-3 text-xs space-y-1">
-                  <div className="flex items-center gap-1.5 text-green-400 font-semibold"><Utensils className="h-3.5 w-3.5" />Nutrição — dia de treino</div>
-                  <p className="text-zinc-300"><span className="text-zinc-500">Pré:</span> {cfg.nutrition.pre_workout}</p>
-                  <p className="text-zinc-300"><span className="text-zinc-500">Pós:</span> {cfg.nutrition.post_workout}</p>
-                </div>
-              )}
-            </div>
-          ) : !isScheduledDay(selectedDay, cfg) && cfg && selectedDay >= TODAY_START ? (
-            <div className="space-y-2">
-              <p className="text-sm text-zinc-500">Dia de descanso.</p>
-              {cfg.cardio && (
-                <div className="rounded-lg border border-orange-500/20 bg-orange-500/5 p-3 text-xs space-y-1">
-                  <div className="flex items-center gap-1.5 text-orange-400 font-semibold"><Flame className="h-3.5 w-3.5" />Cárdio (descanso)</div>
-                  <p className="text-zinc-300">{cfg.cardio.rest_days.type} · {cfg.cardio.rest_days.duration_min}min · {cfg.cardio.rest_days.intensity}</p>
-                  <p className="text-zinc-500">{cfg.cardio.rest_days.notes}</p>
-                </div>
-              )}
-              {cfg.nutrition && (
-                <div className="rounded-lg border border-green-500/20 bg-green-500/5 p-3 text-xs">
-                  <div className="flex items-center gap-1.5 text-green-400 font-semibold mb-1"><Utensils className="h-3.5 w-3.5" />Nutrição — dia de descanso</div>
-                  <p className="text-zinc-300">{cfg.nutrition.rest_day_strategy}</p>
-                </div>
-              )}
-            </div>
-          ) : selectedCardio.length === 0 ? (
-            <p className="text-sm text-zinc-500">Nenhum treino neste dia.</p>
-          ) : null}
-          {selectedCardio.length > 0 && (
-            <div className="space-y-2 pt-1">
-              {selectedCardio.map((c: Record<string, unknown>) => {
-                const km = c.distance_km != null ? Number(c.distance_km) : null;
-                const kcal = c.calories_burned != null ? Math.round(Number(c.calories_burned)) : null;
-                const kmStr = km != null && km > 0 ? `${km % 1 === 0 ? km.toFixed(0) : km.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}km` : null;
-                const label = [(c.type as string) ?? 'Cárdio', kmStr].filter(Boolean).join(' ');
-                return (
-                  <div key={c.id as string} className="flex items-center gap-3 text-sm">
-                    <Flame className="h-3.5 w-3.5 text-orange-400 shrink-0" />
-                    <span className="text-zinc-200">{label}{kcal != null ? <span className="text-zinc-500"> ({kcal} kcal)</span> : null}</span>
-                  </div>
-                );
-              })}
-            </div>
+          {activePlan && (
+            <Button variant={cfg ? 'outline' : 'default'} onClick={() => setShowScheduleDialog(true)} className="min-h-[44px] gap-1.5">
+              <Sparkles className="h-4 w-4" aria-hidden="true" />{cfg ? 'Reprogramar' : 'Programar treinos'}
+            </Button>
           )}
         </div>
-      )}
+      </div>
 
-      {timeline && timeline.events.length > 0 && (
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
-          <div className="flex items-center gap-2">
-            <CalendarDays className="h-5 w-5 text-edn-primary" />
-            <span className="text-base font-extrabold italic text-zinc-100">Linha do tempo do atleta</span>
-            <span className="ml-auto text-[10px] bg-black/30 text-zinc-400 px-2 py-0.5 rounded-full">45 dias</span>
-          </div>
-          {timeline.interference.length > 0 && (
-            <div className="rounded-lg border border-edn-danger/30 bg-edn-danger/10 px-3 py-2">
-              <p className="text-[11px] text-edn-danger-soft font-semibold">⚠ Interferência detectada</p>
-              {timeline.interference.slice(0, 2).map((w, i) => (
-                <p key={i} className="text-[10px] text-zinc-400 mt-0.5">{w.reason}</p>
-              ))}
-            </div>
-          )}
-          <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
-            {[...timeline.events].reverse().slice(0, 40).map((e, i) => (
-              <div key={i} className="flex items-center gap-2 text-[12px]">
-                <span className="w-11 shrink-0 text-[11px] text-zinc-500 tabular-nums">{e.date ? `${e.date.slice(8,10)}/${e.date.slice(5,7)}` : ''}</span>
-                <span className="shrink-0">{e.icon}</span>
-                <span className="text-zinc-300 truncate">{e.label}</span>
-              </div>
+      {/* Interferência e ajuste do dia */}
+      {interference.length > 0 && (
+        <div role="note" className="flex gap-3 rounded-xl border border-edn-warning/30 bg-edn-warning/10 p-3">
+          <AlertTriangle className="h-5 w-5 shrink-0 text-edn-warning" aria-hidden="true" />
+          <div className="min-w-0 space-y-1">
+            <p className="text-sm font-semibold text-zinc-100">Interferência detectada</p>
+            {interference.map((w, i) => (
+              <p key={i} className="text-xs text-zinc-300">{w.dateA && w.dateB ? <span className="font-semibold tabular-nums">{ddmm(w.dateA)} e {ddmm(w.dateB)}: </span> : null}{w.reason}</p>
             ))}
           </div>
         </div>
       )}
+      {adaptedToday && (
+        <div role="note" className="flex gap-3 rounded-xl border border-edn-danger/30 bg-edn-danger/10 p-3">
+          <AlertTriangle className="h-5 w-5 shrink-0 text-edn-danger" aria-hidden="true" />
+          <p className="text-sm text-zinc-200"><b>Hoje:</b> {adaptedToday.adapted}{recCat ? <span className="text-zinc-400"> · recuperação {RECOVERY_LABEL[recCat]}</span> : null}</p>
+        </div>
+      )}
 
-      {cfg && (cfg.cardio || cfg.nutrition) && (
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900 overflow-hidden">
-          <div className="flex items-center gap-3 px-4 py-3 border-b border-zinc-800">
-            <Sparkles className="h-4 w-4 text-edn-primary" />
-            <div className="flex-1">
-              <p className="text-sm font-semibold text-zinc-100">Plano gerado pelo Coach EDN</p>
-              {cfg.reasoning && <p className="text-xs text-zinc-500 mt-0.5">{cfg.reasoning}</p>}
-            </div>
-          </div>
-          <div className="flex border-b border-zinc-800">
-            {[{ key: 'cardio', label: 'Cárdio', icon: <Flame className="h-3.5 w-3.5" /> }, { key: 'nutrition', label: 'Nutrição', icon: <Utensils className="h-3.5 w-3.5" /> }].map(tab => (
-              <button key={tab.key} onClick={() => setPlanTab(tab.key as 'cardio' | 'nutrition')}
-                className={cn('flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium transition-colors', planTab === tab.key ? 'text-edn-primary border-b-2 border-edn-primary' : 'text-zinc-500 hover:text-zinc-300')}>
-                {tab.icon}{tab.label}
-              </button>
-            ))}
-          </div>
-          <div className="p-4">
-            {planTab === 'cardio' && cfg.cardio && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-lg border border-zinc-800 bg-zinc-800/50 p-3 space-y-1.5">
-                    <p className="text-[11px] font-semibold text-orange-400 uppercase tracking-wide">Dias de treino</p>
-                    <p className="text-xs text-zinc-200 font-medium">{cfg.cardio.training_days.type}</p>
-                    <p className="text-xs text-zinc-400">{cfg.cardio.training_days.duration_min}min · {cfg.cardio.training_days.intensity}</p>
-                    <p className="text-xs text-zinc-500">{cfg.cardio.training_days.when}</p>
-                    {cfg.cardio.training_days.notes && <p className="text-[11px] text-zinc-600 italic">{cfg.cardio.training_days.notes}</p>}
-                  </div>
-                  <div className="rounded-lg border border-zinc-800 bg-zinc-800/50 p-3 space-y-1.5">
-                    <p className="text-[11px] font-semibold text-edn-primary uppercase tracking-wide">Dias de descanso</p>
-                    <p className="text-xs text-zinc-200 font-medium">{cfg.cardio.rest_days.type}</p>
-                    <p className="text-xs text-zinc-400">{cfg.cardio.rest_days.duration_min}min · {cfg.cardio.rest_days.intensity}</p>
-                    {cfg.cardio.rest_days.notes && <p className="text-[11px] text-zinc-600 italic">{cfg.cardio.rest_days.notes}</p>}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 text-xs text-zinc-500"><Dumbbell className="h-3.5 w-3.5 shrink-0" /><span>{cfg.cardio.general_notes}</span></div>
-              </div>
-            )}
-            {planTab === 'nutrition' && cfg.nutrition && (
-              <div className="space-y-4">
-                <div className="rounded-lg border border-zinc-800 bg-zinc-800/50 p-3 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-semibold text-green-400">{cfg.nutrition.strategy}</p>
-                    <p className="text-[11px] text-zinc-500">{cfg.nutrition.daily_calories}</p>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2 text-center">
-                    {[{ label: 'Proteína', value: `${cfg.nutrition.protein_g_per_kg}g/kg`, color: 'text-edn-primary' }, { label: 'Carbs', value: `${cfg.nutrition.carbs_pct}%`, color: 'text-yellow-400' }, { label: 'Gordura', value: `${cfg.nutrition.fat_pct}%`, color: 'text-orange-400' }].map(m => (
-                      <div key={m.label} className="rounded border border-zinc-700 py-2"><p className={cn('text-sm font-bold', m.color)}>{m.value}</p><p className="text-[10px] text-zinc-500">{m.label}</p></div>
-                    ))}
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  {[{ label: 'Pré-treino', value: cfg.nutrition.pre_workout, color: 'text-yellow-400' }, { label: 'Pós-treino', value: cfg.nutrition.post_workout, color: 'text-green-400' }, { label: 'Dia de descanso', value: cfg.nutrition.rest_day_strategy, color: 'text-edn-primary' }].map(item => (
-                    <div key={item.label} className="text-xs"><span className={cn('font-semibold', item.color)}>{item.label}: </span><span className="text-zinc-300">{item.value}</span></div>
-                  ))}
-                </div>
-                {cfg.nutrition.key_tips?.length > 0 && (
-                  <div className="space-y-1">
-                    <p className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wide">Dicas</p>
-                    {cfg.nutrition.key_tips.map((tip, i) => (
-                      <div key={i} className="flex gap-2 text-xs text-zinc-400"><span className="text-green-500 shrink-0">•</span><span>{tip}</span></div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
+      {noPlanSchedule && (
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 text-center">
+          <CalendarDays className="mx-auto h-8 w-8 text-edn-primary" aria-hidden="true" />
+          <p className="mt-2 font-semibold text-zinc-100">Nenhum plano programado</p>
+          <p className="mx-auto mt-1 max-w-md text-sm text-zinc-400">Programe os dias de treino para ver o planejado e o realizado. Treinos e corridas já feitos continuam aparecendo.</p>
+          <div className="mt-3">
+            {activePlan
+              ? <Button onClick={() => setShowScheduleDialog(true)} className="min-h-[44px] gap-1.5"><Sparkles className="h-4 w-4" aria-hidden="true" />Programar treinos</Button>
+              : <Link href="/app/treinos" className="inline-flex min-h-[44px] items-center rounded-lg bg-edn-primary px-4 text-sm font-bold text-edn-on-primary">Escolher um plano</Link>}
           </div>
         </div>
       )}
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        {/* Coluna principal: mês ou semana */}
+        <div className="min-w-0">
+          {view === 'mes' ? (
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900 overflow-hidden">
+              <div className="flex items-center justify-between px-3 py-2 border-b border-zinc-800">
+                <button onClick={() => setCurrentMonth(subMonths(currentMonth, 1))} aria-label="Mês anterior" className="grid h-11 w-11 place-items-center rounded-lg hover:bg-zinc-800 transition-colors"><ChevronLeft className="h-5 w-5 text-zinc-300" /></button>
+                <h2 className="font-semibold text-zinc-100 first-letter:uppercase">{format(currentMonth, "MMMM 'de' yyyy", { locale: ptBR })}</h2>
+                <button onClick={() => setCurrentMonth(addMonths(currentMonth, 1))} aria-label="Próximo mês" className="grid h-11 w-11 place-items-center rounded-lg hover:bg-zinc-800 transition-colors"><ChevronRight className="h-5 w-5 text-zinc-300" /></button>
+              </div>
+              <div className="grid grid-cols-7 px-2 sm:px-3 pt-3 pb-1">
+                {WEEKDAYS.map(d => <div key={d} className="text-center text-[11px] font-medium text-zinc-500 pb-1">{d}</div>)}
+              </div>
+              <div className="grid grid-cols-7 gap-1 px-2 sm:px-3 pb-3">
+                {days.map(day => {
+                  const inMonth = isSameMonth(day, currentMonth);
+                  const isSelected = selectedDay && isSameDay(day, selectedDay);
+                  const dateStr = format(day, 'yyyy-MM-dd');
+                  const session = sessionDays.get(dateStr);
+                  const cardio = cardioDays.get(dateStr);
+                  const hasCardio = !!cardio?.length;
+                  const planned = !session && !hasCardio && isScheduledDay(day, cfg) && day >= TODAY_START;
+                  const plannedCardio = !session && !hasCardio && day >= TODAY_START ? plannedCardioForDay(day, cfg) : null;
+                  const workoutLabel = getWorkoutLabel(day, cfg);
+                  const isPast = day < TODAY_START;
+                  return (
+                    <button key={day.toISOString()} onClick={() => inMonth && loadDaySessions(day)} disabled={!inMonth}
+                      aria-pressed={!!isSelected}
+                      aria-label={format(day, "d 'de' MMMM", { locale: ptBR }) + (session ? ', treino feito' : '') + (hasCardio ? ', cardio feito' : '') + (planned ? ', treino planejado' : '') + (plannedCardio ? ', cardio planejado' : '') + (isToday(day) ? ', hoje' : '')}
+                      className={cn('relative flex min-h-[48px] min-w-0 flex-col items-center rounded-lg p-1 text-sm font-medium transition-colors sm:min-h-[84px] sm:items-stretch sm:gap-0.5',
+                        !inMonth && 'opacity-25 cursor-default', inMonth && 'hover:bg-zinc-800',
+                        inMonth && 'sm:bg-zinc-950/40',
+                        isToday(day) && 'ring-2 ring-edn-primary', isSelected && 'bg-zinc-800 sm:bg-zinc-800',
+                        session ? 'text-zinc-100' : hasCardio ? 'text-edn-cardio' : planned ? 'text-edn-primary-soft' : inMonth && (isPast ? 'text-zinc-500' : 'text-zinc-400'))}>
+                      <span className="tabular-nums sm:text-left sm:text-xs sm:pl-0.5">{format(day, 'd')}</span>
+                      {/* celular: pontos */}
+                      <span className="absolute bottom-1 flex items-center gap-0.5 sm:hidden" aria-hidden="true">
+                        {session && <span className="h-1.5 w-1.5 rounded-full bg-edn-primary" />}
+                        {hasCardio && <span className="h-1.5 w-1.5 rounded-full bg-edn-cardio" />}
+                        {planned && <span className="h-1.5 w-1.5 rounded-full border border-edn-primary" />}
+                        {plannedCardio && <span className="h-1.5 w-1.5 rounded-full border border-edn-cardio" />}
+                      </span>
+                      {/* tablet/desktop: eventos com nome */}
+                      {inMonth && (
+                        <span className="hidden min-w-0 space-y-0.5 sm:block" aria-hidden="true">
+                          {session?.names.slice(0, 2).map((n, i) => <Ev key={'s' + i} kind="str">{shortLabel(n) || n}</Ev>)}
+                          {cardio?.slice(0, 1).map((c, i) => <Ev key={'c' + i} kind="car">{c.km ? `${kmFmt(c.km)} km` : c.type}</Ev>)}
+                          {planned && <Ev kind="plan">{resolveMuscle(workoutLabel, dayMuscleMap) ?? (shortLabel(workoutLabel) || 'Treino')}</Ev>}
+                          {plannedCardio && <Ev kind="plancar">{plannedCardio.duration_min} min</Ev>}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 border-t border-zinc-800 text-xs text-zinc-400">
+                <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-edn-primary" />Musculação feita</span>
+                <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-edn-cardio" />Cardio feito</span>
+                <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border border-dashed border-edn-primary" />Musculação planejada</span>
+                <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border border-dashed border-edn-cardio" />Cardio planejado</span>
+                <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded ring-2 ring-edn-primary" />Hoje</span>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900 overflow-hidden">
+              <div className="flex items-center justify-between px-3 py-2 border-b border-zinc-800">
+                <button onClick={() => moveWeek(-1)} aria-label="Semana anterior" className="grid h-11 w-11 place-items-center rounded-lg hover:bg-zinc-800"><ChevronLeft className="h-5 w-5 text-zinc-300" /></button>
+                <h2 className="font-semibold text-zinc-100">{format(weekRef, "d 'de' MMM", { locale: ptBR })} – {format(addDays(weekRef, 6), "d 'de' MMM", { locale: ptBR })}</h2>
+                <button onClick={() => moveWeek(1)} aria-label="Próxima semana" className="grid h-11 w-11 place-items-center rounded-lg hover:bg-zinc-800"><ChevronRight className="h-5 w-5 text-zinc-300" /></button>
+              </div>
+              <ol className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-7">
+                {eachDayOfInterval({ start: weekRef, end: addDays(weekRef, 6) }).map((day) => {
+                  const ds = format(day, 'yyyy-MM-dd');
+                  const session = sessionDays.get(ds);
+                  const cardio = cardioDays.get(ds) ?? [];
+                  const future = day >= TODAY_START;
+                  const eng = isSameDay(weekRef, curWeekStart) ? enginePlan?.find(e => e.weekday === jsToEdn(getDay(day))) : undefined;
+                  const planned = !session && future && isScheduledDay(day, cfg);
+                  const pCardio = !cardio.length && future ? plannedCardioForDay(day, cfg) : null;
+                  const rest = !session && !cardio.length && !planned && !pCardio && !!cfg && future;
+                  return (
+                    <li key={ds}>
+                      <button type="button" onClick={() => loadDaySessions(day)} aria-label={format(day, "EEEE, d 'de' MMMM", { locale: ptBR }) + (isToday(day) ? ', hoje' : '')}
+                        className={cn('flex h-full min-h-[44px] w-full flex-row items-start gap-2 rounded-lg border p-2 text-left sm:flex-col', isToday(day) ? 'border-edn-primary' : 'border-zinc-800', selectedDay && isSameDay(day, selectedDay) && 'bg-zinc-800')}>
+                        <b className={cn('w-16 shrink-0 text-sm sm:w-auto first-letter:uppercase', isToday(day) ? 'text-edn-primary' : 'text-zinc-400')}>{format(day, 'EEE d', { locale: ptBR }).replace('.', '')}</b>
+                        <span className="min-w-0 flex-1 space-y-1 sm:w-full">
+                          {session?.names.map((n, i) => <Ev key={'s' + i} kind="str" block>{n} ✓</Ev>)}
+                          {cardio.map((c, i) => <Ev key={'c' + i} kind="car" block>{c.type}{c.km ? ` ${kmFmt(c.km)} km` : ''} ✓</Ev>)}
+                          {planned && (eng?.adapted
+                            ? <Ev kind="adapt" block>{eng.label.split(':').slice(1).join(':').trim()} · {eng.adapted}</Ev>
+                            : <Ev kind="plan" block>{workoutName(day)}</Ev>)}
+                          {pCardio && <Ev kind="plancar" block>{pCardio.type} · {pCardio.duration_min} min</Ev>}
+                          {rest && <Ev kind="rest" block>Descanso</Ev>}
+                          {!session && !cardio.length && !planned && !pCardio && !rest && <span className="block py-1.5 text-xs text-zinc-500">—</span>}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          )}
+        </div>
+
+        {/* Coluna lateral */}
+        <div className="min-w-0 space-y-4">
+          {selectedDay && (
+            <section aria-label="Detalhe do dia" className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
+              <h2 className="font-semibold text-zinc-100 first-letter:uppercase">{format(selectedDay, "EEEE, d 'de' MMMM", { locale: ptBR })}</h2>
+              <ul className="space-y-2">
+                {selectedSessions.map((s: Record<string, unknown>) => (
+                  <li key={s.id as string} className="flex items-center gap-3 rounded-lg bg-zinc-950/40 p-2.5">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-edn-primary/15"><Dumbbell className="h-4 w-4 text-edn-primary" aria-hidden="true" /></span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-zinc-100">{(s.workout_day as { name: string } | null)?.name ?? 'Treino livre'}</p>
+                      <p className="text-xs text-zinc-400">{s.finished_at ? 'Realizado' : 'Não finalizado'}{s.total_volume_kg != null ? ` · ${formatVolume(s.total_volume_kg as number)} de volume` : ''}</p>
+                    </div>
+                    {!!s.finished_at && <CheckCircle2 className="h-4 w-4 shrink-0 text-edn-success" aria-label="feito" />}
+                  </li>
+                ))}
+                {selectedCardio.map((c: Record<string, unknown>) => {
+                  const km = c.distance_km != null ? Number(c.distance_km) : null;
+                  const kcal = c.calories_burned != null ? Math.round(Number(c.calories_burned)) : null;
+                  return (
+                    <li key={c.id as string} className="flex items-center gap-3 rounded-lg bg-zinc-950/40 p-2.5">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-edn-cardio/15"><Flame className="h-4 w-4 text-edn-cardio" aria-hidden="true" /></span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-zinc-100">{(c.type as string) ?? 'Cardio'}{km != null && km > 0 ? ` ${km.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} km` : ''}</p>
+                        <p className="text-xs text-zinc-400">Realizado{kcal != null ? ` · ${kcal} kcal` : ''}</p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              {selectedSessions.length === 0 && (
+                isScheduledDay(selectedDay, cfg) && selectedDay >= TODAY_START ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 text-sm text-edn-primary-soft"><CalendarDays className="h-4 w-4" aria-hidden="true" /><span>Treino planejado: <strong>{resolveMuscle(getWorkoutLabel(selectedDay, cfg), dayMuscleMap) ?? getWorkoutLabel(selectedDay, cfg)}</strong></span></div>
+                    {cfg?.cardio && (
+                      <div className="rounded-lg border border-edn-cardio/25 bg-edn-cardio/5 p-3 text-xs space-y-1">
+                        <div className="flex items-center gap-1.5 font-semibold text-edn-cardio"><Flame className="h-3.5 w-3.5" aria-hidden="true" />Cardio recomendado</div>
+                        <p className="text-zinc-300">{cfg.cardio.training_days.type} · {cfg.cardio.training_days.duration_min} min · {cfg.cardio.training_days.intensity}</p>
+                        <p className="text-zinc-400">{cfg.cardio.training_days.when} — {cfg.cardio.training_days.notes}</p>
+                      </div>
+                    )}
+                    {cfg?.nutrition && (
+                      <div className="rounded-lg border border-teal-500/25 bg-teal-500/5 p-3 text-xs space-y-1">
+                        <div className="flex items-center gap-1.5 font-semibold text-teal-400"><Utensils className="h-3.5 w-3.5" aria-hidden="true" />Nutrição — dia de treino</div>
+                        <p className="text-zinc-300"><span className="text-zinc-400">Pré:</span> {cfg.nutrition.pre_workout}</p>
+                        <p className="text-zinc-300"><span className="text-zinc-400">Pós:</span> {cfg.nutrition.post_workout}</p>
+                      </div>
+                    )}
+                  </div>
+                ) : !isScheduledDay(selectedDay, cfg) && cfg && selectedDay >= TODAY_START ? (
+                  <div className="space-y-2">
+                    <p className="text-sm text-zinc-400">Dia de descanso.</p>
+                    {cfg.cardio && (
+                      <div className="rounded-lg border border-edn-cardio/25 bg-edn-cardio/5 p-3 text-xs space-y-1">
+                        <div className="flex items-center gap-1.5 font-semibold text-edn-cardio"><Flame className="h-3.5 w-3.5" aria-hidden="true" />Cardio (descanso)</div>
+                        <p className="text-zinc-300">{cfg.cardio.rest_days.type} · {cfg.cardio.rest_days.duration_min} min · {cfg.cardio.rest_days.intensity}</p>
+                        <p className="text-zinc-400">{cfg.cardio.rest_days.notes}</p>
+                      </div>
+                    )}
+                    {cfg.nutrition && (
+                      <div className="rounded-lg border border-teal-500/25 bg-teal-500/5 p-3 text-xs">
+                        <div className="mb-1 flex items-center gap-1.5 font-semibold text-teal-400"><Utensils className="h-3.5 w-3.5" aria-hidden="true" />Nutrição — dia de descanso</div>
+                        <p className="text-zinc-300">{cfg.nutrition.rest_day_strategy}</p>
+                      </div>
+                    )}
+                  </div>
+                ) : selectedCardio.length === 0 ? (
+                  <p className="text-sm text-zinc-400">Nenhum treino neste dia.</p>
+                ) : null
+              )}
+            </section>
+          )}
+
+          <section aria-label="Resumo do mês" className="grid grid-cols-3 divide-x divide-zinc-800 rounded-xl border border-zinc-800 bg-zinc-900 py-3">
+            <div className="px-3"><p className="text-2xl font-bold tabular-nums text-zinc-100">{stats.total}</p><p className="text-xs text-zinc-400 mt-0.5">Treinos no mês</p></div>
+            <div className="px-3"><p className="text-2xl font-bold tabular-nums text-zinc-100">{stats.volume > 0 ? formatVolume(stats.volume) : '—'}</p><p className="text-xs text-zinc-400 mt-0.5">Volume</p></div>
+            <div className="px-3"><p className="text-2xl font-bold tabular-nums text-zinc-100">{stats.pct}%</p><p className="text-xs text-zinc-400 mt-0.5">{stats.pctLabel}</p></div>
+          </section>
+
+          {timeline && timeline.events.length > 0 && (
+            <section aria-label="Linha do tempo do atleta" className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
+              <div className="flex items-center gap-2">
+                <h2 className="font-semibold text-zinc-100">Linha do tempo do atleta</h2>
+                <span className="ml-auto rounded-full bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400">45 dias</span>
+              </div>
+              <ul className="max-h-80 space-y-1 overflow-y-auto pr-1">
+                {[...timeline.events].reverse().slice(0, 40).map((e, i) => (
+                  <li key={i} className="flex min-h-[32px] items-center gap-2 text-[13px]">
+                    <span className="shrink-0 text-base leading-none" aria-hidden="true">{e.icon}</span>
+                    <span className="min-w-0 flex-1 truncate text-zinc-200">{e.label}</span>
+                    <span className="shrink-0 text-[11px] tabular-nums text-zinc-500">{ddmm(e.date)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {cfg && (cfg.cardio || cfg.nutrition) && (
+            <details className="group rounded-xl border border-zinc-800 bg-zinc-900 overflow-hidden">
+              <summary className="flex min-h-[48px] cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold text-zinc-200">
+                <Sparkles className="h-4 w-4 text-edn-primary" aria-hidden="true" />Cardio e nutrição da programação
+                <ChevronRight className="ml-auto h-4 w-4 text-zinc-500 transition-transform group-open:rotate-90" aria-hidden="true" />
+              </summary>
+              {cfg.reasoning && <p className="px-4 pb-2 text-xs text-zinc-400">{cfg.reasoning}</p>}
+              <div className="flex border-y border-zinc-800" role="tablist">
+                {[{ key: 'cardio', label: 'Cardio', icon: <Flame className="h-3.5 w-3.5" aria-hidden="true" /> }, { key: 'nutrition', label: 'Nutrição', icon: <Utensils className="h-3.5 w-3.5" aria-hidden="true" /> }].map(tab => (
+                  <button key={tab.key} type="button" role="tab" aria-selected={planTab === tab.key} onClick={() => setPlanTab(tab.key as 'cardio' | 'nutrition')}
+                    className={cn('flex min-h-[44px] flex-1 items-center justify-center gap-1.5 text-xs font-medium transition-colors', planTab === tab.key ? 'text-edn-primary border-b-2 border-edn-primary' : 'text-zinc-400 hover:text-zinc-200')}>
+                    {tab.icon}{tab.label}
+                  </button>
+                ))}
+              </div>
+              <div className="p-4">
+                {planTab === 'cardio' && cfg.cardio && (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="rounded-lg border border-zinc-800 bg-zinc-800/50 p-3 space-y-1.5">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-edn-cardio">Dias de treino</p>
+                        <p className="text-xs font-medium text-zinc-200">{cfg.cardio.training_days.type}</p>
+                        <p className="text-xs text-zinc-400">{cfg.cardio.training_days.duration_min} min · {cfg.cardio.training_days.intensity}</p>
+                        <p className="text-xs text-zinc-400">{cfg.cardio.training_days.when}</p>
+                        {cfg.cardio.training_days.notes && <p className="text-[11px] italic text-zinc-500">{cfg.cardio.training_days.notes}</p>}
+                      </div>
+                      <div className="rounded-lg border border-zinc-800 bg-zinc-800/50 p-3 space-y-1.5">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-edn-primary">Dias de descanso</p>
+                        <p className="text-xs font-medium text-zinc-200">{cfg.cardio.rest_days.type}</p>
+                        <p className="text-xs text-zinc-400">{cfg.cardio.rest_days.duration_min} min · {cfg.cardio.rest_days.intensity}</p>
+                        {cfg.cardio.rest_days.notes && <p className="text-[11px] italic text-zinc-500">{cfg.cardio.rest_days.notes}</p>}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 text-xs text-zinc-400"><Dumbbell className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>{cfg.cardio.general_notes}</span></div>
+                  </div>
+                )}
+                {planTab === 'nutrition' && cfg.nutrition && (
+                  <div className="space-y-4">
+                    <div className="rounded-lg border border-zinc-800 bg-zinc-800/50 p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-semibold text-teal-400">{cfg.nutrition.strategy}</p>
+                        <p className="text-[11px] text-zinc-400">{cfg.nutrition.daily_calories}</p>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 text-center">
+                        {[{ label: 'Proteína', value: `${String(cfg.nutrition.protein_g_per_kg).replace('.', ',')} g/kg` }, { label: 'Carboidratos', value: `${cfg.nutrition.carbs_pct}%` }, { label: 'Gordura', value: `${cfg.nutrition.fat_pct}%` }].map(m => (
+                          <div key={m.label} className="rounded border border-zinc-700 py-2"><p className="text-sm font-bold text-zinc-100">{m.value}</p><p className="text-[10px] text-zinc-400">{m.label}</p></div>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      {[{ label: 'Pré-treino', value: cfg.nutrition.pre_workout }, { label: 'Pós-treino', value: cfg.nutrition.post_workout }, { label: 'Dia de descanso', value: cfg.nutrition.rest_day_strategy }].map(item => (
+                        <div key={item.label} className="text-xs"><span className="font-semibold text-teal-400">{item.label}: </span><span className="text-zinc-300">{item.value}</span></div>
+                      ))}
+                    </div>
+                    {cfg.nutrition.key_tips?.length > 0 && (
+                      <div className="space-y-1">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">Dicas</p>
+                        {cfg.nutrition.key_tips.map((tip, i) => (
+                          <div key={i} className="flex gap-2 text-xs text-zinc-300"><span className="shrink-0 text-teal-400">•</span><span>{tip}</span></div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </details>
+          )}
+        </div>
+      </div>
 
       {showScheduleDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-zinc-900 p-6 space-y-5 shadow-2xl">
-            <div className="flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Programar treinos">
+          <div className="w-full max-w-sm space-y-5 rounded-t-2xl border border-zinc-800 bg-zinc-900 p-6 shadow-2xl sm:rounded-2xl">
+            <div className="flex items-start justify-between gap-2">
               <div>
                 <h3 className="font-semibold text-zinc-100">Programar treinos</h3>
-                <p className="text-xs text-zinc-500 mt-0.5">{activePlan?.name} · {activePlan?.days_per_week}x/semana</p>
+                <p className="mt-0.5 text-xs text-zinc-400">{activePlan?.name} · {activePlan?.days_per_week}x/semana</p>
               </div>
-              <button onClick={() => setShowScheduleDialog(false)} className="text-zinc-600 hover:text-zinc-400"><X className="h-4 w-4" /></button>
+              <button onClick={() => setShowScheduleDialog(false)} aria-label="Fechar" className="grid h-11 w-11 place-items-center rounded-lg text-zinc-400 hover:text-zinc-200"><X className="h-5 w-5" /></button>
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-medium text-zinc-400">Dia de início</label>
-              <input type="date" value={scheduleStartDate} onChange={e => setScheduleStartDate(e.target.value)}
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:ring-2 focus:ring-edn-primary" />
+              <label htmlFor="sched-start" className="text-xs font-medium text-zinc-400">Dia de início</label>
+              <input id="sched-start" type="date" value={scheduleStartDate} onChange={e => setScheduleStartDate(e.target.value)}
+                className="h-11 w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 text-sm text-zinc-100 focus:outline-none focus:ring-2 focus:ring-edn-primary" />
             </div>
 
-            <div className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-800/50 px-3 py-3">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-800/50 px-3 py-3">
               <div>
                 <p className="text-sm text-zinc-200">Treinar nos fins de semana</p>
-                <p className="text-[11px] text-zinc-500">Se desligado, não marca sábado/domingo</p>
+                <p className="text-[11px] text-zinc-400">Se desligado, não marca sábado/domingo</p>
               </div>
               <button type="button" onClick={() => setAllowWeekends(v => !v)} role="switch" aria-checked={allowWeekends} aria-label="Permitir treinos no fim de semana"
-                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${allowWeekends ? 'bg-edn-primary' : 'bg-zinc-700'}`}>
-                <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${allowWeekends ? 'translate-x-6' : 'translate-x-1'}`} />
+                className="grid h-11 w-14 shrink-0 place-items-center">
+                <span className={cn('relative inline-flex h-6 w-11 items-center rounded-full transition-colors', allowWeekends ? 'bg-edn-primary' : 'bg-zinc-700')}>
+                  <span className={cn('inline-block h-4 w-4 transform rounded-full bg-zinc-50 shadow transition-transform', allowWeekends ? 'translate-x-6' : 'translate-x-1')} />
+                </span>
               </button>
             </div>
 
             <div className="rounded-xl border border-zinc-800 bg-zinc-800/50 p-3 space-y-1">
-              <div className="flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5 text-edn-primary" /><p className="text-xs font-medium text-zinc-300">O Coach EDN vai gerar</p></div>
-              <ul className="text-[11px] text-zinc-500 space-y-0.5 pl-5 list-disc">
-                <li>Distribuição dos treinos respeitando tempo de recuperação</li>
-                <li>Protocolo de cárdio para cada tipo de dia</li>
-                <li>Estratégia nutricional com macros e timings</li>
+              <div className="flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5 text-edn-primary" aria-hidden="true" /><p className="text-xs font-medium text-zinc-300">A programação inclui</p></div>
+              <ul className="list-disc space-y-0.5 pl-5 text-[11px] text-zinc-400">
+                <li>Distribuição dos treinos respeitando o tempo de recuperação</li>
+                <li>Cardio recomendado para cada tipo de dia</li>
+                <li>Estratégia nutricional com macros e horários</li>
               </ul>
             </div>
 
             {cfg && (
-              <div className="rounded-lg border border-zinc-800 bg-zinc-800/30 px-3 py-2">
-                <p className="text-[11px] text-zinc-500">Atual: {(cfg.pattern ?? []).map(d => WEEKDAYS[d - 1]).join(', ')}</p>
-              </div>
+              <p className="rounded-lg border border-zinc-800 bg-zinc-800/30 px-3 py-2 text-[11px] text-zinc-400">Atual: {(cfg.pattern ?? []).map(d => WEEKDAYS[d - 1]).join(', ')}</p>
             )}
 
             <div className="flex gap-3">
-              <Button variant="outline" className="flex-1" onClick={() => setShowScheduleDialog(false)}>Cancelar</Button>
-              <Button className="flex-1 gap-1.5" disabled={isScheduling} onClick={async () => { await handleSchedule(); setShowScheduleDialog(false); }}>
-                {isScheduling ? <><Loader2 className="h-3.5 w-3.5 animate-spin" />Calculando…</> : <><Sparkles className="h-3.5 w-3.5" />Gerar plano</>}
+              <Button variant="outline" className="min-h-[44px] flex-1" onClick={() => setShowScheduleDialog(false)}>Cancelar</Button>
+              <Button className="min-h-[44px] flex-1 gap-1.5" disabled={isScheduling} onClick={async () => { await handleSchedule(); setShowScheduleDialog(false); }}>
+                {isScheduling ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Calculando…</> : <><Sparkles className="h-4 w-4" aria-hidden="true" />Programar</>}
               </Button>
             </div>
           </div>

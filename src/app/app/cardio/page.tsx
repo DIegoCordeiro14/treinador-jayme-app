@@ -85,10 +85,14 @@ function formatPace(paceMin: number | null): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
+function br1(n: number): string {
+  return n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
+
 function formatTime(totalMin: number): string {
   const h = Math.floor(totalMin / 60);
   const m = Math.round(totalMin % 60);
-  return h > 0 ? `${h}h${String(m).padStart(2, '0')}` : `${m}min`;
+  return h > 0 ? `${h}h${String(m).padStart(2, '0')}` : `${m} min`;
 }
 
 // Race time projection using Riegel formula
@@ -154,6 +158,7 @@ export default function CardioPage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [cardioIntel, setCardioIntel] = useState<any>(null);
   const [autopilotWeeklyKm, setAutopilotWeeklyKm] = useState<number | null>(null);
+  const [activityFilter, setActivityFilter] = useState<'todas' | 'corrida' | 'outras'>('todas');
 
   const [form, setForm] = useState({
     type: 'Corrida', duration_min: '30', intensity: 'moderada',
@@ -312,7 +317,7 @@ export default function CardioPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       setAiAnalysis(data.analysis);
-    } catch { toast.error('Erro ao carregar analise do Coach'); }
+    } catch { toast.error('Erro ao carregar a análise do Coach'); }
     finally { setAiLoading(false); }
   }
 
@@ -379,8 +384,30 @@ export default function CardioPage() {
   // Recovery status
   const last2DaysSessions = sessions.filter(s => sessionDate(s) >= subDays(now, 2));
   const highIntensityRecent = last2DaysSessions.filter(s => s.intensity === 'alta' || s.intensity === 'muito alta');
-  const recoveryStatus = highIntensityRecent.length >= 2 ? 'Precisa descanso' : last2DaysSessions.length >= 2 ? 'Atencao' : 'Boa';
-  const recoveryColor = recoveryStatus === 'Boa' ? 'text-green-400' : recoveryStatus === 'Atencao' ? 'text-yellow-400' : 'text-red-400';
+  const recoveryStatus = highIntensityRecent.length >= 2 ? 'Precisa descanso' : last2DaysSessions.length >= 2 ? 'Atenção' : 'Boa';
+
+  // Pace da semana (só corridas com distância) e sessões planejadas pelo motor do plano
+  const weekRunPaces = weekSessions.filter(s => s.type === 'Corrida').map(paceFromSession).filter(Boolean) as number[];
+  const weekPace = weekRunPaces.length ? weekRunPaces.reduce((a, b) => a + b, 0) / weekRunPaces.length : null;
+  const plannedSessions: number | null = typeof cardioIntel?.plan?.sessionsPerWeek === 'number' ? cardioIntel.plan.sessionsPerWeek : null;
+  const recentActivities = sessions.filter(s => activityFilter === 'todas' ? true : activityFilter === 'corrida' ? s.type === 'Corrida' : s.type !== 'Corrida').slice(0, 6);
+  const projection10 = bestPace ? projectRaceTime(bestPace, longestRun > 0 ? longestRun : allRuns[0]?.distance_km ?? null, 10) : null;
+
+  function openDetail(s: CardioSession) {
+    if (!s.distance_km) return;
+    const pace = paceFromSession(s);
+    setDetailRun({
+      coordinates: s.gps_track?.coordinates ?? [],
+      distanceKm: s.distance_km ?? 0,
+      durationMin: s.duration_min,
+      paceLabel: pace ? formatPace(pace) : '--:--',
+      dateLabel: format(sessionDate(s), "dd 'de' MMM", { locale: ptBR }),
+      calories: s.calories_burned ?? null,
+      coachAnalysis: s.coach_analysis ?? null,
+      hrMetrics: (s as any).hr_metrics ?? null, // eslint-disable-line @typescript-eslint/no-explicit-any
+      sourceLabel: sourceLabel(s.source_provider, s.source_transport),
+    });
+  }
 
   // Meta semanal ÚNICA (V10 Bloco 26/48): a do plano de cardio (motor adaptativo ao histórico, cardio-intelligence).
   // A do autopilot (sessões × minutos × 0,12) só entra se o plano não vier. Sem nenhuma: sem meta (antes inventava 20 km).
@@ -423,21 +450,55 @@ export default function CardioPage() {
     <div className="space-y-5 animate-in fade-in-0 duration-300 pb-6">
 
       {/* ── Header ──────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-zinc-100">Cardio</h1>
-          <p className="text-sm text-zinc-500 mt-0.5">Treinamento de corrida inteligente</p>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">Semana {format(weekStart, 'd/M')} – {format(new Date(weekStart.getTime() + 6 * 86400000), 'd/M')}</p>
+          <h1 className="text-2xl font-extrabold italic text-zinc-100">Cardio</h1>
+          <p className="text-sm text-zinc-400 mt-0.5">Plano adaptativo ao seu histórico. Meta semanal única, a mesma em todo o app.</p>
         </div>
-        <div className="flex gap-2">
-          <Button size="sm" variant="outline" onClick={() => setShowLog(true)} className="gap-1.5">
-            <Plus className="h-3.5 w-3.5" /> Registrar
-          </Button>
-          <Button size="sm" variant="outline" onClick={openImport} className="gap-1.5">
-            <Watch className="h-3.5 w-3.5" /> Relógio
-          </Button>
-          <Button size="sm" onClick={() => setShowTracker(true)} className="gap-1.5 bg-orange-500 hover:bg-orange-400 text-edn-on-primary border-0">
-            <Play className="h-3.5 w-3.5 fill-current" /> Correr
-          </Button>
+        <div className="flex flex-wrap gap-2 xl:flex-nowrap xl:shrink-0">
+          <button type="button" onClick={() => setShowTracker(true)} className="inline-flex min-h-[48px] flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl bg-edn-primary px-5 text-sm font-bold text-edn-on-primary hover:brightness-110">
+            <Play className="h-4 w-4 fill-current" aria-hidden="true" /> Iniciar corrida
+          </button>
+          <button type="button" onClick={openImport} className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-zinc-700 px-4 text-sm font-semibold text-zinc-200 hover:bg-zinc-800">
+            <Watch className="h-4 w-4" aria-hidden="true" /> Importar do relógio
+          </button>
+          <button type="button" onClick={() => setShowLog(true)} className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-zinc-700 px-4 text-sm font-semibold text-zinc-200 hover:bg-zinc-800">
+            <Plus className="h-4 w-4" aria-hidden="true" /> Manual
+          </button>
+        </div>
+      </div>
+
+      {/* KPIs da semana (J20) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+          <p className="text-2xl font-extrabold tabular-nums text-zinc-100">{br1(weekKm)}<span className="ml-1 text-xs font-semibold text-zinc-500">km</span></p>
+          <p className="text-xs text-zinc-400">Distância na semana</p>
+          {weeklyGoal != null ? (
+            <>
+              <p className="mt-1 text-[11px] text-zinc-500"><span>Meta semanal (plano de cardio)</span> <span className="tabular-nums text-zinc-300">{br1(weekKm)} / {weeklyGoal} km</span> <span className="tabular-nums">({goalPct}%)</span></p>
+              <div className="mt-1.5 h-1.5 rounded-full bg-zinc-800" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={goalPct} aria-label="Progresso da meta semanal">
+                <div className="h-full rounded-full bg-sky-400 transition-all" style={{ width: `${goalPct}%` }} />
+              </div>
+            </>
+          ) : (
+            <p className="mt-1 text-[11px] text-zinc-500">Meta semanal ainda não definida — registre corridas para o plano calcular.</p>
+          )}
+        </div>
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+          <p className="text-2xl font-extrabold tabular-nums text-zinc-100">{weekSessions.length}</p>
+          <p className="text-xs text-zinc-400">Sessões na semana</p>
+          <p className="mt-1 text-[11px] text-zinc-500">{plannedSessions != null ? `planejadas ${plannedSessions}` : `semana anterior ${prevWeekSessions.length}`}</p>
+        </div>
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+          <p className="text-2xl font-extrabold tabular-nums text-zinc-100">{formatPace(weekPace ?? avgPace)}<span className="ml-1 text-xs font-semibold text-zinc-500">/km</span></p>
+          <p className="text-xs text-zinc-400">Pace médio</p>
+          <p className="mt-1 text-[11px] text-zinc-500">{weekPace != null ? 'corridas da semana' : 'últimas corridas'}</p>
+        </div>
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+          <p className="text-2xl font-extrabold tabular-nums text-zinc-100">{formatTime(weekMin)}</p>
+          <p className="text-xs text-zinc-400">Tempo na semana</p>
+          <p className="mt-1 text-[11px] text-zinc-500">Sequência {streak} {streak === 1 ? 'dia' : 'dias'} · recuperação {recoveryStatus.toLowerCase()}</p>
         </div>
       </div>
       {/* ── Volume alert ─────────────────────────────────────────── */}
@@ -462,74 +523,103 @@ export default function CardioPage() {
         ═══════════════════════════════════════════════════════════ */}
         <TabsContent value="visao-geral" className="mt-4 space-y-4">
 
-          {/* Hero dashboard */}
-          <div className="rounded-2xl bg-gradient-to-br from-[#3D2010] to-[#1A1005] border border-edn-primary/35 p-5 text-zinc-100">
-            <div className="flex items-center gap-2 mb-4">
-              <Flame className="h-5 w-5" />
-              <span className="text-sm font-semibold opacity-90">Semana Atual</span>
-              <span className={cn('ml-auto text-xs font-semibold px-2 py-0.5 rounded-full bg-edn-primary/15 text-edn-primary', recoveryColor === 'text-green-400' ? 'text-white' : 'text-white')}>
-                Recuperação: {recoveryStatus}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-3 mb-4">
-              {[
-                { label: 'Km', value: weekKm.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }), icon: <MapPin className="h-4 w-4" /> },
-                { label: 'Sessões', value: weekSessions.length, icon: <Activity className="h-4 w-4" /> },
-                { label: 'Streak', value: `${streak}d`, icon: <Zap className="h-4 w-4" /> },
-              ].map(s => (
-                <div key={s.label} className="bg-black/25 border border-white/[0.06] rounded-xl p-3 text-center">
-                  <div className="flex justify-center mb-1 opacity-80">{s.icon}</div>
-                  <p className="text-xl font-black">{s.value}</p>
-                  <p className="text-[10px] opacity-70">{s.label}</p>
-                </div>
-              ))}
-            </div>
-
-            {weeklyGoal != null ? (
-              <div>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="opacity-80">Meta semanal (plano de cardio)</span>
-                  <span className="font-semibold tabular-nums">{weekKm.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / {weeklyGoal} km ({goalPct}%)</span>
-                </div>
-                <div className="h-2 rounded-full bg-white/[0.08]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={goalPct} aria-label="Progresso da meta semanal">
-                  <div className="h-full rounded-full bg-white transition-all" style={{ width: `${goalPct}%` }} />
-                </div>
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          {/* Atividades recentes (J20) */}
+          <section aria-labelledby="cardio-atividades" className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h2 id="cardio-atividades" className="text-base font-bold text-zinc-100">Atividades</h2>
+              <div className="flex rounded-lg border border-zinc-800 p-0.5" role="group" aria-label="Filtrar atividades">
+                {([['todas', 'Todas'], ['corrida', 'Corrida'], ['outras', 'Outras']] as const).map(([k, l]) => (
+                  <button key={k} type="button" aria-pressed={activityFilter === k} onClick={() => setActivityFilter(k)}
+                    className={cn('min-h-[36px] rounded-md px-3 text-xs font-semibold', activityFilter === k ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200')}>
+                    {l}
+                  </button>
+                ))}
               </div>
+            </div>
+            {sessions.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-zinc-700 p-8 text-center">
+                <Flame className="h-8 w-8 text-zinc-600 mx-auto mb-3" aria-hidden="true" />
+                <p className="text-sm font-semibold text-zinc-300">Nenhuma atividade ainda</p>
+                <p className="text-xs text-zinc-500 mt-1">Grave uma corrida com GPS, importe do relógio (Health Connect) ou registre manualmente.</p>
+              </div>
+            ) : recentActivities.length === 0 ? (
+              <p className="py-6 text-center text-sm text-zinc-500">Nenhuma atividade neste filtro.</p>
             ) : (
-              <p className="text-xs opacity-80">Meta semanal ainda não definida — registre corridas para o plano calcular.</p>
+              <ul className="divide-y divide-zinc-800">
+                {recentActivities.map(s => {
+                  const pace = paceFromSession(s);
+                  const src = sourceLabel(s.source_provider, s.source_transport);
+                  const line = [
+                    format(sessionDate(s), "EEE dd/MM · HH:mm", { locale: ptBR }),
+                    s.distance_km ? `${br1(s.distance_km)} km` : null,
+                    formatTime(s.duration_min),
+                    pace ? `${formatPace(pace)}/km` : null,
+                    s.avg_heart_rate ? `${s.avg_heart_rate} bpm` : null,
+                  ].filter(Boolean).join(' · ');
+                  const inner = (
+                    <>
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 text-sky-400" aria-hidden="true"><Activity className="h-5 w-5" /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold text-zinc-100">{s.type}</span>
+                        <span className="block truncate text-xs text-zinc-400">{line}</span>
+                        <span className="block truncate text-[11px] text-zinc-500 sm:hidden">{src}</span>
+                      </span>
+                      <span className="hidden sm:inline-flex shrink-0 rounded-full border border-zinc-700 px-2 py-0.5 text-[10px] font-semibold text-zinc-400">{src}</span>
+                      {s.distance_km ? <ChevronRight className="h-4 w-4 shrink-0 text-zinc-600" aria-hidden="true" /> : null}
+                    </>
+                  );
+                  return (
+                    <li key={s.id}>
+                      {s.distance_km ? (
+                        <button type="button" onClick={() => openDetail(s)} className="flex min-h-[56px] w-full items-center gap-3 py-2 text-left hover:bg-zinc-800/40 rounded-lg" aria-label={`Abrir ${s.type} de ${format(sessionDate(s), 'dd/MM')}`}>{inner}</button>
+                      ) : (
+                        <div className="flex min-h-[56px] items-center gap-3 py-2">{inner}</div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {sessions.length > 0 && (
+              <button type="button" onClick={() => setActiveTab('historico')} className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center gap-1 rounded-lg text-sm font-semibold text-edn-primary hover:bg-zinc-800/50">
+                Ver histórico completo <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </section>
+
+          <div className="space-y-4">
+          {/* Próximo treino do plano (motor determinístico) */}
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+            <h2 className="text-base font-bold text-zinc-100 mb-2">Próximo treino do plano</h2>
+            {cardioIntel?.moment?.nextWorkout ? (
+              <>
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 text-sky-400" aria-hidden="true"><Calendar className="h-5 w-5" /></span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-zinc-100">{cardioIntel.moment.nextWorkout}</p>
+                    <p className="text-xs text-zinc-400">{plannedSessions != null ? `${plannedSessions} sessões por semana no plano` : 'Sugestão do plano de cardio'}{cardioIntel.racePhase?.label ? ` · fase ${String(cardioIntel.racePhase.label).toLowerCase()}` : ''}</p>
+                  </div>
+                </div>
+                {cardioIntel.adaptive?.adjusted && cardioIntel.adaptive.reason && (
+                  <p className="mt-3 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-200"><AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />{cardioIntel.adaptive.reason}</p>
+                )}
+              </>
+            ) : (
+              <p className="text-xs text-zinc-500">O plano aparece depois das primeiras corridas registradas.</p>
             )}
           </div>
 
-          {/* Performance grid */}
-          <div className="grid grid-cols-2 gap-3">
-            {[
-              { label: 'Melhor pace', value: formatPace(bestPace), sub: 'por km', icon: <Zap className="h-4 w-4" />, color: 'text-orange-400' },
-              { label: 'Pace médio', value: formatPace(avgPace), sub: 'por km', icon: <Activity className="h-4 w-4" />, color: 'text-edn-primary' },
-              { label: 'Total km', value: totalKm.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }), sub: 'acumulado', icon: <MapPin className="h-4 w-4" />, color: 'text-green-400' },
-              { label: 'Longão', value: `${longestRun.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km`, sub: 'recorde pessoal', icon: <Award className="h-4 w-4" />, color: 'text-purple-400' },
-              { label: 'Tempo total', value: formatTime(totalMin), sub: 'em atividade', icon: <Clock className="h-4 w-4" />, color: 'text-yellow-400' },
-              { label: 'Esta Semana', value: formatTime(weekMin), sub: `${weekKm.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km`, icon: <TrendingUp className="h-4 w-4" />, color: 'text-red-400' },
-            ].map(stat => (
-              <div key={stat.label} className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-                <div className={cn('mb-1', stat.color)}>{stat.icon}</div>
-                <p className="text-xl font-bold text-zinc-100">{stat.value}</p>
-                <p className="text-xs text-zinc-500">{stat.label}</p>
-                <p className="text-[10px] text-zinc-600 mt-0.5">{stat.sub}</p>
-              </div>
-            ))}
-          </div>
-
           {/* Coach EDN IA */}
-          <div className="rounded-xl border border-orange-500/30 bg-orange-500/5 p-5">
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-500/20">
                   <Sparkles className="h-5 w-5 text-orange-400" />
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-zinc-100">Coach EDN</p>
-                  <p className="text-[10px] text-zinc-500">Análise inteligente do seu condicionamento</p>
+                  <p className="text-sm font-bold text-zinc-100">Análise do Coach</p>
+                  <p className="text-[11px] text-zinc-500">Interpreta seus dados; números vêm dos motores EDN</p>
                 </div>
               </div>
               <button
@@ -559,7 +649,7 @@ export default function CardioPage() {
                     aiAnalysis.fatigue_level === 'alta' ? 'text-red-400' :
                     aiAnalysis.fatigue_level === 'atencao' ? 'text-yellow-400' : 'text-green-400'
                   )}>
-                    Fadiga: {aiAnalysis.fatigue_level === 'normal' ? 'Normal' : aiAnalysis.fatigue_level === 'atencao' ? 'Atencao' : 'Alta'}
+                    Fadiga: {aiAnalysis.fatigue_level === 'normal' ? 'Normal' : aiAnalysis.fatigue_level === 'atencao' ? 'Atenção' : 'Alta'}
                   </span>
                 </div>
 
@@ -578,7 +668,7 @@ export default function CardioPage() {
 
                 {aiAnalysis.recommendation && (
                   <div className="rounded-lg bg-orange-500/10 border border-orange-500/20 p-3 mt-2">
-                    <p className="text-xs font-semibold text-orange-300 mb-0.5">Recomendacao</p>
+                    <p className="text-xs font-semibold text-orange-300 mb-0.5">Recomendação</p>
                     <p className="text-xs text-zinc-300">{aiAnalysis.recommendation}</p>
                   </div>
                 )}
@@ -586,10 +676,53 @@ export default function CardioPage() {
             )}
 
             {!aiAnalysis && !aiLoading && (
-              <button onClick={fetchAiAnalysis} className="w-full py-2.5 text-sm text-orange-400 font-medium hover:text-orange-300 transition-colors">
+              <button onClick={fetchAiAnalysis} className="w-full min-h-[44px] text-sm text-orange-400 font-medium hover:text-orange-300 transition-colors">
                 Analisar meu desempenho com IA
               </button>
             )}
+          </div>
+
+          {/* Projeção de prova · 10 km (Riegel, melhor pace real) */}
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+            <h2 className="text-sm font-bold text-zinc-100">Projeção de prova · 10 km</h2>
+            {projection10 ? (
+              <>
+                <p className="mt-1 text-2xl font-extrabold tabular-nums text-zinc-100">{projection10}</p>
+                <p className="text-[11px] text-zinc-500">tempo provável pelo seu melhor pace ({formatPace(bestPace)}/km) · fórmula de Riegel</p>
+                <button type="button" onClick={() => setActiveTab('projeção')} className="mt-2 inline-flex min-h-[44px] items-center gap-1 text-sm font-semibold text-edn-primary">Outras distâncias <ChevronRight className="h-4 w-4" aria-hidden="true" /></button>
+              </>
+            ) : (
+              <p className="mt-1 text-xs text-zinc-500">Registre pelo menos 1 corrida com distância para ver a projeção.</p>
+            )}
+          </div>
+
+          <details className="group rounded-xl border border-zinc-800 bg-zinc-900 px-4">
+            <summary className="flex min-h-[48px] cursor-pointer list-none items-center gap-2 text-sm font-semibold text-zinc-200">
+              <BarChart2 className="h-4 w-4 text-zinc-400" aria-hidden="true" />Mais números
+              <ChevronRight className="ml-auto h-4 w-4 text-zinc-500 transition-transform group-open:rotate-90" aria-hidden="true" />
+            </summary>
+            <div className="pb-4">
+          <div className="grid grid-cols-2 gap-3 pt-3">
+            {[
+              { label: 'Melhor pace', value: formatPace(bestPace), sub: 'por km', icon: <Zap className="h-4 w-4" />, color: 'text-orange-400' },
+              { label: 'Pace médio', value: formatPace(avgPace), sub: 'por km', icon: <Activity className="h-4 w-4" />, color: 'text-edn-primary' },
+              { label: 'Total km', value: totalKm.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }), sub: 'acumulado', icon: <MapPin className="h-4 w-4" />, color: 'text-green-400' },
+              { label: 'Longão', value: `${longestRun.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km`, sub: 'recorde pessoal', icon: <Award className="h-4 w-4" />, color: 'text-purple-400' },
+              { label: 'Tempo total', value: formatTime(totalMin), sub: 'em atividade', icon: <Clock className="h-4 w-4" />, color: 'text-yellow-400' },
+              { label: 'Esta Semana', value: formatTime(weekMin), sub: `${weekKm.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km`, icon: <TrendingUp className="h-4 w-4" />, color: 'text-red-400' },
+            ].map(stat => (
+              <div key={stat.label} className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+                <div className={cn('mb-1', stat.color)}>{stat.icon}</div>
+                <p className="text-xl font-bold text-zinc-100">{stat.value}</p>
+                <p className="text-xs text-zinc-500">{stat.label}</p>
+                <p className="text-[10px] text-zinc-600 mt-0.5">{stat.sub}</p>
+              </div>
+            ))}
+          </div>
+
+            </div>
+          </details>
+          </div>
           </div>
         </TabsContent>
 
@@ -600,8 +733,8 @@ export default function CardioPage() {
 
           {/* Weekly distance chart */}
           <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-            <p className="text-sm font-semibold text-zinc-200 mb-1">Distancia Semanal</p>
-            <p className="text-xs text-zinc-500 mb-4">Ultimas 8 semanas (km)</p>
+            <p className="text-sm font-semibold text-zinc-200 mb-1">Distância semanal</p>
+            <p className="text-xs text-zinc-500 mb-4">Últimas 8 semanas (km)</p>
             {weeklyData.some(d => d.km > 0) ? (
               <ResponsiveContainer width="100%" height={160}>
                 <BarChart data={weeklyData} margin={{ left: -20, right: 4 }}>
@@ -612,7 +745,7 @@ export default function CardioPage() {
                     contentStyle={{ background: '#101923', border: '1px solid #4A5D6E', borderRadius: 8 }}
                     labelStyle={{ color: '#D7E0E5' }}
                     itemStyle={{ color: '#C8FA75' }}
-                    formatter={(v: number) => [`${v} km`, 'Distancia']}
+                    formatter={(v: number) => [`${v} km`, 'Distância']}
                   />
                   <Bar dataKey="km" fill="#C8FA75" radius={[4, 4, 0, 0]} />
                 </BarChart>
@@ -627,7 +760,7 @@ export default function CardioPage() {
           {/* Pace trend */}
           <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
             <p className="text-sm font-semibold text-zinc-200 mb-1">Evolução do pace</p>
-            <p className="text-xs text-zinc-500 mb-4">Ultimas corridas (min/km)</p>
+            <p className="text-xs text-zinc-500 mb-4">Últimas corridas (min/km)</p>
             {paceData.length >= 2 ? (
               <ResponsiveContainer width="100%" height={160}>
                 <LineChart data={paceData} margin={{ left: -20, right: 4 }}>
@@ -644,14 +777,14 @@ export default function CardioPage() {
               </ResponsiveContainer>
             ) : (
               <div className="h-32 flex items-center justify-center">
-                <p className="text-sm text-zinc-600">Registre pelo menos 2 corridas com distancia para ver o pace</p>
+                <p className="text-sm text-zinc-600">Registre pelo menos 2 corridas com distância para ver o pace</p>
               </div>
             )}
           </div>
 
           {/* Monthly summary */}
           <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
-            <p className="text-sm font-semibold text-zinc-200">Resumo do Mes</p>
+            <p className="text-sm font-semibold text-zinc-200">Resumo do mês</p>
             {(() => {
               const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
               const monthSessions = sessions.filter(s => sessionDate(s) >= monthStart);
@@ -716,12 +849,12 @@ export default function CardioPage() {
                       </p>
                       <p className="text-[10px] text-zinc-600 mt-0.5">{sourceLabel(s.source_provider, s.source_transport)}</p>
                     </div>
-                    <button onClick={(e) => { e.stopPropagation(); setConfirmDel({ id: s.id, type: s.type, distance_km: s.distance_km, duration_min: s.duration_min, performed_at: (s as any).performed_at ?? null, created_at: (s as any).created_at, source_provider: s.source_provider ?? null, source_transport: s.source_transport ?? null, external_id: s.external_id ?? null, gps_track: s.gps_track?.coordinates?.length ? { coordinates: [s.gps_track.coordinates[0]] } : null }); }} className="p-1.5 -mr-1 text-zinc-600 hover:text-edn-danger-soft transition-colors" title="Excluir atividade">
+                    <button onClick={(e) => { e.stopPropagation(); setConfirmDel({ id: s.id, type: s.type, distance_km: s.distance_km, duration_min: s.duration_min, performed_at: (s as any).performed_at ?? null, created_at: (s as any).created_at, source_provider: s.source_provider ?? null, source_transport: s.source_transport ?? null, external_id: s.external_id ?? null, gps_track: s.gps_track?.coordinates?.length ? { coordinates: [s.gps_track.coordinates[0]] } : null }); }} className="p-2.5 -mr-2 -mt-1 text-zinc-500 hover:text-edn-danger-soft transition-colors" title="Excluir atividade" aria-label="Excluir atividade">
                       <Trash2 className="h-4 w-4" />
                     </button>
                     {s.distance_km && (
                       <div className="text-right">
-                        <p className="text-lg font-black text-orange-400">{s.distance_km} km</p>
+                        <p className="text-lg font-black text-orange-400">{br1(s.distance_km)} km</p>
                         {pace && <p className="text-xs text-zinc-500">{formatPace(pace)} /km</p>}
                       </div>
                     )}
@@ -745,7 +878,7 @@ export default function CardioPage() {
           )}
 
           {/* Atividades excluídas */}
-          <button onClick={() => { const n = !showDeleted; setShowDeleted(n); if (n) loadDeleted(); }} className="w-full text-left text-[11px] text-zinc-500 hover:text-zinc-300 pt-2">
+          <button onClick={() => { const n = !showDeleted; setShowDeleted(n); if (n) loadDeleted(); }} className="w-full min-h-[44px] text-left text-xs text-zinc-400 hover:text-zinc-200">
             {showDeleted ? '▾' : '▸'} Atividades excluídas{deletedList.length ? ` (${deletedList.length})` : ''}
           </button>
           {showDeleted && deletedList.map((d) => (
@@ -755,8 +888,8 @@ export default function CardioPage() {
                 <p className="text-[10px] text-zinc-600">{sourceLabel(d.source_provider, d.source_transport)} · excluída {d.deleted_at ? format(new Date(d.deleted_at), 'dd/MM', { locale: ptBR }) : ''}</p>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
-                <button onClick={async () => { const { data: { user } } = await supabase.auth.getUser(); if (!user) return; await restoreCardio(supabase, user.id, d); load(); loadDeleted(); toast.success('Corrida restaurada'); }} className="text-[11px] font-bold text-edn-success-soft px-2 py-1">Restaurar</button>
-                <button onClick={async () => { if (!confirm('Excluir permanentemente? Esta ação não pode ser desfeita.')) return; const { data: { user } } = await supabase.auth.getUser(); if (!user) return; await permanentlyDeleteCardio(supabase, user.id, d.id); loadDeleted(); toast.success('Excluída definitivamente'); }} className="text-[11px] font-bold text-edn-danger-soft px-2 py-1">Excluir</button>
+                <button onClick={async () => { const { data: { user } } = await supabase.auth.getUser(); if (!user) return; await restoreCardio(supabase, user.id, d); load(); loadDeleted(); toast.success('Corrida restaurada'); }} className="min-h-[40px] text-[12px] font-bold text-edn-success-soft px-3">Restaurar</button>
+                <button onClick={async () => { if (!confirm('Excluir permanentemente? Esta ação não pode ser desfeita.')) return; const { data: { user } } = await supabase.auth.getUser(); if (!user) return; await permanentlyDeleteCardio(supabase, user.id, d.id); loadDeleted(); toast.success('Excluída definitivamente'); }} className="min-h-[40px] text-[12px] font-bold text-edn-danger-soft px-3">Excluir</button>
               </div>
             </div>
           ))}
@@ -771,7 +904,7 @@ export default function CardioPage() {
           <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
             <div className="flex items-center gap-2 mb-4">
               <Target className="h-5 w-5 text-orange-400" />
-              <p className="font-semibold text-zinc-100">Projecao de Prova</p>
+              <p className="font-semibold text-zinc-100">Projeção de prova</p>
             </div>
             <p className="text-xs text-zinc-500 mb-4">
               Baseado no seu melhor pace ({formatPace(bestPace)} /km) usando a fórmula de Riegel
@@ -783,7 +916,7 @@ export default function CardioPage() {
                   key={km}
                   onClick={() => setGoalKm(km)}
                   className={cn(
-                    'flex-1 py-2 rounded-lg text-sm font-semibold transition-colors',
+                    'flex-1 min-h-[44px] rounded-lg text-sm font-semibold transition-colors',
                     goalKm === km
                       ? 'bg-orange-500 text-edn-on-primary'
                       : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700'
@@ -797,7 +930,7 @@ export default function CardioPage() {
             {bestPace ? (
               <div className="space-y-3">
                 <div className="rounded-xl bg-zinc-800 p-4 text-center">
-                  <p className="text-xs text-zinc-500 mb-1">Projecao para {goalKm} km</p>
+                  <p className="text-xs text-zinc-500 mb-1">Projeção para {goalKm} km</p>
                   <p className="text-3xl font-black text-orange-400">{projectRaceTime(bestPace, longestRun > 0 ? longestRun : allRuns[0]?.distance_km ?? null, goalKm)}</p>
                   <p className="text-xs text-zinc-500 mt-1">baseado no seu melhor desempenho</p>
                 </div>
@@ -818,25 +951,25 @@ export default function CardioPage() {
                   <p className="text-xs text-orange-300 font-semibold mb-1">Para completar {goalKm} km você precisa:</p>
                   <p className="text-xs text-zinc-400">
                     {goalKm <= longestRun
-                      ? 'Você ja tem base para esta distancia! Foque no pace.'
+                      ? 'Você já tem base para esta distância. Foque no pace.'
                       : `Aumentar seu longão atual de ${longestRun.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km gradualmente (progressão gradual, sem regra fixa garantida).`}
                   </p>
                 </div>
               </div>
             ) : (
               <div className="text-center py-6">
-                <p className="text-sm text-zinc-500">Registre pelo menos 1 corrida com distancia para ver a projeção</p>
+                <p className="text-sm text-zinc-500">Registre pelo menos 1 corrida com distância para ver a projeção</p>
               </div>
             )}
           </div>
 
           {/* Training suggestions */}
           <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
-            <p className="text-sm font-semibold text-zinc-200">Treinos Sugeridos para {goalKm} km</p>
+            <p className="text-sm font-semibold text-zinc-200">Treinos sugeridos para {goalKm} km</p>
             {[
-              { type: 'Corrida Facil', desc: `${Math.round(goalKm * 0.4)}-${Math.round(goalKm * 0.5)} km | Pace suave | Zona Z2`, color: 'text-green-400', days: '2-3x por semana' },
+              { type: 'Corrida fácil', desc: `${Math.round(goalKm * 0.4)}-${Math.round(goalKm * 0.5)} km | Pace suave | Zona Z2`, color: 'text-green-400', days: '2-3x por semana' },
               { type: 'Intervalo', desc: `4-6x 800m | Pace de prova | Descanso 2min`, color: 'text-orange-400', days: '1x por semana' },
-              { type: 'Longao', desc: `${Math.round(goalKm * 0.7)}-${Math.round(goalKm * 0.9)} km | Pace leve | Construir base`, color: 'text-edn-primary', days: '1x por semana' },
+              { type: 'Longão', desc: `${Math.round(goalKm * 0.7)}-${Math.round(goalKm * 0.9)} km | Pace leve | Construir base`, color: 'text-edn-primary', days: '1x por semana' },
             ].map(t => (
               <div key={t.type} className="flex items-start gap-3 rounded-lg bg-zinc-800 p-3">
                 <div className={cn('h-2 w-2 rounded-full mt-1.5 shrink-0', t.color.replace('text-', 'bg-'))} />
@@ -981,7 +1114,7 @@ export default function CardioPage() {
                 <Watch className="h-4 w-4 text-edn-primary" />
                 <p className="font-semibold text-zinc-100">Importar do relógio</p>
               </div>
-              <button onClick={() => setShowImport(false)} className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800"><X className="h-4 w-4" /></button>
+              <button onClick={() => setShowImport(false)} aria-label="Fechar" className="p-2.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800"><X className="h-4 w-4" /></button>
             </div>
             <div className="p-4 overflow-y-auto">
               {importLoading ? (
@@ -1028,8 +1161,8 @@ export default function CardioPage() {
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-4">
           <div className="w-full max-w-md rounded-2xl bg-zinc-900 border border-zinc-800 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between p-5 border-b border-zinc-800 sticky top-0 bg-zinc-900">
-              <p className="font-semibold text-zinc-100">Registrar Atividade</p>
-              <button onClick={() => setShowLog(false)} className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800">
+              <p className="font-semibold text-zinc-100">Registrar atividade</p>
+              <button onClick={() => setShowLog(false)} aria-label="Fechar" className="p-2.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -1041,7 +1174,7 @@ export default function CardioPage() {
                 <div className="flex flex-wrap gap-2">
                   {CARDIO_TYPES.map(t => (
                     <button key={t} onClick={() => setForm(f => ({ ...f, type: t }))}
-                      className={cn('px-3 py-1.5 rounded-lg text-xs font-medium transition-colors', form.type === t ? 'bg-orange-500 text-edn-on-primary' : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700')}>
+                      className={cn('min-h-[40px] px-3 rounded-lg text-xs font-medium transition-colors', form.type === t ? 'bg-orange-500 text-edn-on-primary' : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700')}>
                       {t}
                     </button>
                   ))}
@@ -1052,10 +1185,10 @@ export default function CardioPage() {
               <div className="grid grid-cols-2 gap-3">
                 {[
                   { key: 'duration_min', label: 'Tempo (min)', placeholder: '30', type: 'number' },
-                  { key: 'distance_km', label: 'Distância (km)', placeholder: '5.0', type: 'number' },
-                  { key: 'avg_heart_rate', label: 'FC Media (bpm)', placeholder: '155', type: 'number' },
-                  { key: 'max_heart_rate', label: 'FC Max (bpm)', placeholder: '180', type: 'number' },
-                  { key: 'cadence_spm', label: 'Cadencia (spm)', placeholder: '170', type: 'number' },
+                  { key: 'distance_km', label: 'Distância (km)', placeholder: '5,0', type: 'number' },
+                  { key: 'avg_heart_rate', label: 'FC média (bpm)', placeholder: '155', type: 'number' },
+                  { key: 'max_heart_rate', label: 'FC máx. (bpm)', placeholder: '180', type: 'number' },
+                  { key: 'cadence_spm', label: 'Cadência (spm)', placeholder: '170', type: 'number' },
                   { key: 'elevation_gain_m', label: 'Altimetria (m)', placeholder: '50', type: 'number' },
                   { key: 'calories_burned', label: 'Calorias', placeholder: '400', type: 'number' },
                 ].map(f => (
@@ -1063,7 +1196,7 @@ export default function CardioPage() {
                     <label className="text-xs text-zinc-400 block mb-1.5">{f.label}</label>
                     <input type={f.type} placeholder={f.placeholder} value={(form as any)[f.key]}
                       onChange={e => setForm(prev => ({ ...prev, [f.key]: e.target.value }))}
-                      className="w-full h-9 rounded-lg bg-zinc-800 border border-zinc-700 px-3 text-sm text-zinc-100 focus:outline-none focus:ring-2 focus:ring-orange-500" />
+                      className="w-full h-11 rounded-lg bg-zinc-800 border border-zinc-700 px-3 text-sm text-zinc-100 focus:outline-none focus:ring-2 focus:ring-orange-500" />
                   </div>
                 ))}
               </div>
@@ -1074,7 +1207,7 @@ export default function CardioPage() {
                 <div className="flex gap-2">
                   {INTENSITIES.map(i => (
                     <button key={i} onClick={() => setForm(f => ({ ...f, intensity: i }))}
-                      className={cn('flex-1 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors', form.intensity === i ? 'bg-orange-500 text-edn-on-primary' : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700')}>
+                      className={cn('flex-1 min-h-[40px] rounded-lg text-xs font-medium capitalize transition-colors', form.intensity === i ? 'bg-orange-500 text-edn-on-primary' : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700')}>
                       {i}
                     </button>
                   ))}
@@ -1084,20 +1217,20 @@ export default function CardioPage() {
               {/* Perceived effort */}
               <div>
                 <label className="text-xs text-zinc-400 font-medium block mb-2">
-                  Percepcao de Esforco: <span className="text-orange-400 font-bold">{form.perceived_effort || '—'}</span>/10
+                  Percepção de esforço: <span className="text-orange-400 font-bold">{form.perceived_effort || '—'}</span>/10
                 </label>
                 <input type="range" min="1" max="10" value={form.perceived_effort || '5'}
                   onChange={e => setForm(f => ({ ...f, perceived_effort: e.target.value }))}
                   className="w-full accent-orange-500" />
                 <div className="flex justify-between text-[10px] text-zinc-600 mt-1">
-                  <span>Muito facil</span><span>Moderado</span><span>Exaustivo</span>
+                  <span>Muito fácil</span><span>Moderado</span><span>Exaustivo</span>
                 </div>
               </div>
 
               {/* Notes */}
               <div>
-                <label className="text-xs text-zinc-400 font-medium block mb-1.5">Observacoes</label>
-                <textarea placeholder="Como foi o treino? Condicoes, sensacoes..." value={form.notes}
+                <label className="text-xs text-zinc-400 font-medium block mb-1.5">Observações</label>
+                <textarea placeholder="Como foi o treino? Condições, sensações…" value={form.notes}
                   onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={2}
                   className="w-full rounded-lg bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:ring-2 focus:ring-orange-500 resize-none" />
               </div>

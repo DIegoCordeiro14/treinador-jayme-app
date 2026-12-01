@@ -29,6 +29,7 @@ interface Challenge {
   completed?: boolean;
   eff_end?: string;
   not_started?: boolean;
+  joined?: boolean;
 }
 
 const TYPE_ICONS: Record<string, { icon: React.ReactNode; color: string; bg: string }> = {
@@ -125,6 +126,7 @@ export default function DesafiosPage() {
         current_value: currentValue,
         eff_end: effEnd,
         not_started: notStarted,
+        joined: !!part || c.user_id === user.id,
         completed: part?.completed ?? (!notStarted && currentValue >= (c.target_value as number)),
       };
     });
@@ -153,13 +155,13 @@ export default function DesafiosPage() {
           .eq('user_id', userId),
         supabase.from('xp_logs').insert({
           user_id: userId, xp_earned: challenge.xp_reward,
-          reason: 'Desafio concluido: ' + challenge.title,
+          reason: 'Desafio concluído: ' + challenge.title,
         }),
         supabase.from('user_xp').select('xp_total').eq('user_id', userId).maybeSingle().then(({ data }) => {
           if (data) supabase.from('user_xp').update({ xp_total: (data.xp_total ?? 0) + challenge.xp_reward }).eq('user_id', userId).then(() => {});
         }),
       ]);
-      toast.success('+' + challenge.xp_reward + ' XP! Desafio concluido: ' + challenge.title, { icon: '🏆' });
+      toast.success('+' + challenge.xp_reward + ' XP · desafio concluído: ' + challenge.title);
     } finally {
       setAwardingIds(prev => { const s = new Set(prev); s.delete(challenge.id); return s; });
     }
@@ -176,7 +178,7 @@ export default function DesafiosPage() {
       toast.success(data.challenges + ' desafios gerados! Dificuldade: ' + DIFF_LABELS[data.difficulty_level]);
       await load();
     } catch (err: any) {
-      toast.error('Erro ao gerar desafios: ' + err.message);
+      toast.error('Não foi possível gerar desafios agora. Tente de novo em instantes.'); console.error(err);
     } finally {
       setGenerating(false);
     }
@@ -194,72 +196,68 @@ export default function DesafiosPage() {
   const allPersonalDone = personal.length > 0 && personal.every(c => c.completed);
 
   if (loading) return (
-    <div className="space-y-4">
+    <div className="space-y-4" aria-busy="true">
       {[...Array(3)].map((_, i) => <div key={i} className="h-32 rounded-xl bg-zinc-800 animate-pulse" />)}
     </div>
   );
 
   return (
-    <div className="space-y-6 animate-in fade-in-0 duration-300">
-      <div className="flex items-start justify-between gap-3">
-        <div>
+    <div className="space-y-5 animate-in fade-in-0 duration-300">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold text-zinc-100">Desafios</h1>
-          <p className="text-sm text-zinc-500 mt-0.5">Complete desafios, ganhe XP e evolua</p>
+          <p className="mt-0.5 text-sm text-zinc-400">Metas de hábito: consistência, não excesso. Seu nível: {userLevel}.</p>
         </div>
-        <Button onClick={handleGenerate} disabled={generating} className="gap-2 shrink-0">
-          {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-          {personal.length === 0 ? 'Gerar Desafios' : allPersonalDone ? 'Novos Desafios' : 'Regenerar'}
+        <Button variant="outline" onClick={handleGenerate} disabled={generating} className="min-h-[44px] shrink-0 gap-2">
+          {generating ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
+          {personal.length === 0 ? 'Sugerir desafios' : allPersonalDone ? 'Novos desafios' : 'Sugerir outros'}
         </Button>
       </div>
 
-      {/* Personal challenges */}
-      {personal.length > 0 && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-zinc-400 uppercase tracking-wide">Meus Desafios</h2>
+      {/* Meus desafios */}
+      <section aria-labelledby="meus-desafios" className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="meus-desafios" className="text-sm font-semibold text-zinc-200">Meus desafios</h2>
+          {personal.length > 0 && (
             <span className={cn('text-xs font-semibold', DIFF_COLORS[personal[0]?.difficulty_level ?? 1])}>
               {DIFF_LABELS[personal[0]?.difficulty_level ?? 1]}
             </span>
-          </div>
-
-          {allPersonalDone && (
-            <div className="rounded-xl border border-green-600/30 bg-green-600/5 p-4 flex items-center gap-3">
-              <Trophy className="h-5 w-5 text-green-400 shrink-0" />
-              <div>
-                <p className="text-sm font-semibold text-green-300">Todos os desafios concluidos!</p>
-                <p className="text-xs text-zinc-500 mt-0.5">Gere novos desafios com maior dificuldade</p>
-              </div>
-            </div>
           )}
+        </div>
 
-          <div className="grid md:grid-cols-2 gap-3">
+        {allPersonalDone && (
+          <div className="flex items-center gap-3 rounded-xl border border-green-600/30 bg-green-600/5 p-4" role="status">
+            <Trophy className="h-5 w-5 shrink-0 text-green-400" aria-hidden="true" />
+            <div>
+              <p className="text-sm font-semibold text-green-300">Todos os desafios concluídos</p>
+              <p className="mt-0.5 text-xs text-zinc-400">Peça novos desafios: a dificuldade acompanha o seu nível.</p>
+            </div>
+          </div>
+        )}
+
+        {personal.length > 0 ? (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {personal.map(c => <ChallengeCard key={c.id} challenge={c} />)}
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="rounded-xl border border-dashed border-zinc-700 bg-zinc-900/50 p-8 text-center">
+            <Star className="mx-auto mb-3 h-9 w-9 text-zinc-500" aria-hidden="true" />
+            <p className="font-semibold text-zinc-200">Nenhum desafio pessoal</p>
+            <p className="mt-1 text-sm text-zinc-400">Toque em “Sugerir desafios” para receber metas de acordo com o seu nível.</p>
+          </div>
+        )}
+      </section>
 
-      {personal.length === 0 && (
-        <div className="rounded-xl border border-dashed border-zinc-700 bg-zinc-900/50 p-10 text-center">
-          <Star className="h-10 w-10 text-zinc-600 mx-auto mb-3" />
-          <p className="font-semibold text-zinc-300">Nenhum desafio pessoal</p>
-          <p className="text-sm text-zinc-500 mt-1">Clique em "Gerar Desafios" para o Coach EDN criar metas para o seu nivel</p>
-        </div>
-      )}
-
-      {/* Community challenges */}
+      {/* Comunidade */}
       {community.length > 0 && (
-        <div className="space-y-3">
-          <h2 className="text-sm font-semibold text-zinc-400 uppercase tracking-wide">Desafios da Comunidade</h2>
-          <div className="grid md:grid-cols-2 gap-3">
+        <section aria-labelledby="desafios-comunidade" className="space-y-3">
+          <h2 id="desafios-comunidade" className="text-sm font-semibold text-zinc-200">Desafios da comunidade</h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {community.map(c => (
-              <ChallengeCard
-                key={c.id}
-                challenge={c}
-                onJoin={c.current_value === undefined ? () => joinCommunity(c.id) : undefined}
-              />
+              <ChallengeCard key={c.id} challenge={c} onJoin={!c.joined ? () => joinCommunity(c.id) : undefined} />
             ))}
           </div>
-        </div>
+        </section>
       )}
     </div>
   );
@@ -269,73 +267,51 @@ function ChallengeCard({ challenge: c, onJoin }: { challenge: Challenge; onJoin?
   const endRef = c.not_started ? null : parseISO(c.eff_end ?? c.end_date);
   const daysLeft = endRef ? differenceInDays(endRef, new Date()) : 0;
   const progress = c.target_value > 0 ? Math.min(100, ((c.current_value ?? 0) / c.target_value) * 100) : 0;
-  const isParticipating = c.current_value !== undefined;
+  const isParticipating = c.joined !== false;
   const meta = TYPE_ICONS[c.type] ?? TYPE_ICONS.consistency;
+  const n = (v: number) => v.toLocaleString('pt-BR');
 
   return (
-    <div className={cn(
-      'rounded-xl border p-4 transition-all',
-      c.completed ? 'border-green-600/30 bg-green-600/5' :
-      isParticipating ? 'border-edn-primary/20 bg-zinc-900' :
-      'border-zinc-800 bg-zinc-900'
+    <article className={cn(
+      'flex flex-col rounded-xl border p-4',
+      c.completed ? 'border-green-600/30 bg-green-600/5' : 'border-zinc-800 bg-zinc-900'
     )}>
-      <div className="flex items-start justify-between mb-3">
-        <div className="flex items-center gap-2.5">
-          <div className={cn('flex h-8 w-8 items-center justify-center rounded-lg', meta.bg, meta.color)}>
-            {meta.icon}
-          </div>
-          <div>
-            <p className="font-semibold text-zinc-100 text-sm leading-tight">{c.title}</p>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="text-[10px] text-yellow-400 font-semibold">+{c.xp_reward} XP</span>
-              {c.difficulty_level > 0 && (
-                <span className={cn('text-[10px] font-medium', DIFF_COLORS[c.difficulty_level])}>
-                  · {DIFF_LABELS[c.difficulty_level]}
-                </span>
-              )}
-            </div>
-          </div>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-lg', meta.bg, meta.color)} aria-hidden="true">{meta.icon}</span>
+          <h3 className="text-sm font-semibold leading-tight text-zinc-100">{c.title}</h3>
         </div>
-        {c.completed && <CheckCircle2 className="h-5 w-5 text-green-400 shrink-0 mt-0.5" />}
+        <span className="shrink-0 rounded-full border border-edn-primary/40 bg-edn-primary/10 px-2 py-0.5 text-[11px] font-bold text-edn-primary">+{n(c.xp_reward)} XP</span>
       </div>
 
-      <p className="text-xs text-zinc-400 mb-3 leading-relaxed">{c.description}</p>
+      <p className="mt-2 text-xs leading-relaxed text-zinc-400">{c.description}</p>
 
-      {isParticipating && !c.completed && (
-        <div className="mb-3">
-          <div className="flex items-center justify-between text-xs text-zinc-500 mb-1.5">
-            <span>Progresso</span>
-            <span className="font-medium text-zinc-300">{c.current_value ?? 0} / {c.target_value} {c.target_unit}</span>
+      {isParticipating && (
+        <div className="mt-3">
+          <div className="mb-1.5 flex items-center justify-between text-xs">
+            <span className="text-zinc-400">{n(c.current_value ?? 0)} de {n(c.target_value)} {c.target_unit}</span>
+            {c.completed
+              ? <span className="inline-flex items-center gap-1 font-semibold text-green-400"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />Concluído</span>
+              : <span className="font-medium text-zinc-300">{Math.round(progress)}%</span>}
           </div>
-          <Progress value={progress} className="h-1.5" />
+          <Progress value={c.completed ? 100 : progress} className="h-1.5" aria-label={`Progresso de ${c.title}`} />
         </div>
       )}
 
-      {c.completed && (
-        <div className="mb-3 flex items-center justify-between text-xs">
-          <span className="text-zinc-500">{c.current_value} / {c.target_value} {c.target_unit}</span>
-          <span className="text-green-400 font-semibold">Concluido!</span>
-        </div>
-      )}
-
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-xs text-zinc-600">
-          <Clock className="h-3 w-3" />
-          {c.not_started ? (
-            <span className="text-edn-primary">Começa no seu primeiro treino</span>
-          ) : (
-            <>
-              <span>{daysLeft > 0 ? daysLeft + ' dias restantes' : 'Encerrado'}</span>
-              <span>· ate {format(endRef as Date, 'dd/MM', { locale: ptBR })}</span>
-            </>
-          )}
-        </div>
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
+        <span className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400">
+          <Clock className="h-3 w-3" aria-hidden="true" />
+          {c.not_started
+            ? <span className="text-edn-primary">Começa no seu primeiro treino</span>
+            : <span>{daysLeft > 0 ? `${daysLeft} ${daysLeft === 1 ? 'dia restante' : 'dias restantes'} · até ${format(endRef as Date, 'dd/MM', { locale: ptBR })}` : 'Encerrado'}</span>}
+          {c.difficulty_level > 0 && <span className={cn('font-medium', DIFF_COLORS[c.difficulty_level])}>· {DIFF_LABELS[c.difficulty_level]}</span>}
+        </span>
         {onJoin && daysLeft > 0 && (
-          <Button size="sm" onClick={onJoin} className="h-7 text-xs gap-1">
-            <Zap className="h-3 w-3" /> Participar
+          <Button size="sm" onClick={onJoin} className="min-h-[44px] gap-1">
+            <Zap className="h-3.5 w-3.5" aria-hidden="true" /> Participar
           </Button>
         )}
       </div>
-    </div>
+    </article>
   );
 }

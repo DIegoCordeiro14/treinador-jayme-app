@@ -10,7 +10,8 @@ import { Dumbbell, TrendingUp, Trophy, Star, Zap, Heart, MessageCircle, Users, C
 import { createClient } from '@/lib/supabase/client';
 import { formatDistanceToNow, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { cn } from '@/lib/utils';
+import { cn, getInitials } from '@/lib/utils';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -41,7 +42,7 @@ interface RankEntry { user_id: string; xp_total: number; name: string; }
 
 const TYPE_CONFIG: Record<string, { icon: React.ReactNode; color: string; bg: string; label: string }> = {
   workout_complete: { icon: <Dumbbell className="h-4 w-4" />, color: 'text-blue-400',   bg: 'bg-blue-400/10',   label: 'Treino concluído' },
-  new_pr:          { icon: <TrendingUp className="h-4 w-4" />, color: 'text-green-400', bg: 'bg-green-400/10', label: 'Novo PR' },
+  new_pr:          { icon: <TrendingUp className="h-4 w-4" />, color: 'text-green-400', bg: 'bg-green-400/10', label: 'Recorde' },
   achievement:     { icon: <Trophy className="h-4 w-4" />,     color: 'text-yellow-400',bg: 'bg-yellow-400/10',label: 'Conquista' },
   body_update:     { icon: <Star className="h-4 w-4" />,       color: 'text-purple-400',bg: 'bg-purple-400/10',label: 'Evolução corporal' },
   challenge_done:  { icon: <Zap className="h-4 w-4" />,        color: 'text-orange-400',bg: 'bg-orange-400/10',label: 'Desafio concluído' },
@@ -58,12 +59,12 @@ function headlineFor(item: FeedItem): { headline: string; detail: string } {
     case 'workout_complete':
       return {
         headline: `${name} concluiu ${d.workout_name ?? 'um treino'}`,
-        detail: [d.volume_kg && `Volume: ${Math.round(d.volume_kg).toLocaleString('pt-BR')}kg`, d.duration_min && `${d.duration_min}min`].filter(Boolean).join(' · '),
+        detail: [d.volume_kg && `Volume: ${Math.round(d.volume_kg).toLocaleString('pt-BR')} kg`, d.duration_min && `${d.duration_min} min`].filter(Boolean).join(' · '),
       };
     case 'new_pr':
       return {
-        headline: `${name} bateu um PR em ${d.exercise_name ?? 'um exercício'}`,
-        detail: [d.weight_kg && `${d.weight_kg}kg`, d.improvement_pct && `+${d.improvement_pct}%`].filter(Boolean).join(' · '),
+        headline: `${name} bateu um recorde em ${d.exercise_name ?? 'um exercício'}`,
+        detail: [d.weight_kg && `${Number(d.weight_kg).toLocaleString('pt-BR')} kg`, d.improvement_pct && `+${d.improvement_pct}%`].filter(Boolean).join(' · '),
       };
     case 'achievement':
       return { headline: `${name} desbloqueou: ${d.icon ?? '🏆'} ${d.title ?? 'Conquista'}`, detail: d.description ?? '' };
@@ -181,10 +182,10 @@ export default function FeedPage() {
 
     if (item.userLiked) {
       const { error } = await supabase.from('activity_reactions').delete().eq('activity_id', itemId).eq('user_id', myUserId);
-      if (error) { toast.error('Erro ao remover curtida'); loadFeed(true); }
+      if (error) { toast.error('Não foi possível remover a curtida'); loadFeed(true); }
     } else {
       const { error } = await supabase.from('activity_reactions').insert({ activity_id: itemId, user_id: myUserId, emoji: LIKE_EMOJI });
-      if (error) { toast.error('Erro ao curtir'); loadFeed(true); }
+      if (error) { toast.error('Não foi possível curtir'); loadFeed(true); }
     }
   }
 
@@ -202,168 +203,167 @@ export default function FeedPage() {
       .insert({ activity_id: itemId, user_id: myUserId, content })
       .select('id, user_id, content, created_at')
       .single();
-    if (error || !data) { toast.error('Erro ao comentar'); return; }
+    if (error || !data) { toast.error('Não foi possível comentar'); return; }
     setCommentDrafts(p => ({ ...p, [itemId]: '' }));
     setFeed(prev => prev.map(i => i.id === itemId
       ? { ...i, comments: [...i.comments, { ...data, profiles: { name: 'Você' } }], commentsCount: i.commentsCount + 1, commentsOpen: true }
       : i));
   }
 
-  return (
-    <div className="space-y-6 animate-in fade-in-0 duration-300">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-zinc-100">Feed EDN</h1>
-          <p className="text-sm text-zinc-500 mt-0.5">Comunidade de atletas naturais — treinos, PRs e conquistas aparecem aqui automaticamente</p>
-        </div>
-        <Link href="/app/equipes" className="shrink-0">
-          <Button size="sm" variant="outline" className="gap-1.5 text-xs">
-            <Users className="h-3.5 w-3.5" />
-            Equipes
-          </Button>
-        </Link>
-      </div>
-
-      {/* Ranking entre amigos */}
+  const aside = (
+    <aside className="space-y-3" aria-label="Resumo da comunidade">
       {ranking.length > 0 && (
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <Crown className="h-4 w-4 text-yellow-400" />
-              <p className="text-xs font-bold text-zinc-300 uppercase tracking-wide">Ranking da comunidade</p>
-            </div>
-            <Link href="/app/ranking" className="text-[11px] text-zinc-500 hover:text-zinc-300 flex items-center gap-0.5">
-              ver completo <ChevronRight className="h-3 w-3" />
+        <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
+              <Crown className="h-4 w-4 text-amber-400" aria-hidden="true" /> Mais XP na comunidade
+            </h2>
+            <Link href="/app/ranking" className="inline-flex min-h-[44px] items-center gap-0.5 text-xs text-zinc-400 hover:text-zinc-200">
+              Ranking <ChevronRight className="h-3 w-3" aria-hidden="true" />
             </Link>
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <ol className="space-y-1.5">
             {ranking.map((r, i) => (
-              <div key={r.user_id} className={cn('rounded-lg p-2.5 text-center border', i === 0 ? 'border-yellow-600/30 bg-yellow-600/5' : 'border-zinc-800 bg-zinc-800/40')}>
-                <p className="text-base">{i === 0 ? '🥇' : i === 1 ? '🥈' : '🥉'}</p>
-                <p className="text-xs font-semibold text-zinc-200 truncate">{r.name}</p>
-                <p className="text-[10px] text-zinc-500">{r.xp_total.toLocaleString('pt-BR')} XP</p>
-              </div>
+              <li key={r.user_id} className="flex items-center gap-3 rounded-lg border border-zinc-800 px-3 py-2">
+                <span className="w-6 text-sm font-bold text-zinc-400">{i + 1}º</span>
+                <span className={cn('min-w-0 flex-1 truncate text-sm', r.user_id === myUserId ? 'font-semibold text-edn-primary' : 'text-zinc-200')}>{r.user_id === myUserId ? 'Você' : r.name}</span>
+                <span className="text-xs tabular-nums text-zinc-400">{r.xp_total.toLocaleString('pt-BR')} XP</span>
+              </li>
             ))}
-          </div>
-        </div>
+          </ol>
+        </section>
       )}
+      {feed.length > 0 && (
+        <section className="grid grid-cols-3 gap-2 rounded-xl border border-zinc-800 bg-zinc-900 p-3 text-center" aria-label="Nas publicações carregadas">
+          {[
+            { label: 'Publicações', value: feed.length },
+            { label: 'Recordes', value: feed.filter(f => f.type === 'new_pr').length },
+            { label: 'Conquistas', value: feed.filter(f => f.type === 'achievement').length },
+          ].map(s => (
+            <div key={s.label}>
+              <p className="text-lg font-bold tabular-nums text-zinc-100">{s.value}</p>
+              <p className="text-[11px] text-zinc-400">{s.label}</p>
+            </div>
+          ))}
+        </section>
+      )}
+    </aside>
+  );
 
-      {/* Quick stats bar */}
-      <div className="grid grid-cols-3 gap-3">
-        {[
-          { label: 'Publicações', value: feed.length.toString(), icon: <Dumbbell className="h-3.5 w-3.5" /> },
-          { label: 'PRs recentes', value: feed.filter(f => f.type === 'new_pr').length.toString(), icon: <TrendingUp className="h-3.5 w-3.5" /> },
-          { label: 'Conquistas', value: feed.filter(f => f.type === 'achievement').length.toString(), icon: <Trophy className="h-3.5 w-3.5" /> },
-        ].map(s => (
-          <div key={s.label} className="rounded-xl border border-zinc-800 bg-zinc-900 p-3 text-center">
-            <div className="flex justify-center text-zinc-500 mb-1">{s.icon}</div>
-            <p className="text-lg font-bold text-zinc-100">{s.value}</p>
-            <p className="text-[10px] text-zinc-600">{s.label}</p>
-          </div>
-        ))}
+  return (
+    <div className="space-y-4 animate-in fade-in-0 duration-300">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold text-zinc-100">Feed</h1>
+          <p className="mt-0.5 text-sm text-zinc-400">Treinos, recordes e conquistas da comunidade, publicados automaticamente.</p>
+        </div>
+        <Button asChild variant="outline" className="min-h-[44px] shrink-0 gap-1.5">
+          <Link href="/app/equipes" className="inline-flex flex-row items-center whitespace-nowrap"><Users className="h-4 w-4" aria-hidden="true" /> Equipes</Link>
+        </Button>
       </div>
 
-      {/* Feed */}
-      {loading ? (
-        <div className="space-y-3">
-          {[...Array(4)].map((_, i) => <div key={i} className="h-28 rounded-xl bg-zinc-800 animate-pulse" />)}
-        </div>
-      ) : feed.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-zinc-700 p-10 text-center space-y-3">
-          <Dumbbell className="h-10 w-10 text-zinc-600 mx-auto" />
-          <div>
-            <p className="font-semibold text-zinc-300">Nenhuma atividade ainda</p>
-            <p className="text-sm text-zinc-500 mt-1">Complete um treino, bata um PR ou entre em uma equipe — o feed publica automaticamente.</p>
-          </div>
-          <div className="flex gap-2 justify-center">
-            <Link href="/app/treinos"><Button size="sm" variant="outline" className="gap-1.5 text-xs"><Dumbbell className="h-3.5 w-3.5" />Treinos</Button></Link>
-            <Link href="/app/equipes"><Button size="sm" variant="outline" className="gap-1.5 text-xs"><Users className="h-3.5 w-3.5" />Equipes</Button></Link>
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {feed.map(item => {
-            const cfg = TYPE_CONFIG[item.type] ?? TYPE_CONFIG.workout_complete;
-            const { headline, detail } = headlineFor(item);
-            const timeAgo = formatDistanceToNow(parseISO(item.created_at), { locale: ptBR, addSuffix: true });
-            return (
-              <div key={item.id} className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
-                {/* Header */}
-                <div className="flex items-start gap-3">
-                  <div className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-lg', cfg.bg, cfg.color)}>
-                    {cfg.icon}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-zinc-100 leading-tight">{headline}</p>
-                    {detail && <p className="text-xs text-zinc-500 mt-0.5">{detail}</p>}
-                  </div>
-                  <span className="text-[10px] text-zinc-600 shrink-0">{timeAgo}</span>
-                </div>
-
-                {/* Actions */}
-                <div className="flex items-center justify-between">
-                  <span className={cn('inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full', cfg.bg, cfg.color)}>
-                    {cfg.label}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      onClick={() => toggleComments(item.id)}
-                      aria-expanded={item.commentsOpen}
-                      aria-label={`Comentários${item.commentsCount > 0 ? ` (${item.commentsCount})` : ''}`}
-                      className={cn('flex items-center gap-1.5 text-xs rounded-full px-3 min-h-[36px] transition-colors', item.commentsOpen ? 'text-blue-400 bg-blue-400/10' : 'text-zinc-500 hover:text-blue-400 hover:bg-blue-400/10')}
-                    >
-                      <MessageCircle className="h-3.5 w-3.5" />
-                      {item.commentsCount > 0 && <span>{item.commentsCount}</span>}
-                    </button>
-                    <button
-                      onClick={() => handleLike(item.id)}
-                      aria-pressed={item.userLiked}
-                      aria-label={`Curtir${item.likes > 0 ? ` (${item.likes})` : ''}`}
-                      className={cn('flex items-center gap-1.5 text-xs rounded-full px-3 min-h-[36px] transition-colors', item.userLiked ? 'text-red-400 bg-red-400/10' : 'text-zinc-500 hover:text-red-400 hover:bg-red-400/10')}
-                    >
-                      <Heart className={cn('h-3.5 w-3.5', item.userLiked && 'fill-current')} />
-                      {item.likes > 0 && <span>{item.likes}</span>}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Comments */}
-                {item.commentsOpen && (
-                  <div className="border-t border-zinc-800 pt-3 space-y-2.5">
-                    {item.comments.map(c => (
-                      <div key={c.id} className="flex items-start gap-2">
-                        <span className="text-xs font-semibold text-zinc-300 shrink-0">{c.profiles?.name?.split(' ')[0] ?? 'Atleta'}:</span>
-                        <p className="text-xs text-zinc-400 leading-relaxed break-words min-w-0">{c.content}</p>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,720px)_minmax(0,1fr)]">
+        <div className="min-w-0">
+          {loading ? (
+            <div className="space-y-3" aria-busy="true">
+              {[...Array(4)].map((_, i) => <div key={i} className="h-28 animate-pulse rounded-xl bg-zinc-800" />)}
+            </div>
+          ) : feed.length === 0 ? (
+            <section className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-10 text-center" aria-label="Feed vazio">
+              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-zinc-800 text-zinc-300" aria-hidden="true"><Users className="h-6 w-6" /></span>
+              <p className="mt-3 font-semibold text-zinc-100">Nada no feed ainda</p>
+              <p className="mt-1 text-sm text-zinc-400">Entre numa equipe para ver os treinos, recordes e conquistas dos colegas. Os seus treinos também aparecem aqui.</p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <Button asChild className="min-h-[44px] gap-1.5"><Link href="/app/equipes"><Users className="h-4 w-4" aria-hidden="true" />Ver equipes</Link></Button>
+                <Button asChild variant="outline" className="min-h-[44px] gap-1.5"><Link href="/app/treinos"><Dumbbell className="h-4 w-4" aria-hidden="true" />Treinos</Link></Button>
+              </div>
+            </section>
+          ) : (
+            <ul className="space-y-3" aria-label="Publicações">
+              {feed.map(item => {
+                const cfg = TYPE_CONFIG[item.type] ?? TYPE_CONFIG.workout_complete;
+                const { headline, detail } = headlineFor(item);
+                const first = item.profiles?.name?.split(' ')[0] ?? 'Atleta';
+                const isMe = item.user_id === myUserId;
+                const action = headline.startsWith(first + ' ') ? headline.slice(first.length + 1) : headline;
+                const timeAgo = formatDistanceToNow(parseISO(item.created_at), { locale: ptBR, addSuffix: true });
+                return (
+                  <li key={item.id} className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+                    <div className="flex items-start gap-3">
+                      <Avatar className="h-9 w-9 shrink-0">
+                        <AvatarImage src={item.profiles?.avatar_url ?? undefined} alt="" />
+                        <AvatarFallback className={cn('text-xs', cfg.bg, cfg.color)}>{getInitials(item.profiles?.name ?? 'Atleta')}</AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm leading-snug text-zinc-100">
+                          <b className={cn('font-semibold', isMe && 'text-edn-primary')}>{isMe ? 'Você' : first}</b> <span className="text-zinc-300">{action}</span>
+                        </p>
+                        {detail && <p className="mt-0.5 text-xs text-zinc-400">{detail}</p>}
+                        <p className="mt-0.5 text-[11px] text-zinc-500">{timeAgo}</p>
                       </div>
-                    ))}
-                    <div className="flex items-center gap-2 pt-1">
-                      <input
-                        value={commentDrafts[item.id] ?? ''}
-                        onChange={e => setCommentDrafts(p => ({ ...p, [item.id]: e.target.value }))}
-                        onKeyDown={e => { if (e.key === 'Enter') submitComment(item.id); }}
-                        placeholder="Comentar…"
-                        className="flex-1 h-8 rounded-lg border border-zinc-700 bg-zinc-800 px-3 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
-                      />
+                      <span className={cn('inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold', cfg.bg, cfg.color)}>
+                        <span aria-hidden="true">{cfg.icon}</span><span className="hidden sm:inline">{cfg.label}</span><span className="sr-only sm:hidden">{cfg.label}</span>
+                      </span>
+                    </div>
+
+                    <div className="mt-3 flex items-center gap-2">
                       <button
-                        onClick={() => submitComment(item.id)}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600/15 text-blue-400 hover:bg-blue-600/25 transition-colors"
+                        type="button"
+                        onClick={() => handleLike(item.id)}
+                        aria-pressed={item.userLiked}
+                        aria-label={`Curtir (${item.likes})`}
+                        className={cn('inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 text-xs font-semibold transition-colors', item.userLiked ? 'border-red-400/40 bg-red-400/10 text-red-400' : 'border-zinc-700 text-zinc-300 hover:text-red-400')}
                       >
-                        <Send className="h-3.5 w-3.5" />
+                        <Heart className={cn('h-4 w-4', item.userLiked && 'fill-current')} aria-hidden="true" />{item.likes}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleComments(item.id)}
+                        aria-expanded={item.commentsOpen}
+                        aria-label={`Comentários (${item.commentsCount})`}
+                        className={cn('inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 text-xs font-semibold transition-colors', item.commentsOpen ? 'border-blue-400/40 bg-blue-400/10 text-blue-400' : 'border-zinc-700 text-zinc-300 hover:text-blue-400')}
+                      >
+                        <MessageCircle className="h-4 w-4" aria-hidden="true" />{item.commentsCount}
                       </button>
                     </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-          {hasMore && (
-            <button onClick={() => loadFeed(false)} className="w-full text-xs text-zinc-500 hover:text-zinc-300 py-3 flex items-center justify-center gap-1 transition-colors">
-              Carregar mais <ChevronRight className="h-3.5 w-3.5" />
-            </button>
+
+                    {item.commentsOpen && (
+                      <div className="mt-3 space-y-2.5 border-t border-zinc-800 pt-3">
+                        {item.comments.length === 0 && <p className="text-xs text-zinc-400">Nenhum comentário ainda.</p>}
+                        {item.comments.map(c => (
+                          <p key={c.id} className="break-words text-sm leading-relaxed text-zinc-300">
+                            <b className="font-semibold text-zinc-100">{c.user_id === myUserId ? 'Você' : (c.profiles?.name?.split(' ')[0] ?? 'Atleta')}</b> {c.content}
+                          </p>
+                        ))}
+                        <div className="flex items-center gap-2 pt-1">
+                          <label htmlFor={`cm-${item.id}`} className="sr-only">Escrever comentário</label>
+                          <input
+                            id={`cm-${item.id}`}
+                            value={commentDrafts[item.id] ?? ''}
+                            onChange={e => setCommentDrafts(p => ({ ...p, [item.id]: e.target.value }))}
+                            onKeyDown={e => { if (e.key === 'Enter') submitComment(item.id); }}
+                            placeholder="Comentar…"
+                            className="h-11 min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-800 px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-edn-primary"
+                          />
+                          <Button type="button" onClick={() => submitComment(item.id)} disabled={!(commentDrafts[item.id] ?? '').trim()} className="min-h-[44px] shrink-0 gap-1.5">
+                            <Send className="h-4 w-4" aria-hidden="true" />Enviar
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {!loading && feed.length > 0 && hasMore && (
+            <Button type="button" variant="ghost" onClick={() => loadFeed(false)} className="mt-3 min-h-[44px] w-full gap-1">
+              Carregar mais <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </Button>
           )}
         </div>
-      )}
+        {aside}
+      </div>
     </div>
   );
 }
