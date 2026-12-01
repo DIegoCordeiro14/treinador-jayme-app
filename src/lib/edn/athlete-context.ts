@@ -16,6 +16,8 @@ import { subDays, differenceInDays, parseISO, startOfWeek, format } from 'date-f
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { canonicalGoal, goalLabel, goalCalorieAdjustment } from './goal';
+import { collectBodyMeasurements } from '@/lib/athlete-data/athlete-measurements-repo';
+import { resolveMeasurement } from '@/lib/athlete-data';
 
 export interface BodyComposition {
   weightKg: number | null;
@@ -343,7 +345,12 @@ export async function buildAthleteContext(userId: string): Promise<AthleteContex
   // ── Body Composition ──────────────────────────────────────────────────────
   const wLogs = weightLogs ?? [];
   const wLogs7d = wLogs.filter((l: any) => l.log_date >= format(d7, 'yyyy-MM-dd'));
-  const currentWeight = wLogs[wLogs.length - 1]?.weight_kg ?? bio?.weight_kg ?? (profile as any)?.weight_kg ?? null;
+  // IN-05: peso CANÔNICO — mesmo resolvedor do /api/autopilot e do Athlete 360, para o
+  // Coach, o gerador e a nutrição usarem UM só peso (antes cada um escolhia o seu).
+  const bodyMeas = await collectBodyMeasurements(supabase as any, userId);
+  if ((profile as any)?.weight_kg != null) bodyMeas.push({ metric: 'weight', value: (profile as any).weight_kg, source: 'profile', measuredAt: null });
+  const canonicalW = resolveMeasurement('weight', bodyMeas, Date.now());
+  const currentWeight = canonicalW?.value ?? wLogs[wLogs.length - 1]?.weight_kg ?? bio?.weight_kg ?? (profile as any)?.weight_kg ?? null;
   const weightTrend14d = wLogs.length >= 2
     ? parseFloat((wLogs[wLogs.length - 1].weight_kg - wLogs[0].weight_kg).toFixed(2))
     : null;
