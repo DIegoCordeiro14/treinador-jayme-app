@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Zap, Mail, Lock, Eye, EyeOff, User } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, User } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { createClient } from "@/lib/supabase/client";
 import { registerAction } from "@/app/actions/auth";
+import { LogoMark } from "@/components/brand/logo";
 
 const registerSchema = z
   .object({
@@ -68,9 +69,7 @@ export default function RegisterPage() {
     <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-8 shadow-xl">
       {/* Logo */}
       <div className="flex flex-col items-center mb-8">
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-edn-primary shadow-glow-blue-sm mb-3">
-          <Zap className="h-6 w-6 text-white" />
-        </div>
+        <LogoMark size={48} className="mb-3" />
         <h1 className="text-xl font-bold text-zinc-100">Criar sua conta</h1>
         <p className="text-sm text-zinc-500 mt-1">Comece a treinar com ciência</p>
       </div>

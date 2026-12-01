@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import type { Profile } from "@/types";
 import { goalLabel } from "@/lib/edn/goal";
 import { NAV_GROUPS, isNavActive } from "@/components/layout/nav-config";
+import { LogoMark } from "@/components/brand/logo";
 
 interface MobileDrawerProps {
   profile: Profile | null;
@@ -74,9 +75,7 @@ export function MobileDrawer({ profile, isOpen, onClose }: MobileDrawerProps) {
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-800">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-edn-primary font-black italic text-lg text-edn-on-primary">
-              E
-            </div>
+            <LogoMark size={36} />
             <div>
               <p className="text-sm font-extrabold italic text-zinc-100 leading-none">Coach EDN</p>
               <p className="text-[10px] text-zinc-500 font-semibold uppercase tracking-[0.12em] mt-0.5">Escola dos Naturais</p>

@@ -1,11 +1,11 @@
-const CACHE_NAME = 'treinador-jayme-v3';
+const CACHE_NAME = 'treinador-jayme-v4'; // v4: ícones da nova logo
 
 const STATIC_ASSETS = [
   '/',
   '/app/dashboard',
   '/manifest.json',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
+  '/icons/coach-edn-192.png',
+  '/icons/coach-edn-512.png',
   '/apple-touch-icon.png',
 ];
 

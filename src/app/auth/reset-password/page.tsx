@@ -12,8 +12,9 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Zap, Lock, Eye, EyeOff, Loader2, CheckCircle2 } from 'lucide-react';
+import { Lock, Eye, EyeOff, Loader2, CheckCircle2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { LogoMark } from "@/components/brand/logo";
 
 type Stage = 'verifying' | 'ready' | 'saving' | 'done' | 'invalid';
 
@@ -104,9 +105,7 @@ export default function ResetPasswordPage() {
     <div className="min-h-screen flex items-center justify-center bg-zinc-950 p-4">
       <div className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-zinc-900 p-8 shadow-xl">
         <div className="flex flex-col items-center mb-6">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-edn-primary mb-3">
-            <Zap className="h-6 w-6 text-white" />
-          </div>
+          <LogoMark size={48} className="mb-3" />
           <h1 className="text-xl font-bold text-zinc-100">Redefinir senha</h1>
         </div>
 

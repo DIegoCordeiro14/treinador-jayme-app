@@ -5,6 +5,7 @@ import { Zap, Bell, Menu } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { getInitials } from "@/lib/utils";
 import type { Profile } from "@/types";
+import { LogoMark } from "@/components/brand/logo";
 
 interface HeaderProps {
   profile: Profile | null;
@@ -27,9 +28,7 @@ export function Header({ profile, title, onOpenDrawer }: HeaderProps) {
 
         {/* Logo / Title */}
         <Link href="/app/dashboard" className="flex items-center gap-2 absolute left-1/2 -translate-x-1/2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-edn-primary font-black italic text-sm text-edn-on-primary">
-            E
-          </div>
+          <LogoMark size={28} />
           <span className="text-sm font-extrabold italic text-zinc-100">
             {title ?? "Coach EDN"}
           </span>

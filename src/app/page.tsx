@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Bot, TrendingUp, Dumbbell, Zap, ChevronRight, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
+import { LogoMark } from "@/components/brand/logo";
 
 export const dynamic = "force-dynamic";
 
@@ -18,9 +19,7 @@ export default async function LandingPage() {
       <header className="sticky top-0 z-50 border-b border-zinc-800/60 bg-zinc-950/80 backdrop-blur-sm">
         <div className="container mx-auto max-w-6xl px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-edn-primary font-black italic text-base text-edn-on-primary shadow-glow-blue-sm">
-              E
-            </div>
+            <LogoMark size={32} />
             <div>
               <span className="font-extrabold italic text-zinc-100 leading-none block">Coach EDN</span>
               <span className="text-[8px] text-zinc-500 font-semibold uppercase tracking-[0.14em] block">Escola dos Naturais</span>
@@ -246,9 +245,7 @@ export default async function LandingPage() {
       <footer className="border-t border-zinc-800 py-8">
         <div className="container mx-auto max-w-6xl px-4 flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <div className="flex h-6 w-6 items-center justify-center rounded bg-edn-primary font-black italic text-xs text-edn-on-primary">
-              E
-            </div>
+            <LogoMark size={24} />
             <span className="text-sm font-extrabold italic text-zinc-400">Coach EDN</span>
           </div>
           <p className="text-xs text-zinc-600">

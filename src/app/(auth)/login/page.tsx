@@ -3,11 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Zap, Mail, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { createClient } from "@/lib/supabase/client";
+import { LogoMark } from "@/components/brand/logo";
 
 export default function LoginPage() {
   const supabase = createClient();
@@ -81,9 +82,7 @@ export default function LoginPage() {
     <>
     <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-8 shadow-xl">
       <div className="flex flex-col items-center mb-8">
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-edn-primary mb-3">
-          <Zap className="h-6 w-6 text-white" />
-        </div>
+        <LogoMark size={48} className="mb-3" />
         <h1 className="text-xl font-bold text-zinc-100">Coach EDN</h1>
         <p className="text-sm text-zinc-500 mt-1">Entre na sua conta</p>
       </div>
