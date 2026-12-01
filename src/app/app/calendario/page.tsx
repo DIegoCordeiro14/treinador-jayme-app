@@ -306,44 +306,17 @@ export default function CalendarioPage() {
         );
       })()}
 
-      {timeline && timeline.events.length > 0 && (
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
-          <div className="flex items-center gap-2">
-            <CalendarDays className="h-5 w-5 text-edn-primary" />
-            <span className="text-base font-extrabold italic text-zinc-100">Linha do tempo do atleta</span>
-            <span className="ml-auto text-[10px] bg-black/30 text-zinc-400 px-2 py-0.5 rounded-full">45 dias</span>
-          </div>
-          {timeline.interference.length > 0 && (
-            <div className="rounded-lg border border-edn-danger/30 bg-edn-danger/10 px-3 py-2">
-              <p className="text-[11px] text-edn-danger-soft font-semibold">⚠ Interferência detectada</p>
-              {timeline.interference.slice(0, 2).map((w, i) => (
-                <p key={i} className="text-[10px] text-zinc-400 mt-0.5">{w.reason}</p>
-              ))}
-            </div>
-          )}
-          <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
-            {[...timeline.events].reverse().slice(0, 40).map((e, i) => (
-              <div key={i} className="flex items-center gap-2 text-[12px]">
-                <span className="w-16 shrink-0 text-[10px] text-zinc-500 tabular-nums">{e.date?.slice(5)}</span>
-                <span className="shrink-0">{e.icon}</span>
-                <span className="text-zinc-300 truncate">{e.label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
       <div className="grid grid-cols-3 gap-3">
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4"><p className="text-2xl font-bold text-green-400">{stats.total}</p><p className="text-xs text-zinc-500 mt-0.5">Treinos no mês</p></div>
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4"><p className="text-2xl font-bold text-edn-success">{stats.total}</p><p className="text-xs text-zinc-500 mt-0.5">Treinos no mês</p></div>
         <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4"><p className="text-2xl font-bold text-edn-primary">{stats.volume > 0 ? formatVolume(stats.volume) : '—'}</p><p className="text-xs text-zinc-500 mt-0.5">Volume total</p></div>
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4"><p className="text-2xl font-bold text-purple-400">{stats.consistency}%</p><p className="text-xs text-zinc-500 mt-0.5">Consistência</p></div>
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4"><p className="text-2xl font-bold text-edn-recovery">{stats.consistency}%</p><p className="text-xs text-zinc-500 mt-0.5">Consistência</p></div>
       </div>
 
       <div className="rounded-xl border border-zinc-800 bg-zinc-900 overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
-          <button onClick={() => setCurrentMonth(subMonths(currentMonth, 1))} className="p-1.5 rounded-lg hover:bg-zinc-800 transition-colors"><ChevronLeft className="h-4 w-4 text-zinc-400" /></button>
+          <button onClick={() => setCurrentMonth(subMonths(currentMonth, 1))} aria-label="Mês anterior" className="p-2.5 rounded-lg hover:bg-zinc-800 transition-colors"><ChevronLeft className="h-4 w-4 text-zinc-400" /></button>
           <h2 className="font-semibold text-zinc-100 capitalize">{format(currentMonth, 'MMMM yyyy', { locale: ptBR })}</h2>
-          <button onClick={() => setCurrentMonth(addMonths(currentMonth, 1))} className="p-1.5 rounded-lg hover:bg-zinc-800 transition-colors"><ChevronRight className="h-4 w-4 text-zinc-400" /></button>
+          <button onClick={() => setCurrentMonth(addMonths(currentMonth, 1))} aria-label="Próximo mês" className="p-2.5 rounded-lg hover:bg-zinc-800 transition-colors"><ChevronRight className="h-4 w-4 text-zinc-400" /></button>
         </div>
         <div className="grid grid-cols-7 px-4 pt-3 pb-1">
           {WEEKDAYS.map(d => <div key={d} className="text-center text-[11px] font-medium text-zinc-600 pb-2">{d}</div>)}
@@ -360,7 +333,9 @@ export default function CalendarioPage() {
             const workoutLabel = getWorkoutLabel(day, cfg);
             const isPast = day < TODAY_START;
             return (
-              <button key={day.toISOString()} onClick={() => inMonth && loadDaySessions(day)}
+              <button key={day.toISOString()} onClick={() => inMonth && loadDaySessions(day)} disabled={!inMonth}
+                aria-pressed={!!isSelected}
+                aria-label={format(day, "d 'de' MMMM", { locale: ptBR }) + (session ? ', treino feito' : '') + (hasCardio ? ', cardio feito' : '') + (planned ? ', treino planejado' : '') + (isToday(day) ? ', hoje' : '')}
                 className={cn('relative flex flex-col items-center justify-center rounded-lg p-1 min-h-[48px] transition-all text-sm font-medium',
                   !inMonth && 'opacity-20 cursor-default', inMonth && 'hover:bg-zinc-800',
                   isToday(day) && 'ring-1 ring-edn-primary', !isToday(day) && plannedCardio && !planned && 'ring-1 ring-edn-cardio/40', isSelected && 'bg-zinc-800',
@@ -465,6 +440,33 @@ export default function CalendarioPage() {
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {timeline && timeline.events.length > 0 && (
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <CalendarDays className="h-5 w-5 text-edn-primary" />
+            <span className="text-base font-extrabold italic text-zinc-100">Linha do tempo do atleta</span>
+            <span className="ml-auto text-[10px] bg-black/30 text-zinc-400 px-2 py-0.5 rounded-full">45 dias</span>
+          </div>
+          {timeline.interference.length > 0 && (
+            <div className="rounded-lg border border-edn-danger/30 bg-edn-danger/10 px-3 py-2">
+              <p className="text-[11px] text-edn-danger-soft font-semibold">⚠ Interferência detectada</p>
+              {timeline.interference.slice(0, 2).map((w, i) => (
+                <p key={i} className="text-[10px] text-zinc-400 mt-0.5">{w.reason}</p>
+              ))}
+            </div>
+          )}
+          <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+            {[...timeline.events].reverse().slice(0, 40).map((e, i) => (
+              <div key={i} className="flex items-center gap-2 text-[12px]">
+                <span className="w-11 shrink-0 text-[11px] text-zinc-500 tabular-nums">{e.date ? `${e.date.slice(8,10)}/${e.date.slice(5,7)}` : ''}</span>
+                <span className="shrink-0">{e.icon}</span>
+                <span className="text-zinc-300 truncate">{e.label}</span>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

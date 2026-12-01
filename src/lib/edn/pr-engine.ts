@@ -29,11 +29,11 @@ export async function getCurrentPRs(exerciseId: string): Promise<{
   const supabase = createClient();
   const { data } = await supabase
     .from('personal_records')
-    .select('pr_type, value')
+    .select('type, value')
     .eq('exercise_id', exerciseId);
 
   const prMap: Record<string, number> = {};
-  (data ?? []).forEach(r => { prMap[r.pr_type] = r.value; });
+  (data ?? []).forEach(r => { prMap[r.type] = r.value; });
   return {
     max_load:   prMap['load']          ?? 0,
     max_reps:   prMap['reps']          ?? 0,
@@ -80,10 +80,10 @@ export async function checkAndSavePR(params: {
       // Salvar no banco
       await supabase.from('personal_records').upsert({
         exercise_id: exerciseId,
-        pr_type: check.type,
+        type: check.type,
         value: check.next,
         achieved_at: new Date().toISOString(),
-      }, { onConflict: 'exercise_id,pr_type' });
+      }, { onConflict: 'exercise_id,type' });
     }
   }
   return prs;

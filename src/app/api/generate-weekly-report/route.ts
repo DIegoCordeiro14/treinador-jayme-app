@@ -55,7 +55,7 @@ export async function POST(_req: NextRequest) {
         .limit(1).maybeSingle(),
 
       supabase.from('workout_plans')
-        .select('name, goal, days_per_week, experience_level')
+        .select('name, goal, days_per_week')
         .eq('user_id', user.id)
         .eq('is_active', true)
         .maybeSingle(),

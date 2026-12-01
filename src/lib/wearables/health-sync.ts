@@ -25,7 +25,7 @@ export async function runHealthSync(supabase: SB, userId: string): Promise<SyncR
   if (!perms.granted) return { state: 'permission_required', imported: 0, enriched: 0, skipped: 0, lastSyncAt: now };
 
   // cursor
-  const prof = (await supabase.from('profiles').select('last_health_sync_at, age, resting_hr').eq('id', userId).maybeSingle()).data ?? {};
+  const prof = (await supabase.from('profiles').select('last_health_sync_at, age').eq('id', userId).maybeSingle()).data ?? {};
   const win = incrementalWindow(prof.last_health_sync_at ?? null, now);
 
   let workouts: NativeWorkout[] = [];

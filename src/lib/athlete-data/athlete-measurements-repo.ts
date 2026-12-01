@@ -28,8 +28,8 @@ export async function collectBodyMeasurements(supabase: DB, userId: string): Pro
   };
 
   const [bioR, bmR, wlR, wmR, amR] = await Promise.all([
-    supabase.from('bioimpedance_data').select('weight_kg, body_fat_pct, lean_mass_kg, muscle_mass_kg, body_water_pct, visceral_fat, basal_metabolic_rate_kcal, measured_at').eq('user_id', userId).order('measured_at', { ascending: false }).limit(12),
-    supabase.from('body_measurements').select('weight_kg, measured_at, created_at').eq('user_id', userId).order('measured_at', { ascending: false }).limit(24),
+    supabase.from('bioimpedance_data').select('weight_kg, body_fat_pct, lean_mass_kg, skeletal_muscle_mass_kg, water_pct, visceral_fat_level, basal_metabolic_rate_kcal, measured_at').eq('user_id', userId).order('measured_at', { ascending: false }).limit(12),
+    supabase.from('body_measurements').select('weight_kg, date, created_at').eq('user_id', userId).order('date', { ascending: false }).limit(24),
     supabase.from('body_weight_logs').select('weight_kg, log_date, created_at').eq('user_id', userId).order('log_date', { ascending: false }).limit(60),
     supabase.from('wearable_metrics').select('resting_hr, recorded_at, created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(12),
     supabase.from('athlete_measurements').select('metric_type, numeric_value, source, confidence, measured_at, status').eq('user_id', userId).neq('status', 'archived').order('measured_at', { ascending: false }).limit(200),
@@ -40,12 +40,12 @@ export async function collectBodyMeasurements(supabase: DB, userId: string): Pro
     push('weight', num(b.weight_kg), 'bioimpedance', at);
     push('bodyFat', num(b.body_fat_pct), 'bioimpedance', at);
     push('leanMass', num(b.lean_mass_kg), 'bioimpedance', at);
-    push('muscleMass', num(b.muscle_mass_kg), 'bioimpedance', at);
-    push('bodyWater', num(b.body_water_pct), 'bioimpedance', at);
-    push('visceralFat', num(b.visceral_fat), 'bioimpedance', at);
+    push('muscleMass', num(b.skeletal_muscle_mass_kg), 'bioimpedance', at);
+    push('bodyWater', num(b.water_pct), 'bioimpedance', at);
+    push('visceralFat', num(b.visceral_fat_level), 'bioimpedance', at);
     push('bmr', num(b.basal_metabolic_rate_kcal), 'bioimpedance', at);
   }
-  for (const m of (bmR.data ?? [])) push('weight', num(m.weight_kg), 'evolution', m.measured_at ?? m.created_at ?? null);
+  for (const m of (bmR.data ?? [])) push('weight', num(m.weight_kg), 'evolution', m.date ?? m.created_at ?? null);
   for (const w of (wlR.data ?? [])) push('weight', num(w.weight_kg), 'evolution', w.log_date ?? w.created_at ?? null);
   for (const w of (wmR.data ?? [])) push('restingHeartRate', num(w.resting_hr), 'wearable', w.recorded_at ?? w.created_at ?? null);
 
