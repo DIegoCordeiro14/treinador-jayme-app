@@ -11,6 +11,7 @@
 
 import { computeCardioPrescription, type CardioAutopilotInput } from './cardio-autopilot';
 import { computeCardioEvolution, type CardioRun, type WeekTarget, type RecoveryCategory } from './cardio-progression-engine';
+import { planCardioSafety, type PhysicalConditionLite } from './cardio-safety-planner';
 
 export type CardioModality = 'running' | 'walking' | 'cycling' | 'swimming' | 'hiit' | 'rowing' | 'other';
 export type RacePriority = 'hypertrophy_first' | 'race_first' | 'balanced';
@@ -31,6 +32,8 @@ export interface CardioPlanInput {
   raceWeeks: number | null;            // semanas até a prova (null se não há)
   // integração com musculação
   strengthPriority: boolean;           // hipertrofia é prioridade?
+  // segurança (CA-02): condições físicas CONFIRMADAS e ativas, para trocar modalidade restrita
+  conditions?: PhysicalConditionLite[];
 }
 
 export interface AdaptiveGoal { min: number; ideal: number; safetyLimit: number; }
@@ -64,8 +67,28 @@ function derivePhase(raceWeeks: number | null, weeksOnPlan: number): CardioPlan[
   return weeksOnPlan >= 8 ? 'maintenance' : 'base';
 }
 
+// Alternativas de baixo impacto que também são modalidades válidas do plano.
+const SAFE_MODALITY_FALLBACK: CardioModality[] = ['cycling', 'swimming', 'rowing', 'walking'];
+
 export function buildCardioPlan(i: CardioPlanInput): CardioPlan {
   const explanation: string[] = [];
+
+  // 0) CA-02 — segurança: se a modalidade escolhida for restrita por condição física
+  // confirmada, troca para a alternativa segura preservando minutos/zona e removendo
+  // impacto (longão e intervalado de corrida). A segurança é só EXIBIDA se não trocar.
+  let modality: CardioModality = i.modality;
+  const safety = i.conditions && i.conditions.length ? planCardioSafety(i.conditions) : null;
+  if (safety) {
+    const lvl = safety.modalities.find((m) => m.modality === (modality as unknown as string))?.level;
+    if (lvl === 'restricted') {
+      const alt = SAFE_MODALITY_FALLBACK.find((a) => safety.modalities.find((m) => m.modality === (a as unknown as string))?.level === 'compatible') ?? 'cycling';
+      explanation.push(`Modalidade "${modality}" restrita por condição física confirmada — troquei para "${alt}", mantendo os minutos e a zona e sem impacto de corrida.`);
+      modality = alt;
+    } else if (lvl === 'caution') {
+      explanation.push(`Modalidade "${modality}" em cautela por condição física — sem longão nem intervalado de corrida nesta fase.`);
+    }
+  }
+  const cautionOnChosen = safety?.modalities.find((m) => m.modality === (modality as unknown as string))?.level === 'caution';
 
   // 1) prescrição base (autopilot) — sessões/min/intensidade por objetivo+fase+recuperação
   const presc = computeCardioPrescription({
@@ -110,17 +133,17 @@ export function buildCardioPlan(i: CardioPlanInput): CardioPlan {
   if (phase === 'build' || phase === 'peak') dist = { z2Pct: 70, thresholdPct: 18, intervalPct: 12 };
   if (phase === 'taper' || recoveryPoor) dist = { z2Pct: 90, thresholdPct: 7, intervalPct: 3 };
 
-  // 7) longão e intervalado
-  const longRunKm = i.modality === 'running' && phase !== 'taper' ? Math.round(idealKm * 0.35) : null;
-  const intervalSession = (phase === 'build' || phase === 'peak') && !recoveryPoor
-    ? (i.modality === 'running' ? '4–6× 800m a ritmo forte, trote de recuperação' : 'Intervalado moderado conforme modalidade')
+  // 7) longão e intervalado (só corrida e nunca sob restrição/cautela de impacto)
+  const longRunKm = modality === 'running' && phase !== 'taper' && !cautionOnChosen ? Math.round(idealKm * 0.35) : null;
+  const intervalSession = (phase === 'build' || phase === 'peak') && !recoveryPoor && !cautionOnChosen
+    ? (modality === 'running' ? '4–6× 800m a ritmo forte, trote de recuperação' : 'Intervalado moderado conforme modalidade')
     : null;
 
   explanation.push(`Meta ${weeklyKm.min}–${weeklyKm.safetyLimit} km (ideal ${weeklyKm.ideal}), ${sessions}×${minutes}min, fase ${phase}.`);
   if (!canIncreaseLoad) explanation.push('Sem validação para subir carga — consolidar antes de progredir.');
 
   return {
-    modality: i.modality, phaseLabel: presc.phaseLabel, phase,
+    modality, phaseLabel: presc.phaseLabel, phase,
     sessionsPerWeek: sessions, minutesPerSession: minutes,
     intensityDistribution: dist, weeklyKm, longRunKm, intervalSession,
     progression: evo.nextTargets, canIncreaseLoad, adjustedForRecovery, racePriority, explanation,

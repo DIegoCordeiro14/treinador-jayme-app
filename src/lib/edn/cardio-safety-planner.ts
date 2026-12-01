@@ -24,7 +24,7 @@ export interface PhysicalConditionLite {
   userConfirmed?: boolean;
 }
 
-export type CardioModalityKey = 'running' | 'walking' | 'cycling' | 'swimming' | 'elliptical' | 'rowing';
+export type CardioModalityKey = 'running' | 'walking' | 'cycling' | 'swimming' | 'elliptical' | 'rowing' | 'hiit' | 'stairs';
 
 export interface CardioModalitySafety { modality: CardioModalityKey; level: SafetyLevel; reason: string; }
 
@@ -39,6 +39,7 @@ export interface CardioSafetyResult {
 const MODALITY_TERM: Record<CardioModalityKey, string> = {
   running: 'corrida', walking: 'caminhada', cycling: 'bicicleta',
   swimming: 'natação', elliptical: 'elíptico', rowing: 'remo',
+  hiit: 'hiit', stairs: 'escada',
 };
 
 /** Normaliza o status livre do banco para o enum ConditionStatus do motor. */

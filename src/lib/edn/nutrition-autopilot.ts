@@ -178,7 +178,15 @@ export function computeNutritionTargets(input: NutritionAutopilotInput): Nutriti
   else if (phase === 'lean_bulk') adj = Math.round(Math.min(400, tdee * 0.12));
   else if (phase === 'recomposicao') adj = -150;
   else adj = 0; // performance / manutenção
-  const targetKcal = tdee + adj;
+
+  // ── NU-01: piso calórico de segurança ─────────────────────────────────────
+  // A meta NUNCA desce abaixo de max(TMB, mínimo por sexo). Um déficit agressivo
+  // para no piso, com alerta — nunca entrega uma meta abaixo do metabolismo basal.
+  const sexFloor = profile.gender === 'female' ? 1200 : 1500;
+  const kcalFloor = Math.max(Math.round(tmb), sexFloor);
+  let targetKcal = tdee + adj;
+  let floored = false;
+  if (targetKcal < kcalFloor) { targetKcal = kcalFloor; floored = true; }
 
   const phaseStrategy: Record<NutritionPhase, string> = {
     cutting: 'perda de gordura preservando massa muscular e performance',
@@ -192,6 +200,7 @@ export function computeNutritionTargets(input: NutritionAutopilotInput): Nutriti
   explanation.push(adj === 0
     ? `Alvo ${targetKcal}kcal — manutenção (fase: ${PHASE_LABEL[phase]}).`
     : `Alvo ${targetKcal}kcal — ${adj > 0 ? `superávit de +${adj}` : `déficit de ${adj}`}kcal para ${phaseStrategy[phase]}.`);
+  if (floored) explanation.push(`Piso de segurança aplicado: a meta não desce abaixo de ${kcalFloor}kcal (o maior entre a TMB ${Math.round(tmb)}kcal e o mínimo por sexo). Um corte mais agressivo come massa magra — interrompido aqui.`);
 
   // ── 4. Macros ─────────────────────────────────────────────────────────────
   // Proteína por kg: mais alta em fases de corte/BF alto (preserva massa magra)

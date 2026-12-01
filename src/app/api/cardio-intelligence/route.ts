@@ -128,6 +128,9 @@ export async function GET(_req: NextRequest) { try {
     runs: runPoints.map((r) => ({ dateMs: r.dateMs, km: r.km, durationMin: r.durationMin, avgHr: r.avgHr })),
     cardioKm7: km7, cardioSessions7: list.filter((r) => dateMs(r) >= now - 7 * 86400000).length,
     raceWeeks: weeksToRace, strengthPriority,
+    conditions: ((pcRows ?? []) as any[]) // CA-02: restrição confirmada troca a modalidade do plano
+      .filter((c) => c.user_confirmed === true)
+      .map((c) => ({ bodyRegion: c.body_region, status: c.status, active: c.active !== false, userConfirmed: true })),
   });
 
   // ── Diagnóstico único (cardio-diagnosis-engine) ──
