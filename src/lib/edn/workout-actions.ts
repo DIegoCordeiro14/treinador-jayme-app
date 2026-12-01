@@ -275,19 +275,24 @@ async function applyOne(supabase: any, userId: string, a: WorkoutAction): Promis
 
     // ── Mudar objetivo/fase nutricional (recalcula macros automaticamente) ────
     case 'set_goal': {
-      const allowed = ['fat_loss', 'definition', 'hypertrophy', 'mass_gain', 'recomposition', 'performance', 'maintenance'];
+      // IN-07: força, saúde e corrida são objetivos próprios do natural (não forçados a hipertrofia).
+      const allowed = ['fat_loss', 'definition', 'hypertrophy', 'mass_gain', 'recomposition', 'performance', 'maintenance', 'strength', 'health', 'running'];
       const goal = (a.goal ?? '').toLowerCase();
       if (!allowed.includes(goal))
         return { ok: false, message: `Objetivo inválido. Use um de: ${allowed.join(', ')}.` };
       const label: Record<string, string> = {
         fat_loss: 'Emagrecimento (Cutting)', definition: 'Definição', hypertrophy: 'Hipertrofia',
         mass_gain: 'Ganho de massa (Lean Bulk)', recomposition: 'Recomposição', performance: 'Performance', maintenance: 'Manutenção',
+        strength: 'Força', health: 'Saúde e qualidade de vida', running: 'Corrida',
       };
       // objetivo anterior (para o histórico de decisões)
       const { data: prev } = await supabase.from('profiles').select('main_goal').eq('id', userId).maybeSingle();
       const fromGoal = (prev as any)?.main_goal ?? null;
       const { error } = await supabase.from('profiles').update({ main_goal: goal }).eq('id', userId);
       if (error) return { ok: false, message: `Não foi possível mudar o objetivo: ${error.message}` };
+      // IN-07c: propaga o novo objetivo ao plano ativo (marca para reavaliação).
+      const planId = await activePlanId(supabase, userId);
+      if (planId) await supabase.from('workout_plans').update({ goal }).eq('id', planId).eq('user_id', userId);
       // Histórico de decisões da IA (Módulo 8 — não-fatal se a tabela faltar)
       try {
         await supabase.from('nutrition_decisions').insert({
@@ -299,7 +304,7 @@ async function applyOne(supabase: any, userId: string, a: WorkoutAction): Promis
       } catch { /* tabela pode não existir ainda */ }
       await logTimeline(supabase, userId, 'goal_change', `Objetivo → ${label[goal]}`, `de ${fromGoal ?? '—'} para ${goal}`, { from: fromGoal, to: goal });
       await logDecision(supabase, userId, { trigger: a.reason ?? 'mudanca_objetivo', engine: 'nutrition', domain: 'nutrition', decision: `Objetivo: ${fromGoal ?? '—'} → ${goal}`, inputs: { from: fromGoal, to: goal }, applied: true });
-      return { ok: true, message: `Objetivo atualizado para ${label[goal]} — macros e calorias recalculados automaticamente.` };
+      return { ok: true, message: `Objetivo atualizado para ${label[goal]}. As metas de treino e nutrição serão recalculadas na próxima abertura e aguardam a sua confirmação.` };
     }
 
     // ── Ajustar volume (séries) de um dia ────────────────────────────────────

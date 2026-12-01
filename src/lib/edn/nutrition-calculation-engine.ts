@@ -40,7 +40,11 @@ export interface CalculatedItem {
 
 export interface CalculatedMeal {
   items: CalculatedItem[];
-  totals: { calories_kcal: number; protein_g: number; carbs_g: number; fat_g: number; fiber_g: number };
+  totals: {
+    calories_kcal: number; protein_g: number; carbs_g: number; fat_g: number; fiber_g: number;
+    // NU-23: faixa de incerteza (± margem) quando a confiança não é alta.
+    range?: { calories_kcal: [number, number] };
+  };
   confidenceLevel: 'alta' | 'moderada' | 'baixa' | null;
   avgConfidence: number | null;
 }
@@ -60,33 +64,67 @@ function preparationFactor(preparation: string | null | undefined): number {
   return 1;                          // grelhado/cozido/assado/cru: base
 }
 
-/** Converte a quantidade informada para a unidade da base (g/ml). */
-function toBaseAmount(quantity: number, unit: string | undefined, food: FoodBaseItem): number {
-  const u = (unit ?? food.serving_unit ?? 'g').toLowerCase();
-  if (u === food.serving_unit || (u === 'g' && food.serving_unit === 'g') || (u === 'ml' && food.serving_unit === 'ml')) return quantity;
-  const key = u.replace(/\s+/g, '_').replace('ç', 'c').replace('í', 'i');
-  const grams = HOUSEHOLD_GRAMS[key];
-  if (grams) return quantity * grams;
-  // desconhecido: assume que a quantidade já está na unidade da base
-  return quantity;
+// Apelidos "soltos" de medidas caseiras (NU-19): uma "colher" sem qualificador é
+// interpretada como colher de sopa; "xícara"/"copo" pelo valor padrão.
+const HOUSEHOLD_ALIAS: Record<string, string> = {
+  colher: 'colher_sopa', colheres: 'colher_sopa', xicara: 'xicara', xicaras: 'xicara',
+  copo: 'copo', copos: 'copo', concha: 'concha', fatia: 'fatia', fatias: 'fatia',
+};
+
+/** Converte a quantidade informada para a unidade da base (g/ml). Retorna {amount, known}. */
+function toBaseAmount(quantity: number, unit: string | undefined, food: FoodBaseItem): { amount: number; known: boolean } {
+  const u = (unit ?? food.serving_unit ?? 'g').toLowerCase().trim();
+  if (u === food.serving_unit || (u === 'g' && food.serving_unit === 'g') || (u === 'ml' && food.serving_unit === 'ml') || u === 'g' || u === 'ml') return { amount: quantity, known: true };
+  const key = u.replace(/\s+/g, '_').replace(/ç/g, 'c').replace(/í/g, 'i').replace(/á/g, 'a');
+  const grams = HOUSEHOLD_GRAMS[key] ?? HOUSEHOLD_GRAMS[HOUSEHOLD_ALIAS[key] ?? ''];
+  if (grams) return { amount: quantity * grams, known: true };
+  // unidade desconhecida: não tratamos silenciosamente como gramas — assumimos a porção
+  // padrão da base e sinalizamos baixa confiança.
+  return { amount: quantity * (food.serving_size || 1), known: false };
 }
 
 export function calculateItem(input: MealItemInput): CalculatedItem {
   const f = input.food;
-  const baseAmount = toBaseAmount(input.quantity, input.unit, f);
-  const ratio = (f.serving_size > 0 ? baseAmount / f.serving_size : 0) * preparationFactor(input.preparation);
-  const r = (n: number) => Math.round((n ?? 0) * ratio * 10) / 10;
+  const qty = Math.max(0, Number.isFinite(input.quantity) ? input.quantity : 0); // NU-20: sem quantidade negativa
+  const base0 = toBaseAmount(qty, input.unit, f);
+  const known = base0.known;
+  const PLAUSIBLE_MAX_G = 1500; // NU-21: teto por item (uma refeição não tem 5 kg de um alimento)
+  const baseAmount = Math.min(base0.amount, PLAUSIBLE_MAX_G);
+  const baseRatio = f.serving_size > 0 ? baseAmount / f.serving_size : 0;
+
+  // NU-22: se as calorias declaradas da base divergem muito do cálculo por macros
+  // (Atwater 4/4/9), confia nos macros — evita um item "50 kcal" com 290 kcal de macros.
+  const atwaterBase = (f.protein ?? 0) * 4 + (f.carbohydrates ?? 0) * 4 + (f.fat ?? 0) * 9;
+  const declaredBase = f.calories ?? 0;
+  const caloriesPerBase = atwaterBase > 0 && Math.abs(declaredBase - atwaterBase) / atwaterBase > 0.25
+    ? atwaterBase
+    : declaredBase;
+
+  // NU-18: a fritura adiciona ÓLEO — aumenta GORDURA e calorias, não proteína/carbo.
+  // Se o alimento da base já é frito/empanado, não aplica o fator de novo (evita dupla contagem).
+  const alreadyFried = /frit|empanad|milanesa|à\s*dorê|a\s*dore/i.test(f.name);
+  const prep = alreadyFried ? 1 : preparationFactor(input.preparation);
+  const r = (n: number | undefined) => Math.round((n ?? 0) * baseRatio * 10) / 10;
+
+  const protein = r(f.protein);
+  const carbs = r(f.carbohydrates);
+  const baseFat = (f.fat ?? 0) * baseRatio;
+  const extraFat = baseFat * (prep - 1);            // gordura absorvida do óleo
+  const fat = Math.round((baseFat + extraFat) * 10) / 10;
+  const calories = Math.round(caloriesPerBase * baseRatio + extraFat * 9); // base (reconciliada) + kcal do óleo
+
   return {
     name: f.name,
-    quantity: input.quantity,
+    quantity: qty,
     unit: input.unit ?? f.serving_unit ?? 'g',
     preparation: input.preparation ?? null,
-    calories_kcal: Math.round((f.calories ?? 0) * ratio),
-    protein_g: r(f.protein),
-    carbs_g: r(f.carbohydrates),
-    fat_g: r(f.fat),
+    calories_kcal: calories,
+    protein_g: protein,
+    carbs_g: carbs,
+    fat_g: fat,
     fiber_g: r(f.fiber ?? 0),
-    confidence: input.confidence ?? null,
+    // confiança rebaixada quando a unidade é desconhecida (NU-19)
+    confidence: known ? (input.confidence ?? null) : Math.min(input.confidence ?? 0.5, 0.5),
   };
 }
 
@@ -107,7 +145,13 @@ export function calculateMeal(items: MealItemInput[]): CalculatedMeal {
   }), { calories_kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0 });
   const confs = calc.map(i => i.confidence).filter((c): c is number => c != null);
   const avg = confs.length ? confs.reduce((a, b) => a + b, 0) / confs.length : null;
-  return { items: calc, totals, avgConfidence: avg, confidenceLevel: avg != null ? confidenceLabel(avg) : null };
+  // NU-23: com confiança < alta, os totais carregam uma faixa (± margem ~15–25%).
+  const totalsOut = { ...totals } as CalculatedMeal['totals'];
+  if (avg != null && avg < 0.8) {
+    const margin = avg < 0.55 ? 0.25 : 0.15;
+    totalsOut.range = { calories_kcal: [Math.round(totals.calories_kcal * (1 - margin)), Math.round(totals.calories_kcal * (1 + margin))] };
+  }
+  return { items: calc, totals: totalsOut, avgConfidence: avg, confidenceLevel: avg != null ? confidenceLabel(avg) : null };
 }
 
 // ─── Comparação refeição/consumo × meta (§13/§35) ────────────────────────────

@@ -18,7 +18,7 @@ ok(m.calculateItem({food:arroz,quantity:200,unit:'g'}).calories_kcal===256,'200g
 let gr=m.calculateItem({food:frangoFrito,quantity:100,unit:'g',preparation:'grelhado'});
 let fr=m.calculateItem({food:frangoFrito,quantity:100,unit:'g',preparation:'frito'});
 ok(fr.calories_kcal > gr.calories_kcal,'frito > grelhado (mesmo alimento)');
-ok(fr.calories_kcal===Math.round(165*1.35),'frito aplica fator 1.35');
+ok(fr.protein_g===gr.protein_g && fr.carbs_g===gr.carbs_g && fr.fat_g>gr.fat_g,'frito não altera proteína/carbo — só adiciona gordura (óleo) e calorias');
 // unidade caseira
 let colher=m.calculateItem({food:arroz,quantity:2,unit:'colher_sopa'});
 ok(colher.calories_kcal===Math.round(128*(30/100)),'2 colheres sopa arroz = 30g');

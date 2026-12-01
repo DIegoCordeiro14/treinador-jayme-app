@@ -138,11 +138,14 @@ function trendFromTops(sortedByDateAsc: SnapshotSetRow[]): { trend: ExerciseTren
   const working = sortedByDateAsc.filter((s) => s.is_working_set !== false && (s.weight_kg ?? 0) > 0);
   if (working.length === 0) return { trend: 'new', weeksStagnant: 0 };
 
+  // TR-15 — FIEL AO CURSO EDN: progresso NÃO é só carga. Ganhar repetições com a mesma
+  // carga é progressão (dupla progressão). Medimos a tendência pelo 1RM estimado
+  // (Epley: carga × (1 + reps/30)), que captura tanto o aumento de carga quanto o de reps.
   const byDay = new Map<string, number>();
   for (const s of working) {
     const day = s.performed_at.slice(0, 10);
-    const kg = s.weight_kg ?? 0;
-    byDay.set(day, Math.max(byDay.get(day) ?? 0, kg));
+    const e1rm = (s.weight_kg ?? 0) * (1 + (s.reps ?? 0) / 30);
+    byDay.set(day, Math.max(byDay.get(day) ?? 0, e1rm));
   }
   const days = [...byDay.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   if (days.length < 2) return { trend: 'new', weeksStagnant: 0 };
