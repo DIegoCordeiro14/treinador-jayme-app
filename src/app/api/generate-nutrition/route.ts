@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@/lib/supabase/server';
 import { logNutritionTelemetry } from '@/lib/edn/nutrition-telemetry';
 import { computeNutritionTargets } from '@/lib/edn/nutrition-autopilot';
+import { buildNutritionInput } from '@/lib/edn/nutrition-input';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -41,21 +42,9 @@ export async function POST(req: NextRequest) {
       }, { status: 412 });
     }
 
-    // ── FONTE ÚNICA: Nutrition Autopilot ──────────────────────────────────
-    const targets = computeNutritionTargets({
-      bio: bio ?? null,
-      profile: {
-        weight_kg: profile?.weight_kg ?? null,
-        height_cm: profile?.height_cm ?? null,
-        age: profile?.age ?? null,
-        gender: profile?.gender ?? null,
-        main_goal: (profile as any)?.main_goal ?? null,
-        weekly_frequency: (profile as any)?.weekly_frequency ?? null,
-        work_type: (profile as any)?.work_type ?? null,
-        cardio_frequency: (profile as any)?.cardio_frequency ?? null,
-        meals_per_day: profile?.meals_per_day ?? null,
-      },
-    });
+    // ── FONTE ÚNICA (NU-02): mesma entrada do /api/autopilot ───────────────
+    const nutritionInput = await buildNutritionInput(supabase, user.id);
+    const targets = nutritionInput ? computeNutritionTargets(nutritionInput) : null;
     if (!targets) return Response.json({ error: 'Sem peso registrado — complete o perfil ou importe uma bioimpedância.' }, { status: 422 });
 
     const goal = (profile as any)?.main_goal ?? activePlan?.goal ?? profile?.goal ?? 'hypertrophy';
@@ -169,8 +158,8 @@ Gere exatamente ${mealsPerDay} refeições. Seja conciso. APENAS JSON.`;
     nutrition.water_ml = targets.waterMl;
     nutrition.source = 'autopilot_v65';
 
-    // Persiste os alvos no perfil (mesma fonte para todo o app)
-    await supabase.from('profiles').update({ calorie_target: targets.targetKcal, water_target_ml: targets.waterMl }).eq('id', user.id);
+    // NU-02: generate-nutrition NÃO grava a meta calórica. Quem decide/grava a meta é o
+    // /api/autopilot, com confirmação. Aqui só montamos o plano de refeições sobre a meta vigente.
 
     if (activePlan?.id) {
       const cfg = (activePlan.schedule_config as any) ?? {};

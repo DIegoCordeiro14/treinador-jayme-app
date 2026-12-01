@@ -93,11 +93,12 @@ inv('Suitability zera exercícios fora do equipamento disponível', zeroOutside)
 // Gerador fallback (cliente) — usado quando a IA falha
 const js = extractAndTranspile('src/app/app/treinos/[id]/page.tsx', 'const SPLIT_TEMPLATES', /function generateFallback[\s\S]*?\r?\n}\r?\n/);
 // eslint-disable-next-line no-new-func
-const generateFallback = new Function('MUSCLE_GROUP_LABELS', js + '\nreturn generateFallback;')({}) as (d: { id: string; name: string }[], n: number, g: string, pool: unknown[], lvl: string, bmi: boolean) => { focusLabel: string; muscleGroups: string[]; exercises: { exerciseName: string; sets: number }[] }[];
+const generateFallback = new Function('MUSCLE_GROUP_LABELS', js + '\nreturn generateFallback;')({}) as (d: { id: string; name: string }[], n: number, g: string, pool: unknown[], lvl: string, bmi: boolean, excluded?: Set<string>) => { focusLabel: string; muscleGroups: string[]; exercises: { exerciseName: string; sets: number }[] }[];
 const pool = catalog.map((c) => ({ ...c, difficulty: 'beginner' }));
 const forbidden = 'Supino Reto'; // simulado como "proibido" pelo atleta / bloqueado por condição física
-const fb2 = generateFallback([{ id: 'd1', name: 'A' }, { id: 'd2', name: 'B' }], 2, 'hypertrophy', pool, 'beginner', false);
-const fb3 = generateFallback([{ id: 'd1', name: 'A' }, { id: 'd2', name: 'B' }, { id: 'd3', name: 'C' }], 3, 'hypertrophy', pool, 'beginner', false);
+const excluded = new Set([forbidden.toLowerCase()]); // TR-02: o caller monta este conjunto a partir de proibidos/condições/equipamento
+const fb2 = generateFallback([{ id: 'd1', name: 'A' }, { id: 'd2', name: 'B' }], 2, 'hypertrophy', pool, 'beginner', false, excluded);
+const fb3 = generateFallback([{ id: 'd1', name: 'A' }, { id: 'd2', name: 'B' }, { id: 'd3', name: 'C' }], 3, 'hypertrophy', pool, 'beginner', false, excluded);
 const allFb = [...fb2, ...fb3].flatMap((d) => d.exercises.map((e) => e.exerciseName));
 const freq = (plan: typeof fb2, mg: string) => plan.filter((d) => d.muscleGroups.includes(mg)).length;
 console.log('\nFallback 2 dias:', fb2.map((d) => `${d.focusLabel}: ${d.exercises.map((e) => e.exerciseName).join(', ')}`).join(' || '));
