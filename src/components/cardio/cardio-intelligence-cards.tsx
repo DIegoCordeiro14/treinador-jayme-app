@@ -65,16 +65,16 @@ export function CardioIntelligenceCards({ intel }: { intel: any }) {
           <div className="grid grid-cols-3 gap-2">
             <div className="rounded-xl bg-zinc-900/60 border border-zinc-800 p-2.5 text-center">
               <p className="text-[10px] text-zinc-500">Meta semanal</p>
-              <p className="text-[14px] font-bold text-zinc-100">{plan.weeklyKm.ideal}<span className="text-[9px] text-zinc-500">km</span></p>
-              <p className="text-[9px] text-zinc-600">{plan.weeklyKm.min}–{plan.weeklyKm.safetyLimit}</p>
+              <p className="text-[14px] font-bold text-zinc-100">{plan.weeklyKm.ideal}<span className="text-[10px] text-zinc-500">km</span></p>
+              <p className="text-[10px] text-zinc-600">{plan.weeklyKm.min}–{plan.weeklyKm.safetyLimit}</p>
             </div>
             <div className="rounded-xl bg-zinc-900/60 border border-zinc-800 p-2.5 text-center">
               <p className="text-[10px] text-zinc-500">Sessões</p>
-              <p className="text-[14px] font-bold text-zinc-100">{plan.sessionsPerWeek}×{plan.minutesPerSession}<span className="text-[9px] text-zinc-500">min</span></p>
+              <p className="text-[14px] font-bold text-zinc-100">{plan.sessionsPerWeek}×{plan.minutesPerSession}<span className="text-[10px] text-zinc-500">min</span></p>
             </div>
             <div className="rounded-xl bg-zinc-900/60 border border-zinc-800 p-2.5 text-center">
               <p className="text-[10px] text-zinc-500">Longão</p>
-              <p className="text-[14px] font-bold text-zinc-100">{plan.longRunKm ?? '—'}<span className="text-[9px] text-zinc-500">{plan.longRunKm ? 'km' : ''}</span></p>
+              <p className="text-[14px] font-bold text-zinc-100">{plan.longRunKm ?? '—'}<span className="text-[10px] text-zinc-500">{plan.longRunKm ? 'km' : ''}</span></p>
             </div>
           </div>
           <div className="flex h-2 rounded-full overflow-hidden">

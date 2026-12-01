@@ -189,11 +189,12 @@ export default function PerfilPage() {
       if (xpData) setXp(xpData);
       if (bio) {
         setHasBio(true);
+        const br = (v: number) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
         const parts = [
-          bio.weight_kg ? `${bio.weight_kg}kg` : null,
-          bio.body_fat_pct ? `BF ${bio.body_fat_pct}%` : null,
-          bio.skeletal_muscle_mass_kg ? `músculo ${bio.skeletal_muscle_mass_kg}kg` : null,
-          bio.basal_metabolic_rate_kcal ? `TMB ${bio.basal_metabolic_rate_kcal}kcal` : null,
+          bio.weight_kg ? `${br(bio.weight_kg)} kg` : null,
+          bio.body_fat_pct ? `gordura ${br(bio.body_fat_pct)}%` : null,
+          bio.skeletal_muscle_mass_kg ? `músculo ${br(bio.skeletal_muscle_mass_kg)} kg` : null,
+          bio.basal_metabolic_rate_kcal ? `TMB ${br(bio.basal_metabolic_rate_kcal)} kcal` : null,
         ].filter(Boolean);
         setBioSummary(parts.join(' · '));
       }
@@ -466,24 +467,24 @@ export default function PerfilPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5 sm:col-span-2">
                 <Label>Nome</Label>
-                <input value={form.name} onChange={setInput('name')} placeholder="Seu nome" className={inputCls} />
+                <input aria-label="Nome" value={form.name} onChange={setInput('name')} placeholder="Seu nome" className={inputCls} />
               </div>
               <div className="space-y-1.5">
                 <Label>Idade</Label>
-                <input type="number" value={form.age} onChange={setInput('age')} placeholder="25" min={1} className={inputCls} />
+                <input aria-label="Idade" type="number" value={form.age} onChange={setInput('age')} placeholder="25" min={1} className={inputCls} />
               </div>
               <SelectField label="Sexo" value={form.gender} onChange={set('gender')} options={{ male: 'Masculino', female: 'Feminino', other: 'Outro' }} />
               <div className="space-y-1.5">
                 <Label>Peso (kg)</Label>
-                <input type="number" value={form.weight_kg} onChange={setInput('weight_kg')} placeholder="75" min={1} className={inputCls} />
+                <input aria-label="Peso (kg)" type="number" inputMode="decimal" value={form.weight_kg} onChange={setInput('weight_kg')} placeholder="75" min={1} className={inputCls} />
               </div>
               <div className="space-y-1.5">
                 <Label>Altura (cm)</Label>
-                <input type="number" value={form.height_cm} onChange={setInput('height_cm')} placeholder="175" min={1} className={inputCls} />
+                <input aria-label="Altura (cm)" type="number" value={form.height_cm} onChange={setInput('height_cm')} placeholder="175" min={1} className={inputCls} />
               </div>
               <div className="space-y-1.5">
                 <Label>Refeições/dia</Label>
-                <input type="number" value={form.meals_per_day} onChange={setInput('meals_per_day')} placeholder="3" min={1} className={inputCls} />
+                <input aria-label="Refeições por dia" type="number" value={form.meals_per_day} onChange={setInput('meals_per_day')} placeholder="3" min={1} className={inputCls} />
               </div>
             </div>
 
@@ -667,6 +668,7 @@ export default function PerfilPage() {
           </div>
           <button
             onClick={() => setShowInRanking(v => !v)}
+            role="switch" aria-checked={showInRanking} aria-label="Aparecer no ranking público"
             className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${showInRanking ? 'bg-edn-primary' : 'bg-zinc-700'}`}
           >
             <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${showInRanking ? 'translate-x-6' : 'translate-x-1'}`} />
@@ -692,6 +694,7 @@ export default function PerfilPage() {
               </div>
               <button
                 onClick={() => n.set(v => !v)}
+                role="switch" aria-checked={n.state} aria-label={n.label}
                 className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${n.state ? 'bg-edn-primary' : 'bg-zinc-700'}`}
               >
                 <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${n.state ? 'translate-x-6' : 'translate-x-1'}`} />

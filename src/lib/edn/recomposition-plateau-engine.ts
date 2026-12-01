@@ -57,7 +57,9 @@ export function detectRecomposition(i: RecompInput): RecompResult {
     return {
       verdict: 'recomposition',
       confidence: strong >= 3 ? 'high' : 'moderate',
-      message: 'Seu peso ficou praticamente estável, mas a composição corporal e a performance evoluíram — recomposição corporal provável.',
+      message: weightStable
+        ? 'Seu peso ficou praticamente estável, mas a composição corporal e a performance evoluíram — recomposição corporal provável.'
+        : 'Seu peso caiu com a composição corporal e a performance evoluindo juntas — perda de gordura preservando massa magra.',
       signals,
     };
   }

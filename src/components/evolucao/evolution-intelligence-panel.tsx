@@ -90,7 +90,7 @@ export function EvolutionIntelligencePanel() {
             <p className="text-[12px] font-semibold text-edn-success-soft">{state.topAdvance}</p>
           </div>
           <div className="rounded-xl bg-zinc-900/60 border border-zinc-800 p-2.5">
-            <p className="text-[10px] text-zinc-500">Principal limitador</p>
+            <p className="text-[10px] text-zinc-500">Menor avanço até agora</p>
             <p className="text-[12px] font-semibold text-[#D4A85A]">{state.topLimiter}</p>
           </div>
         </div>
@@ -105,7 +105,7 @@ export function EvolutionIntelligencePanel() {
         )}
 
         {/* Recomposição / platô */}
-        {state.recomposition.verdict === 'recomposition' && (
+        {state.recomposition.verdict === 'recomposition' && state.recomposition.message !== state.headline && (
           <p className="text-[11px] text-edn-success-soft flex items-start gap-1"><Sparkles className="h-3.5 w-3.5 shrink-0 mt-0.5" />{state.recomposition.message}</p>
         )}
         {state.plateau.isPlateau && (

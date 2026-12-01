@@ -309,14 +309,18 @@ export default function FeedPage() {
                   <div className="flex items-center gap-1.5">
                     <button
                       onClick={() => toggleComments(item.id)}
-                      className={cn('flex items-center gap-1.5 text-xs rounded-full px-3 py-1 transition-colors', item.commentsOpen ? 'text-blue-400 bg-blue-400/10' : 'text-zinc-500 hover:text-blue-400 hover:bg-blue-400/10')}
+                      aria-expanded={item.commentsOpen}
+                      aria-label={`Comentários${item.commentsCount > 0 ? ` (${item.commentsCount})` : ''}`}
+                      className={cn('flex items-center gap-1.5 text-xs rounded-full px-3 min-h-[36px] transition-colors', item.commentsOpen ? 'text-blue-400 bg-blue-400/10' : 'text-zinc-500 hover:text-blue-400 hover:bg-blue-400/10')}
                     >
                       <MessageCircle className="h-3.5 w-3.5" />
                       {item.commentsCount > 0 && <span>{item.commentsCount}</span>}
                     </button>
                     <button
                       onClick={() => handleLike(item.id)}
-                      className={cn('flex items-center gap-1.5 text-xs rounded-full px-3 py-1 transition-colors', item.userLiked ? 'text-red-400 bg-red-400/10' : 'text-zinc-500 hover:text-red-400 hover:bg-red-400/10')}
+                      aria-pressed={item.userLiked}
+                      aria-label={`Curtir${item.likes > 0 ? ` (${item.likes})` : ''}`}
+                      className={cn('flex items-center gap-1.5 text-xs rounded-full px-3 min-h-[36px] transition-colors', item.userLiked ? 'text-red-400 bg-red-400/10' : 'text-zinc-500 hover:text-red-400 hover:bg-red-400/10')}
                     >
                       <Heart className={cn('h-3.5 w-3.5', item.userLiked && 'fill-current')} />
                       {item.likes > 0 && <span>{item.likes}</span>}

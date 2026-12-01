@@ -47,7 +47,7 @@ export function CanonicalBodyCard() {
       <div className="grid grid-cols-3 gap-2">
         <div className="rounded-xl bg-zinc-900/60 border border-zinc-800 p-2.5 text-center">
           <p className="text-[10px] text-zinc-500">Peso</p>
-          <p className="text-[16px] font-bold text-zinc-100">{w.value}<span className="text-[9px] text-zinc-500">kg</span></p>
+          <p className="text-[16px] font-bold text-zinc-100">{w.value}<span className="text-[10px] text-zinc-500">kg</span></p>
         </div>
         <div className="rounded-xl bg-zinc-900/60 border border-zinc-800 p-2.5 text-center">
           <p className="text-[10px] text-zinc-500">Gordura</p>

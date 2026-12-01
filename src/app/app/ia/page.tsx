@@ -191,7 +191,7 @@ export default function IAPage() {
       <aside className="hidden lg:flex flex-col w-64 shrink-0 rounded-xl border border-zinc-800 bg-zinc-900 overflow-hidden">
         <div className="flex items-center justify-between p-4 border-b border-zinc-800">
           <span className="text-sm font-semibold text-zinc-300">Histórico</span>
-          <Button size="sm" variant="ghost" onClick={newConversation} className="h-7 w-7 p-0">
+          <Button size="sm" variant="ghost" onClick={newConversation} aria-label="Nova conversa" title="Nova conversa" className="h-9 w-9 p-0">
             <Plus className="h-4 w-4" />
           </Button>
         </div>
@@ -258,7 +258,7 @@ export default function IAPage() {
             </div>
           </div>
           <div className="flex items-center gap-1.5">
-            <Button size="sm" variant="ghost" onClick={() => setShowHistory(true)} className="lg:hidden h-8 w-8 p-0">
+            <Button size="sm" variant="ghost" onClick={() => setShowHistory(true)} aria-label="Histórico de conversas" className="lg:hidden h-11 w-11 p-0">
               <History className="h-4 w-4" />
             </Button>
             <Button size="sm" variant="ghost" onClick={newConversation} className="gap-1.5 text-xs">
@@ -385,6 +385,7 @@ export default function IAPage() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
+              aria-label="Mensagem para o Coach EDN"
               placeholder="Pergunte algo sobre treino, progressão, deload…"
               rows={1}
               disabled={isLoading}
@@ -393,6 +394,7 @@ export default function IAPage() {
             />
             <Button
               onClick={() => sendMessage(input)}
+              aria-label="Enviar mensagem"
               disabled={!input.trim() || isLoading}
               className="h-11 w-11 p-0 shrink-0"
             >

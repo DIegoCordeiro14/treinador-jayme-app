@@ -295,7 +295,7 @@ export default function CalendarioPage() {
                   d.type === 'treino' ? 'bg-edn-primary/10 border-edn-primary/25' :
                   d.type === 'cardio' ? 'bg-edn-success/10 border-edn-success/25' : 'bg-black/20 border-white/[0.06]')}>
                   <p className="text-[10px] font-bold text-zinc-300">{d.label.split(':')[0]}</p>
-                  <p className="text-[8px] text-zinc-400 leading-tight break-words line-clamp-2">{shortLabel(d.label.split(':').slice(1).join(':').trim())}</p>
+                  <p className="text-[10px] text-zinc-400 leading-tight break-words line-clamp-2">{shortLabel(d.label.split(':').slice(1).join(':').trim())}</p>
                 </div>
               ))}
             </div>
@@ -354,7 +354,7 @@ export default function CalendarioPage() {
                       <span className="w-1.5 h-1.5 rounded-full bg-edn-primary/70" />
                       {plannedCardio && <span className="w-1.5 h-1.5 rounded-full border border-edn-cardio/80" />}
                     </span>
-                    {workoutLabel && <span className="absolute top-0.5 right-0.5 text-[7px] text-edn-primary/70 font-medium leading-none truncate max-w-[46px]">{resolveMuscle(workoutLabel, dayMuscleMap) ?? shortLabel(workoutLabel)}</span>}
+                    {workoutLabel && <span className="absolute top-0.5 right-0.5 hidden sm:block text-[10px] text-edn-primary/70 font-medium leading-none truncate max-w-[46px]">{resolveMuscle(workoutLabel, dayMuscleMap) ?? shortLabel(workoutLabel)}</span>}
                   </>
                 )}
                 {!planned && plannedCardio && (
@@ -562,7 +562,7 @@ export default function CalendarioPage() {
                 <p className="text-sm text-zinc-200">Treinar nos fins de semana</p>
                 <p className="text-[11px] text-zinc-500">Se desligado, não marca sábado/domingo</p>
               </div>
-              <button type="button" onClick={() => setAllowWeekends(v => !v)}
+              <button type="button" onClick={() => setAllowWeekends(v => !v)} role="switch" aria-checked={allowWeekends} aria-label="Permitir treinos no fim de semana"
                 className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${allowWeekends ? 'bg-edn-primary' : 'bg-zinc-700'}`}>
                 <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${allowWeekends ? 'translate-x-6' : 'translate-x-1'}`} />
               </button>

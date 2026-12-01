@@ -740,7 +740,7 @@ export default function EvolucaoPage() {
                       <div key={label} className="rounded-lg bg-black/30 border border-white/[0.06] p-2 text-center">
                         <p className="text-[10px] text-zinc-500">{label}</p>
                         <p className="text-xl font-black italic text-edn-success leading-tight">{w.score}</p>
-                        <p className="text-[9px] text-zinc-400">{w.label}</p>
+                        <p className="text-[10px] text-zinc-400">{w.label}</p>
                       </div>
                     ))}
                   </div>

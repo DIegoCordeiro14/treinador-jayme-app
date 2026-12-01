@@ -85,7 +85,8 @@ export function DailyBriefingPanel() {
         <button
           onClick={() => load(true)}
           disabled={refreshing}
-          className="p-1.5 rounded-lg text-zinc-600 hover:text-zinc-300 hover:bg-zinc-800 transition-colors"
+          aria-label="Atualizar briefing"
+          className="p-2.5 rounded-lg text-zinc-600 hover:text-zinc-300 hover:bg-zinc-800 transition-colors"
         >
           <RefreshCw className={cn('h-3.5 w-3.5', refreshing && 'animate-spin')} />
         </button>

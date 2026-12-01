@@ -722,7 +722,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
                 {[{ label: 'Agora (100m)', v: paceInstant }, { label: 'Suave (500m)', v: paceSmoothed }, { label: 'Médio', v: paceAvg }].map((p) => (
                   <div key={p.label} className="rounded-lg bg-zinc-800/60 py-1.5">
                     <p className="text-sm font-bold tabular-nums text-zinc-100">{p.v}</p>
-                    <p className="text-[9px] text-zinc-500">{p.label}</p>
+                    <p className="text-[10px] text-zinc-500">{p.label}</p>
                   </div>
                 ))}
               </div>

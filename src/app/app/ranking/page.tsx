@@ -118,7 +118,7 @@ export default function RankingPage() {
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <p className="text-3xl font-bold text-edn-primary">{myEntry.score_total.toFixed(1)}</p>
+              <p className="text-3xl font-bold text-edn-primary">{myEntry.score_total.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</p>
               <p className="text-xs text-zinc-500 mt-0.5">Score Total (semana)</p>
             </div>
             <ResponsiveContainer width="100%" height={120}>
@@ -201,10 +201,10 @@ function LeaderboardList({ entries, loading }: { entries: LeaderboardEntry[]; lo
             </Avatar>
             <div className="flex-1 min-w-0">
               <p className="font-medium text-zinc-100 text-sm truncate">{name}</p>
-              <p className="text-xs text-zinc-500">{entry.workouts_count} treinos</p>
+              <p className="text-xs text-zinc-500">{entry.workouts_count} {entry.workouts_count === 1 ? 'treino' : 'treinos'}</p>
             </div>
             <div className="text-right shrink-0">
-              <p className="font-bold text-edn-primary">{entry.score_total.toFixed(1)}</p>
+              <p className="font-bold text-edn-primary">{entry.score_total.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</p>
               <p className="text-[10px] text-zinc-600">score</p>
             </div>
           </div>

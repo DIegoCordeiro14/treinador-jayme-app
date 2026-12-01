@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Database, AlertTriangle, CheckCircle2, Clock, TriangleAlert } from 'lucide-react';
+import { Database, CheckCircle2, Clock, TriangleAlert } from 'lucide-react';
+import { METRIC_CATALOG, type MetricKey } from '@/lib/athlete-data/metric-catalog';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Cell = { value: number | null; unit: string; source: string | null; measuredAt: string | null; confidence: string; ageDays: number | null; isStale: boolean };
@@ -16,6 +17,17 @@ function ago(iso: string | null): string {
   if (d === 1) return 'ontem';
   return `${d} dias atrás`;
 }
+
+const SOURCE_LABELS: Record<string, string> = {
+  manual: 'Registro manual', profile: 'Perfil', evolution: 'Evolução', bioimpedance: 'Bioimpedância', wearable: 'Relógio/wearable',
+  health_connect: 'Health Connect', nutrition: 'Nutrição', coach_action: 'Calculado pelo Coach', import: 'Importação', estimated: 'Estimativa',
+};
+const CONF_LABELS: Record<string, string> = { high: 'confiança alta', medium: 'confiança média', low: 'confiança baixa', unknown: 'confiança desconhecida' };
+const metricLabel = (k: string) => METRIC_CATALOG[k as MetricKey]?.label ?? k;
+const sourceLabel = (src: string | null | undefined) => (src ? SOURCE_LABELS[src] ?? src : '—');
+const fmtNum = (v: number | null) => (v == null ? '—' : v.toLocaleString('pt-BR', { maximumFractionDigits: 2 }));
+
+const fmtPace = (v: number) => { const m = Math.floor(v); const sec = Math.round((v - m) * 60); return sec === 60 ? `${m + 1}:00` : `${m}:${String(sec).padStart(2, '0')}`; };
 
 const DOMAIN_LABELS: Record<string, string> = { body: 'Corpo', recovery: 'Recuperação', cardio: 'Cardio', nutrition: 'Nutrição', training: 'Treino' };
 
@@ -81,13 +93,13 @@ export default function DadosPage() {
           <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5"><TriangleAlert className="h-4 w-4 text-edn-danger-soft" /> Divergências — qual está correto?</p>
           {snap.conflicts.map((c: any, idx: number) => (
             <div key={idx} className="rounded-xl border border-edn-danger/40 bg-edn-danger/10 px-3 py-2.5 space-y-2">
-              <p className="text-[12px] text-zinc-300">Duas fontes divergem em <b>{c.metric}</b> (Δ {c.diffAbs}).</p>
+              <p className="text-[12px] text-zinc-300">Duas fontes divergem em <b>{metricLabel(c.metric)}</b> (diferença de {fmtNum(c.diffAbs)}).</p>
               <div className="flex gap-2">
                 {[c.a, c.b].map((opt: any, j: number) => (
                   <button key={j} disabled={busy === c.metric}
                     onClick={() => confirmValue(c.metric, opt.value, opt.source, '')}
-                    className="flex-1 rounded-lg border border-zinc-700 bg-black/30 px-2 py-1.5 text-[12px] text-zinc-200 hover:border-edn-primary disabled:opacity-50 transition-colors">
-                    Usar <b>{opt.value}</b><br /><span className="text-[10px] text-zinc-500">{opt.source}</span>
+                    className="flex-1 rounded-lg border border-zinc-700 bg-black/30 px-2 py-2 min-h-[44px] text-[12px] text-zinc-200 hover:border-edn-primary disabled:opacity-50 transition-colors">
+                    Usar <b>{fmtNum(opt.value)}</b><br /><span className="text-[11px] text-zinc-500">{sourceLabel(opt.source)}</span>
                   </button>
                 ))}
               </div>
@@ -120,10 +132,13 @@ export default function DadosPage() {
                 const c = block[k];
                 return (
                   <div key={k} className="flex items-center gap-3 py-2">
-                    <span className={`h-2 w-2 rounded-full shrink-0 ${CONF_DOT[c.confidence] ?? 'bg-zinc-600'}`} title={`confiança: ${c.confidence}`} />
+                    <span className={`h-2 w-2 rounded-full shrink-0 ${CONF_DOT[c.confidence] ?? 'bg-zinc-600'}`} aria-hidden="true" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-[13px] text-zinc-200">{c.value ?? '—'}<span className="text-[11px] text-zinc-500">{c.unit}</span></p>
-                      <p className="text-[10px] text-zinc-500 truncate">{c.source ?? '—'} · {ago(c.measuredAt)}{c.isStale ? ' · desatualizado' : ''}</p>
+                      <p className="text-[12px] text-zinc-400">{metricLabel(k)}</p>
+                      <p className="text-[11px] text-zinc-500 truncate">{sourceLabel(c.source)} · {ago(c.measuredAt)}{c.isStale ? ' · desatualizado' : ''}<span className="sr-only sm:not-sr-only"> · {CONF_LABELS[c.confidence] ?? ''}</span></p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="text-[15px] font-semibold text-zinc-100 tabular-nums">{k === 'pace' && c.value != null ? fmtPace(c.value) : fmtNum(c.value)}<span className="text-[11px] text-zinc-500 ml-0.5">{c.unit}</span></p>
                     </div>
                   </div>
                 );

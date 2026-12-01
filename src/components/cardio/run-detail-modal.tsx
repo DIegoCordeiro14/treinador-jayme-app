@@ -347,7 +347,7 @@ export default function RunDetailModal({ run, onClose }: Props) {
                 <div key={zi} style={{ width: `${p}%` }} className={['bg-[#3A5A6A]','bg-edn-success','bg-edn-warning','bg-edn-primary','bg-[#C0453A]'][zi]} title={`Z${zi+1}: ${p}%`} />
               ))}
             </div>
-            <div className="flex justify-between text-[9px] text-zinc-500 mt-1"><span>Z1</span><span>Z2</span><span>Z3</span><span>Z4</span><span>Z5</span></div>
+            <div className="flex justify-between text-[10px] text-zinc-500 mt-1"><span>Z1</span><span>Z2</span><span>Z3</span><span>Z4</span><span>Z5</span></div>
           </div>
         ) : (run.sourceLabel && run.sourceLabel !== 'Coach EDN (GPS)') ? (
           <p className="text-[11px] text-zinc-500">Atividade importada sem frequência cardíaca.</p>

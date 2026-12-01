@@ -495,7 +495,7 @@ export default function NutricaoPage() {
                   {autoNutri.dayTypes.map((d) => (
                     <div key={d.kind} className="rounded-lg bg-black/25 border border-white/[0.06] p-2 text-center">
                       <p className="text-[10px] font-bold text-zinc-300 leading-tight">{d.label}</p>
-                      <p className="text-sm font-black italic text-edn-primary mt-1">{d.kcal}<span className="text-[9px] font-bold text-zinc-500"> kcal</span></p>
+                      <p className="text-sm font-black italic text-edn-primary mt-1">{d.kcal}<span className="text-[10px] font-bold text-zinc-500"> kcal</span></p>
                       <p className="text-[10px] text-edn-warning mt-0.5">{d.carbsG}g carbo</p>
                     </div>
                   ))}
@@ -640,7 +640,7 @@ export default function NutricaoPage() {
                       </div>
                       <div className="text-right shrink-0">
                         <p className={cn('text-sm font-black italic', opt.predictedPerWeekKg < 0 ? 'text-edn-success' : opt.predictedPerWeekKg > 0 ? 'text-edn-primary' : 'text-zinc-400')}>
-                          {opt.predictedPerWeekKg > 0 ? '+' : ''}{opt.predictedPerWeekKg}<span className="text-[9px] text-zinc-500">kg/sem</span>
+                          {opt.predictedPerWeekKg > 0 ? '+' : ''}{opt.predictedPerWeekKg}<span className="text-[10px] text-zinc-500">kg/sem</span>
                         </p>
                         <a href={`/app/ia?ask=${encodeURIComponent(`Quero simular este ajuste nutricional: "${opt.label}" (previsão ${opt.predictedPerWeekKg}kg/semana). Faz sentido para meu objetivo atual? Se sim, pode aplicar.`)}`} className="text-[10px] font-bold text-edn-primary hover:text-edn-primary-soft">Aplicar com o Coach →</a>
                       </div>
@@ -768,7 +768,7 @@ export default function NutricaoPage() {
                   ].map(m => (
                     <div key={m.label} className="bg-zinc-800 rounded-lg p-2.5">
                       <p className={cn('text-lg font-black', m.color)}>{m.value}</p>
-                      <p className="text-[9px] text-zinc-600">{m.unit}</p>
+                      <p className="text-[10px] text-zinc-600">{m.unit}</p>
                       <p className="text-[10px] text-zinc-500">{m.label}</p>
                     </div>
                   ))}
@@ -797,7 +797,7 @@ export default function NutricaoPage() {
                   ].map(c => (
                     <div key={c.label} className="bg-zinc-800 rounded-lg p-2.5">
                       <p className={cn('text-xl font-black', c.color)}>{c.value}<span className="text-xs font-normal text-zinc-500">g</span></p>
-                      <p className="text-[9px] text-zinc-500 mt-0.5">{c.label}</p>
+                      <p className="text-[10px] text-zinc-500 mt-0.5">{c.label}</p>
                     </div>
                   ))}
                 </div>
@@ -821,7 +821,7 @@ export default function NutricaoPage() {
                         )}>
                           {p.value < currentWeight ? `−${(currentWeight - p.value).toFixed(1)}` : p.value > currentWeight ? `+${(p.value - currentWeight).toFixed(1)}` : '—'} kg
                         </p>
-                        <p className="text-[9px] text-zinc-600">{p.label}</p>
+                        <p className="text-[10px] text-zinc-600">{p.label}</p>
                       </div>
                     ))}
                   </div>

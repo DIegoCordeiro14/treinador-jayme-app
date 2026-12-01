@@ -65,7 +65,7 @@ export default function ConquistasPage() {
   }, []);
 
   const earnedIds = new Set(earned.map((a) => a.type));
-  const progress = userXP ? xpProgress(userXP.xp_total) : { level: 1, current: 0, needed: 100, pct: 0 };
+  const progress = xpProgress(userXP?.xp_total ?? 0);
 
   return (
     <div className="space-y-6 animate-in fade-in-0 duration-300">

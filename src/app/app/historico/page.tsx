@@ -169,7 +169,7 @@ export default function HistoricoPage() {
     <div className="space-y-5 animate-in fade-in-0 duration-300">
       {/* Header */}
       <div className="flex items-center gap-3">
-        <Link href="/app/dashboard" className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800 transition-colors">
+        <Link href="/app/dashboard" aria-label="Voltar ao início" className="p-2.5 rounded-lg text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800 transition-colors">
           <ArrowLeft className="h-4 w-4" />
         </Link>
         <div>

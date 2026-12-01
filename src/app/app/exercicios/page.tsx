@@ -118,6 +118,7 @@ export default function ExerciciosPage() {
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          aria-label="Buscar exercício ou músculo"
           placeholder="Buscar exercício ou músculo..."
           className="pl-9 pr-9"
         />

@@ -142,7 +142,7 @@ export function AutopilotCard({ mode, embedded = false, weeklyKmOverride = null 
               <div key={m.label} className="rounded-lg bg-zinc-900/80 border border-zinc-800 p-2.5 text-center">
                 <div className={cn('flex justify-center mb-1', m.color)}>{m.icon}</div>
                 <p className={cn('text-base font-black leading-none', m.color)}>{m.value}<span className="text-[10px] font-semibold ml-0.5">{m.unit}</span></p>
-                <p className="text-[9px] text-zinc-500 mt-1 leading-tight">{m.label}</p>
+                <p className="text-[10px] text-zinc-500 mt-1 leading-tight">{m.label}</p>
               </div>
             ))}
           </div>
@@ -179,7 +179,7 @@ export function AutopilotCard({ mode, embedded = false, weeklyKmOverride = null 
               <div key={m.label} className="rounded-lg bg-zinc-900/80 border border-zinc-800 p-2.5 text-center">
                 <div className={cn('flex justify-center mb-1', m.color)}>{m.icon}</div>
                 <p className={cn('text-base font-black leading-none', m.color)}>{m.value}</p>
-                <p className="text-[9px] text-zinc-500 mt-1 leading-tight">{m.label}</p>
+                <p className="text-[10px] text-zinc-500 mt-1 leading-tight">{m.label}</p>
               </div>
             ))}
           </div>

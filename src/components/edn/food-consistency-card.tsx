@@ -53,7 +53,7 @@ export function FoodConsistencyCard() {
         {([['Calorias', data.avg.calories, 'kcal'], ['Proteína', data.avg.protein, 'g'], ['Carbo', data.avg.carbs, 'g'], ['Gordura', data.avg.fat, 'g']] as const).map(([l, v, u]) => (
           <div key={l} className="rounded-xl bg-zinc-900/60 border border-zinc-800 p-2 text-center">
             <p className="text-[10px] text-zinc-500">{l}</p>
-            <p className="text-[13px] font-bold text-zinc-100">{v}<span className="text-[9px] text-zinc-500">{u}</span></p>
+            <p className="text-[13px] font-bold text-zinc-100">{v}<span className="text-[10px] text-zinc-500">{u}</span></p>
           </div>
         ))}
       </div>
@@ -63,7 +63,7 @@ export function FoodConsistencyCard() {
         {data.heatmap.map((h, i) => (
           <div key={i} className="flex flex-col items-center gap-1">
             <div className="w-7 h-7 rounded-md" style={{ background: COLOR[h.status] }} title={`${h.dateISO}: ${h.status}`} />
-            <span className="text-[9px] text-zinc-600">{WD[h.weekday]}</span>
+            <span className="text-[10px] text-zinc-600">{WD[h.weekday]}</span>
           </div>
         ))}
       </div>

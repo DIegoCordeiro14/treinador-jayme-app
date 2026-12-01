@@ -37,7 +37,7 @@ export function Sidebar({ profile }: SidebarProps) {
         </div>
         <div>
           <p className="text-sm font-extrabold italic text-zinc-100 leading-none">Coach EDN</p>
-          <p className="text-[9px] text-zinc-500 font-semibold uppercase tracking-[0.12em] mt-0.5">Escola dos Naturais</p>
+          <p className="text-[10px] text-zinc-500 font-semibold uppercase tracking-[0.12em] mt-0.5">Escola dos Naturais</p>
         </div>
       </div>
 

@@ -534,7 +534,8 @@ export default function CardioPage() {
               <button
                 onClick={fetchAiAnalysis}
                 disabled={aiLoading}
-                className="p-2 rounded-lg bg-orange-500/20 text-orange-400 hover:bg-orange-500/30 transition-colors"
+                aria-label="Atualizar análise do Coach EDN"
+                className="p-2.5 rounded-lg bg-edn-primary/20 text-edn-primary hover:bg-edn-primary/30 transition-colors"
               >
                 <RefreshCw className={cn('h-4 w-4', aiLoading && 'animate-spin')} />
               </button>
@@ -895,8 +896,8 @@ export default function CardioPage() {
               {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
               {cardioIntel.evolution.nextTargets.map((t: any) => (
                 <div key={t.week} className={cn('rounded-lg border p-2 text-center', t.type === 'deload' ? 'bg-edn-danger/10 border-edn-danger/30' : t.type === 'progressao' ? 'bg-edn-success/10 border-edn-success/25' : 'bg-black/30 border-white/[0.06]')}>
-                  <p className="text-[9px] text-zinc-500">Sem {t.week}</p>
-                  <p className="text-sm font-black italic text-zinc-100">{t.km}<span className="text-[9px] text-zinc-500">km</span></p>
+                  <p className="text-[10px] text-zinc-500">Sem {t.week}</p>
+                  <p className="text-sm font-black italic text-zinc-100">{t.km}<span className="text-[10px] text-zinc-500">km</span></p>
                 </div>
               ))}
             </div>
