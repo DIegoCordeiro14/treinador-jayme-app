@@ -103,7 +103,7 @@ export default function FeedPage() {
 
     const { data: items } = await supabase
       .from('activity_feed')
-      .select('id, user_id, type, data, created_at, profiles(name, avatar_url)')
+      .select('id, user_id, type, data, created_at, profiles:profile_cards(name, avatar_url)')
       .order('created_at', { ascending: false })
       .range(offset, offset + PAGE_SIZE - 1);
 
@@ -113,7 +113,7 @@ export default function FeedPage() {
     const ids = items.map(i => i.id);
     const [{ data: reactions }, { data: commentRows }] = await Promise.all([
       ids.length ? supabase.from('activity_reactions').select('activity_id, user_id').in('activity_id', ids) : Promise.resolve({ data: [] as any[] }),
-      ids.length ? supabase.from('activity_comments').select('id, activity_id, user_id, content, created_at, profiles(name)').in('activity_id', ids).order('created_at', { ascending: true }) : Promise.resolve({ data: [] as any[] }),
+      ids.length ? supabase.from('activity_comments').select('id, activity_id, user_id, content, created_at, profiles:profile_cards(name)').in('activity_id', ids).order('created_at', { ascending: true }) : Promise.resolve({ data: [] as any[] }),
     ]);
 
     const likesById = new Map<string, { count: number; mine: boolean }>();
@@ -154,7 +154,7 @@ export default function FeedPage() {
   const loadRanking = useCallback(async () => {
     const { data } = await supabase
       .from('user_xp')
-      .select('user_id, xp_total, profiles(name)')
+      .select('user_id, xp_total, profiles:profile_cards(name)')
       .order('xp_total', { ascending: false })
       .limit(3);
     if (data) {

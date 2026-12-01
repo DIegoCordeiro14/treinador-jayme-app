@@ -56,14 +56,14 @@ export default function RankingPage() {
     const [{ data: weekData }, { data: monthData }] = await Promise.all([
       supabase
         .from('leaderboard')
-        .select('*, profiles(name, avatar_url)')
+        .select('*, profiles:profile_cards(name, avatar_url)')
         .eq('period_type', 'weekly')
         .gte('period_start', weekStartStr)
         .order('score_total', { ascending: false })
         .limit(20),
       supabase
         .from('leaderboard')
-        .select('*, profiles(name, avatar_url)')
+        .select('*, profiles:profile_cards(name, avatar_url)')
         .eq('period_type', 'monthly')
         .gte('period_start', monthStartStr)
         .order('score_total', { ascending: false })
