@@ -159,6 +159,7 @@
     "zustand": "^4.5.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/jest": "^29.5.12",
     "@types/leaflet": "^1.9.14",
     "@types/node": "^20",

@@ -27,3 +27,8 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 scripts/.tmp
+
+# capturas locais do V10 (conta sintética)
+.v10-shots/
+/test-results/
+/playwright-report/
