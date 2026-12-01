@@ -212,6 +212,7 @@ export async function buildAthleteContext(userId: string): Promise<AthleteContex
     deloadsResult,
     workoutPlansResult,
     exerciseLibraryResult,
+    lastSessionResult,
   ] = await Promise.allSettled([
     supabase.from('profiles')
       .select('name, age, gender, goal, experience_level, weekly_frequency, target_weight_kg, calorie_target, aesthetic_goal, weak_point, main_goal')
@@ -274,6 +275,11 @@ export async function buildAthleteContext(userId: string): Promise<AthleteContex
       .eq('is_public', true)
       .order('muscle_group')
       .order('name'),
+
+    // Último treino de TODOS os tempos (a janela de 28 dias acima tratava "parado há 30 dias" como "nunca treinou")
+    supabase.from('workout_sessions')
+      .select('started_at')
+      .eq('user_id', userId).order('started_at', { ascending: false }).limit(1).maybeSingle(),
   ]);
 
   // ── Extract settled results safely ─────────────────────────────────────────
@@ -353,9 +359,10 @@ export async function buildAthleteContext(userId: string): Promise<AthleteContex
   const weekVol = thisWeekSessions.reduce((s: number, r: any) => s + (r.total_volume_kg ?? 0), 0);
   const prevVol = prevWeekSessions.reduce((s: number, r: any) => s + (r.total_volume_kg ?? 0), 0);
   const volDelta = prevVol > 0 ? parseFloat((((weekVol - prevVol) / prevVol) * 100).toFixed(1)) : null;
-  const daysSinceLast = allSessions.length > 0
-    ? differenceInDays(now, parseISO(allSessions[0].started_at))
-    : 999;
+  // 999 = nunca treinou (sentinela). Usa o último treino de todos os tempos, não só da janela de 28 dias.
+  const lastSessionEver = lastSessionResult.status === 'fulfilled' ? (lastSessionResult.value.data as { started_at?: string } | null) : null;
+  const lastStartedAt = allSessions[0]?.started_at ?? lastSessionEver?.started_at ?? null;
+  const daysSinceLast = lastStartedAt ? differenceInDays(now, parseISO(lastStartedAt)) : 999;
   const daysPerWeekPlan = activePlan?.days_per_week ?? (profile as any)?.weekly_frequency ?? 3;
   const plannedLast28 = daysPerWeekPlan * 4;
   const adherenceTrain = Math.min(100, Math.round((allSessions.length / plannedLast28) * 100));
@@ -572,7 +579,7 @@ export function serializeAthleteContext(ctx: AthleteContext, options: SerializeO
     ``,
     `[TREINO]`,
     `Sessões 28d: ${t.sessionsLast28}/${t.plannedSessionsLast28} (${t.adherencePct}% aderência)`,
-    `Último treino: ${t.daysSinceLastWorkout === 0 ? 'hoje' : t.daysSinceLastWorkout >= 100 ? 'nunca (primeiro treino — novo usuário)' : 'há ' + t.daysSinceLastWorkout + ' dia(s)'}`,
+    `Último treino: ${t.daysSinceLastWorkout === 0 ? 'hoje' : t.daysSinceLastWorkout >= 999 ? 'nunca (primeiro treino — novo usuário)' : 'há ' + t.daysSinceLastWorkout + ' dia(s)'}`,
     `Volume semana: ${t.weeklyVolumeKg}kg | semana anterior: ${t.prevWeekVolumeKg}kg${t.volumeDeltaPct !== null ? ` (${t.volumeDeltaPct > 0 ? '+' : ''}${t.volumeDeltaPct}%)` : ''}`,
     t.avgRir !== null ? `RIR médio: ${t.avgRir} ${t.avgRir < 1 ? '(MUITO PRÓXIMO DA FALHA)' : ''}` : null,
     t.avgHrRecent !== null ? `FC média recente (relógio): ${t.avgHrRecent} bpm` : null,

@@ -16,8 +16,8 @@
 | Ranking ignora preferência | `supabase/migrations/20261201_v10_ranking_respects_preference.sql` | ✅ aplicada; 0 linhas de quem saiu |
 | equipes 500: recursão na política "Team members can view membership" | `supabase/migrations/20261201_v10_team_members_recursion.sql` | ✅ aplicada pelo SQL Editor (01/12); tela sem erro |`n| 406 `user_xp` em perfil/desafios/conquistas | — | ✅ `.maybeSingle()` (sem XP ainda não é erro) |
 | EDN 360 com dois valores no dashboard | — | ✅ origem: score antigo calculado no navegador (`useAthleteState`); dashboard usa só o canônico |
-| briefing diz "Nenhum treino registrado ainda" com 24 treinos | `/api/daily-briefing` | ⬜ backend (fora do V10) |
-| Central do Atleta: "Perfil: Anamnese 0%" com anamnese em 90% | motor de qualidade de dados | ⬜ backend (fora do V10) |
+| briefing diz "Nenhum treino registrado ainda" com 24 treinos | `athlete-context.ts`, `performance-engine.ts`, `/api/daily-briefing` | ✅ causa: "dias desde o último treino" só via janela de 28 dias → parado há 30+ dias virava "nunca treinou"; agora usa o último treino de todos os tempos e "nunca" só com o sentinela 999; alerta "Há N dias sem treinar" volta a aparecer para quem está parado |
+| Central do Atleta: "Perfil: Anamnese 0%" com anamnese em 90% | `/api/athlete-360` | ✅ causa: o select do perfil não trazia `profile_completion_pct` |
 
 | Bloco | Nome | Status | Evidência / próximo passo |
 |---|---|---|---|

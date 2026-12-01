@@ -110,7 +110,7 @@ export function DailyBriefingPanel() {
       {state && (() => {
         const r = state.raw;
         const extras: string[] = [];
-        if (r.days_since_last_workout >= 100) extras.push('💪 Nenhum treino registrado ainda — seu plano está pronto. Comece hoje!');
+        if (r.days_since_last_workout >= 999) extras.push('💪 Nenhum treino registrado ainda — seu plano está pronto. Comece hoje!');
         else if (r.days_since_last_workout >= 3) extras.push(`⚠️ ${r.days_since_last_workout} dias sem treinar — hora de retomar.`);
         // V10 Bloco 74: o limitador e o EDN 360 vêm só do motor canônico (Central do Atleta, /api/athlete-360).
         // O score antigo calculado aqui no navegador contradizia aquele número e foi retirado.

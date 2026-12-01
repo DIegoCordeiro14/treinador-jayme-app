@@ -93,6 +93,7 @@ export async function computeAthleteState(userId: string): Promise<AthleteState>
     { data: weightLogs },
     { data: profileRec },
     { data: wearableRow },
+    { data: lastSessionEver },
   ] = await Promise.all([
     supabase
       .from('workout_sessions')
@@ -148,6 +149,14 @@ export async function computeAthleteState(userId: string): Promise<AthleteState>
       .order('recorded_at', { ascending: false })
       .limit(1)
       .maybeSingle(),
+    // último treino de todos os tempos (a janela de 28 dias tratava "parado há 30 dias" como "nunca treinou")
+    supabase
+      .from('workout_sessions')
+      .select('started_at')
+      .eq('user_id', userId)
+      .order('started_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
 
   // ── 1. Consistency score (30%) — só pontua treinando ─────────────────────
@@ -162,9 +171,10 @@ export async function computeAthleteState(userId: string): Promise<AthleteState>
 
   // Days since last workout
   const lastSession = sessions?.[0];
-  const daysSinceLastWorkout = lastSession
-    ? differenceInDays(now, parseISO(lastSession.started_at))
-    : 999;
+  const lastStartedAt = lastSession?.started_at ?? (lastSessionEver as { started_at?: string } | null)?.started_at ?? null;
+  const daysSinceLastWorkout = lastStartedAt
+    ? differenceInDays(now, parseISO(lastStartedAt))
+    : 999; // 999 = nunca treinou
 
   // ── 2. Progression score (25%) — só pontua com treino/PR registrado ──────
   const hasPrLast4Weeks = (personalRecords?.length ?? 0) > 0;
@@ -268,7 +278,7 @@ export async function computeAthleteState(userId: string): Promise<AthleteState>
   // ── Alerts ────────────────────────────────────────────────────────────────
   const alerts: Alert[] = [];
   if (proteinDaysBelow >= 3) alerts.push({ type: 'warning', category: 'nutrition', message: `Proteína abaixo da meta em ${proteinDaysBelow} dos últimos 7 dias` });
-  if (lastSession && daysSinceLastWorkout >= 4) alerts.push({ type: 'warning', category: 'training', message: `Há ${daysSinceLastWorkout} dias sem treinar` });
+  if (lastStartedAt && daysSinceLastWorkout >= 4) alerts.push({ type: 'warning', category: 'training', message: `Há ${daysSinceLastWorkout} dias sem treinar` });
   if (plateauDetected) alerts.push({ type: 'info', category: 'training', message: 'Platô de peso detectado — considere refeed ou ajuste de déficit' });
   if (cardioKm > cardioGoalKm * 1.1) alerts.push({ type: 'warning', category: 'cardio', message: `Volume de cárdio ${Math.round(((cardioKm / cardioGoalKm) - 1) * 100)}% acima do limite seguro` });
   if (lastSession && (recoveryState.category === 'low' || recoveryState.category === 'critical'))

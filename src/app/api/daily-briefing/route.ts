@@ -49,7 +49,7 @@ export async function GET(_req: NextRequest) {
   const s = ctx.scores;
 
   const highlights: string[] = [];
-  const neverTrained = t.daysSinceLastWorkout >= 100;
+  const neverTrained = t.daysSinceLastWorkout >= 999; // 999 = nunca treinou (sentinela do athlete-context)
   if (t.daysSinceLastWorkout === 0) highlights.push('✅ Treino concluído hoje. Foco em recuperação e hidratação.');
   else if (neverTrained) highlights.push('💪 Nenhum treino registrado ainda — seu plano está pronto. Comece hoje!');
   else if (t.daysSinceLastWorkout >= 3) highlights.push(`⚠️ ${t.daysSinceLastWorkout} dias sem treinar — retome hoje.`);
