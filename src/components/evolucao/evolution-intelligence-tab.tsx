@@ -30,8 +30,8 @@ const MG_PT: Record<string, string> = { chest: 'Peito', back: 'Costas', shoulder
 const mg = (k: string) => MG_PT[k] ?? k;
 
 function VerdictIcon({ v }: { v: string }) {
-  if (v === 'positive') return <CheckCircle2 className="h-4 w-4 text-[#7FB58F] shrink-0" />;
-  if (v === 'negative') return <XCircle className="h-4 w-4 text-[#C97B7B] shrink-0" />;
+  if (v === 'positive') return <CheckCircle2 className="h-4 w-4 text-edn-success-soft shrink-0" />;
+  if (v === 'negative') return <XCircle className="h-4 w-4 text-edn-danger-soft shrink-0" />;
   return <Clock3 className="h-4 w-4 text-zinc-500 shrink-0" />;
 }
 
@@ -61,7 +61,7 @@ export function EvolutionIntelligenceTab() {
       {/* Relatório mensal */}
       {report ? (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
-          <p className="text-[14px] font-extrabold italic text-zinc-100 flex items-center gap-1.5"><FileText className="h-4 w-4 text-[#D4853A]" />Relatório de evolução · {report.periodLabel}</p>
+          <p className="text-[14px] font-extrabold italic text-zinc-100 flex items-center gap-1.5"><FileText className="h-4 w-4 text-edn-primary" />Relatório de evolução · {report.periodLabel}</p>
 
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-xl bg-zinc-900/60 border border-zinc-800 p-2.5">
@@ -83,17 +83,17 @@ export function EvolutionIntelligenceTab() {
           </div>
 
           <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-xl bg-[#5A8A6A]/10 border border-[#5A8A6A]/30 p-2.5">
+            <div className="rounded-xl bg-edn-success/10 border border-edn-success/30 p-2.5">
               <p className="text-[10px] text-zinc-500">Principal avanço</p>
-              <p className="text-[12px] font-semibold text-[#7FB58F]">{report.mainAdvance}</p>
+              <p className="text-[12px] font-semibold text-edn-success-soft">{report.mainAdvance}</p>
             </div>
-            <div className="rounded-xl bg-[#A67C3A]/10 border border-[#A67C3A]/30 p-2.5">
+            <div className="rounded-xl bg-edn-warning/10 border border-edn-warning/30 p-2.5">
               <p className="text-[10px] text-zinc-500">Principal limitador</p>
               <p className="text-[12px] font-semibold text-[#D4A85A]">{report.mainLimiter}</p>
             </div>
           </div>
 
-          <p className="text-[12px] text-[#D4853A] font-semibold flex items-start gap-1"><ArrowRight className="h-3.5 w-3.5 shrink-0 mt-0.5" />Estratégia p/ o próximo mês: {report.nextMonthStrategy}</p>
+          <p className="text-[12px] text-edn-primary font-semibold flex items-start gap-1"><ArrowRight className="h-3.5 w-3.5 shrink-0 mt-0.5" />Estratégia p/ o próximo mês: {report.nextMonthStrategy}</p>
         </div>
       ) : (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
@@ -104,7 +104,7 @@ export function EvolutionIntelligenceTab() {
       {/* Decisões → resultados */}
       {decisions.length > 0 && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-2">
-          <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5"><GitBranch className="h-4 w-4 text-[#5A8A6A]" />Decisões → resultados</p>
+          <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5"><GitBranch className="h-4 w-4 text-edn-success" />Decisões → resultados</p>
           <div className="space-y-1.5">
             {decisions.slice(0, 8).map((d) => (
               <div key={d.id} className="flex items-start gap-2 text-[12px] text-zinc-300">
@@ -119,11 +119,11 @@ export function EvolutionIntelligenceTab() {
       {/* Memória longitudinal */}
       {memory && (memory.learnedNotes.length > 0 || memory.strategies.length > 0) && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-2">
-          <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5"><Brain className="h-4 w-4 text-[#D4853A]" />O que o Coach aprendeu com você</p>
+          <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5"><Brain className="h-4 w-4 text-edn-primary" />O que o Coach aprendeu com você</p>
           {memory.learnedNotes.length > 0 ? (
             <ul className="space-y-1">
               {memory.learnedNotes.slice(0, 6).map((n, i) => (
-                <li key={i} className="text-[12px] text-zinc-400 flex items-start gap-1.5"><span className="text-[#D4853A]">•</span>{n}</li>
+                <li key={i} className="text-[12px] text-zinc-400 flex items-start gap-1.5"><span className="text-edn-primary">•</span>{n}</li>
               ))}
             </ul>
           ) : (
@@ -135,10 +135,10 @@ export function EvolutionIntelligenceTab() {
       {/* Correlações observadas */}
       {(data?.correlations ?? []).filter((c) => c.reliable).length > 0 && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-2">
-          <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5"><Link2 className="h-4 w-4 text-[#5A8A6A]" />Correlações observadas</p>
+          <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5"><Link2 className="h-4 w-4 text-edn-success" />Correlações observadas</p>
           <div className="space-y-1.5">
             {(data?.correlations ?? []).filter((c) => c.reliable).map((c) => (
-              <p key={c.key} className="text-[12px] text-zinc-400 flex items-start gap-1.5"><span className="text-[#5A8A6A]">•</span>{c.message}</p>
+              <p key={c.key} className="text-[12px] text-zinc-400 flex items-start gap-1.5"><span className="text-edn-success">•</span>{c.message}</p>
             ))}
           </div>
           <p className="text-[10px] text-zinc-600">Associações estatísticas — não provam causa e efeito.</p>
@@ -148,7 +148,7 @@ export function EvolutionIntelligenceTab() {
       {/* Timeline */}
       {timeline.length > 0 && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
-          <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5"><Clock className="h-4 w-4 text-[#7FB58F]" />Linha do tempo da evolução</p>
+          <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5"><Clock className="h-4 w-4 text-edn-success-soft" />Linha do tempo da evolução</p>
           {timeline.slice(0, 4).map((month) => (
             <div key={month.monthKey}>
               <p className="text-[10px] font-bold text-zinc-500 tracking-wide mb-1">{month.label}</p>

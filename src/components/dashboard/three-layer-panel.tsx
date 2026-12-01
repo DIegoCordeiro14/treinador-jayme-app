@@ -80,8 +80,8 @@ export function ThreeLayerPanel() {
   return (
     <div className="rounded-2xl card-gradient overflow-hidden">
       <button onClick={() => setOpen((v) => !v)} className="w-full flex items-center gap-3 p-5 text-left">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#D4853A]/15 shrink-0">
-          <Brain className="h-5 w-5 text-[#D4853A]" />
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-edn-primary/15 shrink-0">
+          <Brain className="h-5 w-5 text-edn-primary" />
         </div>
         <div className="min-w-0">
           <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-500">Inteligência EDN</p>
@@ -107,7 +107,7 @@ export function ThreeLayerPanel() {
           <div className="flex justify-center"><ChevronDown className="h-4 w-4 text-zinc-700" /></div>
 
           <div className="rounded-xl bg-[#0D1520] border border-white/[0.06] p-4">
-            <LayerHeader n={2} title="Interpretação" subtitle="O que isso significa" icon={<Brain className="h-4 w-4 text-[#A67C3A]" />} color="bg-[#A67C3A]/15" />
+            <LayerHeader n={2} title="Interpretação" subtitle="O que isso significa" icon={<Brain className="h-4 w-4 text-edn-warning" />} color="bg-edn-warning/15" />
             <div className="space-y-2 mt-3.5">
               {interpretations.slice(0, 5).map((it, i) => (
                 <div key={i} className={cn('flex items-start gap-2 text-xs leading-relaxed', toneStyle(it.tone))}>
@@ -119,12 +119,12 @@ export function ThreeLayerPanel() {
 
           <div className="flex justify-center"><ChevronDown className="h-4 w-4 text-zinc-700" /></div>
 
-          <div className="rounded-xl bg-[#D4853A]/[0.06] border border-[#D4853A]/20 p-4">
-            <LayerHeader n={3} title="Prescrição" subtitle="O que fazer" icon={<Target className="h-4 w-4 text-[#D4853A]" />} color="bg-[#D4853A]/15" />
+          <div className="rounded-xl bg-edn-primary/[0.06] border border-edn-primary/20 p-4">
+            <LayerHeader n={3} title="Prescrição" subtitle="O que fazer" icon={<Target className="h-4 w-4 text-edn-primary" />} color="bg-edn-primary/15" />
             <div className="space-y-2 mt-3.5">
               {prescriptions.slice(0, 3).map((p, i) => (
                 <div key={i} className="flex items-start gap-2.5">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#D4853A] text-[10px] font-black text-white shrink-0 mt-0.5">{i + 1}</span>
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-edn-primary text-[10px] font-black text-white shrink-0 mt-0.5">{i + 1}</span>
                   <p className="text-sm text-zinc-200 leading-relaxed">{p}</p>
                 </div>
               ))}

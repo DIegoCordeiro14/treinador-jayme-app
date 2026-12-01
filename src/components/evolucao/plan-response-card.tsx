@@ -48,10 +48,10 @@ export function PlanResponseCard() {
   return (
     <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-2">
       <div className="flex items-center gap-2">
-        <Gauge className="h-4 w-4 text-[#D4853A]" />
+        <Gauge className="h-4 w-4 text-edn-primary" />
         <p className="text-[13px] font-bold text-zinc-100">Avaliação do bloco atual</p>
         <button onClick={run} disabled={loading}
-          className="ml-auto text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-[#D4853A]/40 text-[#E09B5A] hover:bg-[#D4853A]/10 disabled:opacity-50 flex items-center gap-1">
+          className="ml-auto text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-edn-primary/40 text-edn-primary-soft hover:bg-edn-primary/10 disabled:opacity-50 flex items-center gap-1">
           {loading ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Avaliando…</> : 'Avaliar bloco'}
         </button>
       </div>
@@ -66,7 +66,7 @@ export function PlanResponseCard() {
           <p className="text-[10px] text-zinc-600">Registrado — influencia a sua próxima geração de treino.</p>
         </div>
       )}
-      {data?.error && <p className="text-[12px] text-[#C97B7B]">{data.error}</p>}
+      {data?.error && <p className="text-[12px] text-edn-danger-soft">{data.error}</p>}
       {!data && !loading && <p className="text-[12px] text-zinc-500">Avalie como o plano atual está funcionando para retroalimentar a próxima ficha.</p>}
     </div>
   );

@@ -88,13 +88,13 @@ export default function ConditionsPage() {
   return (
     <div className="p-4 max-w-lg mx-auto space-y-4">
       <div className="flex items-center gap-2">
-        <ShieldCheck className="h-5 w-5 text-[#D4853A]" />
+        <ShieldCheck className="h-5 w-5 text-edn-primary" />
         <h1 className="text-lg font-bold text-zinc-100">Condições e Restrições Físicas</h1>
       </div>
       <p className="text-[12px] text-zinc-500 -mt-2">Informe lesões, cirurgias, fraturas e limitações. O gerador de treino respeita automaticamente. <strong>Não é diagnóstico médico.</strong></p>
 
       <div className="flex gap-2">
-        <button onClick={() => { setExtracted(null); setShowForm(true); }} className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-[#D4853A] text-white text-sm font-semibold"><Plus className="h-4 w-4" />Adicionar condição</button>
+        <button onClick={() => { setExtracted(null); setShowForm(true); }} className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-edn-primary text-white text-sm font-semibold"><Plus className="h-4 w-4" />Adicionar condição</button>
         <label className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl border border-zinc-700 text-zinc-200 text-sm font-semibold cursor-pointer">
           {analyzing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}Enviar documento
           <input type="file" accept="image/*,application/pdf" className="hidden" disabled={analyzing} onChange={e => { const f = e.target.files?.[0]; if (f) analyzeDoc(f); }} />
@@ -160,7 +160,7 @@ export default function ConditionsPage() {
                 <input value={form.allowed} onChange={e=>setForm(f=>({...f,allowed:e.target.value}))} className="w-full mt-1 bg-zinc-800 rounded-lg p-2 text-zinc-100" placeholder="ex.: leg press leve" />
               </label>
             </div>
-            <button onClick={save} disabled={saving} className="w-full py-2.5 rounded-xl bg-[#D4853A] text-white font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}Confirmar informações</button>
+            <button onClick={save} disabled={saving} className="w-full py-2.5 rounded-xl bg-edn-primary text-white font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}Confirmar informações</button>
           </div>
         </div>
       )}

@@ -107,18 +107,18 @@ export default function RankingPage() {
 
       {/* My score */}
       {myEntry && (
-        <div className="rounded-xl border border-[#D4853A]/30 bg-[#D4853A]/5 p-5">
+        <div className="rounded-xl border border-edn-primary/30 bg-edn-primary/5 p-5">
           <div className="flex items-center justify-between mb-4">
             <p className="font-semibold text-zinc-100 flex items-center gap-2">
-              <Star className="h-4 w-4 text-[#D4853A]" /> Seu Score
+              <Star className="h-4 w-4 text-edn-primary" /> Seu Score
             </p>
-            <Badge variant="secondary" className="text-[#D4853A]">
+            <Badge variant="secondary" className="text-edn-primary">
               #{myEntry.rank_position ?? '—'}
             </Badge>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <p className="text-3xl font-bold text-[#D4853A]">{myEntry.score_total.toFixed(1)}</p>
+              <p className="text-3xl font-bold text-edn-primary">{myEntry.score_total.toFixed(1)}</p>
               <p className="text-xs text-zinc-500 mt-0.5">Score Total (semana)</p>
             </div>
             <ResponsiveContainer width="100%" height={120}>
@@ -204,7 +204,7 @@ function LeaderboardList({ entries, loading }: { entries: LeaderboardEntry[]; lo
               <p className="text-xs text-zinc-500">{entry.workouts_count} treinos</p>
             </div>
             <div className="text-right shrink-0">
-              <p className="font-bold text-[#D4853A]">{entry.score_total.toFixed(1)}</p>
+              <p className="font-bold text-edn-primary">{entry.score_total.toFixed(1)}</p>
               <p className="text-[10px] text-zinc-600">score</p>
             </div>
           </div>

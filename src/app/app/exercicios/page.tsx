@@ -149,7 +149,7 @@ export default function ExerciciosPage() {
             className={cn(
               "flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-all",
               selectedMuscle === filter.key
-                ? "bg-[#D4853A] border-[#D4853A] text-white"
+                ? "bg-edn-primary border-edn-primary text-white"
                 : "bg-zinc-900 border-white/[0.07] text-zinc-400 hover:border-zinc-600 hover:text-zinc-300"
             )}
           >
@@ -167,7 +167,7 @@ export default function ExerciciosPage() {
             className={cn(
               "flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-all",
               selectedEquipment === filter.key
-                ? "bg-[#D4853A]/[0.12] border-[#D4853A] text-[#D4853A]"
+                ? "bg-edn-primary/[0.12] border-edn-primary text-edn-primary"
                 : "bg-zinc-900 border-white/[0.07] text-zinc-400 hover:border-zinc-600 hover:text-zinc-300"
             )}
           >
@@ -203,7 +203,7 @@ export default function ExerciciosPage() {
           </p>
           <button
             onClick={() => { setSearch(""); setSelectedMuscle("all"); setSelectedEquipment("all"); setShowFavorites(false); }}
-            className="text-xs text-[#D4853A] hover:text-[#E09B5A] transition-colors"
+            className="text-xs text-edn-primary hover:text-edn-primary-soft transition-colors"
           >
             Limpar filtros
           </button>

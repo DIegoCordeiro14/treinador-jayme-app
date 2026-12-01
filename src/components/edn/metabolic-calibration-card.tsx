@@ -31,10 +31,10 @@ export function MetabolicCalibrationCard() {
   return (
     <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-2">
       <div className="flex items-center gap-2">
-        <Flame className="h-4 w-4 text-[#D4853A]" />
+        <Flame className="h-4 w-4 text-edn-primary" />
         <p className="text-[13px] font-bold text-zinc-100">Calibração metabólica</p>
         <button onClick={run} disabled={loading}
-          className="ml-auto text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-[#D4853A]/40 text-[#E09B5A] hover:bg-[#D4853A]/10 disabled:opacity-50 flex items-center gap-1">
+          className="ml-auto text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-edn-primary/40 text-edn-primary-soft hover:bg-edn-primary/10 disabled:opacity-50 flex items-center gap-1">
           {loading ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Calculando…</> : 'Calcular TDEE real'}
         </button>
       </div>
@@ -48,7 +48,7 @@ export function MetabolicCalibrationCard() {
           <p className="text-[11px] text-zinc-400">Previsto pela fórmula: <b className="text-zinc-300">{data?.predictedTdee}</b> · {TREND_PT[c.trend] ?? c.trend} · confiança {Math.round(c.confidence * 100)}%</p>
           <p className="text-[12px] text-zinc-300">{c.note}</p>
           {c.applyAdjustment && c.suggestedTdee && (
-            <p className="text-[11px] text-[#7FB58F]">Sugerido ajustar as metas para ~{c.suggestedTdee} kcal (evidência longitudinal).</p>
+            <p className="text-[11px] text-edn-success-soft">Sugerido ajustar as metas para ~{c.suggestedTdee} kcal (evidência longitudinal).</p>
           )}
         </div>
       ) : c ? (

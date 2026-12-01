@@ -40,7 +40,7 @@ export function CanonicalBodyCard() {
   return (
     <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-2">
       <div className="flex items-center gap-2">
-        <Scale className="h-4 w-4 text-[#D4853A]" />
+        <Scale className="h-4 w-4 text-edn-primary" />
         <p className="text-[13px] font-bold text-zinc-100">Dados atuais</p>
         <span className="ml-auto text-[10px] text-zinc-500">Confiança dos dados {s.dataConfidence}%</span>
       </div>
@@ -62,7 +62,7 @@ export function CanonicalBodyCard() {
         <Info className="h-3.5 w-3.5" />Fonte: {SOURCE_PT[w.source] ?? w.source} · atualizado {ageLabel(w.ageDays)}
         {s.weeklyWeightRateKg != null && Math.abs(s.weeklyWeightRateKg) >= 0.05 ? ` · ${s.weeklyWeightRateKg > 0 ? '+' : ''}${Math.round(s.weeklyWeightRateKg * 100) / 100} kg/sem` : ''}
       </p>
-      <a href="/app/evolucao" className="text-[11px] text-[#D4853A] hover:text-[#E09B5A]">Ver evolução corporal →</a>
+      <a href="/app/evolucao" className="text-[11px] text-edn-primary hover:text-edn-primary-soft">Ver evolução corporal →</a>
     </div>
   );
 }

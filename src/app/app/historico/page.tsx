@@ -41,7 +41,7 @@ function fmtDuration(secs: number | null) {
 
 const ZONE_COLORS: Record<number, string> = { 1: 'text-sky-300 bg-sky-500/10', 2: 'text-emerald-300 bg-emerald-500/10', 3: 'text-amber-300 bg-amber-500/10', 4: 'text-orange-300 bg-orange-500/10', 5: 'text-rose-300 bg-rose-500/10' };
 const MUSCLE_COLORS: Record<string, string> = {
-  chest: 'text-red-400 bg-red-500/10',   back: 'text-[#D4853A] bg-[#D4853A]/10',
+  chest: 'text-red-400 bg-red-500/10',   back: 'text-edn-primary bg-edn-primary/10',
   shoulders: 'text-purple-400 bg-purple-500/10', biceps: 'text-orange-400 bg-orange-500/10',
   triceps: 'text-yellow-400 bg-yellow-500/10', legs: 'text-green-400 bg-green-500/10',
   glutes: 'text-pink-400 bg-pink-500/10', abs: 'text-cyan-400 bg-cyan-500/10',
@@ -230,8 +230,8 @@ export default function HistoricoPage() {
                   className="w-full flex items-center gap-4 p-4 text-left hover:bg-zinc-800/50 transition-colors"
                   onClick={() => loadSets(sess.id)}
                 >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#D4853A]/15 border border-[#D4853A]/20">
-                    <Dumbbell className="h-4.5 w-4.5 text-[#D4853A]" />
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-edn-primary/15 border border-edn-primary/20">
+                    <Dumbbell className="h-4.5 w-4.5 text-edn-primary" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold text-zinc-100 text-sm truncate">
@@ -243,7 +243,7 @@ export default function HistoricoPage() {
                     </div>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="font-bold text-sm text-[#D4853A]">{Math.round(sess.total_volume_kg)}kg</p>
+                    <p className="font-bold text-sm text-edn-primary">{Math.round(sess.total_volume_kg)}kg</p>
                     <p className="text-[10px] text-zinc-600">volume</p>
                   </div>
                   {isOpen ? <ChevronUp className="h-4 w-4 text-zinc-500 shrink-0" /> : <ChevronDown className="h-4 w-4 text-zinc-500 shrink-0" />}
@@ -261,7 +261,7 @@ export default function HistoricoPage() {
                         const progMeta = prog === 'up' ? { t: '↑ Progrediu', c: 'text-green-400 bg-green-500/10' }
                           : prog === 'down' ? { t: '↓ Caiu', c: 'text-red-400 bg-red-500/10' }
                           : prog === 'same' ? { t: '→ Manteve', c: 'text-zinc-400 bg-zinc-800' }
-                          : prog === 'new' ? { t: 'Novo', c: 'text-[#D4853A] bg-[#D4853A]/10' } : null;
+                          : prog === 'new' ? { t: 'Novo', c: 'text-edn-primary bg-edn-primary/10' } : null;
                         return (
                         <div key={id}>
                           <div className="flex items-center gap-2 mb-1.5 flex-wrap">
@@ -284,8 +284,8 @@ export default function HistoricoPage() {
                             ))}
                           </div>
                           {fb && (
-                            <div className="mt-1.5 ml-0.5 rounded-lg border border-[#D4853A]/20 bg-[#D4853A]/5 px-2.5 py-1.5">
-                              <p className="text-[10px] font-bold text-[#D4853A] uppercase tracking-wider mb-0.5">Análise do Coach EDN</p>
+                            <div className="mt-1.5 ml-0.5 rounded-lg border border-edn-primary/20 bg-edn-primary/5 px-2.5 py-1.5">
+                              <p className="text-[10px] font-bold text-edn-primary uppercase tracking-wider mb-0.5">Análise do Coach EDN</p>
                               <p className="text-[11px] text-zinc-300 leading-relaxed whitespace-pre-line"><MdBold text={fb} /></p>
                             </div>
                           )}

@@ -107,12 +107,12 @@ export function AutopilotCard({ mode, embedded = false }: { mode: 'nutrition' | 
   const explanation = mode === 'nutrition' ? (data.nutrition?.explanation ?? []) : (data.cardio?.explanation ?? []);
 
   return (
-    <div className={embedded ? "space-y-3" : "rounded-xl border border-[#D4853A]/25 bg-[#D4853A]/5 p-4 space-y-3"}>
+    <div className={embedded ? "space-y-3" : "rounded-xl border border-edn-primary/25 bg-edn-primary/5 p-4 space-y-3"}>
       {/* Header */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-[#D4853A] shrink-0" />
-          <p className="text-sm font-bold text-[#E09B5A]">
+          <Sparkles className="h-4 w-4 text-edn-primary shrink-0" />
+          <p className="text-sm font-bold text-edn-primary-soft">
             {mode === 'nutrition' ? 'Nutrição Autônoma EDN' : 'Cardio Autônomo EDN'}
           </p>
         </div>
@@ -151,14 +151,14 @@ export function AutopilotCard({ mode, embedded = false }: { mode: 'nutrition' | 
             {data.persisted ? ' · metas salvas no seu perfil' : ''}
           </p>
           {data.pendingTargets && (
-            <div className="rounded-lg border border-[#D4853A]/40 bg-[#D4853A]/10 p-3 space-y-2">
-              <p className="text-[12px] font-semibold text-[#E09B5A]">Nova meta calculada</p>
+            <div className="rounded-lg border border-edn-primary/40 bg-edn-primary/10 p-3 space-y-2">
+              <p className="text-[12px] font-semibold text-edn-primary-soft">Nova meta calculada</p>
               <p className="text-[11px] text-zinc-300">
                 Calorias: {data.pendingTargets.calorieTarget.from ?? '—'} → <strong>{data.pendingTargets.calorieTarget.to} kcal</strong>
                 {' · '}Água: {data.pendingTargets.waterMl.from != null ? (data.pendingTargets.waterMl.from / 1000).toFixed(1) : '—'} → <strong>{(data.pendingTargets.waterMl.to / 1000).toFixed(1)} L</strong>
               </p>
               <p className="text-[10px] text-zinc-500">Sua meta atual continua valendo até você aplicar.</p>
-              <button onClick={applyTargets} disabled={applying} className="w-full py-2 rounded-lg bg-[#D4853A] text-white text-[12px] font-semibold disabled:opacity-50">
+              <button onClick={applyTargets} disabled={applying} className="w-full py-2 rounded-lg bg-edn-primary text-white text-[12px] font-semibold disabled:opacity-50">
                 {applying ? 'Aplicando…' : 'Aplicar nova meta'}
               </button>
             </div>

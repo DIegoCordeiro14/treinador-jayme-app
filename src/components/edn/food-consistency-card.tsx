@@ -18,8 +18,8 @@ const WD = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const COLOR: Record<HeatCell['status'], string> = { on: '#5A8A6A', partial: '#A67C3A', off: '#8B5A5A', none: '#2A2F36' };
 
 function TrendIcon({ d }: { d: string }) {
-  if (d === 'up') return <TrendingUp className="h-3.5 w-3.5 text-[#7FB58F]" />;
-  if (d === 'down') return <TrendingDown className="h-3.5 w-3.5 text-[#C97B7B]" />;
+  if (d === 'up') return <TrendingUp className="h-3.5 w-3.5 text-edn-success-soft" />;
+  if (d === 'down') return <TrendingDown className="h-3.5 w-3.5 text-edn-danger-soft" />;
   return <Minus className="h-3.5 w-3.5 text-zinc-500" />;
 }
 
@@ -39,7 +39,7 @@ export function FoodConsistencyCard() {
   if (!data || data.loggedDays === 0) {
     return (
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
-        <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5"><CalendarCheck2 className="h-4 w-4 text-[#D4853A]" />Consistência alimentar</p>
+        <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5"><CalendarCheck2 className="h-4 w-4 text-edn-primary" />Consistência alimentar</p>
         <p className="text-[12px] text-zinc-500 mt-1">Registre refeições nos próximos dias para ver sua consistência.</p>
       </div>
     );
@@ -47,7 +47,7 @@ export function FoodConsistencyCard() {
 
   return (
     <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
-      <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5"><CalendarCheck2 className="h-4 w-4 text-[#D4853A]" />Consistência alimentar (7 dias)</p>
+      <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5"><CalendarCheck2 className="h-4 w-4 text-edn-primary" />Consistência alimentar (7 dias)</p>
 
       <div className="grid grid-cols-4 gap-2">
         {([['Calorias', data.avg.calories, 'kcal'], ['Proteína', data.avg.protein, 'g'], ['Carbo', data.avg.carbs, 'g'], ['Gordura', data.avg.fat, 'g']] as const).map(([l, v, u]) => (

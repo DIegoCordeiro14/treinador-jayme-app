@@ -326,7 +326,7 @@ export default function TreinosPage() {
             Criar primeiro plano
           </Button>
           {bioInfo && (
-            <p className="text-xs text-[#D4853A] mt-3 flex items-center justify-center gap-1">
+            <p className="text-xs text-edn-primary mt-3 flex items-center justify-center gap-1">
               <Sparkles className="h-3 w-3" />
               A IA vai montar o treino ideal com base no seu perfil e bioimpedância
             </p>
@@ -345,13 +345,13 @@ export default function TreinosPage() {
               <div
                 key={plan.id}
                 className={plan.is_active
-                  ? "rounded-2xl border border-[#D4853A]/25 bg-gradient-to-br from-[#D4853A]/10 to-[#D4853A]/[0.03] transition-all group"
+                  ? "rounded-2xl border border-edn-primary/25 bg-gradient-to-br from-edn-primary/10 to-edn-primary/[0.03] transition-all group"
                   : "rounded-2xl border border-zinc-800 bg-zinc-900 hover:border-zinc-700 transition-all group"}
               >
                 <div className="flex items-start justify-between p-5 gap-4">
                   <div className="flex-1 min-w-0">
                     {plan.is_active && (
-                      <p className="text-[10px] font-extrabold uppercase tracking-[0.1em] text-[#D4853A] mb-1">Plano Ativo</p>
+                      <p className="text-[10px] font-extrabold uppercase tracking-[0.1em] text-edn-primary mb-1">Plano Ativo</p>
                     )}
                     <div className="flex items-center gap-2 mb-2">
                       <h3 className="font-extrabold italic text-lg text-zinc-100 truncate">{plan.name}</h3>
@@ -369,17 +369,17 @@ export default function TreinosPage() {
                     )}
                     <div className="grid grid-cols-2 gap-2 mt-1">
                       <div className="rounded-lg bg-black/20 py-2.5 px-2 text-center">
-                        <p className="text-xl font-black text-[#D4853A] leading-none">{plan.days_per_week}</p>
+                        <p className="text-xl font-black text-edn-primary leading-none">{plan.days_per_week}</p>
                         <p className="text-[10px] text-zinc-500 mt-1">dias/sem</p>
                       </div>
                       <div className="rounded-lg bg-black/20 py-2.5 px-2 text-center">
-                        <p className="text-xl font-black text-[#D4853A] leading-none">{totalExercises}</p>
+                        <p className="text-xl font-black text-edn-primary leading-none">{totalExercises}</p>
                         <p className="text-[10px] text-zinc-500 mt-1">exercícios</p>
                       </div>
                     </div>
                     <div className="mt-2 rounded-lg bg-black/20 px-3 py-2 flex items-center justify-between gap-2">
                       <span className="text-[10px] uppercase tracking-wide text-zinc-500 shrink-0">Objetivo</span>
-                      <span className="text-sm font-black text-[#D4853A] text-right">{GOAL_LABELS[plan.goal as keyof typeof GOAL_LABELS] ?? plan.goal}</span>
+                      <span className="text-sm font-black text-edn-primary text-right">{GOAL_LABELS[plan.goal as keyof typeof GOAL_LABELS] ?? plan.goal}</span>
                     </div>
                   </div>
 
@@ -458,10 +458,10 @@ export default function TreinosPage() {
           ) : (
             <>
               {/* Prescrição vinda do perfil — sem campos manuais de dias/objetivo */}
-              <div className="rounded-xl border border-[#D4853A]/30 bg-[#D4853A]/10 p-3.5 space-y-2">
+              <div className="rounded-xl border border-edn-primary/30 bg-edn-primary/10 p-3.5 space-y-2">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-[#D4853A] shrink-0" />
-                  <p className="text-xs font-semibold text-[#E09B5A]">
+                  <Sparkles className="h-4 w-4 text-edn-primary shrink-0" />
+                  <p className="text-xs font-semibold text-edn-primary-soft">
                     Prescrição automática — baseada na sua anamnese
                   </p>
                 </div>
@@ -476,10 +476,10 @@ export default function TreinosPage() {
                 )}
                 <div className="flex items-center gap-2 pt-0.5 flex-wrap">
                   <span className="text-[11px] text-zinc-500">Do seu perfil:</span>
-                  <span className="text-[11px] font-semibold text-[#E09B5A] bg-[#D4853A]/20 px-2 py-0.5 rounded-full">
+                  <span className="text-[11px] font-semibold text-edn-primary-soft bg-edn-primary/20 px-2 py-0.5 rounded-full">
                     {prescription?.goalLabel}
                   </span>
-                  <span className="text-[11px] text-[#E09B5A] bg-[#D4853A]/20 px-2 py-0.5 rounded-full">
+                  <span className="text-[11px] text-edn-primary-soft bg-edn-primary/20 px-2 py-0.5 rounded-full">
                     {prescription?.daysPerWeek}x/semana
                   </span>
                   <Link

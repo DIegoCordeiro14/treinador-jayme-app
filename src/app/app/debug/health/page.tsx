@@ -83,7 +83,7 @@ export default function HealthDebugPage() {
       <p className="text-zinc-500 text-xs mb-3">Health Connect / HealthKit · uso interno</p>
       <div className="flex gap-2 mb-3">
         <button onClick={diagnose} disabled={busy} className="px-3 py-2 rounded-lg bg-zinc-800 text-zinc-100 text-xs font-semibold disabled:opacity-50">Diagnosticar</button>
-        <button onClick={doSync} disabled={busy} className="px-3 py-2 rounded-lg bg-[#D4853A] text-white text-xs font-semibold disabled:opacity-50">Sincronizar agora</button>
+        <button onClick={doSync} disabled={busy} className="px-3 py-2 rounded-lg bg-edn-primary text-white text-xs font-semibold disabled:opacity-50">Sincronizar agora</button>
         <button onClick={systemDiag} disabled={busy} className="px-3 py-2 rounded-lg bg-zinc-800 text-zinc-100 text-xs font-semibold disabled:opacity-50">Diagnóstico do sistema</button>
       </div>
       <pre className="whitespace-pre-wrap rounded-lg bg-zinc-950 border border-zinc-800 p-3 text-[11px] text-zinc-300 min-h-[200px]">{log.join('\n') || 'Sem dados. Toque em Diagnosticar.'}</pre>

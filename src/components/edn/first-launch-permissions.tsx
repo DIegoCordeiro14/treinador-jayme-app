@@ -60,17 +60,17 @@ export function FirstLaunchPermissions() {
   }
 
   const items = [
-    { icon: <MapPin className="h-5 w-5 text-[#D4853A]" />, t: 'Localização (GPS)', d: 'Para rastrear suas corridas com precisão, inclusive em segundo plano.' },
-    { icon: <Bell className="h-5 w-5 text-[#D4853A]" />, t: 'Notificações', d: 'Para manter a corrida ativa em primeiro plano e avisar atualizações.' },
+    { icon: <MapPin className="h-5 w-5 text-edn-primary" />, t: 'Localização (GPS)', d: 'Para rastrear suas corridas com precisão, inclusive em segundo plano.' },
+    { icon: <Bell className="h-5 w-5 text-edn-primary" />, t: 'Notificações', d: 'Para manter a corrida ativa em primeiro plano e avisar atualizações.' },
     { icon: <HeartPulse className="h-5 w-5 text-[#C0453A]" />, t: 'Saúde / Health Connect', d: 'Para ler batimentos, passos e calorias do seu relógio.' },
-    { icon: <DownloadCloud className="h-5 w-5 text-[#5A8A6A]" />, t: 'Instalar atualizações', d: 'Para baixar e instalar novas versões do app por conta própria (OTA). O Android pedirá "permitir desta fonte" na primeira atualização.' },
+    { icon: <DownloadCloud className="h-5 w-5 text-edn-success" />, t: 'Instalar atualizações', d: 'Para baixar e instalar novas versões do app por conta própria (OTA). O Android pedirá "permitir desta fonte" na primeira atualização.' },
   ];
 
   return (
     <div className="fixed inset-0 z-[80] flex flex-col bg-zinc-950/95 backdrop-blur-sm">
       <button onClick={later} className="absolute top-4 right-4 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/50 text-zinc-300"><X className="h-4 w-4" /></button>
       <div className="flex-1 overflow-y-auto px-6 pt-14 pb-4 max-w-md mx-auto w-full">
-        <div className="flex items-center gap-2 mb-1"><ShieldCheck className="h-6 w-6 text-[#D4853A]" /><h1 className="text-xl font-black text-zinc-100">Permissões do Coach EDN</h1></div>
+        <div className="flex items-center gap-2 mb-1"><ShieldCheck className="h-6 w-6 text-edn-primary" /><h1 className="text-xl font-black text-zinc-100">Permissões do Coach EDN</h1></div>
         <p className="text-sm text-zinc-400 mb-5">Para o app funcionar por completo, precisamos das permissões abaixo. Você pode ajustá-las depois nas configurações do Android.</p>
         <div className="space-y-3">
           {items.map((it) => (

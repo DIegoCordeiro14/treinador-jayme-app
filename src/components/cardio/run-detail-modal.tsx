@@ -328,14 +328,14 @@ export default function RunDetailModal({ run, onClose }: Props) {
 
       <div className="px-4 py-4 border-t border-zinc-800 space-y-3" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom,0px) + 1rem)' }}>
         {run.coachAnalysis && (
-          <div className="rounded-2xl border border-[#5A8A6A]/30 bg-[#5A8A6A]/10 p-3">
-            <p className="text-[11px] font-bold text-[#7FB58F] mb-1 flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5" />Análise do Coach EDN</p>
+          <div className="rounded-2xl border border-edn-success/30 bg-edn-success/10 p-3">
+            <p className="text-[11px] font-bold text-edn-success-soft mb-1 flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5" />Análise do Coach EDN</p>
             <p className="text-[13px] text-zinc-200 leading-relaxed whitespace-pre-line">{run.coachAnalysis}</p>
           </div>
         )}
         {run.hrMetrics && run.hrMetrics.avg != null ? (
-          <div className="rounded-2xl border border-[#8B5A5A]/30 bg-[#8B5A5A]/10 p-3">
-            <p className="text-[11px] font-bold text-[#C97B7B] mb-1.5">Frequência cardíaca</p>
+          <div className="rounded-2xl border border-edn-danger/30 bg-edn-danger/10 p-3">
+            <p className="text-[11px] font-bold text-edn-danger-soft mb-1.5">Frequência cardíaca</p>
             <div className="flex gap-4 text-[12px] text-zinc-300 mb-2">
               <span>Média <strong className="text-zinc-100">{run.hrMetrics.avg} bpm</strong></span>
               <span>Máx <strong className="text-zinc-100">{run.hrMetrics.max} bpm</strong></span>
@@ -344,7 +344,7 @@ export default function RunDetailModal({ run, onClose }: Props) {
             <div className="flex h-3 rounded-full overflow-hidden">
               {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
               {(run.hrMetrics.timeInZonePct ?? []).map((p: number, zi: number) => (
-                <div key={zi} style={{ width: `${p}%` }} className={['bg-[#3A5A6A]','bg-[#5A8A6A]','bg-[#A67C3A]','bg-[#D4853A]','bg-[#C0453A]'][zi]} title={`Z${zi+1}: ${p}%`} />
+                <div key={zi} style={{ width: `${p}%` }} className={['bg-[#3A5A6A]','bg-edn-success','bg-edn-warning','bg-edn-primary','bg-[#C0453A]'][zi]} title={`Z${zi+1}: ${p}%`} />
               ))}
             </div>
             <div className="flex justify-between text-[9px] text-zinc-500 mt-1"><span>Z1</span><span>Z2</span><span>Z3</span><span>Z4</span><span>Z5</span></div>

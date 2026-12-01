@@ -14,11 +14,11 @@ interface StatsCardProps {
 }
 
 const accentMap = {
-  blue:   { bar: "bg-[#D4853A]",     text: "text-[#D4853A]",   border: "border-l-[#D4853A]" },
-  orange: { bar: "bg-[#D4853A]",     text: "text-[#D4853A]",   border: "border-l-[#D4853A]" },
-  green:  { bar: "bg-[#5A8A6A]",     text: "text-[#5A8A6A]",   border: "border-l-[#5A8A6A]" },
+  blue:   { bar: "bg-edn-primary",     text: "text-edn-primary",   border: "border-l-edn-primary" },
+  orange: { bar: "bg-edn-primary",     text: "text-edn-primary",   border: "border-l-edn-primary" },
+  green:  { bar: "bg-edn-success",     text: "text-edn-success",   border: "border-l-edn-success" },
   purple: { bar: "bg-purple-500/70", text: "text-purple-400",   border: "border-l-purple-500/70" },
-  red:    { bar: "bg-[#8B5A5A]",     text: "text-[#8B5A5A]",   border: "border-l-[#8B5A5A]" },
+  red:    { bar: "bg-edn-danger",     text: "text-edn-danger",   border: "border-l-edn-danger" },
 };
 
 export function StatsCard({ label, value, icon, trend, color = "blue", className, progress, hint }: StatsCardProps) {
@@ -39,10 +39,10 @@ export function StatsCard({ label, value, icon, trend, color = "blue", className
         {hint && <p className="text-[11px] text-zinc-600 mt-1.5">{hint}</p>}
         {trend && (
           <div className="flex items-center gap-1 mt-1.5">
-            {trend.value > 0 ? <TrendingUp className="h-3 w-3 text-[#5A8A6A]" /> :
-             trend.value < 0 ? <TrendingDown className="h-3 w-3 text-[#8B5A5A]" /> :
+            {trend.value > 0 ? <TrendingUp className="h-3 w-3 text-edn-success" /> :
+             trend.value < 0 ? <TrendingDown className="h-3 w-3 text-edn-danger" /> :
              <Minus className="h-3 w-3 text-zinc-500" />}
-            <span className={cn("text-xs font-medium", trend.positive ? "text-[#5A8A6A]" : trend.value === 0 ? "text-zinc-500" : "text-[#8B5A5A]")}>
+            <span className={cn("text-xs font-medium", trend.positive ? "text-edn-success" : trend.value === 0 ? "text-zinc-500" : "text-edn-danger")}>
               {trend.label}
             </span>
           </div>

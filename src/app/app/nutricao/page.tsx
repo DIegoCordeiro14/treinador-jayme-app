@@ -77,7 +77,7 @@ function MacroRing({ pct, color, label, value, labelColor }: { pct: number; colo
 
 const STATUS_CONFIG = {
   otimo: { color: 'text-green-400', bg: 'bg-green-400/10 border-green-400/20', icon: <CheckCircle2 className="h-4 w-4" /> },
-  bom: { color: 'text-[#D4853A]', bg: 'bg-[#D4853A]/10 border-[#D4853A]/20', icon: <Info className="h-4 w-4" /> },
+  bom: { color: 'text-edn-primary', bg: 'bg-edn-primary/10 border-edn-primary/20', icon: <Info className="h-4 w-4" /> },
   atencao: { color: 'text-yellow-400', bg: 'bg-yellow-400/10 border-yellow-400/20', icon: <AlertTriangle className="h-4 w-4" /> },
   critico: { color: 'text-red-400', bg: 'bg-red-400/10 border-red-400/20', icon: <AlertTriangle className="h-4 w-4" /> },
 };
@@ -289,7 +289,7 @@ export default function NutricaoPage() {
   }
 
   // Mockup: hero escuro com borda âmbar para todos os objetivos
-  const gradientClass = 'from-[#1A1005] to-[#0D1520] border border-[#D4853A]/25';
+  const gradientClass = 'from-[#1A1005] to-[#0D1520] border border-edn-primary/25';
 
   // Peso unificado: registros manuais + histórico da BIOIMPEDÂNCIA (balança).
   // Bioimpedância tem prioridade no mesmo dia. Evita registrar peso 2x.
@@ -340,7 +340,7 @@ export default function NutricaoPage() {
   return (
     <div className="space-y-5 animate-in fade-in-0 duration-300 pb-6">
 
-      <button onClick={() => setShowLogger(true)} className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-[#D4853A] text-white text-sm font-bold">
+      <button onClick={() => setShowLogger(true)} className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-edn-primary text-white text-sm font-bold">
         <span>＋ Registrar refeição</span>
       </button>
       <MealLogger controlledOpen={showLogger} onClose={() => setShowLogger(false)} onLogged={() => { setShowLogger(false); loadConsumedToday(); }} />
@@ -364,14 +364,14 @@ export default function NutricaoPage() {
       <div className={cn('rounded-2xl bg-gradient-to-br p-4 text-zinc-100', gradientClass)}>
         {/* Cabeçalho */}
         <div className="flex flex-wrap items-center gap-2 mb-3">
-          <Utensils className="h-5 w-5 text-[#D4853A]" />
+          <Utensils className="h-5 w-5 text-edn-primary" />
           <span className="text-base font-extrabold italic">Plano Nutricional EDN</span>
           <div className="ml-auto flex flex-wrap gap-1.5 justify-end">
-            {autoNutri?.phaseLabel && <span className="text-[10px] bg-[#5A8A6A]/20 text-[#7FB58F] px-2 py-0.5 rounded-full font-bold">Fase: {autoNutri.phaseLabel}</span>}
+            {autoNutri?.phaseLabel && <span className="text-[10px] bg-edn-success/20 text-edn-success-soft px-2 py-0.5 rounded-full font-bold">Fase: {autoNutri.phaseLabel}</span>}
             {nutriConfidence && (
-              <span title={nutriConfidence.recommendations.join(' ')} className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${nutriConfidence.level==='high'?'bg-[#5A8A6A]/20 text-[#7FB58F]':nutriConfidence.level==='moderate'?'bg-[#A67C3A]/20 text-[#D4A85A]':'bg-[#8B5A5A]/20 text-[#C97B7B]'}`}>{nutriConfidence.level==='high'?'🟢':nutriConfidence.level==='moderate'?'🟡':'🔴'} Precisão {nutriConfidence.score}%</span>
+              <span title={nutriConfidence.recommendations.join(' ')} className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${nutriConfidence.level==='high'?'bg-edn-success/20 text-edn-success-soft':nutriConfidence.level==='moderate'?'bg-edn-warning/20 text-[#D4A85A]':'bg-edn-danger/20 text-edn-danger-soft'}`}>{nutriConfidence.level==='high'?'🟢':nutriConfidence.level==='moderate'?'🟡':'🔴'} Precisão {nutriConfidence.score}%</span>
             )}
-            {plan && <span className="text-[10px] bg-[#D4853A]/15 text-[#D4853A] px-2 py-0.5 rounded-full font-semibold">{plan.strategy}</span>}
+            {plan && <span className="text-[10px] bg-edn-primary/15 text-edn-primary px-2 py-0.5 rounded-full font-semibold">{plan.strategy}</span>}
             {autoNutri?.source === 'bioimpedance_tmb' && (
               <span className="text-[10px] text-zinc-500 bg-black/30 px-2 py-0.5 rounded-full">TMB medida pela bioimpedância</span>
             )}
@@ -414,12 +414,12 @@ export default function NutricaoPage() {
                       : <>TDEE estimado: {tdee ?? '—'} kcal</>}
                   </p>
                   {consumedToday && (
-                    <p className="text-[11px] text-[#E09B5A] font-semibold mt-1">
+                    <p className="text-[11px] text-edn-primary-soft font-semibold mt-1">
                       Consumido hoje: {consumedToday.kcal}{targetKcal ? ` / ${Math.round(targetKcal)}` : ''} kcal · {consumedToday.p}g P · {consumedToday.c}g C · {consumedToday.f}g G
                     </p>
                   )}
                   {((autoNutri?.whyThisPlan && autoNutri.whyThisPlan.length > 0) || (autoNutri?.explanation && autoNutri.explanation.length > 0)) && (
-                    <button onClick={() => setShowWhy(v => !v)} className="mt-2 text-[11px] text-[#D4853A] hover:text-[#E09B5A] flex items-center gap-1">
+                    <button onClick={() => setShowWhy(v => !v)} className="mt-2 text-[11px] text-edn-primary hover:text-edn-primary-soft flex items-center gap-1">
                       <ChevronDown className={cn('h-3 w-3 transition-transform', showWhy && 'rotate-180')} />
                       Por que esse plano?
                     </button>
@@ -431,7 +431,7 @@ export default function NutricaoPage() {
                 <div className="mb-3 rounded-lg bg-black/25 border border-white/[0.06] p-3 space-y-2">
                   {autoNutri.whyThisPlan && autoNutri.whyThisPlan.length > 0 && (
                     <div className="space-y-1">
-                      <p className="text-[10px] uppercase tracking-wide text-[#7FB58F] font-bold">Estratégia para você</p>
+                      <p className="text-[10px] uppercase tracking-wide text-edn-success-soft font-bold">Estratégia para você</p>
                       {autoNutri.whyThisPlan.map((e, i) => (
                         <p key={i} className="text-[11px] text-zinc-300 leading-relaxed">{e}</p>
                       ))}
@@ -450,10 +450,10 @@ export default function NutricaoPage() {
 
               {/* Anéis por ordem de importância: Calorias > Proteína > Carbo > Gordura > Água */}
               <div className="flex flex-wrap justify-around gap-y-3 pt-1">
-                <MacroRing pct={tdee && targetKcal ? Math.round((targetKcal / tdee) * 100) : 100} color="text-[#D4853A]" label="Calorias" labelColor="text-[#D4853A]" value={targetKcal ? `${targetKcal} kcal` : undefined} />
-                <MacroRing pct={pPct} color="text-[#5A8A6A]" label="Proteína" labelColor="text-[#5A8A6A]" value={proteinG != null ? `${proteinG}g${autoNutri ? ` · ${autoNutri.proteinGPerKg}g/kg` : ''}` : undefined} />
-                <MacroRing pct={cPct} color="text-[#A67C3A]" label="Carbo" labelColor="text-[#A67C3A]" value={carbsG != null ? `${carbsG}g` : undefined} />
-                <MacroRing pct={fPct} color="text-[#8B5A5A]" label="Gordura" labelColor="text-[#8B5A5A]" value={fatG != null ? `${fatG}g` : undefined} />
+                <MacroRing pct={tdee && targetKcal ? Math.round((targetKcal / tdee) * 100) : 100} color="text-edn-primary" label="Calorias" labelColor="text-edn-primary" value={targetKcal ? `${targetKcal} kcal` : undefined} />
+                <MacroRing pct={pPct} color="text-edn-success" label="Proteína" labelColor="text-edn-success" value={proteinG != null ? `${proteinG}g${autoNutri ? ` · ${autoNutri.proteinGPerKg}g/kg` : ''}` : undefined} />
+                <MacroRing pct={cPct} color="text-edn-warning" label="Carbo" labelColor="text-edn-warning" value={carbsG != null ? `${carbsG}g` : undefined} />
+                <MacroRing pct={fPct} color="text-edn-danger" label="Gordura" labelColor="text-edn-danger" value={fatG != null ? `${fatG}g` : undefined} />
                 {waterL && (
                   <div className="flex flex-col items-center gap-1.5">
                     <div className="relative w-16 h-16 flex items-center justify-center rounded-full border-[6px] border-[#2C3E4A]">
@@ -471,8 +471,8 @@ export default function NutricaoPage() {
                   {autoNutri.dayTypes.map((d) => (
                     <div key={d.kind} className="rounded-lg bg-black/25 border border-white/[0.06] p-2 text-center">
                       <p className="text-[10px] font-bold text-zinc-300 leading-tight">{d.label}</p>
-                      <p className="text-sm font-black italic text-[#D4853A] mt-1">{d.kcal}<span className="text-[9px] font-bold text-zinc-500"> kcal</span></p>
-                      <p className="text-[10px] text-[#A67C3A] mt-0.5">{d.carbsG}g carbo</p>
+                      <p className="text-sm font-black italic text-edn-primary mt-1">{d.kcal}<span className="text-[9px] font-bold text-zinc-500"> kcal</span></p>
+                      <p className="text-[10px] text-edn-warning mt-0.5">{d.carbsG}g carbo</p>
                     </div>
                   ))}
                 </div>
@@ -483,14 +483,14 @@ export default function NutricaoPage() {
                 <div className="mt-4 rounded-lg bg-black/25 border border-white/[0.06] p-3">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-bold text-zinc-300 uppercase tracking-wide">Nutrition Score</span>
-                    <span className="text-lg font-black italic text-[#5A8A6A]">{nutriScore.score}<span className="text-[10px] text-zinc-500 font-bold">/100 · {nutriScore.label}</span></span>
+                    <span className="text-lg font-black italic text-edn-success">{nutriScore.score}<span className="text-[10px] text-zinc-500 font-bold">/100 · {nutriScore.label}</span></span>
                   </div>
                   <div className="space-y-1.5">
                     {nutriScore.breakdown.map((b, i) => (
                       <div key={i}>
                         <div className="flex justify-between text-[10px] text-zinc-400 mb-0.5"><span>{b.label}</span><span>{b.points}/{b.max}</span></div>
                         <div className="h-1.5 rounded-full bg-zinc-800 overflow-hidden">
-                          <div className="h-full rounded-full bg-[#5A8A6A]" style={{ width: `${Math.round((b.points / b.max) * 100)}%` }} />
+                          <div className="h-full rounded-full bg-edn-success" style={{ width: `${Math.round((b.points / b.max) * 100)}%` }} />
                         </div>
                       </div>
                     ))}
@@ -503,15 +503,15 @@ export default function NutricaoPage() {
                 <div className="mt-3 space-y-2">
                   {nutriSignals.map((sig, i) => (
                     <div key={i} className={cn('rounded-lg border p-2.5',
-                      sig.level === 'positivo' ? 'bg-[#5A8A6A]/10 border-[#5A8A6A]/30' :
-                      sig.level === 'atencao' ? 'bg-[#8B5A5A]/10 border-[#8B5A5A]/30' :
+                      sig.level === 'positivo' ? 'bg-edn-success/10 border-edn-success/30' :
+                      sig.level === 'atencao' ? 'bg-edn-danger/10 border-edn-danger/30' :
                       'bg-black/25 border-white/[0.06]')}>
                       <p className="text-[11px] font-bold text-zinc-200">{sig.title}</p>
                       <p className="text-[11px] text-zinc-400 leading-relaxed mt-0.5">{sig.message}</p>
                       {sig.level === 'atencao' && (
                         <a
                           href={`/app/ia?ask=${encodeURIComponent(`Detectei este sinal na minha nutrição: "${sig.title} — ${sig.message}". Considerando meu objetivo e meus dados, o que você recomenda ajustar? Se fizer sentido, pode aplicar a mudança.`)}`}
-                          className="inline-flex items-center gap-1 mt-2 text-[11px] font-bold text-[#D4853A] hover:text-[#E09B5A]"
+                          className="inline-flex items-center gap-1 mt-2 text-[11px] font-bold text-edn-primary hover:text-edn-primary-soft"
                         >
                           <Brain className="h-3 w-3" /> Ajustar com o Coach
                         </a>
@@ -529,10 +529,10 @@ export default function NutricaoPage() {
       {intel?.moment && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
           <div className="flex items-center gap-2">
-            <Activity className="h-5 w-5 text-[#5A8A6A]" />
+            <Activity className="h-5 w-5 text-edn-success" />
             <span className="text-base font-extrabold italic text-zinc-100">Seu momento atual</span>
             {intel.usedWearable && <span className="ml-auto text-[10px] bg-[#2C3E4A] text-[#8FA3AD] px-2 py-0.5 rounded-full font-semibold">⌚ relógio</span>}
-            {intel.cycle?.label && <span className={cn("text-[10px] bg-[#5A8A6A]/20 text-[#7FB58F] px-2 py-0.5 rounded-full font-bold", !intel.usedWearable && "ml-auto")}>{intel.cycle.label}</span>}
+            {intel.cycle?.label && <span className={cn("text-[10px] bg-edn-success/20 text-edn-success-soft px-2 py-0.5 rounded-full font-bold", !intel.usedWearable && "ml-auto")}>{intel.cycle.label}</span>}
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5">
@@ -541,18 +541,18 @@ export default function NutricaoPage() {
             </div>
             <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5">
               <p className="text-[10px] text-zinc-500">Score · Evolução</p>
-              <p className="text-sm font-bold text-[#5A8A6A]">{intel.moment.score} · {intel.moment.evolution}</p>
+              <p className="text-sm font-bold text-edn-success">{intel.moment.score} · {intel.moment.evolution}</p>
             </div>
             <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5">
               <p className="text-[10px] text-zinc-500">Principal limitador</p>
-              <p className="text-sm font-bold text-[#D4853A]">{intel.moment.limiter}</p>
+              <p className="text-sm font-bold text-edn-primary">{intel.moment.limiter}</p>
             </div>
             <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5">
               <p className="text-[10px] text-zinc-500">Próxima ação</p>
               <p className="text-[12px] font-semibold text-zinc-200 leading-tight">{intel.moment.nextAction}</p>
             </div>
           </div>
-          {intel.sport?.agentLabel && <p className="text-[11px] text-[#7FB58F] font-semibold">🏅 {intel.sport.agentLabel}</p>}
+          {intel.sport?.agentLabel && <p className="text-[11px] text-edn-success-soft font-semibold">🏅 {intel.sport.agentLabel}</p>}
           {intel.cycle?.objective && <p className="text-[11px] text-zinc-400">🎯 {intel.cycle.objective} · <span className="text-zinc-500">{intel.cycle.priority}</span></p>}
           {intel.moment.personalNote && <p className="text-[10px] text-zinc-500">{intel.moment.personalNote}</p>}
         </div>
@@ -563,13 +563,13 @@ export default function NutricaoPage() {
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
-              <Flame className="h-4 w-4 text-[#D4853A]" />
+              <Flame className="h-4 w-4 text-edn-primary" />
               <span className="text-sm font-bold text-zinc-100">Demanda de hoje{intel.todayLabel ? ` · ${intel.todayLabel}` : intel.isRestDay ? ' · Descanso' : ''}</span>
             </div>
-            <span className="text-sm font-black italic text-[#D4853A]">{intel.todayDemand.score}<span className="text-[10px] text-zinc-500">/100 · {intel.todayDemand.level}</span></span>
+            <span className="text-sm font-black italic text-edn-primary">{intel.todayDemand.score}<span className="text-[10px] text-zinc-500">/100 · {intel.todayDemand.level}</span></span>
           </div>
           <div className="h-2 rounded-full bg-zinc-800 overflow-hidden mb-2">
-            <div className="h-full rounded-full bg-gradient-to-r from-[#5A8A6A] via-[#A67C3A] to-[#D4853A]" style={{ width: `${intel.todayDemand.score}%` }} />
+            <div className="h-full rounded-full bg-gradient-to-r from-edn-success via-edn-warning to-edn-primary" style={{ width: `${intel.todayDemand.score}%` }} />
           </div>
           <p className="text-[11px] text-zinc-400 leading-relaxed">{intel.todayDemand.strategy}</p>
         </div>
@@ -579,14 +579,14 @@ export default function NutricaoPage() {
       {(intel?.recoveryAdvice?.active || intel?.endurance?.active) && (
         <div className="space-y-2">
           {intel?.recoveryAdvice?.active && (
-            <div className="rounded-2xl border border-[#8B5A5A]/30 bg-[#8B5A5A]/10 p-3">
-              <p className="text-[11px] font-bold text-zinc-100 flex items-center gap-1.5"><Heart className="h-3.5 w-3.5 text-[#C97B7B]" />{intel.recoveryAdvice.title}</p>
+            <div className="rounded-2xl border border-edn-danger/30 bg-edn-danger/10 p-3">
+              <p className="text-[11px] font-bold text-zinc-100 flex items-center gap-1.5"><Heart className="h-3.5 w-3.5 text-edn-danger-soft" />{intel.recoveryAdvice.title}</p>
               <p className="text-[11px] text-zinc-300 leading-relaxed mt-0.5">{intel.recoveryAdvice.message}</p>
             </div>
           )}
           {intel?.endurance?.active && (
-            <div className="rounded-2xl border border-[#5A8A6A]/30 bg-[#5A8A6A]/10 p-3">
-              <p className="text-[11px] font-bold text-zinc-100 flex items-center gap-1.5"><Activity className="h-3.5 w-3.5 text-[#7FB58F]" />Endurance · {intel.endurance.phase}</p>
+            <div className="rounded-2xl border border-edn-success/30 bg-edn-success/10 p-3">
+              <p className="text-[11px] font-bold text-zinc-100 flex items-center gap-1.5"><Activity className="h-3.5 w-3.5 text-edn-success-soft" />Endurance · {intel.endurance.phase}</p>
               <p className="text-[11px] text-zinc-300 leading-relaxed mt-0.5">{intel.endurance.note}</p>
             </div>
           )}
@@ -596,10 +596,10 @@ export default function NutricaoPage() {
       {/* Simulador de ajustes (o diagnóstico único fica no card "Decisão nutricional") */}
       {intel?.simulations?.length > 0 && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
-          <p className="text-sm font-bold text-zinc-100 mb-1.5 flex items-center gap-1.5"><BarChart2 className="h-4 w-4 text-[#5A8A6A]" />Simulador de ajustes</p>
+          <p className="text-sm font-bold text-zinc-100 mb-1.5 flex items-center gap-1.5"><BarChart2 className="h-4 w-4 text-edn-success" />Simulador de ajustes</p>
           {intel.simulations?.length > 0 && (
             <>
-              <button onClick={() => setShowSim(v => !v)} className="mt-2 text-[11px] text-[#D4853A] hover:text-[#E09B5A] flex items-center gap-1">
+              <button onClick={() => setShowSim(v => !v)} className="mt-2 text-[11px] text-edn-primary hover:text-edn-primary-soft flex items-center gap-1">
                 <ChevronDown className={cn('h-3 w-3 transition-transform', showSim && 'rotate-180')} />
                 Simular antes de aplicar
               </button>
@@ -613,10 +613,10 @@ export default function NutricaoPage() {
                         <p className="text-[10px] text-zinc-500">{opt.note}</p>
                       </div>
                       <div className="text-right shrink-0">
-                        <p className={cn('text-sm font-black italic', opt.predictedPerWeekKg < 0 ? 'text-[#5A8A6A]' : opt.predictedPerWeekKg > 0 ? 'text-[#D4853A]' : 'text-zinc-400')}>
+                        <p className={cn('text-sm font-black italic', opt.predictedPerWeekKg < 0 ? 'text-edn-success' : opt.predictedPerWeekKg > 0 ? 'text-edn-primary' : 'text-zinc-400')}>
                           {opt.predictedPerWeekKg > 0 ? '+' : ''}{opt.predictedPerWeekKg}<span className="text-[9px] text-zinc-500">kg/sem</span>
                         </p>
-                        <a href={`/app/ia?ask=${encodeURIComponent(`Quero simular este ajuste nutricional: "${opt.label}" (previsão ${opt.predictedPerWeekKg}kg/semana). Faz sentido para meu objetivo atual? Se sim, pode aplicar.`)}`} className="text-[10px] font-bold text-[#D4853A] hover:text-[#E09B5A]">Aplicar com o Coach →</a>
+                        <a href={`/app/ia?ask=${encodeURIComponent(`Quero simular este ajuste nutricional: "${opt.label}" (previsão ${opt.predictedPerWeekKg}kg/semana). Faz sentido para meu objetivo atual? Se sim, pode aplicar.`)}`} className="text-[10px] font-bold text-edn-primary hover:text-edn-primary-soft">Aplicar com o Coach →</a>
                       </div>
                     </div>
                   ))}
@@ -630,7 +630,7 @@ export default function NutricaoPage() {
       {/* Histórico de decisões da IA */}
       {decisions.length > 0 && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
-          <p className="text-sm font-bold text-zinc-100 mb-2 flex items-center gap-1.5"><Brain className="h-4 w-4 text-[#7FB58F]" />Decisões da IA</p>
+          <p className="text-sm font-bold text-zinc-100 mb-2 flex items-center gap-1.5"><Brain className="h-4 w-4 text-edn-success-soft" />Decisões da IA</p>
           <div className="space-y-2">
             {decisions.map((dec) => (
               <div key={dec.id} className="flex items-start gap-2">
@@ -638,7 +638,7 @@ export default function NutricaoPage() {
                 <div className="min-w-0">
                   <p className="text-[12px] text-zinc-200">{dec.change_applied}</p>
                   {dec.reason && <p className="text-[10px] text-zinc-500">Motivo: {dec.reason}</p>}
-                  {dec.result && <p className="text-[10px] text-[#5A8A6A]">Resultado: {dec.result}</p>}
+                  {dec.result && <p className="text-[10px] text-edn-success">Resultado: {dec.result}</p>}
                 </div>
               </div>
             ))}
@@ -690,11 +690,11 @@ export default function NutricaoPage() {
               {/* V8 — Estrutura do nutricionista: Análise → Interpretação → Estratégia → Ação */}
               {(analysis.analysis || analysis.interpretation || analysis.strategy || analysis.action) && (
                 <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 space-y-2.5">
-                  {analysis.sport_agent && <p className="text-[10px] uppercase tracking-wide text-[#7FB58F] font-bold flex items-center gap-1"><Brain className="h-3 w-3" />{analysis.sport_agent}</p>}
+                  {analysis.sport_agent && <p className="text-[10px] uppercase tracking-wide text-edn-success-soft font-bold flex items-center gap-1"><Brain className="h-3 w-3" />{analysis.sport_agent}</p>}
                   {analysis.analysis && (<div><p className="text-[10px] uppercase tracking-wide text-zinc-500 font-bold">Análise</p><p className="text-[12px] text-zinc-300 leading-relaxed">{analysis.analysis}</p></div>)}
                   {analysis.interpretation && (<div><p className="text-[10px] uppercase tracking-wide text-zinc-500 font-bold">Interpretação</p><p className="text-[12px] text-zinc-300 leading-relaxed">{analysis.interpretation}</p></div>)}
                   {analysis.strategy && (<div><p className="text-[10px] uppercase tracking-wide text-zinc-500 font-bold">Estratégia</p><p className="text-[12px] text-zinc-300 leading-relaxed">{analysis.strategy}</p></div>)}
-                  {analysis.action && (<div><p className="text-[10px] uppercase tracking-wide text-[#D4853A] font-bold">Ação</p><p className="text-[12px] text-zinc-200 leading-relaxed font-semibold">{analysis.action}</p></div>)}
+                  {analysis.action && (<div><p className="text-[10px] uppercase tracking-wide text-edn-primary font-bold">Ação</p><p className="text-[12px] text-zinc-200 leading-relaxed font-semibold">{analysis.action}</p></div>)}
                 </div>
               )}
 
@@ -705,11 +705,11 @@ export default function NutricaoPage() {
                     <div key={i} className={cn('flex items-start gap-2.5 rounded-xl border p-3.5',
                       alert.type === 'danger' ? 'border-red-500/30 bg-red-500/5' :
                       alert.type === 'warning' ? 'border-yellow-500/30 bg-yellow-500/5' :
-                      'border-[#D4853A]/30 bg-[#D4853A]/5'
+                      'border-edn-primary/30 bg-edn-primary/5'
                     )}>
                       <AlertTriangle className={cn('h-4 w-4 shrink-0 mt-0.5',
                         alert.type === 'danger' ? 'text-red-400' :
-                        alert.type === 'warning' ? 'text-yellow-400' : 'text-[#D4853A]'
+                        alert.type === 'warning' ? 'text-yellow-400' : 'text-edn-primary'
                       )} />
                       <p className="text-xs text-zinc-300">{alert.message}</p>
                     </div>
@@ -734,7 +734,7 @@ export default function NutricaoPage() {
                 <div className="grid grid-cols-4 gap-2 text-center">
                   {[
                     { label: 'Calorias', value: analysis.calorie_recommendation.target, unit: 'kcal', color: 'text-orange-400' },
-                    { label: 'Proteina', value: analysis.macro_targets.protein_g, unit: 'g', color: 'text-[#D4853A]' },
+                    { label: 'Proteina', value: analysis.macro_targets.protein_g, unit: 'g', color: 'text-edn-primary' },
                     { label: 'Carbs', value: analysis.macro_targets.carbs_g, unit: 'g', color: 'text-yellow-400' },
                     { label: 'Gordura', value: analysis.macro_targets.fat_g, unit: 'g', color: 'text-pink-400' },
                   ].map(m => (
@@ -765,7 +765,7 @@ export default function NutricaoPage() {
                   {[
                     { label: 'Treino Pesado', value: analysis.carb_cycling.heavy_training, color: 'text-green-400' },
                     { label: 'Treino Leve', value: analysis.carb_cycling.light_training, color: 'text-yellow-400' },
-                    { label: 'Descanso', value: analysis.carb_cycling.rest_day, color: 'text-[#D4853A]' },
+                    { label: 'Descanso', value: analysis.carb_cycling.rest_day, color: 'text-edn-primary' },
                   ].map(c => (
                     <div key={c.label} className="bg-zinc-800 rounded-lg p-2.5">
                       <p className={cn('text-xl font-black', c.color)}>{c.value}<span className="text-xs font-normal text-zinc-500">g</span></p>
@@ -825,7 +825,7 @@ export default function NutricaoPage() {
         ═══════════════════════════════════════════════════════ */}
         <TabsContent value="plano" className="mt-4 space-y-4">
           <Button onClick={generateNutrition} disabled={generating} className="w-full gap-2" variant={plan ? 'outline' : 'default'}>
-            {generating ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-[#D4853A]" />}
+            {generating ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-edn-primary" />}
             {plan ? 'Regenerar plano com IA' : 'Gerar plano nutricional com IA'}
           </Button>
 
@@ -876,7 +876,7 @@ export default function NutricaoPage() {
                 </div>
                 {[
                   { label: 'Carboidratos', pct: plan.carbs_pct, color: 'bg-yellow-500' },
-                  { label: 'Proteinas', pct: Math.min(Math.round(plan.protein_g_per_kg * 4), 100), color: 'bg-[#D4853A]' },
+                  { label: 'Proteinas', pct: Math.min(Math.round(plan.protein_g_per_kg * 4), 100), color: 'bg-edn-primary' },
                   { label: 'Gorduras', pct: plan.fat_pct, color: 'bg-pink-500' },
                 ].map(m => (
                   <div key={m.label} className="space-y-1">
@@ -927,7 +927,7 @@ export default function NutricaoPage() {
           <button onClick={() => setShowWeightModal(true)}
             className="w-full flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900 p-4 hover:border-zinc-700 transition-colors">
             <div className="flex items-center gap-3">
-              <Scale className="h-5 w-5 text-[#D4853A]" />
+              <Scale className="h-5 w-5 text-edn-primary" />
               <div className="text-left">
                 <p className="text-sm font-semibold text-zinc-100">Registrar Peso de Hoje</p>
                 <p className="text-xs text-zinc-500">Peso + % gordura corporal</p>
@@ -940,7 +940,7 @@ export default function NutricaoPage() {
           {latestWeightEntry && (
             <div className="grid grid-cols-2 gap-3">
               {[
-                { label: 'Peso Atual', value: latestWeightEntry.peso + ' kg', icon: <Scale className="h-4 w-4" />, color: 'text-[#D4853A]' },
+                { label: 'Peso Atual', value: latestWeightEntry.peso + ' kg', icon: <Scale className="h-4 w-4" />, color: 'text-edn-primary' },
                 { label: 'BF Atual', value: latestWeightEntry.bf ? latestWeightEntry.bf + '%' : '—', icon: <Activity className="h-4 w-4" />, color: 'text-orange-400' },
                 { label: 'Peso Meta', value: (metaWeight ?? coachData?.target_weight ?? weightInsight?.targetKg) ? (metaWeight ?? coachData?.target_weight ?? weightInsight?.targetKg) + ' kg' + (metaWeight == null && coachData?.target_weight == null && weightInsight?.targetIsSuggested ? '*' : '') : '—', icon: <Target className="h-4 w-4" />, color: 'text-green-400' },
                 (() => { const tr = weightTrendLocal ?? coachData?.weight_trend ?? null; return { label: 'Tendencia 14d', value: tr != null ? (tr > 0 ? '+' : '') + tr.toFixed(1) + ' kg' : '—', icon: tr != null && tr < 0 ? <TrendingDown className="h-4 w-4" /> : <TrendingUp className="h-4 w-4" />, color: tr != null && tr < 0 ? 'text-orange-400' : 'text-green-400' }; })(),
@@ -957,12 +957,12 @@ export default function NutricaoPage() {
           {/* Análise de peso (determinística) */}
           {weightInsight && (weightInsight.message) && (
             <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-              <p className="text-sm font-semibold text-zinc-200 mb-1 flex items-center gap-1.5"><Target className="h-4 w-4 text-[#5A8A6A]" />Análise de peso</p>
+              <p className="text-sm font-semibold text-zinc-200 mb-1 flex items-center gap-1.5"><Target className="h-4 w-4 text-edn-success" />Análise de peso</p>
               <p className="text-[12px] text-zinc-300 leading-relaxed">{weightInsight.message}</p>
               <div className="flex flex-wrap gap-3 mt-2 text-[11px] text-zinc-500">
                 {weightInsight.weeklyRateKg != null && <span>Ritmo: <strong className="text-zinc-300">{weightInsight.weeklyRateKg > 0 ? '+' : ''}{weightInsight.weeklyRateKg} kg/sem</strong></span>}
                 {weightInsight.targetKg != null && <span>Meta{weightInsight.targetIsSuggested ? ' sugerida' : ''}: <strong className="text-zinc-300">{weightInsight.targetKg} kg</strong></span>}
-                {weightInsight.etaDateMs != null && weightInsight.etaWeeks ? <span>Previsão: <strong className="text-[#7FB58F]">{new Date(weightInsight.etaDateMs).toLocaleDateString('pt-BR')}</strong></span> : null}
+                {weightInsight.etaDateMs != null && weightInsight.etaWeeks ? <span>Previsão: <strong className="text-edn-success-soft">{new Date(weightInsight.etaDateMs).toLocaleDateString('pt-BR')}</strong></span> : null}
               </div>
             </div>
           )}
@@ -1021,7 +1021,7 @@ export default function NutricaoPage() {
               {[
                 { label: 'Pre-treino', value: analysis.nutrient_timing.pre_workout, icon: <Zap className="h-4 w-4 text-yellow-400" />, accent: 'border-l-yellow-500' },
                 { label: 'Pos-treino', value: analysis.nutrient_timing.post_workout, icon: <CheckCircle2 className="h-4 w-4 text-green-400" />, accent: 'border-l-green-500' },
-                { label: 'Dia de descanso', value: analysis.nutrient_timing.rest_day, icon: <Apple className="h-4 w-4 text-[#D4853A]" />, accent: 'border-l-[#D4853A]' },
+                { label: 'Dia de descanso', value: analysis.nutrient_timing.rest_day, icon: <Apple className="h-4 w-4 text-edn-primary" />, accent: 'border-l-edn-primary' },
                 { label: 'Antes de dormir', value: analysis.nutrient_timing.before_bed, icon: <Clock className="h-4 w-4 text-purple-400" />, accent: 'border-l-purple-500' },
               ].map(item => (
                 <div key={item.label} className={cn('flex gap-3 px-4 py-4 border-l-2', item.accent)}>
@@ -1038,7 +1038,7 @@ export default function NutricaoPage() {
               {[
                 { label: 'Pre-treino', value: plan.pre_workout, icon: <Zap className="h-4 w-4 text-yellow-400" />, accent: 'border-l-yellow-500' },
                 { label: 'Pos-treino', value: plan.post_workout, icon: <CheckCircle2 className="h-4 w-4 text-green-400" />, accent: 'border-l-green-500' },
-                { label: 'Dia de descanso', value: plan.rest_day_strategy, icon: <Apple className="h-4 w-4 text-[#D4853A]" />, accent: 'border-l-[#D4853A]' },
+                { label: 'Dia de descanso', value: plan.rest_day_strategy, icon: <Apple className="h-4 w-4 text-edn-primary" />, accent: 'border-l-edn-primary' },
               ].map(item => (
                 <div key={item.label} className={cn('flex gap-3 px-4 py-4 border-l-2', item.accent)}>
                   <div className="shrink-0 mt-0.5">{item.icon}</div>
@@ -1102,13 +1102,13 @@ export default function NutricaoPage() {
                 <label className="text-xs text-zinc-400 block mb-1.5">Peso (kg) *</label>
                 <input type="number" step="0.1" placeholder="85.5" value={weightForm.weight_kg}
                   onChange={e => setWeightForm(f => ({ ...f, weight_kg: e.target.value }))}
-                  className="w-full h-10 rounded-lg bg-zinc-800 border border-zinc-700 px-3 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4853A]" />
+                  className="w-full h-10 rounded-lg bg-zinc-800 border border-zinc-700 px-3 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-edn-primary" />
               </div>
               <div>
                 <label className="text-xs text-zinc-400 block mb-1.5">Gordura Corporal (%) — opcional</label>
                 <input type="number" step="0.1" placeholder="18.5" value={weightForm.body_fat_pct}
                   onChange={e => setWeightForm(f => ({ ...f, body_fat_pct: e.target.value }))}
-                  className="w-full h-10 rounded-lg bg-zinc-800 border border-zinc-700 px-3 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4853A]" />
+                  className="w-full h-10 rounded-lg bg-zinc-800 border border-zinc-700 px-3 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-edn-primary" />
               </div>
               <div className="flex gap-3 pt-1">
                 <Button variant="outline" className="flex-1" onClick={() => setShowWeightModal(false)}>Cancelar</Button>
@@ -1136,33 +1136,33 @@ export default function NutricaoPage() {
                 <label className="text-xs text-zinc-400 block mb-1.5">Nome *</label>
                 <input type="text" placeholder="Ex.: Almoço" value={mealForm.name}
                   onChange={e => setMealForm(f => ({ ...f, name: e.target.value }))}
-                  className="w-full h-10 rounded-lg bg-zinc-800 border border-zinc-700 px-3 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4853A]" />
+                  className="w-full h-10 rounded-lg bg-zinc-800 border border-zinc-700 px-3 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-edn-primary" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs text-zinc-400 block mb-1.5">Horário</label>
                   <input type="text" placeholder="12h30" value={mealForm.time}
                     onChange={e => setMealForm(f => ({ ...f, time: e.target.value }))}
-                    className="w-full h-10 rounded-lg bg-zinc-800 border border-zinc-700 px-3 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4853A]" />
+                    className="w-full h-10 rounded-lg bg-zinc-800 border border-zinc-700 px-3 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-edn-primary" />
                 </div>
                 <div>
                   <label className="text-xs text-zinc-400 block mb-1.5">% calorias</label>
                   <input type="number" min="0" max="100" placeholder="30" value={mealForm.calories_pct}
                     onChange={e => setMealForm(f => ({ ...f, calories_pct: e.target.value }))}
-                    className="w-full h-10 rounded-lg bg-zinc-800 border border-zinc-700 px-3 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4853A]" />
+                    className="w-full h-10 rounded-lg bg-zinc-800 border border-zinc-700 px-3 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-edn-primary" />
                 </div>
               </div>
               <div>
                 <label className="text-xs text-zinc-400 block mb-1.5">Foco — opcional</label>
                 <input type="text" placeholder="Proteína + carbo complexo" value={mealForm.focus}
                   onChange={e => setMealForm(f => ({ ...f, focus: e.target.value }))}
-                  className="w-full h-10 rounded-lg bg-zinc-800 border border-zinc-700 px-3 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4853A]" />
+                  className="w-full h-10 rounded-lg bg-zinc-800 border border-zinc-700 px-3 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-edn-primary" />
               </div>
               <div>
                 <label className="text-xs text-zinc-400 block mb-1.5">Exemplo de alimentos — opcional</label>
                 <input type="text" placeholder="150g frango, arroz, salada" value={mealForm.example}
                   onChange={e => setMealForm(f => ({ ...f, example: e.target.value }))}
-                  className="w-full h-10 rounded-lg bg-zinc-800 border border-zinc-700 px-3 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4853A]" />
+                  className="w-full h-10 rounded-lg bg-zinc-800 border border-zinc-700 px-3 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-edn-primary" />
               </div>
               <div className="flex gap-3 pt-1">
                 <Button variant="outline" className="flex-1" onClick={() => setShowMealModal(false)}>Cancelar</Button>

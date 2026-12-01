@@ -23,19 +23,19 @@ export function TwinScenariosCard() {
   const riskColor = (r: string) => r === 'alto' ? 'text-red-300' : r === 'moderado' ? 'text-amber-300' : 'text-emerald-300';
 
   if (!open) return (
-    <button onClick={loadIt} className="w-full flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 p-3 text-sm text-zinc-200 hover:border-[#D4853A]/40">
-      <FlaskConical className="h-4 w-4 text-[#D4853A]" /><span className="flex-1 text-left">Simular "E se…" (Digital Twin)</span><ChevronRight className="h-4 w-4 text-zinc-500" />
+    <button onClick={loadIt} className="w-full flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 p-3 text-sm text-zinc-200 hover:border-edn-primary/40">
+      <FlaskConical className="h-4 w-4 text-edn-primary" /><span className="flex-1 text-left">Simular "E se…" (Digital Twin)</span><ChevronRight className="h-4 w-4 text-zinc-500" />
     </button>
   );
 
   return (
     <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
-      <div className="flex items-center gap-2"><FlaskConical className="h-4 w-4 text-[#D4853A]" /><p className="text-sm font-semibold text-zinc-100">E se… (projeção 30/60/90d)</p></div>
+      <div className="flex items-center gap-2"><FlaskConical className="h-4 w-4 text-edn-primary" /><p className="text-sm font-semibold text-zinc-100">E se… (projeção 30/60/90d)</p></div>
       {loading ? <p className="text-xs text-zinc-500 flex items-center gap-1"><Loader2 className="h-3.5 w-3.5 animate-spin" />Simulando…</p> : !scenarios ? <p className="text-xs text-zinc-500">Sem dados suficientes.</p> : (
         <>
           <div className="flex flex-wrap gap-1.5">
             {scenarios.map((s, i) => (
-              <button key={i} onClick={() => setSel(i)} className={`text-[11px] font-semibold px-2 py-1 rounded-full border ${sel===i ? 'border-[#D4853A] bg-[#D4853A]/10 text-[#E09B5A]' : 'border-zinc-700 text-zinc-400'}`}>{s.label}</button>
+              <button key={i} onClick={() => setSel(i)} className={`text-[11px] font-semibold px-2 py-1 rounded-full border ${sel===i ? 'border-edn-primary bg-edn-primary/10 text-edn-primary-soft' : 'border-zinc-700 text-zinc-400'}`}>{s.label}</button>
             ))}
           </div>
           {scenarios[sel] && (

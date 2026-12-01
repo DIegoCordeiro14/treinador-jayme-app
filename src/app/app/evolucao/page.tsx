@@ -17,7 +17,7 @@ function ChartQA({ question, answer }: { question: string; answer: string }) {
   return (
     <div className="mb-2">
       <p className="text-[11px] text-zinc-400"><span className="text-zinc-500">Pergunta:</span> {question}</p>
-      <p className="text-[11px] font-semibold text-[#E09B5A]"><span className="text-zinc-500 font-normal">Resposta:</span> {answer}</p>
+      <p className="text-[11px] font-semibold text-edn-primary-soft"><span className="text-zinc-500 font-normal">Resposta:</span> {answer}</p>
     </div>
   );
 }
@@ -119,7 +119,7 @@ function NumInput({ label, field, placeholder, form, setForm, step = '0.1' }: {
         type="number" step={step} placeholder={placeholder}
         value={form[field] ?? ''}
         onChange={(e) => setForm((f) => ({ ...f, [field]: e.target.value }))}
-        className="flex h-9 w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-[#D4853A] transition-colors"
+        className="flex h-9 w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-edn-primary transition-colors"
       />
     </div>
   );
@@ -195,7 +195,7 @@ function ProjecoesTab() {
     : Minus;
   const trendColor = trend7d === null ? 'text-zinc-500'
     : trend7d < -0.1 ? 'text-green-400'
-    : trend7d > 0.1 ? 'text-[#D4853A]'
+    : trend7d > 0.1 ? 'text-edn-primary'
     : 'text-zinc-400';
 
   return (
@@ -225,7 +225,7 @@ function ProjecoesTab() {
       <div className="grid grid-cols-2 gap-3">
         {[
           { label: 'Score EDN', value: `${state.edn_score}/100`, color: state.edn_score >= 75 ? 'text-green-400' : state.edn_score >= 50 ? 'text-yellow-400' : 'text-red-400' },
-          { label: 'Consistência', value: `${Math.round((r.sessions_last_28 / Math.max(1, r.planned_sessions_last_28)) * 100)}%`, color: 'text-[#D4853A]' },
+          { label: 'Consistência', value: `${Math.round((r.sessions_last_28 / Math.max(1, r.planned_sessions_last_28)) * 100)}%`, color: 'text-edn-primary' },
           { label: 'Sessões/28d', value: `${r.sessions_last_28} / ${r.planned_sessions_last_28}`, color: 'text-zinc-300' },
           { label: 'Sem PR há', value: r.has_pr_last_4_weeks ? '< 4 sem.' : '4+ sem.', color: r.has_pr_last_4_weeks ? 'text-green-400' : 'text-amber-400' },
         ].map(stat => (
@@ -256,11 +256,11 @@ function ProjecoesTab() {
 
       {/* Recomendações */}
       {state.recommendations.length > 0 && (
-        <div className="rounded-xl border border-[#D4853A]/20 bg-[#D4853A]/5 p-4 space-y-2">
-          <p className="text-xs font-semibold text-[#E09B5A] uppercase tracking-wide">Recomendações do Coach EDN</p>
+        <div className="rounded-xl border border-edn-primary/20 bg-edn-primary/5 p-4 space-y-2">
+          <p className="text-xs font-semibold text-edn-primary-soft uppercase tracking-wide">Recomendações do Coach EDN</p>
           {state.recommendations.map((rec, i) => (
             <p key={i} className="text-sm text-zinc-300 flex items-start gap-2">
-              <span className="text-[#D4853A] shrink-0 mt-0.5">→</span><span dangerouslySetInnerHTML={{ __html: rec.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-zinc-100">$1</strong>') }} />
+              <span className="text-edn-primary shrink-0 mt-0.5">→</span><span dangerouslySetInnerHTML={{ __html: rec.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-zinc-100">$1</strong>') }} />
             </p>
           ))}
         </div>
@@ -480,9 +480,9 @@ export default function EvolucaoPage() {
   const delta = (cur: number | null, prev: number | null | undefined, unit = '', invert = false) => {
     if (cur == null || prev == null) return null;
     const d = +(cur - prev).toFixed(1);
-    if (d === 0) return <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#A67C3A]/15 text-[#A67C3A]">=</span>;
+    if (d === 0) return <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-edn-warning/15 text-edn-warning">=</span>;
     const good = invert ? d < 0 : d > 0;
-    return <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${good ? 'bg-[#5A8A6A]/15 text-[#5A8A6A]' : 'bg-[#8B5A5A]/15 text-[#8B5A5A]'}`}>{d > 0 ? '+' : '−'}{Math.abs(d)}{unit}</span>;
+    return <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${good ? 'bg-edn-success/15 text-edn-success' : 'bg-edn-danger/15 text-edn-danger'}`}>{d > 0 ? '+' : '−'}{Math.abs(d)}{unit}</span>;
   };
 
   async function generateReport() {
@@ -531,7 +531,7 @@ export default function EvolucaoPage() {
       {/* Stats row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
-          { label: 'Peso', value: latestBio?.weight_kg ? `${latestBio.weight_kg}kg` : latest?.weight_kg ? `${latest.weight_kg}kg` : '—', delta: weightDelta, icon: <Scale className="h-4 w-4" />, color: 'text-[#D4853A]' },
+          { label: 'Peso', value: latestBio?.weight_kg ? `${latestBio.weight_kg}kg` : latest?.weight_kg ? `${latest.weight_kg}kg` : '—', delta: weightDelta, icon: <Scale className="h-4 w-4" />, color: 'text-edn-primary' },
           { label: 'Gordura', value: latestBio?.body_fat_pct ? `${latestBio.body_fat_pct}%` : latest?.body_fat_pct ? `${latest.body_fat_pct}%` : '—', icon: <TrendingUp className="h-4 w-4" />, color: 'text-orange-400' },
           { label: 'Músculo', value: latestBio?.skeletal_muscle_mass_kg ? `${latestBio.skeletal_muscle_mass_kg}kg` : '—', icon: <Dumbbell className="h-4 w-4" />, color: 'text-green-400' },
           { label: 'Sessões', value: sessions.length, icon: <BarChart2 className="h-4 w-4" />, color: 'text-purple-400' },
@@ -554,17 +554,17 @@ export default function EvolucaoPage() {
       {progress?.diagnosis && progress.diagnosis.status !== 'dados_insuficientes' && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-2">
           <div className="flex items-center gap-2">
-            <Activity className="h-5 w-5 text-[#5A8A6A]" />
+            <Activity className="h-5 w-5 text-edn-success" />
             <span className="text-base font-extrabold italic text-zinc-100">Estado atual do atleta</span>
             <span className={cn('ml-auto text-[10px] px-2 py-0.5 rounded-full font-bold',
-              progress.diagnosis.status === 'perda_muscular' ? 'bg-[#8B5A5A]/20 text-[#C97B7B]' :
-              progress.diagnosis.status === 'plato' ? 'bg-[#A67C3A]/20 text-[#D4A85A]' : 'bg-[#5A8A6A]/20 text-[#7FB58F]')}>
+              progress.diagnosis.status === 'perda_muscular' ? 'bg-edn-danger/20 text-edn-danger-soft' :
+              progress.diagnosis.status === 'plato' ? 'bg-edn-warning/20 text-[#D4A85A]' : 'bg-edn-success/20 text-edn-success-soft')}>
               {progress.diagnosis.title}
             </span>
           </div>
           {progress.diagnosis.bodyLine && <p className="text-[12px] text-zinc-300">📊 {progress.diagnosis.bodyLine}</p>}
           <p className="text-[12px] text-zinc-400 leading-relaxed">{progress.diagnosis.message}</p>
-          <p className="text-[12px] text-[#D4853A] font-semibold flex items-start gap-1"><ArrowRight className="h-3.5 w-3.5 shrink-0 mt-0.5" />{progress.diagnosis.nextAdjustment}</p>
+          <p className="text-[12px] text-edn-primary font-semibold flex items-start gap-1"><ArrowRight className="h-3.5 w-3.5 shrink-0 mt-0.5" />{progress.diagnosis.nextAdjustment}</p>
           {Array.isArray(progress.projection) && progress.projection.length > 0 && (
             <div className="grid grid-cols-3 gap-2 pt-1">
               {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
@@ -572,8 +572,8 @@ export default function EvolucaoPage() {
                 <div key={p.day} className="rounded-lg bg-black/30 border border-white/[0.06] p-2 text-center">
                   <p className="text-[10px] text-zinc-500">{p.day} dias</p>
                   <p className="text-sm font-black italic text-zinc-100">{p.weightKg}kg</p>
-                  {p.bfPct != null && <p className="text-[10px] text-[#D4853A]">BF {p.bfPct}%</p>}
-                  {p.leanKg != null && <p className="text-[10px] text-[#7FB58F]">magra {p.leanKg}kg</p>}
+                  {p.bfPct != null && <p className="text-[10px] text-edn-primary">BF {p.bfPct}%</p>}
+                  {p.leanKg != null && <p className="text-[10px] text-edn-success-soft">magra {p.leanKg}kg</p>}
                 </div>
               ))}
             </div>
@@ -583,7 +583,7 @@ export default function EvolucaoPage() {
 
       {timeline.length > 0 && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
-          <p className="text-sm font-bold text-zinc-100 mb-2 flex items-center gap-1.5"><Activity className="h-4 w-4 text-[#7FB58F]" />Linha do tempo</p>
+          <p className="text-sm font-bold text-zinc-100 mb-2 flex items-center gap-1.5"><Activity className="h-4 w-4 text-edn-success-soft" />Linha do tempo</p>
           <div className="space-y-2">
             {timeline.map((t) => (
               <div key={t.id} className="flex items-start gap-2">
@@ -633,13 +633,13 @@ export default function EvolucaoPage() {
                   {[
                     { label: 'Peso', value: latestBio.weight_kg ? `${latestBio.weight_kg} kg` : null, icon: <Scale className="h-3.5 w-3.5" />, color: 'text-zinc-100', badge: null, delta: delta(latestBio.weight_kg, prevBio?.weight_kg, 'kg', true) },
                     { label: 'IMC', value: latestBio.bmi ? `${latestBio.bmi}` : null, icon: <Activity className="h-3.5 w-3.5" />, color: 'text-zinc-100', delta: delta(latestBio.bmi, prevBio?.bmi, '', true), badge: latestBio.bmi !== null ? (() => { const b = latestBio.bmi!; return b < 25 ? <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-green-500/15 text-green-400">Meta atingida</span> : <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-yellow-500/15 text-yellow-400">Meta: &lt; 25</span>; })() : null },
-                    { label: 'Gordura Corporal', value: latestBio.body_fat_pct ? `${latestBio.body_fat_pct}%` : null, icon: <TrendingUp className="h-3.5 w-3.5" />, color: 'text-[#D4853A]', delta: delta(latestBio.body_fat_pct, prevBio?.body_fat_pct, '%', true), badge: statusBadge(latestBio.body_fat_pct, { ok: 20, warn: 25 }, ['Normal', 'Alta', 'Muito alta']) },
-                    { label: 'Músculo', value: latestBio.skeletal_muscle_mass_kg ? `${latestBio.skeletal_muscle_mass_kg} kg` : null, icon: <Dumbbell className="h-3.5 w-3.5" />, color: 'text-[#5A8A6A]', badge: null, delta: delta(latestBio.skeletal_muscle_mass_kg, prevBio?.skeletal_muscle_mass_kg, 'kg') },
+                    { label: 'Gordura Corporal', value: latestBio.body_fat_pct ? `${latestBio.body_fat_pct}%` : null, icon: <TrendingUp className="h-3.5 w-3.5" />, color: 'text-edn-primary', delta: delta(latestBio.body_fat_pct, prevBio?.body_fat_pct, '%', true), badge: statusBadge(latestBio.body_fat_pct, { ok: 20, warn: 25 }, ['Normal', 'Alta', 'Muito alta']) },
+                    { label: 'Músculo', value: latestBio.skeletal_muscle_mass_kg ? `${latestBio.skeletal_muscle_mass_kg} kg` : null, icon: <Dumbbell className="h-3.5 w-3.5" />, color: 'text-edn-success', badge: null, delta: delta(latestBio.skeletal_muscle_mass_kg, prevBio?.skeletal_muscle_mass_kg, 'kg') },
                     { label: 'Água Corporal', value: latestBio.water_pct ? `${latestBio.water_pct}%` : null, icon: <Droplets className="h-3.5 w-3.5" />, color: 'text-zinc-100', delta: delta(latestBio.water_pct, prevBio?.water_pct, '%'), badge: statusBadge(latestBio.water_pct, { ok: 50, warn: 45 }, ['Normal', 'Baixa', 'Muito baixa'], true) },
                     { label: 'Metabolismo Basal', value: latestBio.basal_metabolic_rate_kcal ? `${latestBio.basal_metabolic_rate_kcal} kcal` : null, icon: <Flame className="h-3.5 w-3.5" />, color: 'text-zinc-100', badge: null, delta: delta(latestBio.basal_metabolic_rate_kcal, prevBio?.basal_metabolic_rate_kcal) },
                     { label: 'Gordura Visceral', value: latestBio.visceral_fat_level ? `Nível ${latestBio.visceral_fat_level}` : null, icon: <Heart className="h-3.5 w-3.5" />, color: 'text-zinc-100', delta: delta(latestBio.visceral_fat_level, prevBio?.visceral_fat_level, '', true), badge: statusBadge(latestBio.visceral_fat_level, { ok: 9, warn: 14 }, ['Normal', 'Alta', 'Muito alta']) },
                     { label: 'Massa Óssea', value: latestBio.bone_mass_kg ? `${latestBio.bone_mass_kg} kg` : null, icon: <Activity className="h-3.5 w-3.5" />, color: 'text-zinc-100', badge: null, delta: delta(latestBio.bone_mass_kg, prevBio?.bone_mass_kg, 'kg') },
-                    { label: 'Proteína corporal', value: latestBio.protein_pct ? `${latestBio.protein_pct}%` : null, icon: <Activity className="h-3.5 w-3.5" />, color: 'text-[#5A8A6A]', delta: delta(latestBio.protein_pct, prevBio?.protein_pct, '%'), badge: latestBio.protein_pct !== null ? (latestBio.protein_pct < 18 ? <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-orange-500/15 text-orange-400">Aumentar proteína</span> : <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-green-500/15 text-green-400">Normal</span>) : null },
+                    { label: 'Proteína corporal', value: latestBio.protein_pct ? `${latestBio.protein_pct}%` : null, icon: <Activity className="h-3.5 w-3.5" />, color: 'text-edn-success', delta: delta(latestBio.protein_pct, prevBio?.protein_pct, '%'), badge: latestBio.protein_pct !== null ? (latestBio.protein_pct < 18 ? <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-orange-500/15 text-orange-400">Aumentar proteína</span> : <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-green-500/15 text-green-400">Normal</span>) : null },
                   ].filter((item) => item.value !== null).map((item: { label: string; value: string | null; icon: React.ReactNode; color: string; badge: React.ReactNode | null; delta?: React.ReactNode | null }) => (
                     <div key={item.label} className="rounded-xl border border-white/[0.07] bg-[#0D1520] p-3 text-center">
                       <p className="text-[10px] font-bold uppercase tracking-wide text-zinc-500 mb-1">{item.label}</p>
@@ -730,7 +730,7 @@ export default function EvolucaoPage() {
                 <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 space-y-4">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-semibold text-zinc-300">Nutrition Score</h3>
-                    <span className="text-[10px] bg-[#5A8A6A]/20 text-[#7FB58F] px-2 py-0.5 rounded-full font-bold capitalize">{scoreHist.phase}</span>
+                    <span className="text-[10px] bg-edn-success/20 text-edn-success-soft px-2 py-0.5 rounded-full font-bold capitalize">{scoreHist.phase}</span>
                   </div>
                   {(() => { const t = seriesTrend(scoreHist.series as any, 'score'); return (
                     <ChartQA question="Minha aderência à nutrição está melhorando?" answer={t.dir === 'up' ? 'Score subindo — aderência em melhora.' : t.dir === 'down' ? 'Score caindo — atenção à consistência.' : 'Score estável nas últimas semanas.'} />
@@ -739,7 +739,7 @@ export default function EvolucaoPage() {
                     {([['14 dias', scoreHist.windows.d14], ['30 dias', scoreHist.windows.d30], ['60 dias', scoreHist.windows.d60]] as const).map(([label, w]) => (
                       <div key={label} className="rounded-lg bg-black/30 border border-white/[0.06] p-2 text-center">
                         <p className="text-[10px] text-zinc-500">{label}</p>
-                        <p className="text-xl font-black italic text-[#5A8A6A] leading-tight">{w.score}</p>
+                        <p className="text-xl font-black italic text-edn-success leading-tight">{w.score}</p>
                         <p className="text-[9px] text-zinc-400">{w.label}</p>
                       </div>
                     ))}
@@ -803,9 +803,9 @@ export default function EvolucaoPage() {
                 {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                 {volumeVerdicts.map((v: any) => (
                   <div key={v.muscle} className={cn('rounded-lg border p-2.5',
-                    v.status === 'excessivo' ? 'bg-[#8B5A5A]/10 border-[#8B5A5A]/30' :
-                    v.status === 'abaixo' ? 'bg-[#A67C3A]/10 border-[#A67C3A]/30' :
-                    v.status === 'alto' ? 'bg-[#D4853A]/10 border-[#D4853A]/25' : 'bg-[#5A8A6A]/10 border-[#5A8A6A]/25')}>
+                    v.status === 'excessivo' ? 'bg-edn-danger/10 border-edn-danger/30' :
+                    v.status === 'abaixo' ? 'bg-edn-warning/10 border-edn-warning/30' :
+                    v.status === 'alto' ? 'bg-edn-primary/10 border-edn-primary/25' : 'bg-edn-success/10 border-edn-success/25')}>
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-bold text-zinc-100">{v.muscle}</span>
                       <span className="text-xs text-zinc-400">{v.setsThisWeek} séries{v.changePct != null ? ` · ${v.changePct > 0 ? '+' : ''}${v.changePct}%` : ''} · <span className="uppercase font-semibold">{v.status}</span></span>
@@ -873,14 +873,14 @@ export default function EvolucaoPage() {
           {(() => {
             if (!perf) return <p className="text-sm text-zinc-500 py-8 text-center">Carregando…</p>;
             if (!perf.exercises?.length) return <p className="text-sm text-zinc-500 py-8 text-center">Sem histórico de treino suficiente ainda.</p>;
-            const STATUS: Record<string,{l:string;c:string}> = { progressing:{l:'Evoluindo',c:'text-[#7FB58F]'}, stable:{l:'Estável',c:'text-zinc-300'}, plateau:{l:'Platô',c:'text-[#D4A85A]'}, regressing:{l:'Regredindo',c:'text-[#C97B7B]'}, insufficient:{l:'Dados insuficientes',c:'text-zinc-500'} };
+            const STATUS: Record<string,{l:string;c:string}> = { progressing:{l:'Evoluindo',c:'text-edn-success-soft'}, stable:{l:'Estável',c:'text-zinc-300'}, plateau:{l:'Platô',c:'text-[#D4A85A]'}, regressing:{l:'Regredindo',c:'text-edn-danger-soft'}, insufficient:{l:'Dados insuficientes',c:'text-zinc-500'} };
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const sel = perf.exercises.find((e:any) => e.exerciseId === perfEx) ?? perf.exercises[0];
             const ev = sel.evolution;
             return (<>
               <div className="flex gap-2 flex-wrap">
                 {[30,90,180,365].map(d => (
-                  <button key={d} onClick={() => setPerfDays(d)} className={cn('text-[11px] px-2.5 py-1 rounded-full border', perfDays===d ? 'bg-[#D4853A]/15 border-[#D4853A]/40 text-[#E09B5A]' : 'border-zinc-700 text-zinc-400')}>{d>=365?'1 ano':d+' dias'}</button>
+                  <button key={d} onClick={() => setPerfDays(d)} className={cn('text-[11px] px-2.5 py-1 rounded-full border', perfDays===d ? 'bg-edn-primary/15 border-edn-primary/40 text-edn-primary-soft' : 'border-zinc-700 text-zinc-400')}>{d>=365?'1 ano':d+' dias'}</button>
                 ))}
               </div>
               <select value={sel.exerciseId} onChange={e => setPerfEx(e.target.value)} className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2.5 text-sm text-zinc-100">
@@ -896,8 +896,8 @@ export default function EvolucaoPage() {
                   <div className="grid grid-cols-2 gap-3">
                     <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5"><p className="text-[10px] text-zinc-500">Top Set atual</p><p className="text-sm font-bold text-zinc-100">{ev.current.topSetKg}kg × {ev.current.topReps}</p></div>
                     <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5"><p className="text-[10px] text-zinc-500">Há {ev.periodDays} dias</p><p className="text-sm font-bold text-zinc-400">{ev.past.topSetKg}kg × {ev.past.topReps}</p></div>
-                    {ev.topSetTrendPct != null && <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5"><p className="text-[10px] text-zinc-500">Progressão de carga</p><p className={cn('text-sm font-black italic', ev.topSetTrendPct>=0?'text-[#7FB58F]':'text-[#C97B7B]')}>{ev.topSetTrendPct>0?'+':''}{ev.topSetTrendPct}%</p></div>}
-                    {ev.volumeTrendPct != null && <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5"><p className="text-[10px] text-zinc-500">Volume</p><p className={cn('text-sm font-black italic', ev.volumeTrendPct>=0?'text-[#7FB58F]':'text-[#C97B7B]')}>{ev.volumeTrendPct>0?'+':''}{ev.volumeTrendPct}%</p></div>}
+                    {ev.topSetTrendPct != null && <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5"><p className="text-[10px] text-zinc-500">Progressão de carga</p><p className={cn('text-sm font-black italic', ev.topSetTrendPct>=0?'text-edn-success-soft':'text-edn-danger-soft')}>{ev.topSetTrendPct>0?'+':''}{ev.topSetTrendPct}%</p></div>}
+                    {ev.volumeTrendPct != null && <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5"><p className="text-[10px] text-zinc-500">Volume</p><p className={cn('text-sm font-black italic', ev.volumeTrendPct>=0?'text-edn-success-soft':'text-edn-danger-soft')}>{ev.volumeTrendPct>0?'+':''}{ev.volumeTrendPct}%</p></div>}
                   </div>
                 ) : <p className="text-[12px] text-zinc-500">Registre mais sessões deste exercício para a análise.</p>}
               </div>
@@ -908,12 +908,12 @@ export default function EvolucaoPage() {
                   <div className="space-y-2">
                     {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                     {perf.muscles.map((m:any) => (
-                      <div key={m.muscle} className={cn('rounded-lg border p-2.5', m.status==='atencao'?'bg-[#8B5A5A]/10 border-[#8B5A5A]/30':m.status==='boa_evolucao'?'bg-[#5A8A6A]/10 border-[#5A8A6A]/25':'bg-black/25 border-white/[0.06]')}>
+                      <div key={m.muscle} className={cn('rounded-lg border p-2.5', m.status==='atencao'?'bg-edn-danger/10 border-edn-danger/30':m.status==='boa_evolucao'?'bg-edn-success/10 border-edn-success/25':'bg-black/25 border-white/[0.06]')}>
                         <div className="flex items-center justify-between">
                           <span className="text-sm font-bold text-zinc-100 capitalize">{m.muscle}</span>
                           <span className="text-[11px] text-zinc-400">{m.exercisesProgressing}/{m.exercisesTotal} evoluindo{m.avgLoadTrendPct!=null?` · carga ${m.avgLoadTrendPct>0?'+':''}${m.avgLoadTrendPct}%`:''}</span>
                         </div>
-                        {m.weakPointSignal && <p className="text-[11px] text-[#C97B7B] mt-0.5">⚠ Possível ponto fraco — progressão baixa e maioria estagnada.</p>}
+                        {m.weakPointSignal && <p className="text-[11px] text-edn-danger-soft mt-0.5">⚠ Possível ponto fraco — progressão baixa e maioria estagnada.</p>}
                       </div>
                     ))}
                   </div>
@@ -926,8 +926,8 @@ export default function EvolucaoPage() {
         <TabsContent value="relatorio" className="mt-4 space-y-4">
           <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
             <div className="flex items-center gap-3 mb-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#D4853A]/20">
-                <Sparkles className="h-5 w-5 text-[#D4853A]" />
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-edn-primary/20">
+                <Sparkles className="h-5 w-5 text-edn-primary" />
               </div>
               <div>
                 <p className="font-semibold text-zinc-100">Relatorio Semanal IA</p>
@@ -937,7 +937,7 @@ export default function EvolucaoPage() {
             <button
               onClick={generateReport}
               disabled={reportLoading}
-              className="w-full py-3 rounded-xl bg-[#D4853A] hover:bg-[#D4853A] disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
+              className="w-full py-3 rounded-xl bg-edn-primary hover:bg-edn-primary disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
             >
               {reportLoading ? (
                 <><RefreshCw className="h-4 w-4 animate-spin" /> Gerando relatorio...</>
@@ -956,7 +956,7 @@ export default function EvolucaoPage() {
             <>
               <div className="grid grid-cols-3 gap-3">
                 {[
-                  { label: 'Sessoes', value: report.sessions_count, icon: <Dumbbell className="h-4 w-4" />, color: 'text-[#D4853A]' },
+                  { label: 'Sessoes', value: report.sessions_count, icon: <Dumbbell className="h-4 w-4" />, color: 'text-edn-primary' },
                   { label: 'Volume', value: report.total_volume_kg > 0 ? report.total_volume_kg + 'kg' : '—', icon: <BarChart2 className="h-4 w-4" />, color: 'text-green-400' },
                   { label: 'Cardio', value: report.total_cardio_km > 0 ? report.total_cardio_km + 'km' : '—', icon: <Activity className="h-4 w-4" />, color: 'text-orange-400' },
                 ].map((s) => (
@@ -968,10 +968,10 @@ export default function EvolucaoPage() {
                 ))}
               </div>
 
-              <div className="rounded-xl border border-[#D4853A]/30 bg-[#D4853A]/10 p-4">
+              <div className="rounded-xl border border-edn-primary/30 bg-edn-primary/10 p-4">
                 <div className="flex items-center gap-2 mb-2">
-                  <Sparkles className="h-4 w-4 text-[#D4853A] shrink-0" />
-                  <p className="text-xs font-semibold text-[#E09B5A] uppercase tracking-wide">{report.period}</p>
+                  <Sparkles className="h-4 w-4 text-edn-primary shrink-0" />
+                  <p className="text-xs font-semibold text-edn-primary-soft uppercase tracking-wide">{report.period}</p>
                 </div>
                 <p className="text-sm text-zinc-200 leading-relaxed">{report.summary}</p>
               </div>
@@ -1011,8 +1011,8 @@ export default function EvolucaoPage() {
               <div className="space-y-3">
                 <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wide">Sugestoes de Evolucao</p>
                 {(report.suggestions ?? []).map((s: any, i: number) => {
-                  const ps = s.priority === 'alta' ? 'border-red-500/40 bg-red-500/5' : s.priority === 'media' ? 'border-yellow-500/40 bg-yellow-500/5' : 'border-[#D4853A]/40 bg-[#D4853A]/5';
-                  const pb = s.priority === 'alta' ? 'text-red-400 bg-red-500/10' : s.priority === 'media' ? 'text-yellow-400 bg-yellow-500/10' : 'text-[#D4853A] bg-[#D4853A]/10';
+                  const ps = s.priority === 'alta' ? 'border-red-500/40 bg-red-500/5' : s.priority === 'media' ? 'border-yellow-500/40 bg-yellow-500/5' : 'border-edn-primary/40 bg-edn-primary/5';
+                  const pb = s.priority === 'alta' ? 'text-red-400 bg-red-500/10' : s.priority === 'media' ? 'text-yellow-400 bg-yellow-500/10' : 'text-edn-primary bg-edn-primary/10';
                   return (
                     <div key={i} className={cn('rounded-xl border p-4', ps)}>
                       <div className="flex items-center gap-2 mb-2">
@@ -1077,7 +1077,7 @@ export default function EvolucaoPage() {
                 <input type="number" step="0.1" placeholder={field.placeholder}
                   value={measForm[field.key as keyof typeof measForm]}
                   onChange={(e) => setMeasForm((f) => ({ ...f, [field.key]: e.target.value }))}
-                  className="flex h-9 w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-[#D4853A] transition-colors"
+                  className="flex h-9 w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-edn-primary transition-colors"
                 />
               </div>
             ))}
@@ -1097,7 +1097,7 @@ export default function EvolucaoPage() {
           {/* Upload area */}
           <label className={cn(
             'flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-5 cursor-pointer transition-colors',
-            isExtracting ? 'border-[#D4853A]/50 bg-zinc-950/20 cursor-wait' : 'border-zinc-700 hover:border-[#D4853A]/60 hover:bg-zinc-800/40'
+            isExtracting ? 'border-edn-primary/50 bg-zinc-950/20 cursor-wait' : 'border-zinc-700 hover:border-edn-primary/60 hover:bg-zinc-800/40'
           )}>
             <input
               type="file"
@@ -1108,8 +1108,8 @@ export default function EvolucaoPage() {
             />
             {isExtracting ? (
               <>
-                <Loader2 className="h-6 w-6 text-[#D4853A] animate-spin" />
-                <p className="text-xs text-[#D4853A] font-medium">Extraindo dados da imagem…</p>
+                <Loader2 className="h-6 w-6 text-edn-primary animate-spin" />
+                <p className="text-xs text-edn-primary font-medium">Extraindo dados da imagem…</p>
               </>
             ) : (
               <>
@@ -1128,7 +1128,7 @@ export default function EvolucaoPage() {
             <input type="text" placeholder="Zepp Life, InBody 270..."
               value={bioForm.source}
               onChange={(e) => setBioForm((f) => ({ ...f, source: e.target.value }))}
-              className="flex h-9 w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-[#D4853A] transition-colors"
+              className="flex h-9 w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-edn-primary transition-colors"
             />
           </div>
 

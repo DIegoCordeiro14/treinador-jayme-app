@@ -208,7 +208,7 @@ export default function IAPage() {
                   className={cn(
                     'w-full text-left px-3 py-2.5 pr-8 rounded-lg text-xs transition-colors',
                     conversationId === conv.id
-                      ? 'bg-[#D4853A]/20 text-[#E09B5A] border border-[#D4853A]/30'
+                      ? 'bg-edn-primary/20 text-edn-primary-soft border border-edn-primary/30'
                       : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
                   )}
                 >
@@ -221,7 +221,7 @@ export default function IAPage() {
                 </button>
                 <button
                   onClick={(e) => deleteConversation(conv.id, e)}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity h-6 w-6 flex items-center justify-center rounded text-zinc-500 hover:text-[#B07A7A] hover:bg-[#8B5A5A]/15"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity h-6 w-6 flex items-center justify-center rounded text-zinc-500 hover:text-[#B07A7A] hover:bg-edn-danger/15"
                 >
                   <X className="h-3 w-3" />
                 </button>
@@ -247,8 +247,8 @@ export default function IAPage() {
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#D4853A]/15 border border-[#D4853A]/30">
-              <Bot className="h-5 w-5 text-[#D4853A]" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-edn-primary/15 border border-edn-primary/30">
+              <Bot className="h-5 w-5 text-edn-primary" />
             </div>
             <div>
               <p className="font-semibold text-zinc-100 text-sm">
@@ -272,19 +272,19 @@ export default function IAPage() {
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {messages.length === 0 && (
             <div className="h-full flex flex-col items-center justify-center text-center px-4 py-8">
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#D4853A]/10 border border-[#D4853A]/20 mb-4">
-                <Brain className="h-8 w-8 text-[#D4853A]" />
+              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-edn-primary/10 border border-edn-primary/20 mb-4">
+                <Brain className="h-8 w-8 text-edn-primary" />
               </div>
               <h3 className="font-semibold text-zinc-100 mb-2">Olá! Sou o Coach EDN</h3>
               <p className="text-sm text-zinc-400 max-w-sm mb-6">
                 Coach especialista em treinamento natural baseado na metodologia EDN.
                 Pergunte sobre treino, progressão, deload, nutrição ou qualquer dúvida sobre como treinar de verdade.
               </p>
-              <blockquote className="text-sm text-zinc-500 italic border-l-2 border-[#D4853A]/40 pl-3 text-left max-w-xs">
+              <blockquote className="text-sm text-zinc-500 italic border-l-2 border-edn-primary/40 pl-3 text-left max-w-xs">
                 &ldquo;Se o seu treino melhora, o seu físico melhora.&rdquo;
               </blockquote>
               {brief && (brief.greeting || brief.alert || brief.todayAction) && (
-                <div className="w-full max-w-md mb-2 rounded-xl border border-[#5A8A6A]/30 bg-[#5A8A6A]/10 p-3 text-left">
+                <div className="w-full max-w-md mb-2 rounded-xl border border-edn-success/30 bg-edn-success/10 p-3 text-left">
                   {brief.greeting && <p className="text-sm font-bold text-zinc-100">{brief.greeting}</p>}
                   {brief.alert && <p className="text-[11px] text-[#E0A87A] mt-1" dangerouslySetInnerHTML={{ __html: String(brief.alert).replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') }} />}
                   {brief.todayAction && <p className="text-[11px] text-zinc-300 mt-1" dangerouslySetInnerHTML={{ __html: String(brief.todayAction).replace(/\*\*(.*?)\*\*/g, '<strong class=\"text-zinc-100\">$1</strong>') }} />}
@@ -293,22 +293,22 @@ export default function IAPage() {
               {central && (
                 <div className="w-full max-w-md mt-2 space-y-2">
                   {central.edn360 && (
-                    <button onClick={() => sendMessage(`Meu EDN 360 está em ${central.edn360.overall}/100 e o principal limitador é ${central.edn360.limiterLabel}. ${central.edn360.nextAction} Pode analisar e aplicar se fizer sentido?`)} className="w-full text-left rounded-xl border border-[#D4853A]/30 bg-[#D4853A]/10 p-3 hover:bg-[#D4853A]/15 transition-colors">
-                      <p className="text-[11px] font-bold text-[#E09B5A]">🎯 Principal limitador: {central.edn360.limiterLabel} · EDN 360 {central.edn360.overall}/100</p>
+                    <button onClick={() => sendMessage(`Meu EDN 360 está em ${central.edn360.overall}/100 e o principal limitador é ${central.edn360.limiterLabel}. ${central.edn360.nextAction} Pode analisar e aplicar se fizer sentido?`)} className="w-full text-left rounded-xl border border-edn-primary/30 bg-edn-primary/10 p-3 hover:bg-edn-primary/15 transition-colors">
+                      <p className="text-[11px] font-bold text-edn-primary-soft">🎯 Principal limitador: {central.edn360.limiterLabel} · EDN 360 {central.edn360.overall}/100</p>
                       <p className="text-[11px] text-zinc-300 mt-0.5">{central.edn360.nextAction}</p>
                     </button>
                   )}
                   {/* Coach proativo (AOS) */}
                   {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                   {(central.notifications ?? []).slice(0, 2).map((n: any, i: number) => (
-                    <button key={'n'+i} onClick={() => sendMessage(n.ask)} className={`w-full text-left rounded-xl border p-3 transition-colors ${n.severity === 'critico' ? 'border-[#8B5A5A]/40 bg-[#8B5A5A]/10' : n.severity === 'positivo' ? 'border-[#5A8A6A]/30 bg-[#5A8A6A]/10' : 'border-[#D4853A]/30 bg-[#D4853A]/10'}`}>
+                    <button key={'n'+i} onClick={() => sendMessage(n.ask)} className={`w-full text-left rounded-xl border p-3 transition-colors ${n.severity === 'critico' ? 'border-edn-danger/40 bg-edn-danger/10' : n.severity === 'positivo' ? 'border-edn-success/30 bg-edn-success/10' : 'border-edn-primary/30 bg-edn-primary/10'}`}>
                       <p className="text-[11px] font-bold text-zinc-100">🤖 {n.title}</p>
                       <p className="text-[11px] text-zinc-400 mt-0.5">{n.body}</p>
                     </button>
                   ))}
                   {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                   {(central.alerts ?? []).slice(0, 2).map((a: any, i: number) => (
-                    <button key={i} onClick={() => sendMessage(a.ask)} className={`w-full text-left rounded-xl border p-3 transition-colors ${a.severity === 'critico' ? 'border-[#8B5A5A]/40 bg-[#8B5A5A]/10 hover:bg-[#8B5A5A]/15' : a.severity === 'positivo' ? 'border-[#5A8A6A]/30 bg-[#5A8A6A]/10 hover:bg-[#5A8A6A]/15' : 'border-zinc-700 bg-zinc-900/60 hover:bg-zinc-800'}`}>
+                    <button key={i} onClick={() => sendMessage(a.ask)} className={`w-full text-left rounded-xl border p-3 transition-colors ${a.severity === 'critico' ? 'border-edn-danger/40 bg-edn-danger/10 hover:bg-edn-danger/15' : a.severity === 'positivo' ? 'border-edn-success/30 bg-edn-success/10 hover:bg-edn-success/15' : 'border-zinc-700 bg-zinc-900/60 hover:bg-zinc-800'}`}>
                       <p className="text-[11px] font-bold text-zinc-100">{a.severity === 'critico' ? '⚠️' : a.severity === 'positivo' ? '✅' : '•'} {a.title}</p>
                       <p className="text-[11px] text-zinc-400 mt-0.5">{a.reason} <span className="text-zinc-300">{a.action}</span></p>
                     </button>
@@ -339,15 +339,15 @@ export default function IAPage() {
               )}
             >
               {msg.role === 'assistant' && (
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#D4853A]/15 border border-[#D4853A]/30 mt-0.5">
-                  <Bot className="h-3.5 w-3.5 text-[#D4853A]" />
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-edn-primary/15 border border-edn-primary/30 mt-0.5">
+                  <Bot className="h-3.5 w-3.5 text-edn-primary" />
                 </div>
               )}
               <div
                 className={cn(
                   'max-w-[80%] rounded-xl px-4 py-3 text-sm leading-relaxed',
                   msg.role === 'user'
-                    ? 'bg-[#D4853A] text-white rounded-br-sm'
+                    ? 'bg-edn-primary text-white rounded-br-sm'
                     : 'bg-zinc-800 text-zinc-100 rounded-bl-sm border border-zinc-700'
                 )}
               >
@@ -357,9 +357,9 @@ export default function IAPage() {
                     : <span className="whitespace-pre-wrap">{msg.content}</span>
                 ) : (
                   <div className="flex gap-1 items-center py-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#D4853A] animate-bounce" style={{ animationDelay: '0ms' }} />
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#D4853A] animate-bounce" style={{ animationDelay: '150ms' }} />
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#D4853A] animate-bounce" style={{ animationDelay: '300ms' }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-edn-primary animate-bounce" style={{ animationDelay: '0ms' }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-edn-primary animate-bounce" style={{ animationDelay: '150ms' }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-edn-primary animate-bounce" style={{ animationDelay: '300ms' }} />
                   </div>
                 )}
               </div>
@@ -388,7 +388,7 @@ export default function IAPage() {
               placeholder="Pergunte algo sobre treino, progressão, deload…"
               rows={1}
               disabled={isLoading}
-              className="flex-1 resize-none rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-[#D4853A] focus:border-transparent transition-colors max-h-32 overflow-y-auto disabled:opacity-50"
+              className="flex-1 resize-none rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-edn-primary focus:border-transparent transition-colors max-h-32 overflow-y-auto disabled:opacity-50"
               style={{ minHeight: '44px' }}
             />
             <Button
@@ -428,7 +428,7 @@ export default function IAPage() {
                       onClick={() => { loadConversation(conv); setShowHistory(false); }}
                       className={cn('w-full text-left px-3 py-2.5 pr-8 rounded-lg text-xs transition-colors',
                         conversationId === conv.id
-                          ? 'bg-[#D4853A]/20 text-[#E09B5A] border border-[#D4853A]/30'
+                          ? 'bg-edn-primary/20 text-edn-primary-soft border border-edn-primary/30'
                           : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
                       )}
                     >
@@ -439,7 +439,7 @@ export default function IAPage() {
                     </button>
                     <button
                       onClick={(e) => { deleteConversation(conv.id, e); }}
-                      className="absolute right-1.5 top-1/2 -translate-y-1/2 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity h-6 w-6 flex items-center justify-center rounded text-zinc-500 hover:text-[#B07A7A] hover:bg-[#8B5A5A]/15"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity h-6 w-6 flex items-center justify-center rounded text-zinc-500 hover:text-[#B07A7A] hover:bg-edn-danger/15"
                     >
                       <X className="h-3 w-3" />
                     </button>

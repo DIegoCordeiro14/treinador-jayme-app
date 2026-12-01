@@ -104,7 +104,7 @@ export default function ResetPasswordPage() {
     <div className="min-h-screen flex items-center justify-center bg-zinc-950 p-4">
       <div className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-zinc-900 p-8 shadow-xl">
         <div className="flex flex-col items-center mb-6">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#D4853A] mb-3">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-edn-primary mb-3">
             <Zap className="h-6 w-6 text-white" />
           </div>
           <h1 className="text-xl font-bold text-zinc-100">Redefinir senha</h1>
@@ -112,7 +112,7 @@ export default function ResetPasswordPage() {
 
         {stage === 'verifying' && (
           <div className="flex flex-col items-center gap-3 py-6 text-zinc-400">
-            <Loader2 className="h-6 w-6 animate-spin text-[#D4853A]" />
+            <Loader2 className="h-6 w-6 animate-spin text-edn-primary" />
             <p className="text-sm">Validando o link de recuperação…</p>
           </div>
         )}
@@ -122,7 +122,7 @@ export default function ResetPasswordPage() {
             <p className="text-sm text-red-400 bg-red-400/10 border border-red-400/20 rounded-lg px-3 py-2.5">{error}</p>
             <button
               onClick={() => router.push('/login')}
-              className="w-full py-2.5 rounded-lg bg-[#D4853A] text-white text-sm font-medium hover:bg-[#B8702E] transition-colors"
+              className="w-full py-2.5 rounded-lg bg-edn-primary text-white text-sm font-medium hover:bg-edn-primary-strong transition-colors"
             >
               Voltar ao login
             </button>
@@ -142,7 +142,7 @@ export default function ResetPasswordPage() {
                   placeholder="Mínimo 6 caracteres"
                   autoComplete="new-password"
                   autoFocus
-                  className="flex h-10 w-full rounded-lg border border-zinc-700 bg-zinc-800/50 pl-9 pr-10 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-[#D4853A]"
+                  className="flex h-10 w-full rounded-lg border border-zinc-700 bg-zinc-800/50 pl-9 pr-10 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-edn-primary"
                 />
                 <button type="button" onClick={() => setShow(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300">
                   {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -159,7 +159,7 @@ export default function ResetPasswordPage() {
                   onChange={e => setConfirm(e.target.value)}
                   placeholder="Repita a senha"
                   autoComplete="new-password"
-                  className="flex h-10 w-full rounded-lg border border-zinc-700 bg-zinc-800/50 pl-9 pr-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-[#D4853A]"
+                  className="flex h-10 w-full rounded-lg border border-zinc-700 bg-zinc-800/50 pl-9 pr-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-edn-primary"
                 />
               </div>
             </div>
@@ -169,7 +169,7 @@ export default function ResetPasswordPage() {
             <button
               type="submit"
               disabled={stage === 'saving'}
-              className="w-full py-2.5 rounded-lg bg-[#D4853A] text-white text-sm font-semibold hover:bg-[#B8702E] disabled:opacity-60 transition-colors flex items-center justify-center gap-2"
+              className="w-full py-2.5 rounded-lg bg-edn-primary text-white text-sm font-semibold hover:bg-edn-primary-strong disabled:opacity-60 transition-colors flex items-center justify-center gap-2"
             >
               {stage === 'saving' ? <><Loader2 className="h-4 w-4 animate-spin" /> Salvando…</> : 'Salvar nova senha'}
             </button>

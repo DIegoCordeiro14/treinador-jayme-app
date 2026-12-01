@@ -53,7 +53,7 @@ export function CardioIntelligenceCards({ intel }: { intel: any }) {
             <span className="ml-auto text-[10px] px-2 py-0.5 rounded-full font-bold" style={{ background: (STATE_COLOR[diag.state] ?? '#607D8B') + '22', color: STATE_COLOR[diag.state] }}>{STATE_PT[diag.state] ?? diag.state}</span>
           </div>
           <p className="text-[12px] text-zinc-300">{diag.headline}</p>
-          <p className="text-[12px] text-[#D4853A]">→ {diag.recommendedAction.detail}</p>
+          <p className="text-[12px] text-edn-primary">→ {diag.recommendedAction.detail}</p>
           <p className="text-[10px] text-zinc-600">Confiança {Math.round(diag.confidence * 100)}%{diag.primaryLimiter ? ` · limitador: ${diag.primaryLimiter}` : ''}</p>
         </div>
       )}
@@ -61,7 +61,7 @@ export function CardioIntelligenceCards({ intel }: { intel: any }) {
       {/* Plano adaptativo (fonte única) */}
       {plan && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-2">
-          <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5"><Target className="h-4 w-4 text-[#D4853A]" />Plano de cardio · {plan.phase}</p>
+          <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5"><Target className="h-4 w-4 text-edn-primary" />Plano de cardio · {plan.phase}</p>
           <div className="grid grid-cols-3 gap-2">
             <div className="rounded-xl bg-zinc-900/60 border border-zinc-800 p-2.5 text-center">
               <p className="text-[10px] text-zinc-500">Meta semanal</p>
@@ -91,10 +91,10 @@ export function CardioIntelligenceCards({ intel }: { intel: any }) {
       {/* Forecast */}
       {forecast && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-2">
-          <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5"><TrendingUp className="h-4 w-4 text-[#7FB58F]" />Projeção de tempo</p>
+          <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5"><TrendingUp className="h-4 w-4 text-edn-success-soft" />Projeção de tempo</p>
           <div className="grid grid-cols-3 gap-2">
             {([['Conservador', forecast.conservativeMin], ['Provável', forecast.expectedMin], ['Otimista', forecast.optimisticMin]] as const).map(([l, v], i) => (
-              <div key={l} className={`rounded-xl border p-2.5 text-center ${i === 1 ? 'border-[#D4853A]/40 bg-[#D4853A]/5' : 'border-zinc-800 bg-zinc-900/60'}`}>
+              <div key={l} className={`rounded-xl border p-2.5 text-center ${i === 1 ? 'border-edn-primary/40 bg-edn-primary/5' : 'border-zinc-800 bg-zinc-900/60'}`}>
                 <p className="text-[10px] text-zinc-500">{l}</p>
                 <p className="text-[14px] font-bold text-zinc-100">{fmtMin(v)}</p>
               </div>
@@ -106,7 +106,7 @@ export function CardioIntelligenceCards({ intel }: { intel: any }) {
 
       {(() => { const f = intel?.fatigueState; if (!f || (!f.reduceLegVolume && !f.reduceIntensity)) return null;
         return (
-          <div className="rounded-xl border border-[#A67C3A]/30 bg-[#A67C3A]/5 p-3">
+          <div className="rounded-xl border border-edn-warning/30 bg-edn-warning/5 p-3">
             <p className="text-[12px] text-[#D4A85A] flex items-start gap-1.5"><Activity className="h-3.5 w-3.5 shrink-0 mt-0.5" />{f.note} O treino de força do dia é ajustado automaticamente.</p>
           </div>
         );
@@ -119,13 +119,13 @@ export function CardioIntelligenceCards({ intel }: { intel: any }) {
         return (
           <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-2">
             <div className="flex items-center gap-2">
-              <GitMerge className="h-4 w-4 text-[#D4853A]" />
+              <GitMerge className="h-4 w-4 text-edn-primary" />
               <span className="text-[13px] font-bold text-zinc-100">Força × Cardio (interferência)</span>
               <span className="ml-auto text-[10px] px-2 py-0.5 rounded-full font-bold" style={{ background: rc + '22', color: rc }}>Risco {rt}</span>
             </div>
             <p className="text-[11px] text-zinc-500">Carga concorrente {c.concurrentLoad}/100 · força {c.strengthLoad} · endurance {c.enduranceLoad}</p>
             {c.recommendations.slice(0, 2).map((r, i) => (
-              <p key={i} className="text-[12px] text-zinc-300 flex items-start gap-1.5"><span className="text-[#D4853A]">•</span>{r}</p>
+              <p key={i} className="text-[12px] text-zinc-300 flex items-start gap-1.5"><span className="text-edn-primary">•</span>{r}</p>
             ))}
           </div>
         );
@@ -133,8 +133,8 @@ export function CardioIntelligenceCards({ intel }: { intel: any }) {
 
       {/* Safety planner */}
       {safety && safety.hasRestriction && (
-        <div className="rounded-2xl border border-[#8B5A5A]/30 bg-[#8B5A5A]/5 p-4 space-y-2">
-          <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5"><Shield className="h-4 w-4 text-[#C97B7B]" />Segurança por modalidade</p>
+        <div className="rounded-2xl border border-edn-danger/30 bg-edn-danger/5 p-4 space-y-2">
+          <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5"><Shield className="h-4 w-4 text-edn-danger-soft" />Segurança por modalidade</p>
           <div className="flex flex-wrap gap-1.5">
             {safety.modalities.map((m) => (
               <span key={m.modality} className="text-[11px] px-2 py-0.5 rounded-full font-semibold" style={{ background: (LEVEL_COLOR[m.level]) + '22', color: LEVEL_COLOR[m.level] }} title={m.reason}>{MOD_PT[m.modality] ?? m.modality}: {LEVEL_PT[m.level]}</span>

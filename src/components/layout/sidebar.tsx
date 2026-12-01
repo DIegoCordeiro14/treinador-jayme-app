@@ -90,7 +90,7 @@ export function Sidebar({ profile }: SidebarProps) {
     <aside className="hidden md:flex flex-col w-60 min-h-screen bg-zinc-950 border-r border-white/[0.07] fixed left-0 top-0 z-40">
       {/* Logo */}
       <div className="flex items-center gap-3 px-6 py-5 border-b border-zinc-800">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#D4853A] font-black italic text-lg text-white">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-edn-primary font-black italic text-lg text-white">
           E
         </div>
         <div>
@@ -119,7 +119,7 @@ export function Sidebar({ profile }: SidebarProps) {
                     className={cn(
                       "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150",
                       isActive
-                        ? "bg-[#D4853A]/10 text-[#D4853A] border-l-2 border-[#D4853A] font-bold"
+                        ? "bg-edn-primary/10 text-edn-primary border-l-2 border-edn-primary font-bold"
                         : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
                     )}
                   >

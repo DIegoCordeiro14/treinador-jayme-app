@@ -42,10 +42,10 @@ export function WearableMetricsCard() {
   if (!m) return null;
 
   const items = [
-    { show: m.steps != null, icon: <Footprints className="h-4 w-4" />, label: 'Passos', value: m.steps?.toLocaleString('pt-BR'), color: 'text-[#D4853A]' },
+    { show: m.steps != null, icon: <Footprints className="h-4 w-4" />, label: 'Passos', value: m.steps?.toLocaleString('pt-BR'), color: 'text-edn-primary' },
     { show: m.calories_kcal != null, icon: <Flame className="h-4 w-4" />, label: 'Calorias', value: `${m.calories_kcal} kcal`, color: 'text-orange-400' },
     { show: m.resting_hr != null, icon: <HeartPulse className="h-4 w-4" />, label: 'FC repouso', value: `${Math.round(Number(m.resting_hr))} bpm`, color: 'text-[#C0453A]' },
-    { show: m.distance_km != null && Number(m.distance_km) > 0, icon: <MapPin className="h-4 w-4" />, label: 'Distância', value: `${Number(m.distance_km).toFixed(1)} km`, color: 'text-[#5A8A6A]' },
+    { show: m.distance_km != null && Number(m.distance_km) > 0, icon: <MapPin className="h-4 w-4" />, label: 'Distância', value: `${Number(m.distance_km).toFixed(1)} km`, color: 'text-edn-success' },
   ].filter((i) => i.show);
 
   if (items.length === 0) return null;
@@ -59,7 +59,7 @@ export function WearableMetricsCard() {
     <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
       <div className="flex items-center justify-between mb-3.5">
         <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest flex items-center gap-1.5">
-          <Watch className="h-3.5 w-3.5 text-[#D4853A]" /> Relógio · {m.source === 'health_connect' ? 'Health Connect' : m.source ?? 'wearable'}
+          <Watch className="h-3.5 w-3.5 text-edn-primary" /> Relógio · {m.source === 'health_connect' ? 'Health Connect' : m.source ?? 'wearable'}
         </p>
         <span className="text-[10px] text-zinc-600">{dayLabel}</span>
       </div>

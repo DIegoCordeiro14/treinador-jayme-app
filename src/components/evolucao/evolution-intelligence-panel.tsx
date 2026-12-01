@@ -28,8 +28,8 @@ const MG_PT: Record<string, string> = { chest: 'Peito', back: 'Costas', shoulder
 const GOAL_PT: Record<string, string> = { cutting: 'Emagrecimento', hypertrophy: 'Hipertrofia', lean_bulk: 'Lean Bulk', recomposition: 'Recomposição', performance: 'Performance', maintenance: 'Manutenção' };
 
 function DirIcon({ d }: { d: string }) {
-  if (d === 'up') return <TrendingUp className="h-3.5 w-3.5 text-[#7FB58F]" />;
-  if (d === 'down') return <TrendingDown className="h-3.5 w-3.5 text-[#C97B7B]" />;
+  if (d === 'up') return <TrendingUp className="h-3.5 w-3.5 text-edn-success-soft" />;
+  if (d === 'down') return <TrendingDown className="h-3.5 w-3.5 text-edn-danger-soft" />;
   return <Minus className="h-3.5 w-3.5 text-zinc-500" />;
 }
 
@@ -87,7 +87,7 @@ export function EvolutionIntelligencePanel() {
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-xl bg-zinc-900/60 border border-zinc-800 p-2.5">
             <p className="text-[10px] text-zinc-500">Principal avanço</p>
-            <p className="text-[12px] font-semibold text-[#7FB58F]">{state.topAdvance}</p>
+            <p className="text-[12px] font-semibold text-edn-success-soft">{state.topAdvance}</p>
           </div>
           <div className="rounded-xl bg-zinc-900/60 border border-zinc-800 p-2.5">
             <p className="text-[10px] text-zinc-500">Principal limitador</p>
@@ -106,7 +106,7 @@ export function EvolutionIntelligencePanel() {
 
         {/* Recomposição / platô */}
         {state.recomposition.verdict === 'recomposition' && (
-          <p className="text-[11px] text-[#7FB58F] flex items-start gap-1"><Sparkles className="h-3.5 w-3.5 shrink-0 mt-0.5" />{state.recomposition.message}</p>
+          <p className="text-[11px] text-edn-success-soft flex items-start gap-1"><Sparkles className="h-3.5 w-3.5 shrink-0 mt-0.5" />{state.recomposition.message}</p>
         )}
         {state.plateau.isPlateau && (
           <p className="text-[11px] text-[#D4A85A] flex items-start gap-1"><AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />{state.plateau.reason}</p>
@@ -133,7 +133,7 @@ export function EvolutionIntelligencePanel() {
       {/* Muscle Development Score */}
       {data?.muscleScores && data.muscleScores.length > 0 && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-2">
-          <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5"><Dumbbell className="h-4 w-4 text-[#D4853A]" />Desenvolvimento muscular</p>
+          <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5"><Dumbbell className="h-4 w-4 text-edn-primary" />Desenvolvimento muscular</p>
           <div className="space-y-1.5">
             {data.muscleScores.map((m) => (
               <div key={m.muscle_group} className="flex items-center gap-2">
@@ -141,8 +141,8 @@ export function EvolutionIntelligencePanel() {
                 <div className="flex-1 h-2 rounded-full bg-zinc-800 overflow-hidden">
                   <div className="h-full rounded-full" style={{ width: `${m.score}%`, background: m.is_weak_point ? '#C97B7B' : '#5A8A6A' }} />
                 </div>
-                <span className={`text-[11px] font-bold w-8 text-right ${m.is_weak_point ? 'text-[#C97B7B]' : 'text-zinc-300'}`}>{m.score}</span>
-                {m.is_weak_point && <AlertTriangle className="h-3.5 w-3.5 text-[#C97B7B] shrink-0" />}
+                <span className={`text-[11px] font-bold w-8 text-right ${m.is_weak_point ? 'text-edn-danger-soft' : 'text-zinc-300'}`}>{m.score}</span>
+                {m.is_weak_point && <AlertTriangle className="h-3.5 w-3.5 text-edn-danger-soft shrink-0" />}
               </div>
             ))}
           </div>
@@ -158,7 +158,7 @@ export function EvolutionIntelligencePanel() {
               <div key={m.label} className="rounded-xl bg-zinc-900/60 border border-zinc-800 p-2.5 text-center">
                 <p className="text-[10px] text-zinc-500">{m.label}</p>
                 <p className="text-[12px] text-zinc-300">{m.before} → <b className="text-zinc-100">{m.after}{m.unit}</b></p>
-                <p className={`text-[11px] font-semibold flex items-center justify-center gap-0.5 ${m.good ? 'text-[#7FB58F]' : m.good === false ? 'text-[#C97B7B]' : 'text-zinc-500'}`}>
+                <p className={`text-[11px] font-semibold flex items-center justify-center gap-0.5 ${m.good ? 'text-edn-success-soft' : m.good === false ? 'text-edn-danger-soft' : 'text-zinc-500'}`}>
                   <DirIcon d={m.direction} />{m.deltaAbs! > 0 ? '+' : ''}{m.deltaAbs}{m.unit}
                 </p>
               </div>
@@ -176,7 +176,7 @@ export function EvolutionIntelligencePanel() {
               const pt = s.points.find((p) => p.day === 90) ?? s.points[s.points.length - 1];
               const label = s.scenario === 'conservative' ? 'Conservador' : s.scenario === 'optimistic' ? 'Otimista' : 'Esperado';
               return (
-                <div key={s.scenario} className={`rounded-xl border p-2.5 text-center ${s.scenario === 'expected' ? 'border-[#D4853A]/40 bg-[#D4853A]/5' : 'border-zinc-800 bg-zinc-900/60'}`}>
+                <div key={s.scenario} className={`rounded-xl border p-2.5 text-center ${s.scenario === 'expected' ? 'border-edn-primary/40 bg-edn-primary/5' : 'border-zinc-800 bg-zinc-900/60'}`}>
                   <p className="text-[10px] text-zinc-500">{label}</p>
                   <p className="text-[14px] font-bold text-zinc-100">{pt.weightKg}kg</p>
                   {pt.bfPct != null && <p className="text-[10px] text-zinc-500">{pt.bfPct}% BF</p>}

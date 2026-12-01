@@ -284,23 +284,23 @@ export default function CalendarioPage() {
         return (
           <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-2">
             <div className="flex items-center gap-2">
-              <CalendarDays className="h-5 w-5 text-[#D4853A]" />
+              <CalendarDays className="h-5 w-5 text-edn-primary" />
               <span className="text-base font-extrabold italic text-zinc-100">Semana do atleta</span>
               {recCat && <span className="ml-auto text-[10px] bg-black/30 text-zinc-400 px-2 py-0.5 rounded-full">Recuperação: {recCat}</span>}
             </div>
             <div className="grid grid-cols-7 gap-1">
               {week.map((d) => (
                 <div key={d.weekday} className={cn('rounded-lg border px-0.5 py-1.5 text-center overflow-hidden min-w-0',
-                  d.adapted ? 'bg-[#8B5A5A]/10 border-[#8B5A5A]/30' :
-                  d.type === 'treino' ? 'bg-[#D4853A]/10 border-[#D4853A]/25' :
-                  d.type === 'cardio' ? 'bg-[#5A8A6A]/10 border-[#5A8A6A]/25' : 'bg-black/20 border-white/[0.06]')}>
+                  d.adapted ? 'bg-edn-danger/10 border-edn-danger/30' :
+                  d.type === 'treino' ? 'bg-edn-primary/10 border-edn-primary/25' :
+                  d.type === 'cardio' ? 'bg-edn-success/10 border-edn-success/25' : 'bg-black/20 border-white/[0.06]')}>
                   <p className="text-[10px] font-bold text-zinc-300">{d.label.split(':')[0]}</p>
                   <p className="text-[8px] text-zinc-400 leading-tight break-words line-clamp-2">{shortLabel(d.label.split(':').slice(1).join(':').trim())}</p>
                 </div>
               ))}
             </div>
             {week.find((d) => d.adapted) && (
-              <p className="text-[11px] text-[#C97B7B]">⚠ {week.find((d) => d.adapted)!.adapted}</p>
+              <p className="text-[11px] text-edn-danger-soft">⚠ {week.find((d) => d.adapted)!.adapted}</p>
             )}
           </div>
         );
@@ -309,13 +309,13 @@ export default function CalendarioPage() {
       {timeline && timeline.events.length > 0 && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
           <div className="flex items-center gap-2">
-            <CalendarDays className="h-5 w-5 text-[#D4853A]" />
+            <CalendarDays className="h-5 w-5 text-edn-primary" />
             <span className="text-base font-extrabold italic text-zinc-100">Linha do tempo do atleta</span>
             <span className="ml-auto text-[10px] bg-black/30 text-zinc-400 px-2 py-0.5 rounded-full">45 dias</span>
           </div>
           {timeline.interference.length > 0 && (
-            <div className="rounded-lg border border-[#8B5A5A]/30 bg-[#8B5A5A]/10 px-3 py-2">
-              <p className="text-[11px] text-[#C97B7B] font-semibold">⚠ Interferência detectada</p>
+            <div className="rounded-lg border border-edn-danger/30 bg-edn-danger/10 px-3 py-2">
+              <p className="text-[11px] text-edn-danger-soft font-semibold">⚠ Interferência detectada</p>
               {timeline.interference.slice(0, 2).map((w, i) => (
                 <p key={i} className="text-[10px] text-zinc-400 mt-0.5">{w.reason}</p>
               ))}
@@ -335,7 +335,7 @@ export default function CalendarioPage() {
 
       <div className="grid grid-cols-3 gap-3">
         <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4"><p className="text-2xl font-bold text-green-400">{stats.total}</p><p className="text-xs text-zinc-500 mt-0.5">Treinos no mês</p></div>
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4"><p className="text-2xl font-bold text-[#D4853A]">{stats.volume > 0 ? formatVolume(stats.volume) : '—'}</p><p className="text-xs text-zinc-500 mt-0.5">Volume total</p></div>
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4"><p className="text-2xl font-bold text-edn-primary">{stats.volume > 0 ? formatVolume(stats.volume) : '—'}</p><p className="text-xs text-zinc-500 mt-0.5">Volume total</p></div>
         <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4"><p className="text-2xl font-bold text-purple-400">{stats.consistency}%</p><p className="text-xs text-zinc-500 mt-0.5">Consistência</p></div>
       </div>
 
@@ -363,27 +363,27 @@ export default function CalendarioPage() {
               <button key={day.toISOString()} onClick={() => inMonth && loadDaySessions(day)}
                 className={cn('relative flex flex-col items-center justify-center rounded-lg p-1 min-h-[48px] transition-all text-sm font-medium',
                   !inMonth && 'opacity-20 cursor-default', inMonth && 'hover:bg-zinc-800',
-                  isToday(day) && 'ring-1 ring-[#D4853A]', !isToday(day) && plannedCardio && !planned && 'ring-1 ring-[#3FA7C4]/40', isSelected && 'bg-zinc-800',
-                  session && 'text-zinc-100', !session && hasCardio && 'text-[#8FD0E0]', planned && 'text-[#E09B5A]',
+                  isToday(day) && 'ring-1 ring-edn-primary', !isToday(day) && plannedCardio && !planned && 'ring-1 ring-edn-cardio/40', isSelected && 'bg-zinc-800',
+                  session && 'text-zinc-100', !session && hasCardio && 'text-[#8FD0E0]', planned && 'text-edn-primary-soft',
                   !session && !planned && inMonth && (isPast ? 'text-zinc-500' : 'text-zinc-600'))}>
                 <span>{format(day, 'd')}</span>
                 {(session || hasCardio) && (
                   <span className="absolute bottom-1 flex items-center gap-0.5">
                     {session && <span className="w-1.5 h-1.5 rounded-full bg-green-400" />}
-                    {hasCardio && <span className="w-1.5 h-1.5 rounded-full bg-[#3FA7C4]" />}
+                    {hasCardio && <span className="w-1.5 h-1.5 rounded-full bg-edn-cardio" />}
                   </span>
                 )}
                 {planned && (
                   <>
                     <span className="absolute bottom-1 flex items-center gap-0.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#D4853A]/70" />
-                      {plannedCardio && <span className="w-1.5 h-1.5 rounded-full border border-[#3FA7C4]/80" />}
+                      <span className="w-1.5 h-1.5 rounded-full bg-edn-primary/70" />
+                      {plannedCardio && <span className="w-1.5 h-1.5 rounded-full border border-edn-cardio/80" />}
                     </span>
-                    {workoutLabel && <span className="absolute top-0.5 right-0.5 text-[7px] text-[#D4853A]/70 font-medium leading-none truncate max-w-[46px]">{resolveMuscle(workoutLabel, dayMuscleMap) ?? shortLabel(workoutLabel)}</span>}
+                    {workoutLabel && <span className="absolute top-0.5 right-0.5 text-[7px] text-edn-primary/70 font-medium leading-none truncate max-w-[46px]">{resolveMuscle(workoutLabel, dayMuscleMap) ?? shortLabel(workoutLabel)}</span>}
                   </>
                 )}
                 {!planned && plannedCardio && (
-                  <span className="absolute bottom-1 w-1.5 h-1.5 rounded-full border border-[#3FA7C4]/80" />
+                  <span className="absolute bottom-1 w-1.5 h-1.5 rounded-full border border-edn-cardio/80" />
                 )}
               </button>
             );
@@ -391,10 +391,10 @@ export default function CalendarioPage() {
         </div>
         <div className="flex items-center gap-4 px-4 py-3 border-t border-zinc-800 flex-wrap">
           <div className="flex items-center gap-1.5 text-xs text-zinc-500"><span className="w-2 h-2 rounded-full bg-green-400 inline-block" />Musculação</div>
-          <div className="flex items-center gap-1.5 text-xs text-zinc-500"><span className="w-2 h-2 rounded-full bg-[#3FA7C4] inline-block" />Cardio</div>
-          <div className="flex items-center gap-1.5 text-xs text-zinc-500"><span className="w-2 h-2 rounded-full bg-[#D4853A]/70 inline-block" />Musculação planejada</div>
-          <div className="flex items-center gap-1.5 text-xs text-zinc-500"><span className="w-2 h-2 rounded-full border border-[#3FA7C4]/80 inline-block" />Cardio planejado</div>
-          <div className="flex items-center gap-1.5 text-xs text-zinc-500"><span className="w-4 h-0.5 rounded bg-[#D4853A] inline-block" />Hoje</div>
+          <div className="flex items-center gap-1.5 text-xs text-zinc-500"><span className="w-2 h-2 rounded-full bg-edn-cardio inline-block" />Cardio</div>
+          <div className="flex items-center gap-1.5 text-xs text-zinc-500"><span className="w-2 h-2 rounded-full bg-edn-primary/70 inline-block" />Musculação planejada</div>
+          <div className="flex items-center gap-1.5 text-xs text-zinc-500"><span className="w-2 h-2 rounded-full border border-edn-cardio/80 inline-block" />Cardio planejado</div>
+          <div className="flex items-center gap-1.5 text-xs text-zinc-500"><span className="w-4 h-0.5 rounded bg-edn-primary inline-block" />Hoje</div>
         </div>
       </div>
 
@@ -413,7 +413,7 @@ export default function CalendarioPage() {
             </div>
           ) : isScheduledDay(selectedDay, cfg) && selectedDay >= TODAY_START ? (
             <div className="space-y-2">
-              <div className="flex items-center gap-2 text-sm text-[#E09B5A]"><CalendarDays className="h-4 w-4" /><span>Treino planejado: <strong>{resolveMuscle(getWorkoutLabel(selectedDay, cfg), dayMuscleMap) ?? getWorkoutLabel(selectedDay, cfg)}</strong></span></div>
+              <div className="flex items-center gap-2 text-sm text-edn-primary-soft"><CalendarDays className="h-4 w-4" /><span>Treino planejado: <strong>{resolveMuscle(getWorkoutLabel(selectedDay, cfg), dayMuscleMap) ?? getWorkoutLabel(selectedDay, cfg)}</strong></span></div>
               {cfg?.cardio && (
                 <div className="rounded-lg border border-orange-500/20 bg-orange-500/5 p-3 text-xs space-y-1">
                   <div className="flex items-center gap-1.5 text-orange-400 font-semibold"><Flame className="h-3.5 w-3.5" />Cárdio recomendado</div>
@@ -471,7 +471,7 @@ export default function CalendarioPage() {
       {cfg && (cfg.cardio || cfg.nutrition) && (
         <div className="rounded-xl border border-zinc-800 bg-zinc-900 overflow-hidden">
           <div className="flex items-center gap-3 px-4 py-3 border-b border-zinc-800">
-            <Sparkles className="h-4 w-4 text-[#D4853A]" />
+            <Sparkles className="h-4 w-4 text-edn-primary" />
             <div className="flex-1">
               <p className="text-sm font-semibold text-zinc-100">Plano gerado pelo Coach EDN</p>
               {cfg.reasoning && <p className="text-xs text-zinc-500 mt-0.5">{cfg.reasoning}</p>}
@@ -480,7 +480,7 @@ export default function CalendarioPage() {
           <div className="flex border-b border-zinc-800">
             {[{ key: 'cardio', label: 'Cárdio', icon: <Flame className="h-3.5 w-3.5" /> }, { key: 'nutrition', label: 'Nutrição', icon: <Utensils className="h-3.5 w-3.5" /> }].map(tab => (
               <button key={tab.key} onClick={() => setPlanTab(tab.key as 'cardio' | 'nutrition')}
-                className={cn('flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium transition-colors', planTab === tab.key ? 'text-[#D4853A] border-b-2 border-[#D4853A]' : 'text-zinc-500 hover:text-zinc-300')}>
+                className={cn('flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium transition-colors', planTab === tab.key ? 'text-edn-primary border-b-2 border-edn-primary' : 'text-zinc-500 hover:text-zinc-300')}>
                 {tab.icon}{tab.label}
               </button>
             ))}
@@ -497,7 +497,7 @@ export default function CalendarioPage() {
                     {cfg.cardio.training_days.notes && <p className="text-[11px] text-zinc-600 italic">{cfg.cardio.training_days.notes}</p>}
                   </div>
                   <div className="rounded-lg border border-zinc-800 bg-zinc-800/50 p-3 space-y-1.5">
-                    <p className="text-[11px] font-semibold text-[#D4853A] uppercase tracking-wide">Dias de descanso</p>
+                    <p className="text-[11px] font-semibold text-edn-primary uppercase tracking-wide">Dias de descanso</p>
                     <p className="text-xs text-zinc-200 font-medium">{cfg.cardio.rest_days.type}</p>
                     <p className="text-xs text-zinc-400">{cfg.cardio.rest_days.duration_min}min · {cfg.cardio.rest_days.intensity}</p>
                     {cfg.cardio.rest_days.notes && <p className="text-[11px] text-zinc-600 italic">{cfg.cardio.rest_days.notes}</p>}
@@ -514,13 +514,13 @@ export default function CalendarioPage() {
                     <p className="text-[11px] text-zinc-500">{cfg.nutrition.daily_calories}</p>
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-center">
-                    {[{ label: 'Proteína', value: `${cfg.nutrition.protein_g_per_kg}g/kg`, color: 'text-[#D4853A]' }, { label: 'Carbs', value: `${cfg.nutrition.carbs_pct}%`, color: 'text-yellow-400' }, { label: 'Gordura', value: `${cfg.nutrition.fat_pct}%`, color: 'text-orange-400' }].map(m => (
+                    {[{ label: 'Proteína', value: `${cfg.nutrition.protein_g_per_kg}g/kg`, color: 'text-edn-primary' }, { label: 'Carbs', value: `${cfg.nutrition.carbs_pct}%`, color: 'text-yellow-400' }, { label: 'Gordura', value: `${cfg.nutrition.fat_pct}%`, color: 'text-orange-400' }].map(m => (
                       <div key={m.label} className="rounded border border-zinc-700 py-2"><p className={cn('text-sm font-bold', m.color)}>{m.value}</p><p className="text-[10px] text-zinc-500">{m.label}</p></div>
                     ))}
                   </div>
                 </div>
                 <div className="space-y-2">
-                  {[{ label: 'Pré-treino', value: cfg.nutrition.pre_workout, color: 'text-yellow-400' }, { label: 'Pós-treino', value: cfg.nutrition.post_workout, color: 'text-green-400' }, { label: 'Dia de descanso', value: cfg.nutrition.rest_day_strategy, color: 'text-[#D4853A]' }].map(item => (
+                  {[{ label: 'Pré-treino', value: cfg.nutrition.pre_workout, color: 'text-yellow-400' }, { label: 'Pós-treino', value: cfg.nutrition.post_workout, color: 'text-green-400' }, { label: 'Dia de descanso', value: cfg.nutrition.rest_day_strategy, color: 'text-edn-primary' }].map(item => (
                     <div key={item.label} className="text-xs"><span className={cn('font-semibold', item.color)}>{item.label}: </span><span className="text-zinc-300">{item.value}</span></div>
                   ))}
                 </div>
@@ -552,7 +552,7 @@ export default function CalendarioPage() {
             <div className="space-y-2">
               <label className="text-xs font-medium text-zinc-400">Dia de início</label>
               <input type="date" value={scheduleStartDate} onChange={e => setScheduleStartDate(e.target.value)}
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#D4853A]" />
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:ring-2 focus:ring-edn-primary" />
             </div>
 
             <div className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-800/50 px-3 py-3">
@@ -561,13 +561,13 @@ export default function CalendarioPage() {
                 <p className="text-[11px] text-zinc-500">Se desligado, não marca sábado/domingo</p>
               </div>
               <button type="button" onClick={() => setAllowWeekends(v => !v)}
-                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${allowWeekends ? 'bg-[#D4853A]' : 'bg-zinc-700'}`}>
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${allowWeekends ? 'bg-edn-primary' : 'bg-zinc-700'}`}>
                 <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${allowWeekends ? 'translate-x-6' : 'translate-x-1'}`} />
               </button>
             </div>
 
             <div className="rounded-xl border border-zinc-800 bg-zinc-800/50 p-3 space-y-1">
-              <div className="flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5 text-[#D4853A]" /><p className="text-xs font-medium text-zinc-300">O Coach EDN vai gerar</p></div>
+              <div className="flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5 text-edn-primary" /><p className="text-xs font-medium text-zinc-300">O Coach EDN vai gerar</p></div>
               <ul className="text-[11px] text-zinc-500 space-y-0.5 pl-5 list-disc">
                 <li>Distribuição dos treinos respeitando tempo de recuperação</li>
                 <li>Protocolo de cárdio para cada tipo de dia</li>

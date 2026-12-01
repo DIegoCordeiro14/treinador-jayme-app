@@ -6,22 +6,22 @@
 > capture com `scripts/v10/capture.mjs` (variáveis `V10_EMAIL`, `V10_PASSWORD`, `V10_PLAN`, `V10_DAY` da conta sintética).
 > Legenda: ✅ feito e verificado · 🟡 parcial · ⬜ pendente · ⛔ bloqueado · 📱 exige aparelho físico.
 
-**Etapa atual (Bloco 75): 1 — baseline concluída.** Próxima: 2 — tokens, primitives, shell.
+**Etapa atual (Bloco 75): 2 — tokens (feito, sem mudança visual) → primitives e shell.**
 
 ## Bloqueios de backend (fora do V10)
 | Item | Arquivo preparado | Status |
 |---|---|---|
-| Privacidade P0 (perfil/feed/funções) | branch `v9/p0-privacy` | ⛔ escrita no Supabase recusada na permissão — aplicar pelo SQL Editor |
-| Completude do perfil (linha antiga) | `supabase/migrations/20261201_v10_profile_completion_row.sql` | ⛔ idem |
-| Ranking ignora preferência | `supabase/migrations/20261201_v10_ranking_respects_preference.sql` | ⛔ idem |
-| equipes 500; perfil/desafios/conquistas 406 | — | ⬜ investigar |
+| Privacidade P0 (perfil/feed/funções) | `supabase/migrations/20261201_v9_p0_privacy_rls.sql` | ✅ aplicada pelo SQL Editor (01/12); RLS testado (logado vê 1 perfil; anon vê 0 feed/ranking/perfis); código no `main` |
+| Completude do perfil (linha antiga) | `supabase/migrations/20261201_v10_profile_completion_row.sql` | ✅ aplicada; 0 perfis divergentes |
+| Ranking ignora preferência | `supabase/migrations/20261201_v10_ranking_respects_preference.sql` | ✅ aplicada; 0 linhas de quem saiu |
+| equipes 500 (`teams`/`team_members`); 406 `user_xp` em perfil/desafios/conquistas | — | ⬜ 406 = `.single()` sem linha (frontend, V10); 500 = banco, investigar |
 | EDN 360 com dois valores no dashboard | — | ⬜ investigar a origem |
 
 | Bloco | Nome | Status | Evidência / próximo passo |
 |---|---|---|---|
 | 01 | Frontend Audit | ✅ | `docs/FRONTEND-V10-AUDIT-01.md`; 110 capturas; 0 overflow; erros de console mapeados |
 | 02 | Product Experience References | ⬜ | |
-| 03 | EDN Design System 3.0 | ⬜ | laranja sem token (458×) |
+| 03 | EDN Design System 3.0 | 🟡 | tokens `edn-*` (variáveis CSS RGB + Tailwind com alfa); 740 classes hexadecimais trocadas em 69 arquivos; **0% de diferença visual** em 104/110 capturas (`scripts/v10/diff-shots.mjs`). Faltam: 76 usos em JS/SVG e a paleta V10 (validar contraste) |
 | 04 | Canonical UI Components | ⬜ | |
 | 05 | Typography & Hierarchy | ⬜ | 165 textos 8–10 px |
 | 06 | Mobile-first | 🟡 | 0 overflow em 360/412/768/1280/1440; faltam 320/375/390/430/1024/1920 |

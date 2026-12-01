@@ -75,7 +75,7 @@ export function BottomNav({ onOpenDrawer }: BottomNavProps) {
               href={item.href}
               className={cn(
                 "flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-lg transition-all min-w-0",
-                isActive ? "text-[#D4853A]" : "text-zinc-500 hover:text-zinc-300"
+                isActive ? "text-edn-primary" : "text-zinc-500 hover:text-zinc-300"
               )}
             >
               <Icon

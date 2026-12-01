@@ -122,7 +122,7 @@ export function UpdateManager() {
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-3">
-        <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#D4853A]/15"><RefreshCw className="h-5 w-5 text-[#D4853A]" /></div>
+        <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-edn-primary/15"><RefreshCw className="h-5 w-5 text-edn-primary" /></div>
         <div>
           <h1 className="text-xl font-black text-zinc-100">Atualizações</h1>
           <p className="text-xs text-zinc-500">Baixe e instale novas versões sem sair do app.</p>
@@ -138,7 +138,7 @@ export function UpdateManager() {
 
       {!native && (
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 flex gap-3">
-          <ShieldCheck className="h-5 w-5 text-[#5A8A6A] shrink-0 mt-0.5" />
+          <ShieldCheck className="h-5 w-5 text-edn-success shrink-0 mt-0.5" />
           <p className="text-sm text-zinc-400">No navegador/PWA o app já atualiza sozinho. A instalação interna de APK só aparece dentro do aplicativo Android.</p>
         </div>
       )}
@@ -152,32 +152,32 @@ export function UpdateManager() {
       )}
 
       {upToDate && (
-        <div className="rounded-xl border border-[#5A8A6A]/30 bg-[#5A8A6A]/10 p-4 flex gap-3"><CheckCircle2 className="h-5 w-5 text-[#5A8A6A] shrink-0 mt-0.5" /><div><p className="text-sm font-semibold text-zinc-100">Você está na versão mais recente</p>{latest && <p className="text-xs text-zinc-500 mt-0.5">Última publicada: {latest.tag}</p>}</div></div>
+        <div className="rounded-xl border border-edn-success/30 bg-edn-success/10 p-4 flex gap-3"><CheckCircle2 className="h-5 w-5 text-edn-success shrink-0 mt-0.5" /><div><p className="text-sm font-semibold text-zinc-100">Você está na versão mais recente</p>{latest && <p className="text-xs text-zinc-500 mt-0.5">Última publicada: {latest.tag}</p>}</div></div>
       )}
 
       {hasUpdate && latest && (
-        <div className="rounded-xl border border-[#D4853A]/40 bg-zinc-900 p-4 space-y-3">
+        <div className="rounded-xl border border-edn-primary/40 bg-zinc-900 p-4 space-y-3">
           <div className="flex items-center justify-between">
             <div><p className="text-sm font-bold text-zinc-100">Nova versão {latest.tag}</p><p className="text-xs text-zinc-500">{latest.sizeMB} MB · build {latest.build}</p></div>
-            <Download className="h-5 w-5 text-[#D4853A]" />
+            <Download className="h-5 w-5 text-edn-primary" />
           </div>
           {latest.notes && (
             <div className="rounded-lg bg-white/[0.03] p-3 max-h-40 overflow-y-auto"><p className="text-xs text-zinc-400 whitespace-pre-line leading-relaxed">{latest.notes}</p></div>
           )}
           {(status === 'downloading' || status === 'downloaded' || status === 'installing') && (
             <div className="space-y-1.5">
-              <div className="h-2 rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-[#D4853A] transition-all duration-200" style={{ width: `${progress}%` }} /></div>
+              <div className="h-2 rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-edn-primary transition-all duration-200" style={{ width: `${progress}%` }} /></div>
               <p className="text-[11px] text-zinc-500">{status === 'installing' ? 'Abrindo instalador…' : status === 'downloaded' ? 'Download concluído' : `Baixando… ${progress}%`}</p>
             </div>
           )}
           {status === 'available' && (
-            <button onClick={downloadAndInstall} className="w-full py-3 rounded-xl bg-[#D4853A] hover:bg-[#E09B5A] text-white font-bold flex items-center justify-center gap-2"><Download className="h-4 w-4" /> Baixar e instalar</button>
+            <button onClick={downloadAndInstall} className="w-full py-3 rounded-xl bg-edn-primary hover:bg-edn-primary-soft text-white font-bold flex items-center justify-center gap-2"><Download className="h-4 w-4" /> Baixar e instalar</button>
           )}
           {status === 'downloading' && (
             <button disabled className="w-full py-3 rounded-xl bg-zinc-800 text-zinc-400 font-bold flex items-center justify-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Baixando…</button>
           )}
           {(status === 'downloaded' || status === 'installing') && (
-            <button onClick={() => installApk()} className="w-full py-3 rounded-xl bg-[#5A8A6A] hover:opacity-90 text-white font-bold flex items-center justify-center gap-2"><Smartphone className="h-4 w-4" /> Instalar atualização</button>
+            <button onClick={() => installApk()} className="w-full py-3 rounded-xl bg-edn-success hover:opacity-90 text-white font-bold flex items-center justify-center gap-2"><Smartphone className="h-4 w-4" /> Instalar atualização</button>
           )}
         </div>
       )}

@@ -627,18 +627,18 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
         <div className="absolute inset-0 z-[60] flex flex-col justify-between pointer-events-none">
           <div className="pointer-events-auto bg-gradient-to-b from-black/85 to-transparent px-5 pt-5 pb-10 flex items-start justify-between">
             <div>
-              <p className="text-[11px] font-bold text-[#5A8A6A] uppercase tracking-widest">Replay da rota</p>
+              <p className="text-[11px] font-bold text-edn-success uppercase tracking-widest">Replay da rota</p>
               <p className="text-zinc-200 text-sm mt-0.5">{distance.toFixed(2)} km · {fmtTime(elapsed)}</p>
             </div>
             <button onClick={exitReplay} className="flex items-center gap-1.5 rounded-full bg-black/60 backdrop-blur-sm px-3 py-2 text-sm text-white"><X className="h-4 w-4" /> Sair</button>
           </div>
           <div className="pointer-events-auto bg-gradient-to-t from-black/90 to-transparent px-5 pb-7 pt-12 space-y-3">
-            <div className="h-1.5 rounded-full bg-white/15 overflow-hidden"><div className="h-full bg-[#5A8A6A] transition-all duration-200" style={{ width: `${replayProgress}%` }} /></div>
+            <div className="h-1.5 rounded-full bg-white/15 overflow-hidden"><div className="h-full bg-edn-success transition-all duration-200" style={{ width: `${replayProgress}%` }} /></div>
             <div className="flex gap-3">
               {!replayPaused ? (
                 <button onClick={pauseReplay} className="flex-1 py-3 rounded-2xl border-2 border-white/30 text-white font-bold flex items-center justify-center gap-2"><Pause className="h-5 w-5 fill-current" /> Pausar</button>
               ) : (
-                <button onClick={resumeReplay} className="flex-1 py-3 rounded-2xl bg-[#5A8A6A] text-white font-black flex items-center justify-center gap-2"><Play className="h-5 w-5 fill-current" /> Retomar</button>
+                <button onClick={resumeReplay} className="flex-1 py-3 rounded-2xl bg-edn-success text-white font-black flex items-center justify-center gap-2"><Play className="h-5 w-5 fill-current" /> Retomar</button>
               )}
               <button onClick={exitReplay} className="flex-1 py-3 rounded-2xl bg-zinc-800 text-zinc-200 font-bold flex items-center justify-center gap-2"><Square className="h-4 w-4" /> Encerrar</button>
             </div>
@@ -699,7 +699,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
         {status === 'saved' ? (
           <>
             <div className="text-center py-2">
-              <CheckCircle2 className="h-10 w-10 text-[#5A8A6A] mx-auto mb-2" />
+              <CheckCircle2 className="h-10 w-10 text-edn-success mx-auto mb-2" />
               <p className="text-lg font-black text-zinc-100">Corrida salva!</p>
               <p className="text-sm text-zinc-400 mt-0.5">{distance.toFixed(2)} km · {fmtTime(elapsed)}{avgBpm ? ` · ${Math.round(Number(avgBpm))} bpm` : ''}</p>
             </div>
@@ -731,12 +731,12 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
             {gpsError && <p className="text-xs text-red-400 text-center bg-red-500/10 rounded-lg px-3 py-2">{gpsError}</p>}
 
             {status === 'idle' && resumable && (
-              <div className="rounded-2xl border border-[#D4853A]/40 bg-[#D4853A]/[0.08] p-3 space-y-2">
+              <div className="rounded-2xl border border-edn-primary/40 bg-edn-primary/[0.08] p-3 space-y-2">
                 <p className="text-sm text-zinc-200 font-semibold">Corrida não finalizada encontrada</p>
                 <p className="text-xs text-zinc-400">{resumable.distanceKm.toFixed(2)} km · {fmtTime(resumable.elapsed)} — quer continuar de onde parou?</p>
                 <div className="flex gap-2">
                   <button onClick={discardResumable} className="flex-1 py-2 rounded-lg border border-zinc-700 text-zinc-400 text-sm hover:bg-zinc-800">Descartar</button>
-                  <button onClick={resumePersistedSession} className="flex-1 py-2 rounded-lg bg-[#D4853A] text-white text-sm font-semibold hover:bg-[#B8702E]">Retomar</button>
+                  <button onClick={resumePersistedSession} className="flex-1 py-2 rounded-lg bg-edn-primary text-white text-sm font-semibold hover:bg-edn-primary-strong">Retomar</button>
                 </div>
               </div>
             )}
@@ -842,8 +842,8 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
             )}
 
             {(briefing || briefingLoading) && (
-              <div className="rounded-xl border border-[#D4853A]/30 bg-[#D4853A]/[0.06] px-4 py-3">
-                <p className="text-[11px] font-bold text-[#D4853A] uppercase tracking-wider mb-1">Coach EDN analisa</p>
+              <div className="rounded-xl border border-edn-primary/30 bg-edn-primary/[0.06] px-4 py-3">
+                <p className="text-[11px] font-bold text-edn-primary uppercase tracking-wider mb-1">Coach EDN analisa</p>
                 {briefingLoading ? <p className="text-xs text-zinc-400 animate-pulse">Gerando análise…</p> : <p className="text-sm text-zinc-200 leading-relaxed">{briefing}</p>}
               </div>
             )}

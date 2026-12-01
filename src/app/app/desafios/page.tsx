@@ -33,13 +33,13 @@ interface Challenge {
 
 const TYPE_ICONS: Record<string, { icon: React.ReactNode; color: string; bg: string }> = {
   consistency:  { icon: <Zap className="h-4 w-4" />,       color: 'text-yellow-400', bg: 'bg-yellow-400/10' },
-  progression:  { icon: <TrendingUp className="h-4 w-4" />, color: 'text-[#D4853A]',   bg: 'bg-[#D4853A]/10' },
+  progression:  { icon: <TrendingUp className="h-4 w-4" />, color: 'text-edn-primary',   bg: 'bg-edn-primary/10' },
   volume:       { icon: <Dumbbell className="h-4 w-4" />,   color: 'text-purple-400', bg: 'bg-purple-400/10' },
   frequency:    { icon: <Calendar className="h-4 w-4" />,   color: 'text-green-400',  bg: 'bg-green-400/10' },
 };
 
 const DIFF_LABELS = ['', 'Iniciante', 'Intermediário', 'Avançado', 'Expert', 'Elite'];
-const DIFF_COLORS = ['', 'text-green-400', 'text-[#D4853A]', 'text-yellow-400', 'text-orange-400', 'text-red-400'];
+const DIFF_COLORS = ['', 'text-green-400', 'text-edn-primary', 'text-yellow-400', 'text-orange-400', 'text-red-400'];
 
 function periodRange(period: string, startDate: string) {
   if (period === 'monthly') {
@@ -276,7 +276,7 @@ function ChallengeCard({ challenge: c, onJoin }: { challenge: Challenge; onJoin?
     <div className={cn(
       'rounded-xl border p-4 transition-all',
       c.completed ? 'border-green-600/30 bg-green-600/5' :
-      isParticipating ? 'border-[#D4853A]/20 bg-zinc-900' :
+      isParticipating ? 'border-edn-primary/20 bg-zinc-900' :
       'border-zinc-800 bg-zinc-900'
     )}>
       <div className="flex items-start justify-between mb-3">
@@ -322,7 +322,7 @@ function ChallengeCard({ challenge: c, onJoin }: { challenge: Challenge; onJoin?
         <div className="flex items-center gap-2 text-xs text-zinc-600">
           <Clock className="h-3 w-3" />
           {c.not_started ? (
-            <span className="text-[#D4853A]">Começa no seu primeiro treino</span>
+            <span className="text-edn-primary">Começa no seu primeiro treino</span>
           ) : (
             <>
               <span>{daysLeft > 0 ? daysLeft + ' dias restantes' : 'Encerrado'}</span>

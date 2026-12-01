@@ -56,7 +56,7 @@ export function NutritionDecisionCard({ decision, state, condition }: { decision
         </div>
       )}
 
-      <p className="text-[12px] text-[#D4853A] font-semibold flex items-start gap-1">
+      <p className="text-[12px] text-edn-primary font-semibold flex items-start gap-1">
         <ArrowRight className="h-3.5 w-3.5 shrink-0 mt-0.5" />
         Próxima ação: {state ? (ACTION_PT[state.nextAction] ?? state.nextAction) : ACTION_PT[decision.recommendedAction] ?? decision.recommendedAction}
       </p>

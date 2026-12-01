@@ -50,10 +50,10 @@ export function ApkUpdateBanner() {
   if (!update) return null;
 
   return (
-    <div className="fixed bottom-24 md:bottom-6 left-4 right-4 md:left-auto md:right-6 md:w-96 z-50 rounded-xl border border-[#D4853A]/40 bg-zinc-900 shadow-2xl p-4">
+    <div className="fixed bottom-24 md:bottom-6 left-4 right-4 md:left-auto md:right-6 md:w-96 z-50 rounded-xl border border-edn-primary/40 bg-zinc-900 shadow-2xl p-4">
       <div className="flex items-start gap-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#D4853A]/15">
-          <Download className="h-4 w-4 text-[#D4853A]" />
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-edn-primary/15">
+          <Download className="h-4 w-4 text-edn-primary" />
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-zinc-100">Atualização do app disponível</p>
@@ -63,7 +63,7 @@ export function ApkUpdateBanner() {
           <div className="flex gap-2 mt-3">
             <a
               href="/app/atualizacoes"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#D4853A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#B8702E] transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-edn-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-edn-primary-strong transition-colors"
             >
               <Download className="h-3.5 w-3.5" /> Atualizar agora
             </a>

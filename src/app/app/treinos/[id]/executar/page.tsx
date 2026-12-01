@@ -713,7 +713,7 @@ export default function ExecutarPage() {
   const doneEx = exStates.filter(s => s.sets.length > 0 && s.sets.every(s => s.completed)).length;
   const thumbnail = ex ? getYoutubeThumbnail(ex.exercise.youtube_url ?? null) : null;
 
-  if (loading) return <div className="flex items-center justify-center py-20"><Loader2 className="h-7 w-7 text-[#D4853A] animate-spin" /></div>;
+  if (loading) return <div className="flex items-center justify-center py-20"><Loader2 className="h-7 w-7 text-edn-primary animate-spin" /></div>;
 
   // WARMUP
   if (phase === 'warmup') return (
@@ -818,7 +818,7 @@ export default function ExecutarPage() {
         ))}
       </div>
 
-      <button onClick={startWorkout} className="w-full py-4 rounded-2xl bg-[#D4853A] hover:bg-[#D4853A] text-white font-black text-lg flex items-center justify-center gap-2 transition-colors shadow-lg shadow-[#D4853A]/20">
+      <button onClick={startWorkout} className="w-full py-4 rounded-2xl bg-edn-primary hover:bg-edn-primary text-white font-black text-lg flex items-center justify-center gap-2 transition-colors shadow-lg shadow-edn-primary/20">
         <Play className="h-5 w-5 fill-current" /> Iniciar Treino
       </button>
     </div>
@@ -833,7 +833,7 @@ export default function ExecutarPage() {
       </div>
       <div className="grid grid-cols-3 gap-3">
         {[
-          { label: 'Duracao', value: fmtTime(elapsed), icon: <Clock className="h-4 w-4" />, color: 'text-[#D4853A]' },
+          { label: 'Duracao', value: fmtTime(elapsed), icon: <Clock className="h-4 w-4" />, color: 'text-edn-primary' },
           { label: 'Volume', value: `${Math.round(totalVol)} kg`, icon: <BarChart2 className="h-4 w-4" />, color: 'text-green-400' },
           { label: 'Exercicios', value: `${doneEx}/${exercises.length}`, icon: <Zap className="h-4 w-4" />, color: 'text-orange-400' },
         ].map(s => (
@@ -881,7 +881,7 @@ export default function ExecutarPage() {
         <p className="text-sm font-semibold text-zinc-200">Sentiu algum desconforto?</p>
         <div className="grid grid-cols-4 gap-2">
           {([['none','Sem'],['mild','Leve'],['moderate','Moderado'],['strong','Forte']] as const).map(([k,l]) => (
-            <button key={k} onClick={() => logDiscomfort(k, discomfort.region)} className={cn('py-2 rounded-lg text-xs font-semibold border', discomfort.severity===k ? 'border-[#D4853A] bg-[#D4853A]/10 text-[#E09B5A]' : 'border-zinc-700 text-zinc-400')}>{l}</button>
+            <button key={k} onClick={() => logDiscomfort(k, discomfort.region)} className={cn('py-2 rounded-lg text-xs font-semibold border', discomfort.severity===k ? 'border-edn-primary bg-edn-primary/10 text-edn-primary-soft' : 'border-zinc-700 text-zinc-400')}>{l}</button>
           ))}
         </div>
         {discomfort.severity !== 'none' && (
@@ -893,7 +893,7 @@ export default function ExecutarPage() {
       </div>
       <div className="flex gap-3">
         <button onClick={() => { clearProgress(); router.back(); }} className="flex-1 py-3.5 rounded-xl border border-zinc-700 text-zinc-400 font-semibold hover:bg-zinc-800 transition-colors">Descartar</button>
-        <button onClick={saveSession} disabled={saving} className="flex-1 py-3.5 rounded-xl bg-[#D4853A] hover:bg-[#D4853A] disabled:opacity-60 text-white font-bold flex items-center justify-center gap-2 transition-colors">
+        <button onClick={saveSession} disabled={saving} className="flex-1 py-3.5 rounded-xl bg-edn-primary hover:bg-edn-primary disabled:opacity-60 text-white font-bold flex items-center justify-center gap-2 transition-colors">
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <><CheckCircle2 className="h-4 w-4" /> Salvar treino</>}
         </button>
       </div>
@@ -941,7 +941,7 @@ export default function ExecutarPage() {
             const isDone = exStates[i]?.sets.length > 0 && exStates[i]?.sets.every(s => s.completed);
             return (
               <button key={i} onClick={() => goTo(i)} className={cn('flex-1 h-1.5 rounded-full transition-all', {
-                'bg-[#D4853A]': i === currentIdx,
+                'bg-edn-primary': i === currentIdx,
                 'bg-green-500': isDone && i !== currentIdx,
                 'bg-zinc-700 hover:bg-zinc-600': !isDone && i !== currentIdx,
               })} />
@@ -986,10 +986,10 @@ export default function ExecutarPage() {
             const pt = prevTimes[ex.exercise_id] ?? 0;
             const target = pt > 0 ? pt + 5 : ex.reps_max;
             return (
-              <div className="rounded-lg border px-3 py-2.5 flex items-center gap-3 border-[#D4853A]/20 bg-[#D4853A]/5">
-                <TrendingUp className="h-4 w-4 shrink-0 text-[#D4853A]" />
+              <div className="rounded-lg border px-3 py-2.5 flex items-center gap-3 border-edn-primary/20 bg-edn-primary/5">
+                <TrendingUp className="h-4 w-4 shrink-0 text-edn-primary" />
                 <div>
-                  <p className="text-xs font-bold text-[#E09B5A]">
+                  <p className="text-xs font-bold text-edn-primary-soft">
                     {pt > 0 ? `Sugestão EDN: sustentar ~${target}s (progrida no tempo)` : `Isométrico — alvo ${ex.reps_min}-${ex.reps_max}s com técnica limpa`}
                   </p>
                   <p className="text-[10px] text-zinc-500">{pt > 0 ? `Último: ${pt}s — supere mantendo a técnica` : 'Sem carga e sem reps: progressão por tempo de sustentação'}</p>
@@ -1004,10 +1004,10 @@ export default function ExecutarPage() {
             const sg = ednSuggestions[ex.exercise_id];
             if (p && !p.noHistory && p.topSet) {
               return (
-                <div className="rounded-lg border px-3 py-2.5 flex items-center gap-3 border-[#D4853A]/20 bg-[#D4853A]/5">
-                  <TrendingUp className="h-4 w-4 shrink-0 text-[#D4853A]" />
+                <div className="rounded-lg border px-3 py-2.5 flex items-center gap-3 border-edn-primary/20 bg-edn-primary/5">
+                  <TrendingUp className="h-4 w-4 shrink-0 text-edn-primary" />
                   <div>
-                    <p className="text-xs font-bold text-[#E09B5A]">Sugestão EDN: {p.topSet.weightKg}kg × {p.topSet.reps} (Top Set)</p>
+                    <p className="text-xs font-bold text-edn-primary-soft">Sugestão EDN: {p.topSet.weightKg}kg × {p.topSet.reps} (Top Set)</p>
                     <p className="text-[10px] text-zinc-600">Faixa do exercício: {ex.reps_min}–{ex.reps_max} reps</p>
                     <p className="text-[10px] text-zinc-500">{p.strategy}{p.confidence != null ? ` · confiança ${p.confidence}%` : ''}</p>
                   </div>
@@ -1016,10 +1016,10 @@ export default function ExecutarPage() {
             }
             if (!sg) return null;
             return (
-              <div className={cn('rounded-lg border px-3 py-2.5 flex items-center gap-3', sg.stagnant ? 'border-yellow-500/30 bg-yellow-500/5' : 'border-[#D4853A]/20 bg-[#D4853A]/5')}>
-                <TrendingUp className={cn('h-4 w-4 shrink-0', sg.stagnant ? 'text-yellow-400' : 'text-[#D4853A]')} />
+              <div className={cn('rounded-lg border px-3 py-2.5 flex items-center gap-3', sg.stagnant ? 'border-yellow-500/30 bg-yellow-500/5' : 'border-edn-primary/20 bg-edn-primary/5')}>
+                <TrendingUp className={cn('h-4 w-4 shrink-0', sg.stagnant ? 'text-yellow-400' : 'text-edn-primary')} />
                 <div>
-                  <p className={cn('text-xs font-bold', sg.stagnant ? 'text-yellow-300' : 'text-[#E09B5A]')}>
+                  <p className={cn('text-xs font-bold', sg.stagnant ? 'text-yellow-300' : 'text-edn-primary-soft')}>
                     {sg.stagnant ? '⚠ Estagnação detectada — aumente volume ou mude progressão' : `Sugestão EDN: ${sg.suggestedWeight}kg (Top Set)`}
                   </p>
                   <p className="text-[10px] text-zinc-500">{sg.model}</p>
@@ -1058,12 +1058,12 @@ export default function ExecutarPage() {
 
           {/* AI Tip card */}
           {st && (
-            <div className="rounded-xl border border-[#D4853A]/20 bg-[#D4853A]/5 p-4">
+            <div className="rounded-xl border border-edn-primary/20 bg-edn-primary/5 p-4">
               <div className="flex items-center gap-2 mb-2">
-                <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#D4853A]/15">
-                  <Bot className="h-3.5 w-3.5 text-[#D4853A]" />
+                <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-edn-primary/15">
+                  <Bot className="h-3.5 w-3.5 text-edn-primary" />
                 </div>
-                <span className="text-[11px] font-bold text-[#D4853A] uppercase tracking-widest">Coach EDN diz</span>
+                <span className="text-[11px] font-bold text-edn-primary uppercase tracking-widest">Coach EDN diz</span>
               </div>
               {st.tipLoading ? (
                 <div className="flex items-center gap-2 text-zinc-500">
@@ -1085,7 +1085,7 @@ export default function ExecutarPage() {
             const fillAll = () => { (st?.sets ?? []).forEach((se, si) => { if (st!.sets[si].completed) return; const sg = sugForSet[si]; updateSet(currentIdx, si, 'weight', String((sg ?? working)?.weightKg ?? '')); if (!st!.sets[si].reps) updateSet(currentIdx, si, 'reps', String((sg ?? working)?.reps ?? '')); }); };
             return (
               <div className="flex items-center justify-end mb-2 text-[11px]">
-                <button onClick={fillAll} className="text-[#D4853A] hover:text-[#E09B5A] font-bold underline">Preencher cargas sugeridas</button>
+                <button onClick={fillAll} className="text-edn-primary hover:text-edn-primary-soft font-bold underline">Preencher cargas sugeridas</button>
               </div>
             );
           })()}
@@ -1113,23 +1113,23 @@ export default function ExecutarPage() {
                     {typeConf.label}
                   </button>
                   {s.addedDuringSession && !s.completed && (
-                    <button onClick={() => { if (parseFloat(s.weight) > 0 && !window.confirm('Remover esta série adicionada?')) return; removeSet(currentIdx, si); }} className="absolute right-0.5 top-0.5 z-10 text-[10px] text-[#C97B7B] px-1" title="Remover série adicionada">✕</button>
+                    <button onClick={() => { if (parseFloat(s.weight) > 0 && !window.confirm('Remover esta série adicionada?')) return; removeSet(currentIdx, si); }} className="absolute right-0.5 top-0.5 z-10 text-[10px] text-edn-danger-soft px-1" title="Remover série adicionada">✕</button>
                   )}
                   {iso ? (
                     <span className="text-center text-xs text-zinc-600">—</span>
                   ) : (
                     <div className="relative">
                       <input type="number" step="0.5" placeholder={sugForSet[si] ? String(sugForSet[si]!.weightKg) : "--"} value={s.weight} onChange={e => updateSet(currentIdx, si, 'weight', e.target.value)} disabled={s.completed}
-                        className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-2 py-2 text-sm text-zinc-100 text-center placeholder:text-zinc-700 focus:outline-none focus:ring-1 focus:ring-[#D4853A] disabled:opacity-40 disabled:cursor-not-allowed transition-colors" />
+                        className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-2 py-2 text-sm text-zinc-100 text-center placeholder:text-zinc-700 focus:outline-none focus:ring-1 focus:ring-edn-primary disabled:opacity-40 disabled:cursor-not-allowed transition-colors" />
                       {sugForSet[si] && !s.completed && !s.weight && (
-                        <button onClick={() => { updateSet(currentIdx, si, 'weight', String(sugForSet[si]!.weightKg)); if (!s.reps) updateSet(currentIdx, si, 'reps', String(sugForSet[si]!.reps)); }} title="Preencher sugestão desta série" className="absolute -top-1.5 -right-1.5 h-4 w-4 rounded-full bg-[#D4853A] text-white text-[9px] leading-none flex items-center justify-center">↳</button>
+                        <button onClick={() => { updateSet(currentIdx, si, 'weight', String(sugForSet[si]!.weightKg)); if (!s.reps) updateSet(currentIdx, si, 'reps', String(sugForSet[si]!.reps)); }} title="Preencher sugestão desta série" className="absolute -top-1.5 -right-1.5 h-4 w-4 rounded-full bg-edn-primary text-white text-[9px] leading-none flex items-center justify-center">↳</button>
                       )}
                     </div>
                   )}
                   <input type="number" step={iso ? 5 : 1} min="0" placeholder={iso ? "seg" : (sugForSet[si] ? String(sugForSet[si]!.reps) : "--")} value={s.reps} onChange={e => updateSet(currentIdx, si, 'reps', e.target.value)} disabled={s.completed}
-                    className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-2 py-2 text-sm text-zinc-100 text-center placeholder:text-zinc-700 focus:outline-none focus:ring-1 focus:ring-[#D4853A] disabled:opacity-40 disabled:cursor-not-allowed transition-colors" />
+                    className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-2 py-2 text-sm text-zinc-100 text-center placeholder:text-zinc-700 focus:outline-none focus:ring-1 focus:ring-edn-primary disabled:opacity-40 disabled:cursor-not-allowed transition-colors" />
                   <select value={s.rir} onChange={e => updateSet(currentIdx, si, 'rir', e.target.value)} disabled={s.completed}
-                    className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-2 py-2 text-sm text-zinc-100 text-center focus:outline-none focus:ring-1 focus:ring-[#D4853A] disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+                    className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-2 py-2 text-sm text-zinc-100 text-center focus:outline-none focus:ring-1 focus:ring-edn-primary disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
                     {RIR_OPTS.map(r => <option key={r} value={r}>RIR {r}</option>)}
                   </select>
                   <button onClick={() => toggleComplete(currentIdx, si)} className="flex h-9 w-9 items-center justify-center rounded-lg mx-auto transition-colors hover:bg-zinc-800">
@@ -1143,19 +1143,19 @@ export default function ExecutarPage() {
 
           {/* Banner de estrutura alterada (Alteração 3 — persistir no plano) */}
           {st && ex && planDirty.has(currentIdx) ? (
-            <div className="mt-2 rounded-xl border border-[#D4853A]/40 bg-[#D4853A]/10 p-3">
-              <p className="text-[12px] text-[#E09B5A] font-semibold">Estrutura de séries alterada</p>
+            <div className="mt-2 rounded-xl border border-edn-primary/40 bg-edn-primary/10 p-3">
+              <p className="text-[12px] text-edn-primary-soft font-semibold">Estrutura de séries alterada</p>
               <p className="text-[11px] text-zinc-400 mt-0.5">Aplicar só nesta sessão ou salvar no plano para as próximas?</p>
               <div className="flex gap-2 mt-2">
                 <button onClick={() => setPlanDirty(prev => { const n = new Set(prev); n.delete(currentIdx); return n; })} disabled={savingPlan} className="flex-1 py-2 rounded-lg border border-zinc-700 text-zinc-300 text-[12px] font-semibold disabled:opacity-50">Somente hoje</button>
-                <button onClick={() => saveSetConfig(currentIdx)} disabled={savingPlan} className="flex-1 py-2 rounded-lg bg-[#D4853A] text-white text-[12px] font-semibold disabled:opacity-50">{savingPlan ? 'Salvando…' : 'Salvar no plano'}</button>
+                <button onClick={() => saveSetConfig(currentIdx)} disabled={savingPlan} className="flex-1 py-2 rounded-lg bg-edn-primary text-white text-[12px] font-semibold disabled:opacity-50">{savingPlan ? 'Salvando…' : 'Salvar no plano'}</button>
               </div>
             </div>
           ) : null}
 
           {/* + Adicionar série (dinâmica, validada pelo motor EDN) */}
           {st && ex ? (
-            <button onClick={() => setShowAddSet(true)} className="w-full mt-1 py-2.5 rounded-xl border border-dashed border-zinc-700 text-zinc-400 text-[13px] font-semibold hover:border-[#D4853A]/40 hover:text-[#E09B5A] transition-colors">+ Adicionar série</button>
+            <button onClick={() => setShowAddSet(true)} className="w-full mt-1 py-2.5 rounded-xl border border-dashed border-zinc-700 text-zinc-400 text-[13px] font-semibold hover:border-edn-primary/40 hover:text-edn-primary-soft transition-colors">+ Adicionar série</button>
           ) : null}
 
           {showAddSet && (
@@ -1206,7 +1206,7 @@ export default function ExecutarPage() {
                 <ChevronLeft className="h-4 w-4" /> Anterior
               </button>
             )}
-            <button onClick={nextExercise} className="flex-1 py-3.5 rounded-xl bg-[#D4853A] hover:bg-[#D4853A] text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors shadow-lg shadow-[#D4853A]/15">
+            <button onClick={nextExercise} className="flex-1 py-3.5 rounded-xl bg-edn-primary hover:bg-edn-primary text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors shadow-lg shadow-edn-primary/15">
               {currentIdx < exercises.length - 1
                 ? <><span>Proximo exercicio</span><ChevronRight className="h-4 w-4" /></>
                 : <><Trophy className="h-4 w-4" /><span>Finalizar treino</span></>}

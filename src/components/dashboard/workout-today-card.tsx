@@ -18,11 +18,11 @@ interface WorkoutTodayCardProps {
 function NextWorkoutInfo({ nextWorkout }: { nextWorkout?: { weekday: string; name: string; label?: string | null } | null }) {
   if (!nextWorkout) return null;
   return (
-    <div className="mt-4 flex items-center gap-2.5 rounded-lg bg-[#D4853A]/[0.08] border border-[#D4853A]/20 px-3 py-2.5">
-      <ChevronRight className="h-3.5 w-3.5 text-[#D4853A] shrink-0" />
+    <div className="mt-4 flex items-center gap-2.5 rounded-lg bg-edn-primary/[0.08] border border-edn-primary/20 px-3 py-2.5">
+      <ChevronRight className="h-3.5 w-3.5 text-edn-primary shrink-0" />
       <p className="text-xs text-zinc-400 min-w-0">
         Próximo treino:{" "}
-        <span className="font-semibold text-[#D4853A]">{nextWorkout.name}</span>
+        <span className="font-semibold text-edn-primary">{nextWorkout.name}</span>
         {" · "}
         <span className="capitalize text-zinc-300">{nextWorkout.weekday}</span>
         {nextWorkout.label ? <span className="text-zinc-500"> ({nextWorkout.label})</span> : null}
@@ -50,10 +50,10 @@ export function WorkoutTodayCard({
   if (isRestDay || !workoutDay || !plan) {
     const isCardioDay = !!cardioToday && (cardioToday.count > 0 || cardioToday.planned === true);
     return (
-      <div className={`rounded-xl border p-6 ${isCardioDay ? 'border-[#3FA7C4]/30 bg-[#3FA7C4]/[0.05]' : 'border-zinc-800 bg-zinc-900'}`}>
+      <div className={`rounded-xl border p-6 ${isCardioDay ? 'border-edn-cardio/30 bg-edn-cardio/[0.05]' : 'border-zinc-800 bg-zinc-900'}`}>
         <div className="flex items-center gap-3 mb-4">
-          <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${isCardioDay ? 'bg-[#3FA7C4]/20 border border-[#3FA7C4]/30' : 'bg-zinc-800'}`}>
-            {isCardioDay ? <Activity className="h-5 w-5 text-[#3FA7C4]" /> : <Moon className="h-5 w-5 text-zinc-400" />}
+          <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${isCardioDay ? 'bg-edn-cardio/20 border border-edn-cardio/30' : 'bg-zinc-800'}`}>
+            {isCardioDay ? <Activity className="h-5 w-5 text-edn-cardio" /> : <Moon className="h-5 w-5 text-zinc-400" />}
           </div>
           <div>
             <h3 className="text-sm font-semibold text-zinc-100">{isCardioDay ? 'Cardio de Hoje' : 'Treino de Hoje'}</h3>
@@ -102,13 +102,13 @@ export function WorkoutTodayCard({
   const exerciseCount = workoutDay.workout_exercises?.length ?? 0;
 
   return (
-    <div className="rounded-xl border border-[#D4853A]/30 bg-gradient-card p-6 relative overflow-hidden">
+    <div className="rounded-xl border border-edn-primary/30 bg-gradient-card p-6 relative overflow-hidden">
       {/* Glow effect */}
-      <div className="absolute top-0 right-0 w-32 h-32 bg-[#D4853A]/5 rounded-full blur-2xl" />
+      <div className="absolute top-0 right-0 w-32 h-32 bg-edn-primary/5 rounded-full blur-2xl" />
 
       <div className="flex items-center gap-3 mb-4">
-        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#D4853A]/20 border border-[#D4853A]/30">
-          <Dumbbell className="h-5 w-5 text-[#D4853A]" />
+        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-edn-primary/20 border border-edn-primary/30">
+          <Dumbbell className="h-5 w-5 text-edn-primary" />
         </div>
         <div>
           <h3 className="text-sm font-semibold text-zinc-100">Treino de Hoje</h3>

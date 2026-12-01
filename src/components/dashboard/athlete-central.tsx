@@ -20,7 +20,7 @@ interface WeakPoint {
   recommendation: string | null;
 }
 
-const ring = (v: number) => v >= 80 ? 'text-[#5A8A6A]' : v >= 60 ? 'text-[#D4853A]' : 'text-[#C0453A]';
+const ring = (v: number) => v >= 80 ? 'text-edn-success' : v >= 60 ? 'text-edn-primary' : 'text-[#C0453A]';
 
 export function AthleteCentral() {
   const [edn, setEdn] = useState<Edn360 | null>(null);
@@ -82,9 +82,9 @@ export function AthleteCentral() {
   return (
     <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
       <div className="flex items-center gap-2">
-        <Activity className="h-5 w-5 text-[#D4853A]" />
+        <Activity className="h-5 w-5 text-edn-primary" />
         <span className="text-base font-extrabold italic text-zinc-100">Central do Atleta</span>
-        <span className="ml-auto text-lg font-black italic text-[#D4853A]">{edn.overall}<span className="text-[10px] text-zinc-500 font-bold">/100 · EDN 360</span></span>
+        <span className="ml-auto text-lg font-black italic text-edn-primary">{edn.overall}<span className="text-[10px] text-zinc-500 font-bold">/100 · EDN 360</span></span>
       </div>
 
       {nba?.primary && (() => { const p = nba.primary; const c = p.priority === 'critical' ? '#C97B7B' : p.priority === 'important' ? '#A67C3A' : p.priority === 'recommended' ? '#5A8A6A' : '#607D8B';
@@ -122,20 +122,20 @@ export function AthleteCentral() {
           </div>
         ))}
       </div>
-      <div className={`rounded-lg border p-2.5 ${sv2?.safetyLevel==='block' ? 'bg-red-500/10 border-red-500/30' : 'bg-[#8B5A5A]/10 border-[#8B5A5A]/30'}`}>
-        <p className="text-[11px] font-bold text-zinc-100 flex items-center gap-1.5"><AlertTriangle className="h-3.5 w-3.5 text-[#C97B7B]" />Principal limitador: {sv2?.limiter?.label ?? edn.limiterLabel}</p>
+      <div className={`rounded-lg border p-2.5 ${sv2?.safetyLevel==='block' ? 'bg-red-500/10 border-red-500/30' : 'bg-edn-danger/10 border-edn-danger/30'}`}>
+        <p className="text-[11px] font-bold text-zinc-100 flex items-center gap-1.5"><AlertTriangle className="h-3.5 w-3.5 text-edn-danger-soft" />Principal limitador: {sv2?.limiter?.label ?? edn.limiterLabel}</p>
         <p className="text-[11px] text-zinc-300 mt-0.5">{sv2?.limiter ? '' : edn.limiterMessage}</p>
-        <p className="text-[11px] text-[#D4853A] font-semibold mt-1 flex items-start gap-1"><ArrowRight className="h-3.5 w-3.5 shrink-0 mt-0.5" />{sv2?.limiter?.nextAction ?? edn.nextAction}</p>
+        <p className="text-[11px] text-edn-primary font-semibold mt-1 flex items-start gap-1"><ArrowRight className="h-3.5 w-3.5 shrink-0 mt-0.5" />{sv2?.limiter?.nextAction ?? edn.nextAction}</p>
         <a
           href={`/app/ia?ask=${encodeURIComponent(`Meu EDN 360 está em ${edn.overall}/100 e o principal limitador hoje é ${sv2?.limiter?.label ?? edn.limiterLabel}. A próxima ação sugerida é: "${sv2?.limiter?.nextAction ?? edn.nextAction}". Analise meus dados e, se fizer sentido, aplique o ajuste.`)}`}
-          className="inline-flex items-center gap-1 mt-2 text-[11px] font-bold text-[#D4853A] hover:text-[#E09B5A]"
+          className="inline-flex items-center gap-1 mt-2 text-[11px] font-bold text-edn-primary hover:text-edn-primary-soft"
         >
           <Brain className="h-3.5 w-3.5" /> Aplicar próxima ação com o Coach
         </a>
       </div>
       {session && session.intensity !== 'normal' && (
         <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5">
-          <p className="text-[11px] font-bold text-[#E09B5A] flex items-center gap-1.5"><Activity className="h-3.5 w-3.5" />Seu momento — treino de hoje</p>
+          <p className="text-[11px] font-bold text-edn-primary-soft flex items-center gap-1.5"><Activity className="h-3.5 w-3.5" />Seu momento — treino de hoje</p>
           <p className="text-[11px] text-zinc-300 mt-0.5 leading-relaxed">{session.explanation}</p>
           <div className="flex flex-wrap gap-1.5 mt-1.5">
             {session.workingVolumePct < 100 && <span className="text-[10px] font-semibold text-orange-300 bg-orange-500/10 px-2 py-0.5 rounded-full">Working −{100 - session.workingVolumePct}%</span>}
@@ -146,10 +146,10 @@ export function AthleteCentral() {
         </div>
       )}
       {aos?.nextBestAction && (
-        <div className="rounded-lg bg-[#D4853A]/10 border border-[#D4853A]/30 p-2.5">
+        <div className="rounded-lg bg-edn-primary/10 border border-edn-primary/30 p-2.5">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-bold text-[#E09B5A] flex items-center gap-1.5"><Activity className="h-3.5 w-3.5" />Próxima melhor ação (AOS)</p>
-            <span className="text-[11px] font-black text-[#7FB58F]">{aos.nextBestAction.confidence}% confiança</span>
+            <p className="text-[11px] font-bold text-edn-primary-soft flex items-center gap-1.5"><Activity className="h-3.5 w-3.5" />Próxima melhor ação (AOS)</p>
+            <span className="text-[11px] font-black text-edn-success-soft">{aos.nextBestAction.confidence}% confiança</span>
           </div>
           <p className="text-[12px] text-zinc-100 font-semibold mt-0.5">{aos.nextBestAction.action}</p>
           <p className="text-[11px] text-zinc-400 mt-0.5">{aos.nextBestAction.reason}</p>
@@ -157,17 +157,17 @@ export function AthleteCentral() {
             <p className="text-[10px] text-zinc-500 mt-0.5">Baseado em: {aos.nextBestAction.evidence.join(' · ')}</p>
           )}
           {typeof aos.conflictsResolved === 'number' && aos.conflictsResolved > 0 && (
-            <p className="text-[10px] text-[#C97B7B] mt-1">⚠ {aos.conflictsResolved} sugestão(ões) conflitante(s) suprimida(s) por prioridade (ex.: não subir carga com recuperação baixa).</p>
+            <p className="text-[10px] text-edn-danger-soft mt-1">⚠ {aos.conflictsResolved} sugestão(ões) conflitante(s) suprimida(s) por prioridade (ex.: não subir carga com recuperação baixa).</p>
           )}
         </div>
       )}
       {wp?.recommendation && (
         <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5">
-          <p className="text-[11px] font-bold text-zinc-100 flex items-center gap-1.5"><Dumbbell className="h-3.5 w-3.5 text-[#7FB58F]" />Ponto fraco muscular</p>
+          <p className="text-[11px] font-bold text-zinc-100 flex items-center gap-1.5"><Dumbbell className="h-3.5 w-3.5 text-edn-success-soft" />Ponto fraco muscular</p>
           <p className="text-[11px] text-zinc-300 mt-0.5">{wp.recommendation}</p>
           <a
             href={`/app/ia?ask=${encodeURIComponent(`Detectei um ponto fraco muscular: ${wp.recommendation} Pode montar/ajustar minha rotina para especializar esse grupo?`)}`}
-            className="inline-flex items-center gap-1 mt-2 text-[11px] font-bold text-[#7FB58F] hover:text-[#9FCBAF]"
+            className="inline-flex items-center gap-1 mt-2 text-[11px] font-bold text-edn-success-soft hover:text-[#9FCBAF]"
           >
             <Brain className="h-3.5 w-3.5" /> Especializar com o Coach
           </a>

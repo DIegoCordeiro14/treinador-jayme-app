@@ -6,8 +6,8 @@ import { Database, AlertTriangle, CheckCircle2, Clock, TriangleAlert } from 'luc
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Cell = { value: number | null; unit: string; source: string | null; measuredAt: string | null; confidence: string; ageDays: number | null; isStale: boolean };
 
-const CONF_DOT: Record<string, string> = { high: 'bg-[#5A8A6A]', medium: 'bg-[#D4853A]', low: 'bg-[#8B5A5A]', unknown: 'bg-zinc-600' };
-const SEV_CLR: Record<string, string> = { critical: 'text-[#C97B7B] border-[#8B5A5A]/40 bg-[#8B5A5A]/10', warn: 'text-[#D4853A] border-[#D4853A]/30 bg-[#D4853A]/5', info: 'text-zinc-400 border-zinc-800 bg-zinc-900/60' };
+const CONF_DOT: Record<string, string> = { high: 'bg-edn-success', medium: 'bg-edn-primary', low: 'bg-edn-danger', unknown: 'bg-zinc-600' };
+const SEV_CLR: Record<string, string> = { critical: 'text-edn-danger-soft border-edn-danger/40 bg-edn-danger/10', warn: 'text-edn-primary border-edn-primary/30 bg-edn-primary/5', info: 'text-zinc-400 border-zinc-800 bg-zinc-900/60' };
 
 function ago(iso: string | null): string {
   if (!iso) return '—';
@@ -52,7 +52,7 @@ export default function DadosPage() {
   return (
     <div className="space-y-6 animate-in fade-in-0 duration-300 pb-10">
       <div className="flex items-center gap-2">
-        <Database className="h-6 w-6 text-[#D4853A]" />
+        <Database className="h-6 w-6 text-edn-primary" />
         <div>
           <h1 className="text-2xl font-bold text-zinc-100">Central de Dados</h1>
           <p className="text-sm text-zinc-500 mt-0.5">Cada dado, sua fonte, quando foi medido e o quão confiável é.</p>
@@ -66,7 +66,7 @@ export default function DadosPage() {
           <span className="text-2xl font-black text-zinc-100">{quality?.score ?? '—'}<span className="text-sm text-zinc-500">/100</span></span>
         </div>
         <div className="mt-2 h-2 rounded-full bg-zinc-800 overflow-hidden">
-          <div className="h-full bg-[#D4853A]" style={{ width: `${quality?.score ?? 0}%` }} />
+          <div className="h-full bg-edn-primary" style={{ width: `${quality?.score ?? 0}%` }} />
         </div>
         <div className="mt-2 flex items-center gap-3 text-[11px] text-zinc-500">
           <span>Confiança global: <b className="text-zinc-300">{snap.globalConfidence}%</b></span>
@@ -78,15 +78,15 @@ export default function DadosPage() {
       {/* Conflitos acionáveis: usuário escolhe qual valor é o correto */}
       {snap.conflicts?.length > 0 && (
         <div className="space-y-2">
-          <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5"><TriangleAlert className="h-4 w-4 text-[#C97B7B]" /> Divergências — qual está correto?</p>
+          <p className="text-[13px] font-bold text-zinc-100 flex items-center gap-1.5"><TriangleAlert className="h-4 w-4 text-edn-danger-soft" /> Divergências — qual está correto?</p>
           {snap.conflicts.map((c: any, idx: number) => (
-            <div key={idx} className="rounded-xl border border-[#8B5A5A]/40 bg-[#8B5A5A]/10 px-3 py-2.5 space-y-2">
+            <div key={idx} className="rounded-xl border border-edn-danger/40 bg-edn-danger/10 px-3 py-2.5 space-y-2">
               <p className="text-[12px] text-zinc-300">Duas fontes divergem em <b>{c.metric}</b> (Δ {c.diffAbs}).</p>
               <div className="flex gap-2">
                 {[c.a, c.b].map((opt: any, j: number) => (
                   <button key={j} disabled={busy === c.metric}
                     onClick={() => confirmValue(c.metric, opt.value, opt.source, '')}
-                    className="flex-1 rounded-lg border border-zinc-700 bg-black/30 px-2 py-1.5 text-[12px] text-zinc-200 hover:border-[#D4853A] disabled:opacity-50 transition-colors">
+                    className="flex-1 rounded-lg border border-zinc-700 bg-black/30 px-2 py-1.5 text-[12px] text-zinc-200 hover:border-edn-primary disabled:opacity-50 transition-colors">
                     Usar <b>{opt.value}</b><br /><span className="text-[10px] text-zinc-500">{opt.source}</span>
                   </button>
                 ))}

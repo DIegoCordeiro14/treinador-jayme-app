@@ -10,6 +10,18 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // ── EDN Design System (V10): tokens semânticos ligados às variáveis de globals.css ──
+        edn: {
+          primary: "rgb(var(--edn-primary) / <alpha-value>)",
+          "primary-soft": "rgb(var(--edn-primary-soft) / <alpha-value>)",
+          "primary-strong": "rgb(var(--edn-primary-strong) / <alpha-value>)",
+          success: "rgb(var(--edn-success) / <alpha-value>)",
+          "success-soft": "rgb(var(--edn-success-soft) / <alpha-value>)",
+          danger: "rgb(var(--edn-danger) / <alpha-value>)",
+          "danger-soft": "rgb(var(--edn-danger-soft) / <alpha-value>)",
+          warning: "rgb(var(--edn-warning) / <alpha-value>)",
+          cardio: "rgb(var(--edn-cardio) / <alpha-value>)",
+        },
         // ── Coach EDN mockup: todas as paletas mapeadas para os tokens do mockup ──
         zinc: {
           50: "#F7FAFB",

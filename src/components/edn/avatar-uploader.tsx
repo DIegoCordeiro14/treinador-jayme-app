@@ -108,7 +108,7 @@ export function AvatarUploader({ initialUrl, name, onChange }: AvatarUploaderPro
           onClick={() => fileRef.current?.click()}
           disabled={busy}
           aria-label={url ? 'Alterar foto' : 'Inserir foto'}
-          className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full bg-[#D4853A] text-white shadow-lg ring-2 ring-zinc-900 hover:bg-[#B8702E] transition-colors disabled:opacity-60"
+          className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full bg-edn-primary text-white shadow-lg ring-2 ring-zinc-900 hover:bg-edn-primary-strong transition-colors disabled:opacity-60"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
         </button>
