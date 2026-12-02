@@ -38,7 +38,14 @@ function invariants(tag: string, t: NutritionTargets | null, weightKg: number, o
   if (opts.leanKg) info(`${tag}.proteina-por-massa-magra`, `${(t.proteinG / opts.leanKg).toFixed(2)} g/kg de massa magra (${opts.leanKg} kg)`);
   const fatPct = t.fatG * 9 / t.targetKcal * 100, carbPct = t.carbsG * 4 / t.targetKcal * 100, protPct = t.proteinG * 4 / t.targetKcal * 100;
   check(`${tag}.gordura-15-30pct`, fatPct >= 15 && fatPct <= 30.5, `gordura ${fatPct.toFixed(1)}% das kcal (${(t.fatG / weightKg).toFixed(2)} g/kg)`);
-  check(`${tag}.carbo-40-50pct`, carbPct >= 40 && carbPct <= 50, `carbo ${carbPct.toFixed(1)}% das kcal (proteína ${protPct.toFixed(1)}%)`);
+  // NU-11 -- DECIDIDO (Diego, 02/12/2026): 40-50% de carboidrato NAO e regra EDN.
+  // O carbo segue sendo o resto da conta (proteina na faixa do curso -> gordura
+  // 15-30% -> carbo), e o percentual resultante e informativo. Hipertrofia e
+  // corredor acima de 50% e definiçao abaixo de 40% sao adequados ao objetivo de
+  // cada um; cobrar uma faixa unica exigiria cortar proteina abaixo da prescricao
+  // do curso ou mexer na gordura minima. Fica a vigilancia de limites fisicos
+  // (carbo nunca negativo, macros fechando na meta), que sao checks proprios.
+  info(`${tag}.carbo-pct`, `carbo ${carbPct.toFixed(1)}% das kcal (proteína ${protPct.toFixed(1)}%, gordura ${fatPct.toFixed(1)}%) — faixa informativa, não regra`);
   info(`${tag}.resumo`, `fonte TMB=${t.source} TMB=${t.tmbKcal} AF=${t.activityFactor} TDEE=${t.tdeeKcal} ajuste=${t.goalAdjustmentKcal} (${(t.goalAdjustmentKcal / t.tdeeKcal * 100).toFixed(1)}%) meta=${t.targetKcal} fase=${t.phase}`);
   for (const d of t.dayTypes) {
     const e = Math.abs(macroKcal(d) - d.kcal);

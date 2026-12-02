@@ -98,6 +98,15 @@ export interface SessionRestInput {
   effectiveSetsDoneInSession: number;
   observations: RestObservation[]; // histórico do atleta (todas ou só deste exercício)
   context?: RestContext;           // RS-18: fase/objetivo (opcional)
+  /**
+   * RS-10 — exercício que vem DEPOIS deste, e o tipo da primeira série dele.
+   * Quando a última série do exercício atual termina, o descanso que importa é o
+   * que o PRÓXIMO exercício exige: acabar a rosca e ir para o agachamento pesado
+   * não é um descanso de rosca. Sem isto, a transição era tratada como se fosse
+   * mais uma série do mesmo exercício.
+   */
+  nextExercise?: RestExerciseInfo | null;
+  nextExerciseFirstSetType?: string | null;
 }
 
 export interface SessionRestResult {
@@ -129,8 +138,13 @@ export function prescribeSessionRest(i: SessionRestInput): SessionRestResult {
 
   let nextSetIdx: number | null = null;
   for (let k = i.completedIdx + 1; k < i.sets.length; k++) if (!i.sets[k].completed) { nextSetIdx = k; break; }
-  // Sem próxima série neste exercício → próximo exercício: trata como série efetiva (conservador).
-  const nextType: SetType = nextSetIdx != null ? toEngineSetType(i.sets[nextSetIdx].setType) : 'working';
+  // RS-10: sem próxima série neste exercício, a próxima é a primeira série do
+  // PRÓXIMO exercício — com o papel dela e a demanda dele.
+  const isTransition = nextSetIdx == null;
+  const nextType: SetType = nextSetIdx != null
+    ? toEngineSetType(i.sets[nextSetIdx].setType)
+    : (i.nextExerciseFirstSetType ? toEngineSetType(i.nextExerciseFirstSetType) : 'working');
+  const nextExerciseMeta = isTransition && i.nextExercise ? exerciseRestMeta(i.nextExercise) : null;
 
   // RS-08: técnica da série concluída + se a próxima é continuação da MESMA técnica.
   const doneTechnique = toEngineTechnique(done.technique);
@@ -143,7 +157,7 @@ export function prescribeSessionRest(i: SessionRestInput): SessionRestResult {
   const prescription = prescribeRest(
     exerciseRestMeta(i.exercise),
     { setType: doneType, plannedRir: num(done.plannedRir), actualRir: num(done.rir), reps, load, performanceDropVsPrev, technique: doneTechnique },
-    { setType: nextType, isEffective: EFFECTIVE.has(nextType), sameTechniqueContinuation },
+    { setType: nextType, isEffective: EFFECTIVE.has(nextType), sameTechniqueContinuation, nextExercise: nextExerciseMeta },
     { level: fatigueLevel },
     { learnedPreferredSeconds: learning.learnedPreferredSeconds, sampleSize: learning.sampleSize },
     i.context ?? {},

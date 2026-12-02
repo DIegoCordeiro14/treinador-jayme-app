@@ -128,7 +128,8 @@
     "test:api-validate": "tsc scripts/test-api-validate.ts src/lib/api/validate.ts --outDir scripts/.tmp/av --module commonjs --target es2020 --lib es2020,dom --strict --skipLibCheck --esModuleInterop && node scripts/.tmp/av/scripts/test-api-validate.js",
     "test:weighttrend": "node scripts/test-weight-trend.js",
     "test:targetstab": "node scripts/test-target-stability.js",
-    "test:nutricycle": "node scripts/test-nutrition-cycle.js"
+    "test:nutricycle": "node scripts/test-nutrition-cycle.js",
+    "test:restengine": "node scripts/test-rest-engine.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.27.0",

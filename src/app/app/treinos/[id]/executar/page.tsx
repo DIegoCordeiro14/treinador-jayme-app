@@ -566,9 +566,16 @@ export default function ExecutarPage() {
         try {
           const effectiveDone = exStates.reduce((a, s, i) => a + (i === exIdx ? sets : s.sets)
             .filter(x => x.completed && isEffectiveSetType(x.setType)).length, 0);
+          // RS-10: quando esta é a última série do exercício, o descanso é a
+          // transição para o PRÓXIMO exercício — e a demanda que conta é a dele.
+          // Terminar a rosca e ir para o agachamento pesado não é descanso de rosca.
+          const nextEx = exercises[exIdx + 1] ?? null;
+          const nextExFirstSet = exStates[exIdx + 1]?.sets?.find((x) => !x.completed) ?? exStates[exIdx + 1]?.sets?.[0] ?? null;
           const r = prescribeSessionRest({
             exerciseId: ex.exercise_id, exercise: ex.exercise, sets, completedIdx: sIdx,
             effectiveSetsDoneInSession: effectiveDone, observations: restObservations,
+            nextExercise: nextEx?.exercise ?? null,
+            nextExerciseFirstSetType: nextExFirstSet?.setType ?? null,
           });
           duration = r.prescription.recommendedSeconds; reasons = r.prescription.reasonCodes;
         } catch { /* motor indisponível → descanso do plano */ }
