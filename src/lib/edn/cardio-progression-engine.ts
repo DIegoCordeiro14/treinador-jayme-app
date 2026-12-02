@@ -12,7 +12,14 @@ export interface CardioRun { dateMs: number; km: number; durationMin: number; av
 
 export interface PersonalRecord { distanceKm: number; label: string; timeMin: number; paceMinPerKm: number; dateMs: number; }
 
-export interface WeekTarget { week: number; km: number; type: 'progressao' | 'consolidacao' | 'deload'; note: string; }
+export interface WeekTarget {
+  week: number;
+  km: number;
+  type: 'progressao' | 'consolidacao' | 'deload' | 'base_tempo';
+  note: string;
+  /** CA-09: sem histórico a meta é em MINUTOS de caminhada/trote, não em km. */
+  minutes?: number | null;
+}
 
 export interface CardioEvolution {
   weeklyVolumeKm: number;
@@ -21,6 +28,8 @@ export interface CardioEvolution {
   efficiency: 'melhorando' | 'estavel' | 'piorando' | 'sem_dados';
   records: PersonalRecord[];
   validateIncrease: boolean;       // pode subir volume?
+  /** CA-09: true quando ainda não há registro suficiente para prescrever em km. */
+  noHistory: boolean;
   nextTargets: WeekTarget[];
   report: { positives: string[]; limiter: string | null; nextStrategy: string };
 }
@@ -62,7 +71,13 @@ export function computeCardioEvolution(i: CardioEvolutionInput): CardioEvolution
   const now = runs.length ? runs[runs.length - 1].dateMs : Date.now();
   const kmIn = (d: number) => runs.filter(r => r.dateMs >= now - d * 86400000).reduce((a, r) => a + r.km, 0);
   const km7 = kmIn(7), km28 = kmIn(28), km90 = kmIn(90);
-  const weeklyVolumeKm = Math.round((km90 / Math.max(1, Math.ceil(90 / 7))) * 10) / 10;
+  // CA-08: média sobre as semanas EFETIVAMENTE cobertas. Dividir sempre por 13
+  // semanas cortava a meta pela metade de quem tem 6 semanas de histórico: um
+  // atleta rodando 16 km/sem recebia meta de 8 km.
+  const weeksCovered = runs.length
+    ? Math.min(13, Math.max(1, Math.ceil((now - runs[0].dateMs) / (7 * 86400000))))
+    : 1;
+  const weeklyVolumeKm = Math.round((km90 / weeksCovered) * 10) / 10;
 
   // Tendências: metade antiga vs recente
   let paceTrendPct: number | null = null, hrTrendPct: number | null = null;
@@ -90,18 +105,38 @@ export function computeCardioEvolution(i: CardioEvolutionInput): CardioEvolution
   const hardSpike = rampPct > 50;
   // subiu bastante e não há nenhum dado objetivo para validar a adaptação
   const unverifiedRamp = rampPct > 30 && hrTrendPct == null && paceTrendPct == null;
+  const noHistoryYet = runs.length < 3 || km28 <= 0;   // CA-09
   const validateIncrease = !(rampPct > 10 && (hrTrendPct ?? 0) > 0 && (paceTrendPct ?? 0) > 0)
-    && !lowRec && !hardSpike && !unverifiedRamp;
+    && !lowRec && !hardSpike && !unverifiedRamp && !noHistoryYet;
+
+  // CA-09: sem histórico (ou com quase nada) o motor inventava 10 km/semana e
+  // liberava progressão. Quem nunca correu não tem meta em km: tem meta em
+  // MINUTOS de caminhada/trote, e nada a "validar" até haver 2-3 semanas de
+  // registro.
+  const noHistory = noHistoryYet;
 
   // Metas das próximas 4 semanas
-  const base = weeklyVolumeKm > 0 ? weeklyVolumeKm : (km7 > 0 ? km7 : 10);
+  const base = weeklyVolumeKm > 0 ? weeklyVolumeKm : km7;
   const nextTargets: WeekTarget[] = [];
-  if (!validateIncrease) {
+  if (noHistory) {
+    const mins = [60, 70, 80];
+    for (let w = 1; w <= 3; w++) {
+      nextTargets.push({
+        week: w, km: 0, minutes: mins[w - 1], type: 'base_tempo',
+        note: `Base por TEMPO: ${mins[w - 1]} min na semana, em caminhada ou trote leve, divididos em 3 sessões. Sem meta de distância até haver 2-3 semanas de registro.`,
+      });
+    }
+    nextTargets.push({ week: 4, km: 0, minutes: 50, type: 'deload', note: 'Semana mais leve (50 min) para o corpo assimilar.' });
+  } else if (!validateIncrease) {
     for (let w = 1; w <= 3; w++) nextTargets.push({ week: w, km: Math.round(base), type: 'consolidacao', note: 'Consolidar o volume atual antes de progredir (adaptação/recuperação).' });
     nextTargets.push({ week: 4, km: Math.round(base * 0.6), type: 'deload', note: 'Deload: reduzir ~40% para supercompensar.' });
   } else {
-    let km = base;
-    for (let w = 1; w <= 3; w++) { km = Math.round(km * 1.1); nextTargets.push({ week: w, km, type: 'progressao', note: `+10% de volume (semana ${w}).` }); }
+    // TC-38: o alvo de cada semana sai do valor CUMULATIVO com piso. Arredondar passo
+    // a passo fazia 36 → 40, um salto de 11% que fura a própria regra dos 10%.
+    for (let w = 1; w <= 3; w++) {
+      const km = Math.floor(base * Math.pow(1.1, w));
+      nextTargets.push({ week: w, km, type: 'progressao', note: `+10% de volume (semana ${w}).` });
+    }
     nextTargets.push({ week: 4, km: Math.round(base * 0.6), type: 'deload', note: 'Deload: reduzir ~40% para supercompensar.' });
   }
 
@@ -111,15 +146,17 @@ export function computeCardioEvolution(i: CardioEvolutionInput): CardioEvolution
   if (hrTrendPct != null && hrTrendPct <= -3) positives.push(`FC ${Math.abs(hrTrendPct)}% menor (eficiência aeróbica)`);
   if (km90 > 0 && km7 > chronicWeekly && chronicWeekly > 0) positives.push('Volume crescente');
   let limiter: string | null = null;
-  if (paceTrendPct != null && paceTrendPct <= -2 && (km7 <= chronicWeekly)) limiter = 'Velocidade evoluindo mais rápido que a resistência';
+  if (noHistory) limiter = 'Sem histórico suficiente para prescrever distância';
+  else if (paceTrendPct != null && paceTrendPct <= -2 && (km7 <= chronicWeekly)) limiter = 'Velocidade evoluindo mais rápido que a resistência';
   else if (lowRec) limiter = 'Recuperação';
   else if (hardSpike) limiter = `Pico de volume (+${Math.round(rampPct)}% sobre a média de 4 semanas)`;
   else if (unverifiedRamp) limiter = `Volume subiu ${Math.round(rampPct)}% sem dado de FC ou pace para validar`;
   else if (!validateIncrease) limiter = 'Carga/adaptação (segurar progressão)';
-  const nextStrategy = limiter && limiter.includes('resistência') ? 'Adicionar uma corrida longa (Z2) semanal.'
+  const nextStrategy = noHistory ? 'Registrar 2-3 semanas de caminhada/trote por TEMPO antes de falar em distância.'
+    : limiter && limiter.includes('resistência') ? 'Adicionar uma corrida longa (Z2) semanal.'
     : lowRec ? 'Reduzir intensidade e priorizar Z2/recuperação.'
     : !validateIncrease ? 'Manter o volume atual por 1–2 semanas e reavaliar.'
     : 'Progressão de +10%/semana com 1 sessão de qualidade (limiar/intervalado).';
 
-  return { weeklyVolumeKm, paceTrendPct, hrTrendPct, efficiency, records: detectPersonalRecords(runs), validateIncrease, nextTargets, report: { positives, limiter, nextStrategy } };
+  return { weeklyVolumeKm, paceTrendPct, hrTrendPct, efficiency, records: detectPersonalRecords(runs), validateIncrease, noHistory, nextTargets, report: { positives, limiter, nextStrategy } };
 }

@@ -8,7 +8,7 @@ import { computeNutritionConfidence, dv } from '@/lib/edn/nutrition-confidence-s
 import { buildNutritionState } from '@/lib/athlete-os/nutrition-state';
 import { conditionNutritionAdjustment } from '@/lib/edn/nutrition-condition-adjust';
 import { logNutritionTelemetry } from '@/lib/edn/nutrition-telemetry';
-import { computeCardioPrescription } from '@/lib/edn/cardio-autopilot';
+import { computeCardioPrescription, STRENGTH_FIRST_GOALS } from '@/lib/edn/cardio-autopilot';
 import { computeRecoveryState } from '@/lib/edn/recovery-engine';
 import { computeStrengthTrend } from '@/lib/edn/strength-trend';
 import { resolveMeasurement } from '@/lib/athlete-data';
@@ -220,6 +220,9 @@ async function handleAutopilot(applyConfirmed: boolean) {
     recovery,
     cardioKmThisWeek: cardioKm,
     cardioSessionsThisWeek: cardioWeek?.length ?? 0,
+    // CA-13: a mesma prioridade que o cardio-plan usa, para as duas vias não
+    // prescreverem doses diferentes para a mesma pessoa na mesma tela.
+    priority: STRENGTH_FIRST_GOALS.test(String((profile as any)?.main_goal ?? '')) ? 'hypertrophy_first' : 'balanced',
   });
 
   // ── Módulo 7 + 11: tendências, sinais e Nutrition Score ──────────────────

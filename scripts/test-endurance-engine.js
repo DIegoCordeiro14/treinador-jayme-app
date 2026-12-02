@@ -1,5 +1,5 @@
 /* Testes do Endurance Engine (Cardio V8). */
-const E = require('./.tmp/endurance-engine.js');
+const E = require('./.tmp/cardio/endurance-engine.js');
 let pass = 0, fail = 0;
 function check(n, c, x) { if (c) { pass++; console.log(`  ✓ ${n}`); } else { fail++; console.log(`  ✗ ${n}${x ? ' → ' + x : ''}`); } }
 
@@ -50,6 +50,23 @@ let g = E.computeGpsConfidence({ totalPoints: 300, removedPoints: 3, weakSignalS
 check('poucos removidos → confiança alta (>=85)', g.score >= 85, String(g.score));
 check('lista problemas detectados', g.issues.length >= 1, g.issues.join(','));
 check('sem pontos → 0', E.computeGpsConfidence({ totalPoints: 0, removedPoints: 0, weakSignalSeconds: 0 }).score === 0);
+
+console.log('== CA-15: computeRunnerStats ==');
+const NOW15 = Date.now(), D15 = 86400000;
+const r13 = [];
+for (let w = 0; w < 13; w++) for (let k = 0; k < 5; k++) r13.push({ dateMs: NOW15 - (w * 7 + k) * D15, km: 9 });
+const st = E.computeRunnerStats({ runs: r13, nowMs: NOW15 });
+console.log('  stats:', JSON.stringify(st));
+check('CA-15 media semanal = km reais / semanas reais', Math.abs(st.weeklyKmAvg - 45) < 5, 'weeklyKmAvg='+st.weeklyKmAvg);
+check('CA-15 janela de 13 semanas de consistencia', st.weeksConsistent >= 12, 'weeksConsistent='+st.weeksConsistent);
+check('CA-15 nivel competitivo alcancavel', E.classifyRunner({ weeklyKmAvg: 60, sessionsPerWeek: 6, weeksConsistent: st.weeksConsistent, longestKm: 30 }).level === 'competitivo');
+const stShort = E.computeRunnerStats({ runs: [{ dateMs: NOW15 - 3 * D15, km: 10 }, { dateMs: NOW15 - 6 * D15, km: 6 }], nowMs: NOW15 });
+check('CA-15 historico curto nao infla a media', stShort.weeklyKmAvg <= 16, 'weeklyKmAvg='+stShort.weeklyKmAvg);
+check('CA-15 semanas cobertas refletem o historico', stShort.weeksCovered === 1, 'weeksCovered='+stShort.weeksCovered);
+check('CA-15 sem corrida => tudo zero', E.computeRunnerStats({ runs: [], nowMs: NOW15 }).weeklyKmAvg === 0);
+const stGap = E.computeRunnerStats({ runs: [{ dateMs: NOW15 - 2 * D15, km: 8 }, { dateMs: NOW15 - 30 * D15, km: 8 }], nowMs: NOW15 });
+check('CA-15 consistencia conta semanas SEGUIDAS', stGap.weeksConsistent === 1, 'weeksConsistent='+stGap.weeksConsistent);
+check('CA-15 maior corrida registrada', st.longestKm === 9);
 
 console.log(`\n== RESULTADO: ${pass} passaram, ${fail} falharam ==\n`);
 process.exit(fail === 0 ? 0 : 1);

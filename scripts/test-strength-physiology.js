@@ -1,11 +1,13 @@
 const { execSync } = require('child_process');
 execSync('node node_modules/typescript/bin/tsc src/lib/wearables/strength-physiology.ts --outDir scripts/.tmp/sp --module commonjs --target es2019 --skipLibCheck', { stdio: 'inherit' });
-const m = require('./.tmp/sp/strength-physiology.js');
+const m = require('./.tmp/sp/wearables/strength-physiology.js');
 let fail = 0; const ok = (c, msg) => { if (!c) { console.error('FAIL:', msg); fail++; } else console.log('ok:', msg); };
 
 // FCmáx
 ok(m.resolveMaxHr(190, 30) === 190, 'usa maxHr fornecido');
-ok(m.resolveMaxHr(null, 30) === 190, 'fallback 220-idade');
+// CA-06: a estimativa por idade vem do motor unico (Nes et al), nao de 220-idade
+ok(m.resolveMaxHr(null, 30) === Math.round(211 - 0.64 * 30), 'estimativa por idade = motor unico (Nes)');
+ok(m.resolveMaxHr(null, 45) === Math.round(211 - 0.64 * 45), 'mesma estimativa do cardio para idade 45');
 ok(m.resolveMaxHr(null, null) === null, 'sem dados -> null');
 
 // zonas

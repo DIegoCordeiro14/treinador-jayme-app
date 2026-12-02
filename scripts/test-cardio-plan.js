@@ -75,5 +75,31 @@ ok('CA-12 pernas caindo nao trava o cardio', legsDown.weeklyKm.ideal === p.weekl
 ok('CA-12 sem sinal de pernas, nada muda', buildCardioPlan(base({ legVolumeTrend: null })).weeklyKm.ideal === p.weeklyKm.ideal);
 ok('CA-12 pernas estaveis nao travam', buildCardioPlan(base({ legVolumeTrend: 'stable' })).weeklyKm.ideal === p.weeklyKm.ideal);
 
+// CA-10: a dose em minutos e a meta em km fecham no pace real
+const paceOf = (pl) => (pl.sessionsPerWeek * pl.minutesPerSession) / Math.max(0.1, pl.weeklyKm.ideal);
+ok('CA-10 pace exigido bate com o habitual (6:00/km do fixture)', Math.abs(paceOf(p) - 6.0) <= 0.9, );
+ok('CA-10 pace habitual exposto no plano', p.habitualPaceMinPerKm > 5 && p.habitualPaceMinPerKm < 7);
+ok('CA-10 meta verificavel com historico', p.doseCoherent === true);
+// sem historico: a meta em km nao e verificavel e isso e dito
+const noHist = buildCardioPlan(base({ runs: [], cardioKm7: 0, cardioSessions7: 0, weeksOnPlan: 0, goal: 'fat_loss' }));
+ok('CA-09 sem historico => sem pace habitual', noHist.habitualPaceMinPerKm === null);
+ok('CA-09 sem historico => doseCoherent false', noHist.doseCoherent === false);
+ok('CA-09 sem historico => explica que vale o tempo', noHist.explanation.some(e => /minutos por sess/i.test(e)));
+ok('CA-09 sem historico => progressao em minutos', noHist.progression.every(w => (w.minutes ?? 0) > 0));
+ok('CA-09 sem historico => sem meta de km na progressao', noHist.progression.every(w => w.km === 0));
+ok('CA-09 sem historico => nao valida aumento', noHist.canIncreaseLoad === false);
+// teto de tempo manda: hipertrofia nunca passa de 3x30
+const hyp2 = buildCardioPlan(base({ goal: 'hypertrophy', strengthPriority: true }));
+ok('CA-10 teto de hipertrofia respeitado', hyp2.sessionsPerWeek <= 3 && hyp2.minutesPerSession <= 30);
+ok('CA-10 meta de km cabe no teto de tempo', hyp2.weeklyKm.ideal * (hyp2.habitualPaceMinPerKm ?? 6) <= hyp2.sessionsPerWeek * 30 + 1);
+
+// CA-27: longao vem do historico, nao de uma proporcao
+const bigRuns = runs.map(r => ({ ...r, km: 18, durationMin: 18 * 5.0 }));
+const longAth = buildCardioPlan(base({ goal: 'performance', runs: bigRuns, cardioKm7: 54, cardioSessions7: 3, raceWeeks: 6, daysPerWeekAvailable: 5, weeksOnPlan: 12 }));
+ok('CA-27 longao nao regride abaixo do longao atual', (longAth.longRunKm ?? 0) >= 18 * 0.9);
+ok('CA-27 longao nao salta mais de 10% acima do recente', (longAth.longRunKm ?? 0) <= Math.round(18 * 1.1));
+ok('CA-27 explica de onde veio o longao', longAth.explanation.some(e => /longao|longão/i.test(e)));
+ok('CA-27 sem corrida registrada => sem longao', noHist.longRunKm === null);
+
 console.log(`\ncardio-plan-engine: ${pass} passaram, ${fail} falharam`);
 if(fail>0) process.exit(1);

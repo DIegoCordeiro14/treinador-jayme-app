@@ -42,4 +42,21 @@ let flat=[]; for(let k=0;k<8;k++) flat.push(mkd(27-k*3.5, 5, 6.0, null));
 let evFlat=E.computeCardioEvolution({ runs: flat, recoveryCategory:'good', goal:'performance' });
 check('TC-40 volume estavel sem relogio nao e bloqueado', evFlat.validateIncrease===true, JSON.stringify({v:evFlat.validateIncrease,lim:evFlat.report.limiter}));
 
+// CA-08: a base da progressao usa as semanas EFETIVAMENTE cobertas
+let six=[]; for(let k=0;k<18;k++) six.push(mkd(41-k*2.3, 5, 6.0, 148));   // ~6 semanas a ~16 km/sem
+let evSix=E.computeCardioEvolution({ runs: six, recoveryCategory:'good', goal:'hypertrophy' });
+let chronic6 = six.filter(r=>r.dateMs>=now-28*day).reduce((a,r)=>a+r.km,0)/4;
+check('CA-08 base nao cai pela metade com historico curto', evSix.weeklyVolumeKm >= 0.8*chronic6, 'weekly='+evSix.weeklyVolumeKm+' cronico='+chronic6.toFixed(1));
+check('CA-08 com historico, noHistory e false', evSix.noHistory===false);
+// CA-09: sem historico => meta em MINUTOS e nada validado
+let evNone=E.computeCardioEvolution({ runs: [], recoveryCategory:'good', goal:'fat_loss' });
+check('CA-09 sem corrida => noHistory true', evNone.noHistory===true);
+check('CA-09 sem corrida => nao valida aumento', evNone.validateIncrease===false);
+check('CA-09 sem corrida => metas em minutos', evNone.nextTargets.every(t=>(t.minutes??0)>0), JSON.stringify(evNone.nextTargets.map(t=>t.minutes)));
+check('CA-09 sem corrida => nenhuma meta de km', evNone.nextTargets.every(t=>t.km===0));
+check('CA-09 sem corrida => primeiras semanas tipo base_tempo', evNone.nextTargets[0].type==='base_tempo');
+check('CA-09 sem corrida => limiter explica a falta de historico', /hist/i.test(evNone.report.limiter||''), evNone.report.limiter);
+check('CA-09 duas corridas ainda e pouco', E.computeCardioEvolution({ runs: [mkd(3,5,6,null),mkd(6,5,6,null)], recoveryCategory:'good', goal:'fat_loss' }).noHistory===true);
+check('CA-09 tres corridas no mes ja permite km', E.computeCardioEvolution({ runs: [mkd(3,5,6,null),mkd(7,5,6,null),mkd(11,5,6,null)], recoveryCategory:'good', goal:'fat_loss' }).noHistory===false);
+
 console.log(`\n== RESULTADO: ${pass} passaram, ${fail} falharam ==\n`); process.exit(fail?1:0);

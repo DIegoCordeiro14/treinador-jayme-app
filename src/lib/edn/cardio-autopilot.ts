@@ -8,6 +8,12 @@
 
 import type { RecoveryState } from './recovery-engine';
 
+/** CA-13 — objetivos em que o ferro é a prioridade e o cardio é o mínimo efetivo. */
+export const STRENGTH_FIRST_GOALS = /hyper|hipert|massa|bulk/i;
+
+/** Velocidade suposta de Z2 (caminhada rápida/trote leve) quando não há pace real. */
+export const ASSUMED_Z2_KMH = 9;
+
 export interface CardioAutopilotInput {
   mainGoal: string | null;          // fat_loss | hypertrophy | recomposition | performance
   bodyFatPct: number | null;
@@ -16,6 +22,14 @@ export interface CardioAutopilotInput {
   recovery: RecoveryState | null;
   cardioKmThisWeek: number;
   cardioSessionsThisWeek: number;
+  /**
+   * CA-13 — prioridade já resolvida pelo plano. O teto de hipertrofia (≤3×30) vive
+   * AQUI, numa só função: antes o autopilot dizia 3×35 e o cardio-plan 3×30 para a
+   * mesma pessoa, na mesma tela.
+   */
+  priority?: 'hypertrophy_first' | 'race_first' | 'balanced' | null;
+  /** CA-10 — pace habitual real (min/km); sem ele a meta de km usa a velocidade suposta. */
+  habitualPaceMinPerKm?: number | null;
 }
 
 export interface CardioPrescription {
@@ -66,6 +80,8 @@ export function computeCardioPrescription(input: CardioAutopilotInput): CardioPr
   }
   // Hipertrofia nunca passa de 3 sessões — prioridade é o ferro
   if (!isCutting && input.mainGoal !== 'performance') sessions = Math.min(sessions, 3);
+  // CA-13: teto único quando a hipertrofia é a prioridade declarada
+  if (input.priority === 'hypertrophy_first') { sessions = Math.min(sessions, 3); minutes = Math.min(minutes, 30); }
   explanation.push(`${phaseLabel}: progressão automática para ${sessions}x${minutes}min.`);
 
   // ── 3. Ajuste pela recuperação atual ──────────────────────────────────────
@@ -81,8 +97,13 @@ export function computeCardioPrescription(input: CardioAutopilotInput): CardioPr
     input.mainGoal === 'performance' && input.weeksOnPlan >= 8 ? 'intervalado_leve' :
     input.weeksOnPlan >= 4 ? 'zona2_3' : 'zona2';
 
-  // ~9km/h caminhada rápida/trote leve → km alvo aproximado
-  const weeklyTargetKm = Math.round(sessions * minutes * 0.12);
+  // CA-10/TC-04: a meta de km sai do pace REAL quando existe. Sem histórico, usa a
+  // velocidade suposta declarada (ASSUMED_Z2_KMH) — antes o fator 0,12 km/min
+  // equivalia a 7,2 km/h enquanto o próprio comentário dizia ~9 km/h.
+  const paceMinPerKm = input.habitualPaceMinPerKm && input.habitualPaceMinPerKm > 0
+    ? input.habitualPaceMinPerKm
+    : 60 / ASSUMED_Z2_KMH;
+  const weeklyTargetKm = Math.round((sessions * minutes) / paceMinPerKm);
 
   return {
     sessionsPerWeek: sessions,

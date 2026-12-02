@@ -1,9 +1,9 @@
 // Auditoria cardio — PRESCRIÇÃO (cenários sintéticos chamando os motores reais).
 // Rodar: npx tsx scripts/methodology-audit/cardio/01-prescricao.ts
 import { buildCardioPlan, type CardioPlanInput } from '../../../src/lib/edn/cardio-plan-engine';
-import { computeCardioPrescription } from '../../../src/lib/edn/cardio-autopilot';
+import { computeCardioPrescription, ASSUMED_Z2_KMH } from '../../../src/lib/edn/cardio-autopilot';
 import { computeCardioEvolution } from '../../../src/lib/edn/cardio-progression-engine';
-import { classifyRunner } from '../../../src/lib/cardio/endurance-engine';
+import { classifyRunner, computeRunnerStats } from '../../../src/lib/cardio/endurance-engine';
 import { check, summary, genRuns, NOW, DAY, fmtPace, type SynthRun } from './_harness';
 
 const km = (runs: SynthRun[], days: number) => runs.filter((r) => r.dateMs >= NOW - days * DAY).reduce((a, r) => a + r.km, 0);
@@ -27,14 +27,28 @@ const requiredPace = (p: ReturnType<typeof buildCardioPlan>) => (p.sessionsPerWe
   check('TC-02', 'S1 hipertrofia+corrida 3×', 'hipertrofia prioridade ⇒ cardio ≤3 sessões e ≤30 min (regra declarada no motor)',
     p.sessionsPerWeek <= 3 && p.minutesPerSession <= 30, `${p.sessionsPerWeek}×${p.minutesPerSession} min`);
   // Mesma pessoa vista pelo autopilot (AutopilotCard na MESMA tela de cardio)
-  const a = computeCardioPrescription({ mainGoal: 'hypertrophy', bodyFatPct: null, gender: 'male', weeksOnPlan: 12, recovery: null, cardioKmThisWeek: km(runs, 7), cardioSessionsThisWeek: 3 });
+  // CA-13: as duas vias (AutopilotCard e cardio-plan) passam a MESMA prioridade e o
+  // mesmo pace habitual — o teto de hipertrofia vive só dentro do autopilot.
+  const a = computeCardioPrescription({
+    mainGoal: 'hypertrophy', bodyFatPct: null, gender: 'male', weeksOnPlan: 12, recovery: null,
+    cardioKmThisWeek: km(runs, 7), cardioSessionsThisWeek: 3,
+    priority: 'hypertrophy_first', habitualPaceMinPerKm: 6.0,
+  });
   const p12 = buildCardioPlan(base({ goal: 'hypertrophy', strengthPriority: true, weeksOnPlan: 12, runs, cardioKm7: km(runs, 7), cardioSessions7: 3 }));
   check('TC-03', 'S1 (12 sem de plano)', 'autopilot e cardio-plan devem prescrever a MESMA dose (fonte única declarada)',
     a.sessionsPerWeek === p12.sessionsPerWeek && a.minutesPerSession === p12.minutesPerSession,
     `autopilot ${a.sessionsPerWeek}×${a.minutesPerSession} min (${a.weeklyTargetKm} km) vs cardio-plan ${p12.sessionsPerWeek}×${p12.minutesPerSession} min (${p12.weeklyKm.ideal} km)`);
+  // CA-10/TC-04: a velocidade implícita na meta de km tem que ser a do atleta quando
+  // há pace registrado, e a velocidade SUPOSTA declarada quando não há.
   const impliedKmh = a.weeklyTargetKm / ((a.sessionsPerWeek * a.minutesPerSession) / 60);
-  check('TC-04', 'S1 autopilot', 'km alvo do autopilot coerente com o comentário "~9 km/h"',
-    Math.abs(impliedKmh - 9) < 1, `velocidade implícita ${impliedKmh.toFixed(1)} km/h (fator 0.12 km/min = 7,2 km/h)`);
+  const noPace = computeCardioPrescription({
+    mainGoal: 'hypertrophy', bodyFatPct: null, gender: 'male', weeksOnPlan: 12, recovery: null,
+    cardioKmThisWeek: 0, cardioSessionsThisWeek: 0, priority: 'hypertrophy_first',
+  });
+  const assumedKmh = noPace.weeklyTargetKm / ((noPace.sessionsPerWeek * noPace.minutesPerSession) / 60);
+  check('TC-04', 'S1 autopilot', 'km alvo coerente com o pace real do atleta (e com a velocidade suposta quando não há)',
+    Math.abs(impliedKmh - 10) < 0.6 && Math.abs(assumedKmh - ASSUMED_Z2_KMH) < 0.6,
+    `com pace real 6:00/km ⇒ ${impliedKmh.toFixed(1)} km/h; sem histórico ⇒ ${assumedKmh.toFixed(1)} km/h (suposta ${ASSUMED_Z2_KMH} km/h)`);
 }
 
 // ─── S5 · Iniciante sedentário, sem histórico nenhum, objetivo emagrecimento ───
@@ -63,17 +77,16 @@ const requiredPace = (p: ReturnType<typeof buildCardioPlan>) => (p.sessionsPerWe
     rp >= 5.0, `${p.sessionsPerWeek}×${p.minutesPerSession} min = ${p.sessionsPerWeek * p.minutesPerSession} min para ${p.weeklyKm.ideal} km ⇒ pace exigido ${fmtPace(rp)} (habitual 5:00/km)`);
   check('TC-09', 'S6 meio-maratonista', 'longão prescrito na fase build não deve regredir abaixo do longão atual (18 km)',
     (p.longRunKm ?? 0) >= 18 * 0.9, `longRunKm=${p.longRunKm} km (= 35% do ideal ${p.weeklyKm.ideal})`);
-  // réplica da rota /api/cardio-intelligence:52-62 (weeklyKmAvg = km90 / 8; consistência contada em 8 semanas)
+  // CA-15: a rota e a auditoria usam a MESMA função de estatísticas (janela de 13 semanas).
   const km90 = km(runs, 90);
-  let weeksWithRun = 0;
-  for (let w = 0; w < 8; w++) { const e = NOW - w * 7 * DAY, s = e - 7 * DAY; if (runs.some((r) => r.dateMs <= e && r.dateMs > s)) weeksWithRun++; }
-  const routeAvg = km90 / Math.max(1, Math.min(8, Math.ceil(90 / 7)));
-  const cls = classifyRunner({ weeklyKmAvg: routeAvg, sessionsPerWeek: 5, weeksConsistent: weeksWithRun, longestKm: 18 });
-  check('TC-10', 'S6 (réplica da rota)', 'média semanal do classificador = km reais ÷ semanas reais',
-    Math.abs(routeAvg - chronic) / chronic < 0.15, `rota: km90/8 = ${routeAvg.toFixed(1)} km/sem vs real ${chronic.toFixed(1)} km/sem (progressão usa km90/13 = ${(km90 / 13).toFixed(1)})`);
-  const cls2 = classifyRunner({ weeklyKmAvg: 60, sessionsPerWeek: 6, weeksConsistent: weeksWithRun, longestKm: 30 });
-  check('TC-11', 'S6/atleta 60 km/sem (réplica da rota)', 'nível "competitivo" deve ser alcançável',
-    cls2.level === 'competitivo', `weeksConsistent máx. na rota = ${weeksWithRun} (laço de 8 semanas) e o motor exige ≥12 ⇒ ${cls2.level}; S6 classificado como ${cls.level}`);
+  const stats = computeRunnerStats({ runs: runs.map((r) => ({ dateMs: r.dateMs, km: r.km })), nowMs: NOW });
+  const cls = classifyRunner({ weeklyKmAvg: stats.weeklyKmAvg, sessionsPerWeek: stats.sessionsPerWeek, weeksConsistent: stats.weeksConsistent, longestKm: stats.longestKm });
+  check('TC-10', 'S6 (via computeRunnerStats)', 'média semanal do classificador = km reais ÷ semanas reais',
+    Math.abs(stats.weeklyKmAvg - chronic) / chronic < 0.15,
+    `média ${stats.weeklyKmAvg.toFixed(1)} km/sem em ${stats.weeksCovered} semanas cobertas vs crônico real ${chronic.toFixed(1)} km/sem (km90=${km90.toFixed(0)})`);
+  const cls2 = classifyRunner({ weeklyKmAvg: 60, sessionsPerWeek: 6, weeksConsistent: stats.weeksConsistent, longestKm: 30 });
+  check('TC-11', 'S6/atleta 60 km/sem', 'nível "competitivo" deve ser alcançável',
+    cls2.level === 'competitivo', `weeksConsistent = ${stats.weeksConsistent} (janela de 13 semanas) ⇒ ${cls2.level}; S6 classificado como ${cls.level}`);
 }
 
 // ─── S4 · Sem relógio/FC: prescrição continua possível? ───

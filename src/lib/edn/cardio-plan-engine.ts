@@ -73,6 +73,10 @@ export interface CardioPlan {
   intervalSession: string | null;
   progression: WeekTarget[];           // próximas 4 semanas (do progression-engine)
   canIncreaseLoad: boolean;
+  // CA-10: pace que liga a meta de km à dose em minutos; null quando não há histórico
+  habitualPaceMinPerKm?: number | null;
+  /** CA-10: false quando a meta em km não é verificável (sem pace registrado). */
+  doseCoherent?: boolean;
   adjustedForRecovery: boolean;
   racePriority: RacePriority;
   intensityTargets: IntensityTarget[]; // CA-17
@@ -123,6 +127,35 @@ function derivePhase(raceWeeks: number | null, weeksOnPlan: number): CardioPlan[
 // Alternativas de baixo impacto que também são modalidades válidas do plano.
 const SAFE_MODALITY_FALLBACK: CardioModality[] = ['cycling', 'swimming', 'rowing', 'walking'];
 
+/**
+ * CA-10 — pace habitual do atleta (min/km), ponderado por distância, nos 42 dias
+ * mais recentes. É a régua que liga a meta de km à dose em minutos. Null quando
+ * não há corrida registrada com distância e duração.
+ */
+export function habitualPace(runs: CardioRun[] | null | undefined, nowMs?: number): number | null {
+  const now = nowMs ?? (runs?.length ? Math.max(...runs.map((r) => r.dateMs)) : Date.now());
+  let km = 0, min = 0;
+  for (const r of runs ?? []) {
+    if (r.dateMs < now - 42 * 86400000) continue;
+    const d = Number(r.km) || 0, t = Number(r.durationMin) || 0;
+    if (d > 0 && t > 0) { km += d; min += t; }
+  }
+  if (km <= 0) return null;
+  const pace = min / km;
+  return pace >= 2 && pace <= 20 ? pace : null;   // fora disso é dado sujo
+}
+
+/** CA-27 — maior corrida recente (42 dias), base do longão prescrito. */
+export function longestRecentRun(runs: CardioRun[] | null | undefined, nowMs?: number): number {
+  const now = nowMs ?? (runs?.length ? Math.max(...runs.map((r) => r.dateMs)) : Date.now());
+  let longest = 0;
+  for (const r of runs ?? []) {
+    if (r.dateMs < now - 42 * 86400000) continue;
+    longest = Math.max(longest, Number(r.km) || 0);
+  }
+  return longest;
+}
+
 export function buildCardioPlan(i: CardioPlanInput): CardioPlan {
   const explanation: string[] = [];
 
@@ -143,12 +176,22 @@ export function buildCardioPlan(i: CardioPlanInput): CardioPlan {
   }
   const cautionOnChosen = safety?.modalities.find((m) => m.modality === (modality as unknown as string))?.level === 'caution';
 
-  // 1) prescrição base (autopilot) — sessões/min/intensidade por objetivo+fase+recuperação
+  // 0.1) prioridade (hipertrofia vs prova) — quem se adapta a quem. Resolvida ANTES
+  // da prescrição para que o teto de hipertrofia viva só dentro do autopilot (CA-13).
+  const racePriority: RacePriority = i.raceWeeks != null && i.raceWeeks <= 12
+    ? 'race_first'
+    : i.strengthPriority ? 'hypertrophy_first' : 'balanced';
+  if (racePriority === 'hypertrophy_first') explanation.push('Hipertrofia é prioridade — o cardio se adapta ao treino de força (mínimo efetivo).');
+  if (racePriority === 'race_first') explanation.push('Prova próxima é prioridade — a musculação se adapta ao cardio.');
+
+  // 1) prescrição base (autopilot) — FONTE ÚNICA de sessões/min por objetivo+fase+prioridade
   const presc = computeCardioPrescription({
     mainGoal: i.goal, bodyFatPct: i.bodyFatPct, gender: i.gender,
     weeksOnPlan: i.weeksOnPlan,
     recovery: null,  // recuperação tratada abaixo de forma unificada
     cardioKmThisWeek: i.cardioKm7, cardioSessionsThisWeek: i.cardioSessions7,
+    priority: racePriority,
+    habitualPaceMinPerKm: habitualPace(i.runs),
   } as CardioAutopilotInput);
 
   // 2) progressão por histórico (progression-engine) — metas 4 semanas + regra de validação
@@ -158,28 +201,25 @@ export function buildCardioPlan(i: CardioPlanInput): CardioPlan {
   const legsLoading = i.legVolumeTrend === 'rising' || i.recentLegVolumeHigh === true;
   const canIncreaseLoad = evo.validateIncrease && !legsLoading;
 
-  // 3) prioridade (hipertrofia vs prova) — quem se adapta a quem
-  const racePriority: RacePriority = i.raceWeeks != null && i.raceWeeks <= 12
-    ? 'race_first'
-    : i.strengthPriority ? 'hypertrophy_first' : 'balanced';
-  if (racePriority === 'hypertrophy_first') explanation.push('Hipertrofia é prioridade — o cardio se adapta ao treino de força (mínimo efetivo).');
-  if (racePriority === 'race_first') explanation.push('Prova próxima é prioridade — a musculação se adapta ao cardio.');
-
   // 4) recuperação: contém sessões/min e segura a carga
   const recoveryPoor = i.recoveryCategory === 'low' || i.recoveryCategory === 'critical';
   let sessions = clamp(presc.sessionsPerWeek, 1, Math.max(1, i.daysPerWeekAvailable));
   let minutes = presc.minutesPerSession;
   let adjustedForRecovery = presc.adjustedForRecovery;
-  if (recoveryPoor) { sessions = Math.max(1, sessions - 1); minutes = Math.max(15, minutes - 10); adjustedForRecovery = true; explanation.push('Recuperação baixa — cardio contido nesta semana.'); }
-  if (racePriority === 'hypertrophy_first') { sessions = Math.min(sessions, 3); minutes = Math.min(minutes, 30); }
+  // CA-10: teto de minutos por sessão. Os limites de segurança/prioridade mandam na
+  // dose; a meta de km é que se ajusta a eles, nunca o contrário.
+  let minutesCap = 150;
+  if (recoveryPoor) { sessions = Math.max(1, sessions - 1); minutes = Math.max(15, minutes - 10); minutesCap = Math.min(minutesCap, minutes); adjustedForRecovery = true; explanation.push('Recuperação baixa — cardio contido nesta semana.'); }
+  // CA-13: o teto de hipertrofia já veio do autopilot; aqui só se registra o limite
+  if (racePriority === 'hypertrophy_first') minutesCap = Math.min(minutesCap, 30);
 
   // CA-16: nível do corredor modula a dose; objetivo secundário ajusta o equilíbrio.
   const level = i.level ?? null;
-  if (level === 'iniciante') { minutes = Math.min(minutes, 35); sessions = Math.min(sessions, 4); explanation.push('Corredor iniciante — sessões mais curtas e progressão conservadora.'); }
+  if (level === 'iniciante') { minutes = Math.min(minutes, 35); minutesCap = Math.min(minutesCap, 35); sessions = Math.min(sessions, 4); explanation.push('Corredor iniciante — sessões mais curtas e progressão conservadora.'); }
   else if (level === 'avancado' || level === 'competitivo') { explanation.push(`Corredor ${level} — longão e intensidade mais altos liberados conforme a fase.`); }
   const secondary = i.secondaryGoal ? canonicalGoal(i.secondaryGoal) : null;
   if ((secondary === 'hypertrophy' || secondary === 'mass_gain') && racePriority !== 'race_first') {
-    sessions = Math.min(sessions, 3); minutes = Math.min(minutes, 40);
+    sessions = Math.min(sessions, 3); minutes = Math.min(minutes, 40); minutesCap = Math.min(minutesCap, 40);
     explanation.push('Objetivo secundário de hipertrofia — cardio contido para não competir com o ganho de massa.');
   }
 
@@ -189,7 +229,42 @@ export function buildCardioPlan(i: CardioPlanInput): CardioPlan {
   let nextWeekKm = evo.nextTargets[0]?.km ?? presc.weeklyTargetKm;
   // CA-12: com as pernas em acumulação, o cardio não passa do volume atual.
   if (legsLoading && i.cardioKm7 > 0) nextWeekKm = Math.min(nextWeekKm, i.cardioKm7);
-  const idealKm = Math.round(nextWeekKm);
+  let idealKm = Math.round(nextWeekKm);
+
+  // ── CA-10: a dose em minutos e a meta em km têm que fechar no pace REAL ─────
+  // Antes eram calculadas em separado e nunca conciliadas: um sedentário recebia
+  // 11 km em 3×20 min (pace exigido de 5:27/km) e um meio-maratonista de 5:00/km
+  // recebia 46 km em 5×40 min (4:21/km). Metas aritmeticamente impossíveis.
+  //
+  // A meta de km manda (vem da progressão, que é limitada por segurança) e o tempo
+  // se ajusta a ela. Quando o teto de tempo (segurança/prioridade) não permite, é a
+  // meta de km que cai. Com o piso de 15 min por sessão atingido, reduz-se o número
+  // de sessões em vez de inflar a dose.
+  const habitualPaceMinPerKm = habitualPace(i.runs);
+  const doseCoherent = habitualPaceMinPerKm != null;
+  if (habitualPaceMinPerKm != null && idealKm > 0) {
+    const fitMinutes = () => clamp(Math.round((idealKm * habitualPaceMinPerKm) / Math.max(1, sessions)), 15, minutesCap);
+    const targetMin = idealKm * habitualPaceMinPerKm;
+    minutes = fitMinutes();
+    // tempo sobrando com os minutos já no piso: corta uma sessão
+    while (sessions > 1 && minutes <= 15 && sessions * minutes > targetMin * 1.12) {
+      sessions--;
+      minutes = fitMinutes();
+    }
+    if (sessions * minutes < targetMin * 0.88) {
+      // o teto de tempo manda: a meta de km cai para o que cabe
+      const fits = Math.floor((sessions * minutes) / habitualPaceMinPerKm);
+      idealKm = Math.max(0, fits);
+      explanation.push(`Meta ajustada para ${idealKm} km: é o que cabe em ${sessions}×${minutes} min no seu pace habitual de ${fmtPace(habitualPaceMinPerKm * 60)}/km.`);
+    } else {
+      explanation.push(`${sessions}×${minutes} min comportam ${idealKm} km no seu pace habitual de ${fmtPace(habitualPaceMinPerKm * 60)}/km.`);
+    }
+  } else {
+    // CA-09/CA-10: sem pace conhecido, a meta em km não é verificável — a dose válida
+    // é a em minutos, e isso fica dito em vez de escondido.
+    explanation.push('Sem pace registrado ainda — siga os minutos por sessão; a meta em km só aparece quando houver histórico.');
+  }
+
   const weeklyKm: AdaptiveGoal = {
     ideal: idealKm,
     min: Math.round(idealKm * (recoveryPoor ? 0.75 : 0.85)),
@@ -206,12 +281,33 @@ export function buildCardioPlan(i: CardioPlanInput): CardioPlan {
   let longRunFrac = level === 'iniciante' ? 0.30 : level === 'avancado' ? 0.40 : level === 'competitivo' ? 0.45 : 0.35;
   // CA-12: pernas em acumulação => longão contido (o impacto compete com a força de MMII)
   if (legsLoading) longRunFrac = Math.min(longRunFrac, 0.30);
-  const longRunKm = modality === 'running' && phase !== 'taper' && !cautionOnChosen ? Math.round(idealKm * longRunFrac) : null;
+  // CA-27: o longão sai do HISTÓRICO, não de uma proporção da meta semanal.
+  // Antes, um meio-maratonista que já faz 18 km recebia 16 km na fase build (= 35%
+  // do ideal), ou seja, uma regressão; e um iniciante sem nenhuma corrida recebia
+  // longão de 4 km por padrão.
+  const longestRecentKm = longestRecentRun(i.runs);
+  const longRunKm = (() => {
+    if (modality !== 'running' || phase === 'taper' || cautionOnChosen) return null;
+    // sem histórico de corrida não se prescreve longão (CA-09/TC-07)
+    if (longestRecentKm <= 0) return null;
+    let km = Math.round(idealKm * longRunFrac);
+    // não regride abaixo do longão atual numa fase de construção
+    if ((phase === 'build' || phase === 'peak') && !legsLoading) km = Math.max(km, Math.round(longestRecentKm));
+    // e não salta mais de 10% acima do maior longão recente
+    km = Math.min(km, Math.round(longestRecentKm * 1.1));
+    return km > 0 ? km : null;
+  })();
+  if (longRunKm != null && longestRecentKm > 0) {
+    explanation.push(`Longão de ${longRunKm} km, calibrado pelo seu maior longão recente (${Math.round(longestRecentKm)} km).`);
+  }
   const intervalSession = (phase === 'build' || phase === 'peak') && !recoveryPoor && !cautionOnChosen
     ? (modality === 'running' ? '4–6× 800m a ritmo forte, trote de recuperação' : 'Intervalado moderado conforme modalidade')
     : null;
 
-  explanation.push(`Meta ${weeklyKm.min}–${weeklyKm.safetyLimit} km (ideal ${weeklyKm.ideal}), ${sessions}×${minutes}min, fase ${phase}.`);
+  // CA-09: sem meta de km, a frase fala em TEMPO — nada de "meta 0–0 km".
+  explanation.push(weeklyKm.ideal > 0
+    ? `Meta ${weeklyKm.min}–${weeklyKm.safetyLimit} km (ideal ${weeklyKm.ideal}), ${sessions}×${minutes}min, fase ${phase}.`
+    : `Meta por tempo: ${sessions}×${minutes}min (${sessions * minutes} min na semana), fase ${phase}. Sem meta de distância até haver histórico.`);
   if (!canIncreaseLoad) explanation.push('Sem validação para subir carga — consolidar antes de progredir.');
   if (legsLoading) explanation.push(i.legVolumeTrend === 'rising'
     ? 'Volume de pernas na musculação está subindo — o cardio mantém o volume em vez de progredir junto.'
@@ -231,5 +327,6 @@ export function buildCardioPlan(i: CardioPlanInput): CardioPlan {
     sessionsPerWeek: sessions, minutesPerSession: minutes,
     intensityDistribution: dist, weeklyKm, longRunKm, intervalSession,
     progression, canIncreaseLoad, adjustedForRecovery, racePriority, intensityTargets, explanation,
+    habitualPaceMinPerKm, doseCoherent,
   };
 }

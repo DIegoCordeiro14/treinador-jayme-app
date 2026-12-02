@@ -2,11 +2,12 @@ import { NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { computeRecoveryState } from '@/lib/edn/recovery-engine';
 import {
-  classifyRunner, computeCardioLoad, computeTrainingZones, analyzeRunPerformance,
+  classifyRunner, computeRunnerStats, computeCardioLoad, computeTrainingZones, analyzeRunPerformance,
   deriveRacePhase, adaptiveWorkout, buildRunnerMoment, type RecoveryCategory, type RunPoint,
 } from '@/lib/cardio/endurance-engine';
 import { computeCardioEvolution } from '@/lib/edn/cardio-progression-engine';
 import { buildCardioPlan } from '@/lib/edn/cardio-plan-engine';
+import { STRENGTH_FIRST_GOALS } from '@/lib/edn/cardio-autopilot';
 import { diagnoseCardio } from '@/lib/edn/cardio-diagnosis-engine';
 import { normalizeSportType, sportUsesGps } from '@/lib/cardio/sport-types';
 import { forecastPerformance } from '@/lib/edn/performance-forecast-engine';
@@ -52,16 +53,12 @@ export async function GET(_req: NextRequest) { try {
   const km = (since: number) => list.filter((r) => dateMs(r) >= now - since * 86400000).reduce((a, r) => a + (r.distance_km ?? 0), 0);
   const km7 = km(7), km28 = km(28), km90 = km(90);
 
-  // Volume médio semanal e consistência (últimas 8 semanas)
-  const weeks = 8;
-  let weeksWithRun = 0;
-  for (let w = 0; w < weeks; w++) {
-    const end = now - w * 7 * 86400000, start = end - 7 * 86400000;
-    if (list.some((r) => dateMs(r) <= end && dateMs(r) > start)) weeksWithRun++;
-  }
-  const weeklyKmAvg = km90 / Math.max(1, Math.min(weeks, Math.ceil(90 / 7)));
-  const sessionsPerWeek = list.filter((r) => dateMs(r) >= now - 28 * 86400000).length / 4;
-  const longestKm = list.reduce((m, r) => Math.max(m, r.distance_km ?? 0), 0);
+  // CA-15: estatísticas do corredor calculadas uma vez, em janela de 13 semanas.
+  // Antes: km de 90 dias ÷ 8 semanas (média ~60% inflada) e consistência limitada a
+  // 8 semanas, enquanto "competitivo" exige ≥12 — nível inalcançável por construção.
+  const stats = computeRunnerStats({ runs: list.map((r) => ({ dateMs: dateMs(r), km: r.distance_km ?? 0 })), nowMs: now });
+  const { weeklyKmAvg, sessionsPerWeek, longestKm } = stats;
+  const weeksWithRun = stats.weeksConsistent;
 
   const runner = classifyRunner({ weeklyKmAvg, sessionsPerWeek, weeksConsistent: weeksWithRun, longestKm });
   const load = computeCardioLoad({ km7, km28, km90, sessions7: list.filter((r) => dateMs(r) >= now - 7 * 86400000).length });
@@ -125,7 +122,7 @@ export async function GET(_req: NextRequest) { try {
   const modNorm = normalizeSportType(modalityRaw);
   const modality = (modNorm === 'corrida' || modNorm === 'trilha') ? 'running' : modNorm === 'ciclismo' || modNorm === 'mtb' ? 'cycling' : modNorm === 'natacao' ? 'swimming' : modNorm === 'caminhada' ? 'walking' : sportUsesGps(modNorm) ? 'running' : 'other';
   const goal = (profile as any)?.main_goal ?? null;
-  const strengthPriority = /hyper|hipert|massa|bulk/i.test(String(goal ?? ''));
+  const strengthPriority = STRENGTH_FIRST_GOALS.test(String(goal ?? ''));   // CA-13: regra única
   // CA-12: sinal de volume de membros inferiores (relativo ao próprio atleta)
   const legSignal = computeLegVolumeSignal(
     ((sessions7 ?? []) as any[]).map((w) => ({

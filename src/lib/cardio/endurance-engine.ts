@@ -28,6 +28,55 @@ export interface RunnerClassResult {
   reasons: string[];
 }
 
+/**
+ * CA-15 — estatísticas do corredor, calculadas UMA vez e reusadas.
+ *
+ * A rota dividia os km de 90 dias por 8 semanas (média inflada em ~60%) e contava
+ * consistência numa janela de 8 semanas, enquanto o classificador exige ≥12 para
+ * "competitivo" — o nível era inalcançável por construção. Aqui a janela é de 13
+ * semanas e a média usa as semanas efetivamente cobertas.
+ */
+export interface RunnerStatsInput {
+  runs: { dateMs: number; km: number }[];
+  nowMs: number;
+  windowWeeks?: number;      // padrão 13 (~90 dias)
+}
+
+export interface RunnerStats {
+  weeklyKmAvg: number;
+  sessionsPerWeek: number;
+  weeksConsistent: number;   // semanas SEGUIDAS com ≥1 corrida, da mais recente para trás
+  longestKm: number;
+  weeksCovered: number;      // semanas desde a 1ª corrida da janela
+}
+
+export function computeRunnerStats(i: RunnerStatsInput): RunnerStats {
+  const windowWeeks = i.windowWeeks ?? 13;
+  const windowMs = windowWeeks * 7 * 86400000;
+  const runs = (i.runs ?? []).filter((r) => Number.isFinite(r?.dateMs) && r.dateMs > i.nowMs - windowMs);
+  if (!runs.length) return { weeklyKmAvg: 0, sessionsPerWeek: 0, weeksConsistent: 0, longestKm: 0, weeksCovered: 0 };
+
+  const totalKm = runs.reduce((a, r) => a + (Number(r.km) || 0), 0);
+  const firstMs = Math.min(...runs.map((r) => r.dateMs));
+  const weeksCovered = Math.min(windowWeeks, Math.max(1, Math.ceil((i.nowMs - firstMs) / (7 * 86400000))));
+  const weeklyKmAvg = totalKm / weeksCovered;
+
+  let weeksConsistent = 0;
+  for (let w = 0; w < windowWeeks; w++) {
+    const end = i.nowMs - w * 7 * 86400000, start = end - 7 * 86400000;
+    if (runs.some((r) => r.dateMs <= end && r.dateMs > start)) weeksConsistent++;
+    else break;   // "seguidas": a primeira semana vazia encerra a contagem
+  }
+
+  return {
+    weeklyKmAvg: Math.round(weeklyKmAvg * 10) / 10,
+    sessionsPerWeek: Math.round((runs.filter((r) => r.dateMs >= i.nowMs - 28 * 86400000).length / 4) * 10) / 10,
+    weeksConsistent,
+    longestKm: runs.reduce((m, r) => Math.max(m, Number(r.km) || 0), 0),
+    weeksCovered,
+  };
+}
+
 export function classifyRunner(i: RunnerClassInput): RunnerClassResult {
   const reasons: string[] = [];
   let level: RunnerLevel = 'iniciante';
