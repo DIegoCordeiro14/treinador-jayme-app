@@ -31,9 +31,10 @@ const GOAL_ALIASES: Record<string, CanonicalGoal> = {
   // recomposição
   recomposition: 'recomposition', recomposicao: 'recomposition', 'recomposição': 'recomposition',
   recomp: 'recomposition',
-  // performance / endurance
+  // performance / endurance / força (objetivos não-estéticos → disponibilidade energética)
   performance: 'performance', endurance: 'performance', corrida: 'performance',
   running: 'performance', resistencia: 'performance',
+  strength: 'performance', forca: 'performance', 'força': 'performance', powerlifting: 'performance',
   // manutenção
   maintenance: 'maintenance', manutencao: 'maintenance', 'manutenção': 'maintenance',
   health: 'maintenance', saude: 'maintenance',

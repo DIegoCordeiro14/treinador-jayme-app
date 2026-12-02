@@ -11,8 +11,11 @@ export function canonicalGoal(raw: string | null | undefined): CanonicalGoal {
   if (g === 'definition' || g === 'definicao' || g === 'cutting') return 'definition';
   if (g === 'recomposition' || g === 'recomposicao' || g === 'recomp') return 'recomposition';
   if (g === 'mass_gain' || g === 'bulk' || g === 'lean_bulk' || g === 'ganho_massa') return 'mass_gain';
-  if (g === 'performance' || g === 'endurance') return 'performance';
-  if (g === 'maintenance' || g === 'manutencao') return 'maintenance';
+  // IN-07a: a família corrida/endurance/força converge para 'performance' (objetivo
+  // não-estético), igual ao nutrition-goal-map e ao goal-progress-engine — antes
+  // 'running'/'corrida' caíam em 'maintenance' aqui, divergindo da nutrição.
+  if (g === 'performance' || g === 'endurance' || g === 'running' || g === 'corrida' || g === 'resistencia' || g === 'resistência' || g === 'strength' || g === 'forca' || g === 'força' || g === 'powerlifting') return 'performance';
+  if (g === 'maintenance' || g === 'manutencao' || g === 'health' || g === 'saude' || g === 'saúde' || g === 'qualidade_vida') return 'maintenance';
   if (g === 'hypertrophy' || g === 'hipertrofia' || g === 'muscle_gain') return 'hypertrophy';
   // Objetivo ausente/desconhecido NÃO deve virar "Hipertrofia" (default perigoso
   // que fazia um perfil de emagrecimento aparecer como hipertrofia). Neutro.

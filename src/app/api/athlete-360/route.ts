@@ -27,6 +27,7 @@ import { detectMesocyclePhase } from '@/lib/edn/training-periodization-engine';
 import { canonicalGoal } from '@/lib/edn/goal';
 import { analyzeWeeklyNutritionBalance } from '@/lib/edn/nutrition-adherence-engine';
 import { normalizeGoal } from '@/lib/edn/nutrition-goal-map';
+import { reconcileGoals } from '@/lib/edn/goal-combination';
 import { computeStrengthTrend } from '@/lib/edn/strength-trend';
 
 export const runtime = 'nodejs';
@@ -396,7 +397,9 @@ async function computeAthlete360(persist: boolean) {
   // athleteState e state permanecem apenas como variáveis internas (alimentam
   // edn360 e a composição do stateV2); não são mais expostos para evitar três
   // contratos concorrentes no cliente.
-  return Response.json({ edn360, weakPoint, stateV2, alertsUnified, alerts, aos, notifications, session, league: s.league, usedWearable: recovery?.usedWearable ?? false, aosFactsReal: realFacts, dataHealth, nextBestAction, currentSnapshot, dataQuality, nutritionWeekly });
+  // IN-07b: reconciliação objetivo principal × secundário (estético) — só interpreta.
+  const goalReconciliation = reconcileGoals(profile?.main_goal ?? null, (profile as any)?.aesthetic_goal ?? null);
+  return Response.json({ edn360, weakPoint, stateV2, alertsUnified, alerts, aos, notifications, session, league: s.league, usedWearable: recovery?.usedWearable ?? false, aosFactsReal: realFacts, dataHealth, nextBestAction, currentSnapshot, dataQuality, nutritionWeekly, goalReconciliation });
 }
 
 // GET é somente leitura — NUNCA persiste snapshot como efeito colateral (§22).

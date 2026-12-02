@@ -19,7 +19,7 @@ export function normalizeGoal(raw: string | null | undefined): Goal {
   if (/fat|emagre|defin|cut|weight_loss/.test(g)) return 'cutting';
   if (/lean|bulk_limpo|lean_bulk/.test(g)) return 'lean_bulk';
   if (/recomp/.test(g)) return 'recomposition';
-  if (/perf|running|corrida|endurance|cardio/.test(g)) return 'performance';
+  if (/perf|running|corrida|endurance|cardio|strength|forca|força|powerlift/.test(g)) return 'performance';
   if (/manut|maint|health|saude/.test(g)) return 'maintenance';
   if (/hyper|hipert|massa|bulk|ganho/.test(g)) return 'hypertrophy';
   return 'maintenance'; // default NEUTRO (não presumir hipertrofia p/ objetivo vazio)
