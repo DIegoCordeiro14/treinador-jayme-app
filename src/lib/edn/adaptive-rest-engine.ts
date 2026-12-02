@@ -14,6 +14,14 @@
 export type SetType = 'warmup' | 'feeder' | 'working' | 'top' | 'backoff' | 'corrective';
 export type RestConfidence = 'high' | 'medium' | 'low';
 
+// RS-08 — técnica de intensidade da série. 'normal' = série comum.
+export type SetTechnique = 'normal' | 'rest_pause' | 'drop_set';
+
+// RS-18 — contexto de periodização/objetivo que modula o descanso.
+export type RestPhase = 'accumulation' | 'intensification' | 'deload';
+export type RestGoal = 'strength' | 'hypertrophy' | 'endurance';
+export interface RestContext { phase?: RestPhase | null; goal?: RestGoal | null }
+
 export interface ExerciseRestMeta {
   isCompound: boolean;
   isIsolation: boolean;
@@ -28,9 +36,12 @@ export interface CompletedSet {
   reps: number | null;
   load: number | null;
   performanceDropVsPrev?: boolean; // caiu reps/carga vs série equivalente anterior
+  technique?: SetTechnique | null; // RS-08
 }
 
-export interface NextSet { setType: SetType; isEffective: boolean }
+// sameTechniqueContinuation: a próxima "série" é a CONTINUAÇÃO da mesma técnica
+// (outra mini-série de rest-pause, ou o próximo drop do drop-set), não uma série nova.
+export interface NextSet { setType: SetType; isEffective: boolean; sameTechniqueContinuation?: boolean }
 
 export interface SessionFatigue { level: number } // 0..1 estimado
 
@@ -66,7 +77,32 @@ export function prescribeRest(
   next: NextSet,
   fatigue: SessionFatigue,
   history: RestHistorySignal = {},
+  context: RestContext = {},
 ): RestPrescription {
+  // ── RS-08: descanso INTRA-técnica ────────────────────────────────────────
+  // Quando a próxima ação é a continuação da MESMA técnica, o descanso não é o
+  // descanso normal entre séries: rest-pause pede uma micro-pausa (10–20s) e o
+  // drop-set é executado sem descanso (0s). O descanso normal do bloco só vale
+  // ao TERMINAR a técnica (sameTechniqueContinuation=false).
+  if (next.sameTechniqueContinuation && (done.technique === 'rest_pause' || done.technique === 'drop_set')) {
+    if (done.technique === 'drop_set') {
+      return {
+        recommendedSeconds: 0, minimumSeconds: 0, preferredRange: { min: 0, max: 0 },
+        confidence: 'medium',
+        reasonCodes: ['Drop-set: trocar a carga e seguir sem descanso.'],
+        methodologyRuleIds: ['rest.intra_drop_set'],
+        adjustments: [],
+      };
+    }
+    return {
+      recommendedSeconds: 15, minimumSeconds: 10, preferredRange: { min: 10, max: 20 },
+      confidence: 'medium',
+      reasonCodes: ['Rest-pause: micro-pausa curta antes do próximo esforço da mesma série.'],
+      methodologyRuleIds: ['rest.intra_rest_pause'],
+      adjustments: [],
+    };
+  }
+
   const base = baseRange(ex, done);
   const reasonCodes: string[] = [];
   const ruleIds: string[] = ['rest.contextual_not_fixed', base.ruleId];
@@ -114,8 +150,18 @@ export function prescribeRest(
     confidence = 'medium';
   }
 
+  // ── RS-18: modificador por fase/objetivo ──────────────────────────────────
+  // Força pede recuperação mais completa (mais descanso); endurance tolera menos;
+  // deload abaixa o piso (permite densidade maior sem forçar carga). Versionado.
+  let floorMul = 1;
+  if (context.goal === 'strength') { adjustments.push({ reason: 'Objetivo de força: recuperação mais completa', seconds: 30 }); mid += 30; ruleIds.push('rest.goal_strength'); }
+  else if (context.goal === 'endurance') { adjustments.push({ reason: 'Objetivo de resistência: densidade maior', seconds: -20 }); mid -= 20; ruleIds.push('rest.goal_endurance'); }
+  if (context.phase === 'deload') { adjustments.push({ reason: 'Fase de deload: piso de descanso menor', seconds: -15 }); mid -= 15; floorMul = 0.6; ruleIds.push('rest.phase_deload'); }
+  else if (context.phase === 'intensification') { adjustments.push({ reason: 'Fase de intensificação: cargas mais altas', seconds: 15 }); mid += 15; ruleIds.push('rest.phase_intensification'); }
+
   // nunca abaixo de um piso de segurança para séries efetivas pesadas
-  const floor = (done.setType === 'warmup' || done.setType === 'feeder') ? 30 : (ex.isCompound ? 90 : 45);
+  const floorBase = (done.setType === 'warmup' || done.setType === 'feeder') ? 30 : (ex.isCompound ? 90 : 45);
+  const floor = Math.round(floorBase * floorMul);
   const recommended = clamp(mid, floor, 420);
   return {
     recommendedSeconds: recommended,

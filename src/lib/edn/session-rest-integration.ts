@@ -11,7 +11,7 @@
 // - Aprendizado individual vem de learnRestPreference (rest_prescription_history).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { prescribeRest, type ExerciseRestMeta, type RestPrescription, type SetType } from './adaptive-rest-engine';
+import { prescribeRest, type ExerciseRestMeta, type RestPrescription, type SetType, type SetTechnique, type RestContext } from './adaptive-rest-engine';
 import { learnRestPreference, type RestLearningResult, type RestObservation } from './rest-response-profile';
 import { classifyPattern } from './exercise-rotation-engine';
 
@@ -25,6 +25,16 @@ const EFFECTIVE: ReadonlySet<SetType> = new Set<SetType>(['working', 'top', 'bac
 
 export function toEngineSetType(uiType: string): SetType {
   return UI_TO_ENGINE[uiType] ?? 'working';
+}
+
+// RS-08: técnica da série vinda da UI/plano → técnica do motor.
+const UI_TO_TECHNIQUE: Record<string, SetTechnique> = {
+  rest_pause: 'rest_pause', 'rest-pause': 'rest_pause', restpause: 'rest_pause',
+  drop: 'drop_set', drop_set: 'drop_set', dropset: 'drop_set', 'drop-set': 'drop_set',
+  normal: 'normal', '': 'normal',
+};
+export function toEngineTechnique(uiTechnique: string | null | undefined): SetTechnique {
+  return UI_TO_TECHNIQUE[(uiTechnique ?? '').toLowerCase().trim()] ?? 'normal';
 }
 
 export function isEffectiveSetType(uiType: string): boolean {
@@ -70,6 +80,7 @@ export interface SessionSetLite {
   rir: string;
   plannedRir?: string | null;
   completed: boolean;
+  technique?: string | null;   // RS-08: 'rest_pause' | 'drop_set' | 'normal'
 }
 
 const num = (v: string | null | undefined): number | null => {
@@ -86,6 +97,7 @@ export interface SessionRestInput {
   completedIdx: number;            // índice da série recém-concluída
   effectiveSetsDoneInSession: number;
   observations: RestObservation[]; // histórico do atleta (todas ou só deste exercício)
+  context?: RestContext;           // RS-18: fase/objetivo (opcional)
 }
 
 export interface SessionRestResult {
@@ -120,15 +132,21 @@ export function prescribeSessionRest(i: SessionRestInput): SessionRestResult {
   // Sem próxima série neste exercício → próximo exercício: trata como série efetiva (conservador).
   const nextType: SetType = nextSetIdx != null ? toEngineSetType(i.sets[nextSetIdx].setType) : 'working';
 
+  // RS-08: técnica da série concluída + se a próxima é continuação da MESMA técnica.
+  const doneTechnique = toEngineTechnique(done.technique);
+  const nextTechnique = nextSetIdx != null ? toEngineTechnique(i.sets[nextSetIdx].technique) : 'normal';
+  const sameTechniqueContinuation = (doneTechnique === 'rest_pause' || doneTechnique === 'drop_set') && nextTechnique === doneTechnique;
+
   const fatigueLevel = estimateSessionFatigue(i.effectiveSetsDoneInSession);
   const learning = learnRestPreference(i.observations, i.exerciseId, doneType);
 
   const prescription = prescribeRest(
     exerciseRestMeta(i.exercise),
-    { setType: doneType, plannedRir: num(done.plannedRir), actualRir: num(done.rir), reps, load, performanceDropVsPrev },
-    { setType: nextType, isEffective: EFFECTIVE.has(nextType) },
+    { setType: doneType, plannedRir: num(done.plannedRir), actualRir: num(done.rir), reps, load, performanceDropVsPrev, technique: doneTechnique },
+    { setType: nextType, isEffective: EFFECTIVE.has(nextType), sameTechniqueContinuation },
     { level: fatigueLevel },
     { learnedPreferredSeconds: learning.learnedPreferredSeconds, sampleSize: learning.sampleSize },
+    i.context ?? {},
   );
   return { prescription, nextSetIdx, learning, fatigueLevel };
 }

@@ -87,5 +87,30 @@ const iso: ExerciseRestMeta = { isCompound:false, isIsolation:true, systemicDema
   ok('parâmetros EDN pendentes (sem fonte verificada)', methodologyCoverage().ednOfficialParametersPending===true);
 }
 
+// 12) RS-08: descanso intra-técnica (rest-pause = 15s; drop-set = 0s)
+{
+  const rp=prescribeRest(compound,{setType:'working',plannedRir:0,actualRir:0,reps:8,load:100,technique:'rest_pause'},{setType:'working',isEffective:true,sameTechniqueContinuation:true},{level:0.4});
+  ok('rest-pause intra = 15s', rp.recommendedSeconds===15 && rp.preferredRange.min===10 && rp.preferredRange.max===20, JSON.stringify(rp));
+  ok('rest-pause cita regra', rp.methodologyRuleIds.includes('rest.intra_rest_pause'));
+  const dr=prescribeRest(iso,{setType:'working',plannedRir:0,actualRir:0,reps:10,load:20,technique:'drop_set'},{setType:'working',isEffective:true,sameTechniqueContinuation:true},{level:0.4});
+  ok('drop-set intra = 0s', dr.recommendedSeconds===0 && dr.minimumSeconds===0, JSON.stringify(dr));
+  // ao TERMINAR a técnica (sem continuação) volta ao descanso normal do bloco
+  const end=prescribeRest(compound,{setType:'working',plannedRir:0,actualRir:0,reps:8,load:100,technique:'rest_pause'},{setType:'working',isEffective:true,sameTechniqueContinuation:false},{level:0.4});
+  ok('fim da técnica volta ao descanso normal (>60s)', end.recommendedSeconds>60);
+}
+// 13) RS-18: contexto por fase/objetivo
+{
+  const doneSet={setType:'working' as const,plannedRir:2,actualRir:2,reps:8,load:100};
+  const nextSet={setType:'working' as const,isEffective:true};
+  const strength=prescribeRest(compound,doneSet,nextSet,{level:0.3},{},{goal:'strength'});
+  const hyper=prescribeRest(compound,doneSet,nextSet,{level:0.3},{},{goal:'hypertrophy'});
+  const endur=prescribeRest(compound,doneSet,nextSet,{level:0.3},{},{goal:'endurance'});
+  ok('força descansa mais que hipertrofia', strength.recommendedSeconds>hyper.recommendedSeconds, `${strength.recommendedSeconds} vs ${hyper.recommendedSeconds}`);
+  ok('resistência descansa menos que hipertrofia', endur.recommendedSeconds<hyper.recommendedSeconds);
+  const deload=prescribeRest(compound,doneSet,nextSet,{level:0.3},{},{phase:'deload'});
+  ok('deload abaixa o piso', deload.minimumSeconds<hyper.minimumSeconds, `${deload.minimumSeconds} vs ${hyper.minimumSeconds}`);
+  ok('força/deload citam regra', strength.methodologyRuleIds.includes('rest.goal_strength') && deload.methodologyRuleIds.includes('rest.phase_deload'));
+}
+
 console.log(`\n${pass} passaram, ${fail} falharam`);
 process.exit(fail===0?0:1);

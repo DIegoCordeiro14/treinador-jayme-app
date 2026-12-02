@@ -95,5 +95,32 @@ ok('-3 reps mesma carga → dropped', classifyPerformanceChange({load:20,reps:12
 ok('+1 rep → improved', classifyPerformanceChange({load:20,reps:10,rir:2},{load:20,reps:11,rir:2}) === 'improved');
 ok('sem dados → not_comparable', classifyPerformanceChange({load:null,reps:null,rir:null},{load:null,reps:null,rir:null}) === 'not_comparable');
 
+// 11) RS-08 via integração: rest-pause entre mini-séries = 15s; drop-set = 0s
+{
+  const ST = (technique: string, completed: boolean): SessionSetLite =>
+    ({ setType: 'working', weight: '80', reps: '8', rir: '0', plannedRir: '0', completed, technique });
+  const rp = prescribeSessionRest({ exerciseId: 'e', exercise: squat,
+    sets: [ST('rest_pause', true), ST('rest_pause', false)], completedIdx: 0,
+    effectiveSetsDoneInSession: 3, observations: [] as RestObservation[] });
+  ok('integração rest-pause → 15s', rp.prescription.recommendedSeconds === 15, JSON.stringify(rp.prescription.recommendedSeconds));
+  const dr = prescribeSessionRest({ exerciseId: 'e', exercise: curl,
+    sets: [ST('drop_set', true), ST('drop_set', false)], completedIdx: 0,
+    effectiveSetsDoneInSession: 3, observations: [] as RestObservation[] });
+  ok('integração drop-set → 0s', dr.prescription.recommendedSeconds === 0);
+  // técnica seguida de série normal (fim do bloco) → descanso normal
+  const end = prescribeSessionRest({ exerciseId: 'e', exercise: squat,
+    sets: [ST('rest_pause', true), { setType: 'working', weight: '80', reps: '8', rir: '2', plannedRir: '2', completed: false, technique: 'normal' }], completedIdx: 0,
+    effectiveSetsDoneInSession: 3, observations: [] as RestObservation[] });
+  ok('integração fim de técnica → descanso normal (>60s)', end.prescription.recommendedSeconds > 60);
+}
+
+// 12) RS-18 via integração: contexto de força descansa mais que hipertrofia
+{
+  const sets = [S('working','100','8','2',true), S('working','','','2',false)];
+  const strength = prescribeSessionRest({ exerciseId: 'e', exercise: squat, sets, completedIdx: 0, effectiveSetsDoneInSession: 4, observations: [] as RestObservation[], context: { goal: 'strength' } });
+  const hyper = prescribeSessionRest({ exerciseId: 'e', exercise: squat, sets, completedIdx: 0, effectiveSetsDoneInSession: 4, observations: [] as RestObservation[], context: { goal: 'hypertrophy' } });
+  ok('integração força > hipertrofia', strength.prescription.recommendedSeconds > hyper.prescription.recommendedSeconds);
+}
+
 console.log(`\n${pass} passaram, ${fail} falharam`);
 if (fail) process.exit(1);
