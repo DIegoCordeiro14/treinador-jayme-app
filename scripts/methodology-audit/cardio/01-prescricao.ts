@@ -81,7 +81,11 @@ const requiredPace = (p: ReturnType<typeof buildCardioPlan>) => (p.sessionsPerWe
   const runs = genRuns({ weeks: 6, perWeek: 3, km: 5, pace: 6.5, avgHr: null });
   const p = buildCardioPlan(base({ goal: 'recomposition', weeksOnPlan: 6, runs, cardioKm7: km(runs, 7), cardioSessions7: 3 }));
   check('TC-12', 'S4 sem FC', 'sem FC, a distribuição de intensidade ainda é expressa só em zonas de FC (Z2%) — precisa de âncora alternativa (RPE/pace/fala)',
-    Object.keys(p).some((k) => /rpe|pace|talk/i.test(k)), `chaves do plano: ${Object.keys(p).join(',')}; intensityDistribution=${JSON.stringify(p.intensityDistribution)}; nenhum campo RPE/pace-alvo no CardioPlan (estrutural)`);
+    // CA-17: o plano traz intensityTargets com RPE e teste da fala sempre, e FC/pace só quando há base medida.
+    p.intensityTargets.length > 0
+      && p.intensityTargets.every((t) => !!t.rpe && !!t.talkTest)
+      && p.intensityTargets.every((t) => t.hrRange === null),
+    `âncoras: ${p.intensityTargets.map((t) => `${t.zone}: RPE ${t.rpe}, fala "${t.talkTest}", FC ${t.hrRange ?? 'n/d'}`).join(' | ')}`);
 }
 
 summary('01-prescricao');

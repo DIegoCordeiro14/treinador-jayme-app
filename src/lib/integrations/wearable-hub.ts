@@ -156,6 +156,22 @@ export async function syncFromHealthKit(): Promise<{ ok: boolean; error?: string
 // Plugin registrado como `HealthPlugin`. API: isHealthAvailable,
 // requestHealthPermissions, queryAggregated (steps/active-calories),
 // queryWorkouts (FC dentro de treinos).
+/**
+ * CA-14 — FC de repouso a partir das amostras agregadas de RestingHeartRate.
+ * Média das leituras plausíveis (28-110 bpm); undefined se não houver nenhuma.
+ * Puro, para teste de unidade do adaptador.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function pickRestingHr(rows: any[] | null | undefined): number | undefined {
+  const vals: number[] = [];
+  for (const r of rows ?? []) {
+    const v = Number(r?.value ?? r?.bpm ?? r?.restingHeartRate);
+    if (Number.isFinite(v) && v >= 28 && v <= 110) vals.push(v);
+  }
+  if (!vals.length) return undefined;
+  return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+}
+
 export async function syncFromHealthConnect(): Promise<{ ok: boolean; error?: string }> {
   if (nativePlatform() !== 'android') return { ok: false, error: 'Health Connect disponível apenas no app Android' };
   const cap = getCapacitor();
@@ -173,6 +189,8 @@ export async function syncFromHealthConnect(): Promise<{ ok: boolean; error?: st
     await hc.requestHealthPermissions({
       permissions: ['READ_STEPS', 'READ_ACTIVE_CALORIES', 'READ_TOTAL_CALORIES', 'READ_DISTANCE', 'READ_HEART_RATE', 'READ_WORKOUTS'],
     });
+    // CA-14: pedida à parte — um plugin que não conheça a permissão não derruba o sync
+    try { await hc.requestHealthPermissions({ permissions: ['READ_RESTING_HEART_RATE'] }); } catch { /* opcional */ }
 
     const start = new Date(); start.setHours(0, 0, 0, 0);
     const startISO = start.toISOString();
@@ -192,20 +210,23 @@ export async function syncFromHealthConnect(): Promise<{ ok: boolean; error?: st
       const v = sumAgg(r?.aggregatedData); calories = v > 0 ? Math.round(v) : undefined;
     } catch { /* ignore */ }
 
-    // FC de repouso aproximada: menor BPM entre os treinos de hoje; soma de distância
+    // CA-14: FC de repouso vem do tipo RestingHeartRate do Health Connect (dado
+    // próprio do relógio, medido em repouso). O menor BPM DENTRO dos treinos não é
+    // FC de repouso — superestimava a FCrep e inflava as zonas de Karvonen. Sem o
+    // dado próprio, fica null: nada de aproximação.
     let restingHr: number | undefined;
+    try {
+      const r = await hc.queryAggregated({ startDate: startISO, endDate: endISO, dataType: 'resting-heart-rate', bucket: 'day' });
+      restingHr = pickRestingHr(r?.aggregatedData);
+    } catch { /* o aparelho/plugin pode não expor RestingHeartRate — fica null */ }
+
+    // Distância do dia a partir dos treinos (isso o queryWorkouts entrega bem)
     let distanceKm: number | undefined;
     try {
-      const w = await hc.queryWorkouts({ startDate: startISO, endDate: endISO, startTime: startISO, endTime: endISO, includeHeartRate: true, includeRoute: false, includeSteps: false });
-      const bpms: number[] = [];
+      const w = await hc.queryWorkouts({ startDate: startISO, endDate: endISO, startTime: startISO, endTime: endISO, includeHeartRate: false, includeRoute: false, includeSteps: false });
       let dist = 0;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      for (const wk of (w?.workouts ?? [])) {
-        dist += Number(wk?.distance ?? wk?.distanceMeters ?? 0) || 0;
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        for (const hr of (wk.heartRate ?? [])) if (hr?.bpm) bpms.push(Number(hr.bpm));
-      }
-      if (bpms.length) restingHr = Math.round(Math.min(...bpms));
+      for (const wk of (w?.workouts ?? [])) dist += Number(wk?.distance ?? wk?.distanceMeters ?? 0) || 0;
       if (dist > 0) distanceKm = Math.round((dist / 1000) * 100) / 100;
     } catch { /* ignore */ }
 

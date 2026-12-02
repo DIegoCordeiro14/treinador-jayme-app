@@ -43,6 +43,10 @@ export interface CardioPlanInput {
   maxHr?: number | null;
   restingHr?: number | null;
   thresholdPaceSecPerKm?: number | null;   // ritmo de limiar do atleta (s/km), se conhecido
+  // CA-12: o que a musculação está fazendo com os membros inferiores. Sem isso, força e
+  // cardio progrediam no mesmo bloco e a fadiga de MMII se somava sem controle.
+  legVolumeTrend?: 'rising' | 'stable' | 'falling' | null;
+  recentLegVolumeHigh?: boolean;
 }
 
 export interface AdaptiveGoal { min: number; ideal: number; safetyLimit: number; }
@@ -149,7 +153,10 @@ export function buildCardioPlan(i: CardioPlanInput): CardioPlan {
 
   // 2) progressão por histórico (progression-engine) — metas 4 semanas + regra de validação
   const evo = computeCardioEvolution({ runs: i.runs, recoveryCategory: i.recoveryCategory, goal: i.goal });
-  const canIncreaseLoad = evo.validateIncrease;
+  // CA-12: não se progride força de MMII e cardio ao mesmo tempo. Se o volume de pernas
+  // está subindo (bloco de acumulação) ou já está alto, o cardio consolida em vez de subir.
+  const legsLoading = i.legVolumeTrend === 'rising' || i.recentLegVolumeHigh === true;
+  const canIncreaseLoad = evo.validateIncrease && !legsLoading;
 
   // 3) prioridade (hipertrofia vs prova) — quem se adapta a quem
   const racePriority: RacePriority = i.raceWeeks != null && i.raceWeeks <= 12
@@ -179,7 +186,9 @@ export function buildCardioPlan(i: CardioPlanInput): CardioPlan {
   const phase = derivePhase(i.raceWeeks, i.weeksOnPlan);
 
   // 5) meta de km ADAPTATIVA (faixa) a partir do alvo da próxima semana da progressão
-  const nextWeekKm = evo.nextTargets[0]?.km ?? presc.weeklyTargetKm;
+  let nextWeekKm = evo.nextTargets[0]?.km ?? presc.weeklyTargetKm;
+  // CA-12: com as pernas em acumulação, o cardio não passa do volume atual.
+  if (legsLoading && i.cardioKm7 > 0) nextWeekKm = Math.min(nextWeekKm, i.cardioKm7);
   const idealKm = Math.round(nextWeekKm);
   const weeklyKm: AdaptiveGoal = {
     ideal: idealKm,
@@ -194,7 +203,9 @@ export function buildCardioPlan(i: CardioPlanInput): CardioPlan {
 
   // 7) longão e intervalado (só corrida e nunca sob restrição/cautela de impacto)
   // CA-16: fração do longão cresce com o nível do corredor.
-  const longRunFrac = level === 'iniciante' ? 0.30 : level === 'avancado' ? 0.40 : level === 'competitivo' ? 0.45 : 0.35;
+  let longRunFrac = level === 'iniciante' ? 0.30 : level === 'avancado' ? 0.40 : level === 'competitivo' ? 0.45 : 0.35;
+  // CA-12: pernas em acumulação => longão contido (o impacto compete com a força de MMII)
+  if (legsLoading) longRunFrac = Math.min(longRunFrac, 0.30);
   const longRunKm = modality === 'running' && phase !== 'taper' && !cautionOnChosen ? Math.round(idealKm * longRunFrac) : null;
   const intervalSession = (phase === 'build' || phase === 'peak') && !recoveryPoor && !cautionOnChosen
     ? (modality === 'running' ? '4–6× 800m a ritmo forte, trote de recuperação' : 'Intervalado moderado conforme modalidade')
@@ -202,6 +213,14 @@ export function buildCardioPlan(i: CardioPlanInput): CardioPlan {
 
   explanation.push(`Meta ${weeklyKm.min}–${weeklyKm.safetyLimit} km (ideal ${weeklyKm.ideal}), ${sessions}×${minutes}min, fase ${phase}.`);
   if (!canIncreaseLoad) explanation.push('Sem validação para subir carga — consolidar antes de progredir.');
+  if (legsLoading) explanation.push(i.legVolumeTrend === 'rising'
+    ? 'Volume de pernas na musculação está subindo — o cardio mantém o volume em vez de progredir junto.'
+    : 'Volume recente de pernas está alto — o cardio mantém o volume nesta semana.');
+
+  // CA-12: a progressão de 4 semanas não sobe enquanto as pernas acumulam
+  const progression = legsLoading
+    ? evo.nextTargets.map((w) => ({ ...w, km: Math.min(w.km, idealKm) }))
+    : evo.nextTargets;
 
   // CA-17: âncoras de intensidade (FC quando houver FCmáx; pace quando houver limiar; RPE/fala sempre)
   const intensityTargets = buildIntensityTargets(i.maxHr ?? null, i.restingHr ?? null, i.thresholdPaceSecPerKm ?? null);
@@ -211,6 +230,6 @@ export function buildCardioPlan(i: CardioPlanInput): CardioPlan {
     modality, phaseLabel: presc.phaseLabel, phase,
     sessionsPerWeek: sessions, minutesPerSession: minutes,
     intensityDistribution: dist, weeklyKm, longRunKm, intervalSession,
-    progression: evo.nextTargets, canIncreaseLoad, adjustedForRecovery, racePriority, intensityTargets, explanation,
+    progression, canIncreaseLoad, adjustedForRecovery, racePriority, intensityTargets, explanation,
   };
 }

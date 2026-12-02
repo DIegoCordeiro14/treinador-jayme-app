@@ -34,6 +34,7 @@ import type { RunDetail } from '@/components/cardio/run-detail-modal';
 import { fetchWatchRuns, runIntensity, type WatchRun } from '@/lib/wearables/import-runs';
 import { onAppOpenHealthTasks } from '@/lib/wearables/enrichment-queue';
 import { getJSON } from '@/lib/ui/fetch-cache';
+import { fmtPaceFromMinPerKm } from '@/lib/edn/run-tracking';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface CardioSession {
@@ -1020,7 +1021,7 @@ export default function CardioPage() {
             <div className="flex flex-wrap gap-2">
               {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
               {cardioIntel.evolution.records.map((r: any) => (
-                <span key={r.label} className="text-[10px] bg-black/30 border border-white/[0.06] rounded-lg px-2 py-1 text-zinc-300">🏅 {r.label}: {Math.floor(r.timeMin)}:{String(Math.round((r.timeMin % 1) * 60)).padStart(2, '0')}</span>
+                <span key={r.label} className="text-[10px] bg-black/30 border border-white/[0.06] rounded-lg px-2 py-1 text-zinc-300">🏅 {r.label}: {fmtPaceFromMinPerKm(r.timeMin)}</span>
               ))}
             </div>
           )}

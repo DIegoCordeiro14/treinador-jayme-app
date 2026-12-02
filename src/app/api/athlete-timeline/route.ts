@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { buildTimeline, detectInterference, type TimelineInputs } from '@/lib/athlete-data';
+import { buildTimeline, detectInterference, heavyVolumeThreshold, longCardioThreshold, type TimelineInputs } from '@/lib/athlete-data';
+import { projectPlannedWeek } from '@/lib/edn/cardio-schedule-slots';
 
 export const runtime = 'nodejs';
 
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest) {
   // Colunas conferidas no schema real (V10): antes pedia workout_sessions.name, cardio_sessions.sport,
   // personal_records.created_at/exercise_name e *.region — inexistentes. Cada consulta falhava em silêncio
   // e treinos, cardio, recordes, condições e desconfortos NUNCA apareciam na linha do tempo.
-  const [sessions, cardios, weights, bios, prs, deloads, plans, conditions, discomforts] = await Promise.all([
+  const [sessions, cardios, weights, bios, prs, deloads, plans, conditions, discomforts, activePlan] = await Promise.all([
     q(() => supabase.from('workout_sessions').select('started_at, total_volume_kg, workout_day:workout_days(name)').eq('user_id', uid).gte('started_at', sinceISO)),
     q(() => supabase.from('cardio_sessions').select('performed_at, created_at, distance_km, type').eq('user_id', uid).is('deleted_at', null)
       .or(`performed_at.gte.${sinceISO},and(performed_at.is.null,created_at.gte.${sinceISO})`)),
@@ -35,6 +36,10 @@ export async function GET(req: NextRequest) {
     q(() => supabase.from('workout_plan_versions').select('created_at').eq('user_id', uid).gte('created_at', sinceISO)),
     q(() => supabase.from('physical_conditions').select('created_at, body_region, title').eq('user_id', uid).gte('created_at', sinceISO)),
     q(() => supabase.from('workout_discomfort_logs').select('created_at, body_region').eq('user_id', uid).gte('created_at', sinceISO)),
+    // CA-07: plano ativo para projetar a semana que vem
+    Promise.resolve(supabase.from('workout_plans').select('schedule_config').eq('user_id', uid).eq('is_active', true).maybeSingle())
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      .then((r: any) => r?.data ?? null).catch(() => null),
   ]);
 
   // Data no fuso do atleta (app é focado no Brasil) — evita off-by-one em
@@ -46,11 +51,43 @@ export async function GET(req: NextRequest) {
     try { return t.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); }
     catch { return String(v).slice(0, 10); }
   };
+  // CA-07: "pesado" e "longo" medidos contra o próprio histórico do atleta — os
+  // 8.000 kg / 12 km absolutos só valem como piso quando falta história.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const heavyThr = heavyVolumeThreshold((sessions as any[]).map((w) => w.total_volume_kg));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const longThr = longCardioThreshold((cardios as any[]).map((c) => c.distance_km));
+
+  // CA-07: o que o calendário prescreve para os próximos 7 dias, para o aviso
+  // chegar ANTES da semana acontecer (antes era só retrospectivo).
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const planned = projectPlannedWeek((activePlan as any)?.schedule_config ?? null, Date.now(), 7);
+  const INTENSE_KINDS = ['hiit', 'run_interval'];
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const inputs: TimelineInputs = {
-    workouts: (sessions as any[]).map((w) => ({ date: dOf(w.started_at), label: w.workout_day?.name ?? 'Treino', heavy: (w.total_volume_kg ?? 0) > 8000 })),
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    cardios: (cardios as any[]).map((c) => ({ date: dOf(c.performed_at ?? c.created_at), label: c.type ?? 'Cardio', km: c.distance_km ?? null, long: (c.distance_km ?? 0) >= 12 })),
+    workouts: [
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ...(sessions as any[]).map((w) => ({ date: dOf(w.started_at), label: w.workout_day?.name ?? 'Treino', heavy: (w.total_volume_kg ?? 0) > heavyThr })),
+      ...planned.filter((p) => p.isStrength).map((p) => ({
+        date: p.date,
+        label: p.isLower ? 'Planejado: pernas' : 'Planejado: superiores',
+        heavy: p.intensity === 'high',
+        planned: true,
+      })),
+    ],
+    cardios: [
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ...(cardios as any[]).map((c) => ({ date: dOf(c.performed_at ?? c.created_at), label: c.type ?? 'Cardio', km: c.distance_km ?? null, long: (c.distance_km ?? 0) >= longThr })),
+      ...planned.filter((p) => !p.isStrength).map((p) => ({
+        date: p.date,
+        label: `Planejado: ${p.kind === 'hiit' ? 'HIIT' : p.kind === 'run_interval' ? 'intervalado' : p.kind === 'run_long' ? 'longão' : 'cardio'}`,
+        km: null,
+        long: p.kind === 'run_long',
+        intense: INTENSE_KINDS.includes(p.kind) || p.intensity === 'high',
+        planned: true,
+      })),
+    ],
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     weights: (weights as any[]).map((w) => ({ date: dOf(w.log_date), kg: w.weight_kg ?? null })),
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -66,7 +103,10 @@ export async function GET(req: NextRequest) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     discomforts: (discomforts as any[]).map((d) => ({ date: dOf(d.created_at), region: d.body_region ?? undefined })),
   };
-  const events = buildTimeline(inputs).filter((e) => e.date);
-  const interference = detectInterference(events);
-  return Response.json({ events, interference, days });
+  const all = buildTimeline(inputs).filter((e) => e.date);
+  // A timeline mostrada continua sendo a do que aconteceu; a interferência olha
+  // também o planejado, para avisar antes (CA-07).
+  const events = all.filter((e) => e.meta?.planned !== 1);
+  const interference = detectInterference(all);
+  return Response.json({ events, interference, days, plannedDays: planned.length ? 7 : 0 });
 }

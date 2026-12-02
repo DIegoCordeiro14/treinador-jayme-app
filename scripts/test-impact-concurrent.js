@@ -73,5 +73,31 @@ const propOk=proposeConcurrentSchedule({sessions:[
 ], priority:'balanced'});
 ok('CA-19 semana já boa => sem movimentos', propOk.moves.length===0 && propOk.beforeConflicts===0);
 
+// TC-30: recuperacao e volume recente de pernas entram no risco
+const week = [{ weekday: 1, kind: 'strength_legs' }, { weekday: 2, kind: 'run_interval' }, { weekday: 5, kind: 'run_long' }];
+const recGood = analyzeConcurrent({ priority: 'balanced', sessions: week, recoveryCategory: 'good' });
+const recLow = analyzeConcurrent({ priority: 'balanced', sessions: week, recoveryCategory: 'low' });
+ok('TC-30 recuperacao baixa eleva o risco', recLow.interferenceRisk === 'high' && recGood.interferenceRisk !== 'high');
+ok('TC-30 recuperacao baixa aparece na recomendacao', recLow.recommendations.some(r => /Recupera/i.test(r)));
+ok('TC-30 recuperacao boa nao inventa aviso de recuperacao', !recGood.recommendations.some(r => /Recupera/i.test(r)));
+ok('TC-30 sem recoveryCategory nada muda', analyzeConcurrent({ priority: 'balanced', sessions: week }).interferenceRisk === recGood.interferenceRisk);
+const legsHigh = analyzeConcurrent({ priority: 'balanced', sessions: week, recentLegVolumeHigh: true });
+ok('TC-30 volume alto de pernas eleva o risco', legsHigh.interferenceRisk === 'high');
+ok('TC-30 volume alto de pernas aparece na recomendacao', legsHigh.recommendations.some(r => /pernas/i.test(r)));
+// carga concorrente alta + recuperacao baixa, sem conflito de calendario
+const spread = analyzeConcurrent({ priority: 'balanced', recoveryCategory: 'low', sessions: [
+  { weekday: 1, kind: 'strength_legs' }, { weekday: 3, kind: 'strength_upper' }, { weekday: 5, kind: 'run_long' }, { weekday: 6, kind: 'run_easy' },
+] });
+ok('TC-30 sem conflito mas carga alta + recuperacao baixa => moderado', spread.conflicts.length === 0 && spread.interferenceRisk === 'moderate');
+
+// CA-18b: rodagem executada em alta intensidade conta como endurance forte
+const hardEasy = analyzeConcurrent({ priority: 'balanced', sessions: [
+  { weekday: 3, kind: 'strength_legs' }, { weekday: 4, kind: 'run_easy', intensity: 'high' },
+] });
+ok('CA-18 rodagem a FC alta na vespera de perna gera conflito', hardEasy.conflicts.length >= 1);
+ok('CA-18 rodagem leve de verdade nao gera conflito', analyzeConcurrent({ priority: 'balanced', sessions: [
+  { weekday: 3, kind: 'strength_legs' }, { weekday: 4, kind: 'run_easy', intensity: 'low' },
+] }).conflicts.length === 0);
+
 console.log(`\nimpact + concurrent: ${pass} passaram, ${fail} falharam`);
 if(fail>0) process.exit(1);

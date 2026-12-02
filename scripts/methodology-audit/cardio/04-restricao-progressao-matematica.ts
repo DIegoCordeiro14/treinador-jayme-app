@@ -5,7 +5,7 @@ import { evaluateCardioSafety } from '../../../src/lib/edn/physical-condition-en
 import { buildCardioPlan } from '../../../src/lib/edn/cardio-plan-engine';
 import { computeCardioEvolution, detectPersonalRecords } from '../../../src/lib/edn/cardio-progression-engine';
 import { computeCardioLoad } from '../../../src/lib/cardio/endurance-engine';
-import { computeTrackDistanceKm, fmtPaceMinKm, fmtSpeedKmh, type TrackPoint } from '../../../src/lib/edn/run-tracking';
+import { computeTrackDistanceKm, fmtPaceMinKm, fmtSpeedKmh, fmtPaceFromMinPerKm, weightedAvgPaceMinPerKm, type TrackPoint } from '../../../src/lib/edn/run-tracking';
 import { classifySpeed } from '../../../src/lib/cardio/run-classifier';
 import { check, summary, genRuns, NOW, DAY } from './_harness';
 
@@ -59,15 +59,16 @@ import { check, summary, genRuns, NOW, DAY } from './_harness';
     `pace ${pr5.paceMinPerKm} min/km; "recorde de 5 km" = ${pr5.timeMin} min (extrapolado da média dos 10 km, não medido)`);
   check('TC-42', '5 km em 30 min', 'formatação pace/velocidade coerente (6:00/km ⇔ 10,0 km/h)', fmtPaceMinKm(1800, 5) === '6:00' && fmtSpeedKmh(5, 1800) === '10,0', `${fmtPaceMinKm(1800, 5)} · ${fmtSpeedKmh(5, 1800)} km/h`);
   // réplica de /api/analyze-cardio:77/83 e cardio/page.tsx:1023 (Math.round(frac*60))
+  // TC-43/TC-44: a rota e a tela usam as funções compartilhadas (fonte única).
   const minKm = 69.95 / 10;
-  const routeFmt = `${Math.floor(minKm)}:${String(Math.round((minKm % 1) * 60)).padStart(2, '0')}`;
-  check('TC-43', '10 km em 69,95 min (réplica analyze-cardio)', 'pace formatado nunca mostra ":60"', !/:60$/.test(routeFmt), `exibido "${routeFmt} /km" (correto 7:00)`);
-  // pace médio: média simples de paces vs tempo total/distância total
-  const sess = [{ km: 2, min: 16 }, { km: 15, min: 75 }];
-  const mean = sess.reduce((a, s) => a + s.min / s.km, 0) / sess.length;
-  const weighted = sess.reduce((a, s) => a + s.min, 0) / sess.reduce((a, s) => a + s.km, 0);
-  check('TC-44', 'pace médio 2 km@8:00 + 15 km@5:00 (réplica analyze-cardio:70-73)', 'pace médio = tempo total ÷ distância total', Math.abs(mean - weighted) < 0.05,
-    `média simples ${mean.toFixed(2)} min/km vs ponderada ${weighted.toFixed(2)} min/km`);
+  const routeFmt = fmtPaceFromMinPerKm(minKm);
+  check('TC-43', '10 km em 69,95 min (via fmtPaceFromMinPerKm)', 'pace formatado nunca mostra ":60"',
+    !/:60$/.test(routeFmt) && routeFmt === '7:00', `exibido "${routeFmt} /km"`);
+  const sess = [{ distanceKm: 2, durationMin: 16 }, { distanceKm: 15, durationMin: 75 }];
+  const mean = sess.reduce((a, s) => a + s.durationMin / s.distanceKm, 0) / sess.length;
+  const weighted = weightedAvgPaceMinPerKm(sess);
+  check('TC-44', 'pace médio 2 km@8:00 + 15 km@5:00 (via weightedAvgPaceMinPerKm)', 'pace médio = tempo total ÷ distância total',
+    Math.abs(weighted - 91 / 17) < 0.01, `ponderada ${weighted.toFixed(2)} min/km (média simples seria ${mean.toFixed(2)})`);
   // GPS: 1 km em linha reta a 3 m/s, 1 ponto/s
   const pts: TrackPoint[] = Array.from({ length: 334 }, (_, i) => ({ lat: -23.55 + (i * 3) / 111_320, lng: -46.63, timestamp: NOW + i * 1000, accuracy: 5 }));
   const d = computeTrackDistanceKm(pts);
@@ -76,8 +77,12 @@ import { check, summary, genRuns, NOW, DAY } from './_harness';
 
 // ─── Individualização da classificação de intensidade por velocidade ───
 {
-  check('TC-46', 'corredor de 3:45/km rodando leve a 13 km/h', 'classificação de intensidade relativa ao atleta (pace/FC individuais)', classifySpeed(13) === 'easy',
-    `classifySpeed(13)=${classifySpeed(13)}; classifySpeed(9) para sedentário em esforço alto = ${classifySpeed(9)} (faixas absolutas 7/10/13/16 km/h)`);
+  // CA-24: as faixas passam a ser múltiplos do pace de referência do atleta.
+  const rapido = { thresholdPaceSecPerKm: 225 };   // limiar 3:45/km
+  const sedentario = { thresholdPaceSecPerKm: 420 }; // limiar 7:00/km
+  check('TC-46', 'corredor de 3:45/km rodando leve a 13 km/h', 'classificação de intensidade relativa ao atleta (pace/FC individuais)',
+    classifySpeed(13, rapido) === 'easy' && ['hard', 'sprint'].includes(classifySpeed(9, sedentario)),
+    `com limiar 3:45/km: 13 km/h = ${classifySpeed(13, rapido)}; com limiar 7:00/km: 9 km/h = ${classifySpeed(9, sedentario)}; sem referência cai nas faixas absolutas (13 km/h = ${classifySpeed(13)})`);
 }
 
 summary('04-restricao-progressao-matematica');

@@ -18,6 +18,9 @@ export interface ConcurrentInput {
   priority: 'hypertrophy_first' | 'race_first' | 'balanced';
   recentLegVolumeHigh?: boolean;
   doms?: boolean;                  // dor muscular tardia ativa
+  // CA-12/TC-30: a recuperação do atleta pesa no risco — o mesmo calendário é mais
+  // perigoso com recuperação baixa do que com recuperação boa.
+  recoveryCategory?: 'excellent' | 'good' | 'moderate' | 'low' | 'critical' | null;
 }
 
 export type InterferenceRisk = 'low' | 'moderate' | 'high';
@@ -45,6 +48,8 @@ const dayDist = (a: number, b: number) => Math.min(Math.abs(a - b), 7 - Math.abs
 function hardEndurance(s: SessionSlot): { hard: boolean; weight: number; label: string } {
   if (s.kind === 'run_interval' || s.kind === 'run_long') return { hard: true, weight: 1.0, label: 'corrida forte' };
   if (s.kind === 'hiit') return { hard: true, weight: 0.9, label: 'HIIT' };
+  // uma rodagem executada em alta intensidade (FC medida) é endurance forte, qualquer que seja o rótulo
+  if (s.kind === 'run_easy' && s.intensity === 'high') return { hard: true, weight: 0.9, label: 'corrida intensa' };
   if ((s.kind === 'cycling' || s.kind === 'swimming') && s.intensity === 'high') return { hard: true, weight: 0.5, label: s.kind === 'cycling' ? 'bike intensa' : 'natação intensa' };
   return { hard: false, weight: 0, label: '' };
 }
@@ -70,10 +75,13 @@ export function analyzeConcurrent(i: ConcurrentInput): ConcurrentResult {
     }
   }
 
+  const recoveryPoor = i.recoveryCategory === 'low' || i.recoveryCategory === 'critical';
   let interferenceRisk: InterferenceRisk = 'low';
-  if (heavyConflicts >= 2 || (conflicts.length && (i.recentLegVolumeHigh || i.doms))) interferenceRisk = 'high';
+  if (heavyConflicts >= 2 || (conflicts.length && (i.recentLegVolumeHigh || i.doms || recoveryPoor))) interferenceRisk = 'high';
   else if (conflicts.length >= 1) interferenceRisk = 'moderate';
   else if (concurrentLoad >= 75) interferenceRisk = 'moderate';
+  // sem conflito de calendário, a recuperação baixa sobre carga concorrente alta já é risco
+  else if (recoveryPoor && concurrentLoad >= 55) interferenceRisk = 'moderate';
 
   const recommendations: string[] = [];
   if (conflicts.length) {
@@ -82,6 +90,8 @@ export function analyzeConcurrent(i: ConcurrentInput): ConcurrentResult {
     if (i.priority === 'race_first') recommendations.push('Prova é prioridade: reduzir volume de pernas na semana da sessão-chave de corrida.');
   }
   if (i.doms) recommendations.push('DOMS ativo — evitar cargas altas de impacto até a recuperação.');
+  if (recoveryPoor) recommendations.push('Recuperação baixa — nesta semana, uma das duas frentes mantém o volume em vez de subir.');
+  if (i.recentLegVolumeHigh) recommendations.push('Volume recente de pernas alto — segurar o impacto do cardio até consolidar.');
   if (!recommendations.length) recommendations.push('Distribuição concorrente equilibrada — manter.');
 
   return { concurrentLoad, strengthLoad, enduranceLoad, interferenceRisk, conflicts, recommendations };

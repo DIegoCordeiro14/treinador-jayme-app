@@ -14,6 +14,8 @@ import { computeCardioAdherence } from '@/lib/edn/cardio-adherence-engine';
 import { planCardioSafety } from '@/lib/edn/cardio-safety-planner';
 import { learnCardioResponse, toCardioProfileRow } from '@/lib/edn/cardio-response-profile';
 import { analyzeConcurrent, proposeConcurrentSchedule, type SessionSlot } from '@/lib/edn/concurrent-training-engine';
+import { buildConcurrentSlots, type PerformedCardio } from '@/lib/edn/cardio-schedule-slots';
+import { computeLegVolumeSignal } from '@/lib/edn/leg-volume-signal';
 import { computeActivityImpact } from '@/lib/edn/activity-impact-engine';
 import { computeFatigueState } from '@/lib/edn/fatigue-state-engine';
 
@@ -37,7 +39,9 @@ export async function GET(_req: NextRequest) { try {
     supabase.from('profiles').select('age, gender, main_goal, aesthetic_goal, athlete_sport, target_race_date, sleep_hours, sleep_quality, stress_level, work_type, weekly_frequency').eq('id', user.id).maybeSingle(),
     supabase.from('cardio_sessions').select('performed_at, created_at, distance_km, duration_min, avg_hr, avg_heart_rate, type').eq('user_id', user.id).is('deleted_at', null).gte('created_at', d90.toISOString()).order('created_at', { ascending: true }),
     supabase.from('wearable_metrics').select('hrv_ms, hrv_baseline_ms, resting_hr, sleep_hours, body_battery, training_readiness, recovery_time_hours').eq('user_id', user.id).order('recorded_at', { ascending: false }).limit(1).maybeSingle(),
-    supabase.from('workout_sessions').select('started_at').eq('user_id', user.id).gte('started_at', new Date(now - 7 * 86400000).toISOString()),
+    // CA-12: 28 dias com volume e nome do dia — o cardio precisa saber o que a força
+    // está fazendo com as pernas para não progredirem os dois no mesmo bloco.
+    supabase.from('workout_sessions').select('started_at, total_volume_kg, workout_day:workout_days(name)').eq('user_id', user.id).gte('started_at', new Date(now - 28 * 86400000).toISOString()),
     supabase.from('physical_conditions').select('body_region, status, active').eq('user_id', user.id).eq('active', true),
     supabase.from('workout_plans').select('schedule_config').eq('user_id', user.id).eq('is_active', true).maybeSingle(),
   ]);
@@ -70,7 +74,7 @@ export async function GET(_req: NextRequest) { try {
     workType: (profile as any)?.work_type ?? null,
     daysSinceLastWorkout: 1,
     avgRir: null,
-    sessionsLast7: sessions7?.length ?? 0,
+    sessionsLast7: ((sessions7 ?? []) as any[]).filter((w) => new Date(w.started_at).getTime() >= now - 7 * 86400000).length,
     plannedPerWeek: (profile as any)?.weekly_frequency ?? 3,
     wearable: wearable ? {
       hrvMs: (wearable as any).hrv_ms ?? null,
@@ -122,6 +126,16 @@ export async function GET(_req: NextRequest) { try {
   const modality = (modNorm === 'corrida' || modNorm === 'trilha') ? 'running' : modNorm === 'ciclismo' || modNorm === 'mtb' ? 'cycling' : modNorm === 'natacao' ? 'swimming' : modNorm === 'caminhada' ? 'walking' : sportUsesGps(modNorm) ? 'running' : 'other';
   const goal = (profile as any)?.main_goal ?? null;
   const strengthPriority = /hyper|hipert|massa|bulk/i.test(String(goal ?? ''));
+  // CA-12: sinal de volume de membros inferiores (relativo ao próprio atleta)
+  const legSignal = computeLegVolumeSignal(
+    ((sessions7 ?? []) as any[]).map((w) => ({
+      startedAtMs: new Date(w.started_at).getTime(),
+      totalVolumeKg: w.total_volume_kg ?? null,
+      dayLabel: w.workout_day?.name ?? null,
+    })),
+    now,
+  );
+
   const plan = buildCardioPlan({
     goal, modality: modality as any, bodyFatPct: null, gender: (profile as any)?.gender ?? null,
     weeksOnPlan: weeksWithRun, recoveryCategory: recCat, daysPerWeekAvailable: (profile as any)?.weekly_frequency ?? 4,
@@ -137,6 +151,9 @@ export async function GET(_req: NextRequest) { try {
     // CA-17 / CA-04: FCmáx só quando MEDIDA (pico real); senão RPE/fala
     maxHr: maxHrSeen > 0 ? maxHrSeen : null,
     restingHr: (wearable as any)?.resting_hr ?? null,
+    // CA-12: tendência e nível recente de volume de pernas na musculação
+    legVolumeTrend: legSignal.trend,
+    recentLegVolumeHigh: legSignal.recentHigh,
   });
 
   // ── Diagnóstico único (cardio-diagnosis-engine) ──
@@ -198,25 +215,37 @@ export async function GET(_req: NextRequest) { try {
   // ── Concurrent training (força × endurance) a partir do plano ativo ──
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sched: any = (activePlan as any)?.schedule_config ?? null;
-  const slots: SessionSlot[] = [];
-  if (sched?.pattern?.length) {
-    for (const ednDay of sched.pattern as number[]) {
-      const weekday = ednDay === 7 ? 0 : ednDay; // EDN 1-7 (seg-dom) → JS 0-6 (dom=0)
-      const label = String(sched.day_assignments?.[String(ednDay)] ?? '').toLowerCase();
-      const kind: SessionSlot['kind'] = /perna|leg|quadr|posterior|gluteo|panturr/.test(label) ? 'strength_legs' : 'strength_upper';
-      slots.push({ weekday, kind, intensity: 'high' });
-    }
-  }
-  // dias de cardio planejado (rest_days) como corrida leve/intervalado conforme fase
-  if (sched?.cardio) {
-    const cardioKind: SessionSlot['kind'] = plan.intervalSession ? 'run_interval' : 'run_easy';
-    // aproxima cardio nos dias sem musculação
-    for (let d = 0; d < 7; d++) if (!slots.some((sl) => sl.weekday === d)) { slots.push({ weekday: d, kind: cardioKind }); break; }
-  }
+  // CA-05: slots = o cardio que o calendário realmente prescreve (training_days em
+  // TODO dia de treino + rest_days nos dias livres, respeitando frequency_per_week)
+  // somado ao cardio realizado nos últimos 7 dias, com a intensidade real.
+  const performedCardio: PerformedCardio[] = list
+    .filter((r) => dateMs(r) >= now - 7 * 86400000)
+    .map((r) => {
+      const hr = r.avg_hr ?? r.avg_heart_rate;
+      return {
+        weekday: new Date(dateMs(r)).getDay(),
+        type: r.type ?? null,
+        intensity: null,
+        avgHrPctMax: hr && zones?.maxHr ? Math.min(1, hr / zones.maxHr) : null,
+      };
+    });
+  const slots: SessionSlot[] = buildConcurrentSlots({
+    schedule: sched,
+    performed: performedCardio,
+    intervalPhase: !!plan.intervalSession,
+  });
   const strengthPri = plan.racePriority;
-  const concurrent = slots.length ? analyzeConcurrent({ sessions: slots, priority: strengthPri as any, doms: false }) : null;
+  // TC-30/CA-12: a recuperação e o volume recente de pernas entram no risco — o mesmo
+  // calendário é mais perigoso com recuperação baixa do que com recuperação boa.
+  const concurrentInput = {
+    sessions: slots,
+    priority: strengthPri as any,
+    recentLegVolumeHigh: legSignal.recentHigh,
+    recoveryCategory: recCat,
+  };
+  const concurrent = slots.length ? analyzeConcurrent(concurrentInput) : null;
   // CA-19: quando há conflito, propõe uma semana reorganizada (mesmo nº de sessões) para aprovação.
-  const concurrentProposal = concurrent && concurrent.conflicts.length ? proposeConcurrentSchedule({ sessions: slots, priority: strengthPri as any, doms: false }) : null;
+  const concurrentProposal = concurrent && concurrent.conflicts.length ? proposeConcurrentSchedule(concurrentInput) : null;
 
   // ── Activity impact da atividade mais recente ──
   const lastRun = list.length ? list[list.length - 1] : null;
@@ -243,7 +272,7 @@ export async function GET(_req: NextRequest) { try {
   } catch { /* aditivo */ }
 
   return Response.json({
-    plan, diagnosis, forecast, adherence, safety, concurrent, concurrentProposal, activityImpact, fatigueState,
+    plan, diagnosis, forecast, adherence, safety, concurrent, concurrentProposal, activityImpact, fatigueState, legVolumeSignal: legSignal,
     runner, load, zones, performance, evolution, racePhase, adaptive, recovery: { score: recovery?.score ?? null, category: recCat },
     race: raceDate ? { date: (profile as any).target_race_date, weeks: weeksToRace } : null,
     moment,

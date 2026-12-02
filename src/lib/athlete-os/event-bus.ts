@@ -16,16 +16,16 @@ export type AthleteEvent =
 
 // Quais motores/recomputações cada evento aciona (Bloco 4 — pipeline).
 export const EVENT_PIPELINE: Record<AthleteEvent, string[]> = {
-  WorkoutCompleted: ['progression', 'volume', 'recovery', 'nutrition', 'athlete-score', 'aos', 'coach-briefing'],
+  WorkoutCompleted: ['progression', 'volume', 'recovery', 'nutrition', 'cardio-intelligence', 'athlete-score', 'aos', 'coach-briefing'],
   WorkoutSkipped: ['recovery', 'athlete-score', 'aos'],
   BioUpdated: ['nutrition', 'progress', 'projections', 'athlete-score', 'aos'],
   NewWearableSync: ['recovery', 'aos', 'coach-briefing'],
   GoalChanged: ['nutrition', 'training', 'cardio', 'aos'],
   NutritionChanged: ['nutrition', 'athlete-score', 'aos'],
   CardioFinished: ['cardio-intelligence', 'recovery', 'nutrition', 'athlete-score', 'aos'],
-  WorkoutGenerated: ['calendar', 'nutrition', 'aos'],
+  WorkoutGenerated: ['calendar', 'nutrition', 'cardio-intelligence', 'aos'],
   RecoveryUpdated: ['aos', 'coach-briefing', 'calendar'],
-  PlanCreated: ['calendar', 'nutrition', 'aos'],
+  PlanCreated: ['calendar', 'nutrition', 'cardio-intelligence', 'aos'],
   PlateauDetected: ['training', 'nutrition', 'aos', 'coach-briefing'],
   PRAchieved: ['progression', 'athlete-score', 'timeline', 'coach-briefing'],
   SleepUpdated: ['recovery', 'aos'],
@@ -36,8 +36,8 @@ export const EVENT_PIPELINE: Record<AthleteEvent, string[]> = {
   WearableWorkoutMetricsImported: ['training', 'recovery', 'athlete-score', 'aos'],
   SportActivityImported: ['cardio-intelligence', 'recovery', 'nutrition', 'athlete-score', 'aos', 'feed'],
   SportActivityEnriched: ['cardio-intelligence', 'recovery', 'aos'],
-  WorkoutSetConfigurationChanged: ['load-intelligence', 'volume', 'calendar', 'aos'],
-  WorkoutPlanStructureChanged: ['load-intelligence', 'volume', 'calendar', 'nutrition', 'aos'],
+  WorkoutSetConfigurationChanged: ['load-intelligence', 'volume', 'calendar', 'cardio-intelligence', 'aos'],
+  WorkoutPlanStructureChanged: ['load-intelligence', 'volume', 'calendar', 'nutrition', 'cardio-intelligence', 'aos'],
   ExerciseProgressUpdated: ['exercise-evolution', 'weak-point', 'aos'],
   MuscleGroupProgressUpdated: ['weak-point', 'volume', 'aos', 'coach-briefing'],
 };

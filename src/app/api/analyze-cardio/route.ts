@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@/lib/supabase/server';
+import { fmtPaceFromMinPerKm, weightedAvgPaceMinPerKm } from '@/lib/edn/run-tracking';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -67,20 +68,22 @@ export async function POST(_req: NextRequest) {
     });
 
     const totalKm = running.reduce((s, r) => s + (r.distance_km ?? 0), 0);
-    const avgPace = running.length > 0
-      ? running.map(r => r.distance_km! > 0 ? r.duration_min / r.distance_km! : 0).filter(p => p > 0)
-      : [];
-    const avgPaceMin = avgPace.length > 0 ? avgPace.reduce((a, b) => a + b, 0) / avgPace.length : 0;
+    // TC-44: pace médio é tempo total ÷ distância total, não a média simples dos
+    // paces (que dava o mesmo peso a uma corrida de 2 km e a uma de 15 km).
+    const avgPaceMin = weightedAvgPaceMinPerKm(
+      running.map(r => ({ distanceKm: r.distance_km, durationMin: r.duration_min })),
+    );
 
     const sessionsSummary = sessions.slice(0, 10).map(s => {
       const date = new Date(s.performed_at || s.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
-      const pace = s.distance_km && s.distance_km > 0 ? `${Math.floor(s.duration_min / s.distance_km)}:${String(Math.round((s.duration_min / s.distance_km % 1) * 60)).padStart(2, '0')} /km` : '';
+      // TC-43: formatação única — nunca exibe ":60"
+      const pace = s.distance_km && s.distance_km > 0 ? `${fmtPaceFromMinPerKm(s.duration_min / s.distance_km)} /km` : '';
       return `[${date}] ${s.type} ${s.duration_min}min${s.distance_km ? ' ' + s.distance_km + 'km' + (pace ? ' pace=' + pace : '') : ''} intensidade=${s.intensity}${s.perceived_effort ? ' esforco=' + s.perceived_effort + '/10' : ''}`;
     }).join('\n');
 
     // Fallback determinístico — usado se a IA falhar (nunca 500 para o usuário)
     const fallbackAnalysis = {
-      summary: `Você acumulou ${totalKm.toFixed(1)}km em ${running.length} corrida(s), com ${last7.length} sessão(ões) nos últimos 7 dias${avgPaceMin > 0 ? ` e pace médio de ${Math.floor(avgPaceMin)}:${String(Math.round((avgPaceMin % 1) * 60)).padStart(2, '0')}/km` : ''}.`,
+      summary: `Você acumulou ${totalKm.toFixed(1)}km em ${running.length} corrida(s), com ${last7.length} sessão(ões) nos últimos 7 dias${avgPaceMin > 0 ? ` e pace médio de ${fmtPaceFromMinPerKm(avgPaceMin)}/km` : ''}.`,
       insights: [
         `${last30.length} sessões nos últimos 30 dias`,
         running.length > 0 ? `Distância média de ${(totalKm / running.length).toFixed(1)}km por corrida` : 'Registre corridas com GPS para análise de pace',
@@ -109,7 +112,7 @@ export async function POST(_req: NextRequest) {
         messages: [{
           role: 'user',
           content: `Perfil: nivel=${profile?.experience_level ?? 'n/d'}, objetivo=${(profile as any)?.main_goal ?? profile?.goal ?? 'n/d'}, idade=${profile?.age ?? 'n/d'}, sexo=${profile?.gender ?? 'n/d'}
-Total corridas: ${running.length} | Total km: ${totalKm.toFixed(1)} | Pace medio: ${avgPaceMin > 0 ? Math.floor(avgPaceMin) + ':' + String(Math.round((avgPaceMin % 1) * 60)).padStart(2, '0') + '/km' : 'N/A'}
+Total corridas: ${running.length} | Total km: ${totalKm.toFixed(1)} | Pace medio: ${avgPaceMin > 0 ? fmtPaceFromMinPerKm(avgPaceMin) + '/km' : 'N/A'}
 Sessoes últimos 7 dias: ${last7.length} | Sessoes últimos 30 dias: ${last30.length}
 
 Histórico recente:

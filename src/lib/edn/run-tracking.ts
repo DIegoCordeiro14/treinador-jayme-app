@@ -103,6 +103,33 @@ export function fmtPaceMinKm(seconds: number, km: number): string {
   return `${Math.floor(ps / 60)}:${String(Math.floor(ps % 60)).padStart(2, '0')}`;
 }
 
+/**
+ * TC-43 — pace a partir de MINUTOS por km, sem nunca exibir ":60".
+ * Arredondar os segundos pode chegar a 60 (6,9958 min/km virava "6:60"); aqui o
+ * minuto sobe junto. Fonte única para rotas e telas.
+ */
+export function fmtPaceFromMinPerKm(minPerKm: number): string {
+  if (!Number.isFinite(minPerKm) || minPerKm <= 0) return '--:--';
+  const totalSec = Math.round(minPerKm * 60);
+  return `${Math.floor(totalSec / 60)}:${String(totalSec % 60).padStart(2, '0')}`;
+}
+
+/**
+ * TC-44 — pace médio PONDERADO: tempo total ÷ distância total. A média simples
+ * dos paces dá peso igual a 2 km e a 15 km e distorce o resultado.
+ */
+export function weightedAvgPaceMinPerKm(
+  sessions: { distanceKm?: number | null; durationMin?: number | null }[],
+): number {
+  let km = 0, min = 0;
+  for (const s of sessions ?? []) {
+    const d = Number(s?.distanceKm) || 0;
+    const t = Number(s?.durationMin) || 0;
+    if (d > 0 && t > 0) { km += d; min += t; }
+  }
+  return km > 0 ? min / km : 0;
+}
+
 export function fmtSpeedKmh(km: number, seconds: number): string {
   if (seconds < 1) return '0,0';
   return ((km / seconds) * 3600).toFixed(1).replace('.', ',');

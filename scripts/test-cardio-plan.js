@@ -61,5 +61,19 @@ ok('CA-17 com FCmáx => hrRange preenchido e crescente', withHr.intensityTargets
 ok('CA-17 com limiar => pace preenchido', withHr.intensityTargets.every(t => t.paceRange !== null));
 ok('CA-17 z2 mais lento que limiar', withHr.intensityTargets[0].paceRange.includes('/km'));
 
+// CA-12: o volume de pernas da musculacao trava a progressao do cardio
+const legsUp = buildCardioPlan(base({ legVolumeTrend: 'rising' }));
+ok('CA-12 pernas subindo => cardio nao sobe carga', legsUp.canIncreaseLoad === false);
+ok('CA-12 pernas subindo => explica o motivo', legsUp.explanation.some(e => /pernas/i.test(e)));
+ok('CA-12 pernas subindo => volume nao passa do atual', legsUp.weeklyKm.ideal <= p.weeklyKm.ideal);
+ok('CA-12 pernas subindo => progressao de 4 semanas nao sobe', legsUp.progression.every(w => w.km <= legsUp.weeklyKm.ideal));
+ok('CA-12 pernas subindo => longao contido', (legsUp.longRunKm ?? 0) <= (p.longRunKm ?? 0));
+const legsHigh = buildCardioPlan(base({ recentLegVolumeHigh: true }));
+ok('CA-12 volume recente alto de pernas tambem trava', legsHigh.canIncreaseLoad === false && legsHigh.explanation.some(e => /pernas/i.test(e)));
+const legsDown = buildCardioPlan(base({ legVolumeTrend: 'falling' }));
+ok('CA-12 pernas caindo nao trava o cardio', legsDown.weeklyKm.ideal === p.weeklyKm.ideal);
+ok('CA-12 sem sinal de pernas, nada muda', buildCardioPlan(base({ legVolumeTrend: null })).weeklyKm.ideal === p.weeklyKm.ideal);
+ok('CA-12 pernas estaveis nao travam', buildCardioPlan(base({ legVolumeTrend: 'stable' })).weeklyKm.ideal === p.weeklyKm.ideal);
+
 console.log(`\ncardio-plan-engine: ${pass} passaram, ${fail} falharam`);
 if(fail>0) process.exit(1);

@@ -3,6 +3,8 @@ import { NextRequest } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@/lib/supabase/server';
 import { COACH_IDENTITY } from '@/lib/ai-coach/identity';
+import { analyzeConcurrent, proposeConcurrentSchedule } from '@/lib/edn/concurrent-training-engine';
+import { buildConcurrentSlots } from '@/lib/edn/cardio-schedule-slots';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -253,7 +255,21 @@ export async function POST(req: NextRequest) {
       .eq('id', plan_id)
       .eq('user_id', user.id);
 
-    return Response.json({ schedule: scheduleConfig });
+    // ── CA-20: mudar a agenda reavalia o cardio NA HORA ───────────────────────
+    // Antes, a interferência só era recalculada quando o atleta abria /app/cardio.
+    // Agora a própria resposta do agendamento já traz o conflito da semana nova.
+    let interference: ReturnType<typeof analyzeConcurrent> | null = null;
+    let interferenceProposal: ReturnType<typeof proposeConcurrentSchedule> | null = null;
+    try {
+      const slots = buildConcurrentSlots({ schedule: scheduleConfig, performed: [] });
+      if (slots.length) {
+        const input = { sessions: slots, priority: 'hypertrophy_first' as const };
+        interference = analyzeConcurrent(input);
+        if (interference.conflicts.length) interferenceProposal = proposeConcurrentSchedule(input);
+      }
+    } catch { /* aditivo: nunca derruba o agendamento */ }
+
+    return Response.json({ schedule: scheduleConfig, interference, interferenceProposal });
   } catch (err: any) {
     console.error('[schedule-workouts] error:', err);
     return Response.json({ error: err?.message ?? 'Erro interno' }, { status: 500 });

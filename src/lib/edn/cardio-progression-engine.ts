@@ -84,7 +84,14 @@ export function computeCardioEvolution(i: CardioEvolutionInput): CardioEvolution
   const chronicWeekly = km28 > 0 ? km28 / 4 : 0;
   const rampPct = chronicWeekly > 0 ? ((km7 - chronicWeekly) / chronicWeekly) * 100 : 0;
   const lowRec = i.recoveryCategory === 'low' || i.recoveryCategory === 'critical';
-  const validateIncrease = !(rampPct > 10 && (hrTrendPct ?? 0) > 0 && (paceTrendPct ?? 0) > 0) && !lowRec;
+  // TC-40: um pico de volume bloqueia por si só. A regra anterior exigia volume↑ E
+  // FC↑ E pace↓ ao MESMO tempo — quem não tem relógio nunca tinha FC nem pace, então
+  // um salto de +75% numa semana passava como progressão liberada.
+  const hardSpike = rampPct > 50;
+  // subiu bastante e não há nenhum dado objetivo para validar a adaptação
+  const unverifiedRamp = rampPct > 30 && hrTrendPct == null && paceTrendPct == null;
+  const validateIncrease = !(rampPct > 10 && (hrTrendPct ?? 0) > 0 && (paceTrendPct ?? 0) > 0)
+    && !lowRec && !hardSpike && !unverifiedRamp;
 
   // Metas das próximas 4 semanas
   const base = weeklyVolumeKm > 0 ? weeklyVolumeKm : (km7 > 0 ? km7 : 10);
@@ -106,6 +113,8 @@ export function computeCardioEvolution(i: CardioEvolutionInput): CardioEvolution
   let limiter: string | null = null;
   if (paceTrendPct != null && paceTrendPct <= -2 && (km7 <= chronicWeekly)) limiter = 'Velocidade evoluindo mais rápido que a resistência';
   else if (lowRec) limiter = 'Recuperação';
+  else if (hardSpike) limiter = `Pico de volume (+${Math.round(rampPct)}% sobre a média de 4 semanas)`;
+  else if (unverifiedRamp) limiter = `Volume subiu ${Math.round(rampPct)}% sem dado de FC ou pace para validar`;
   else if (!validateIncrease) limiter = 'Carga/adaptação (segurar progressão)';
   const nextStrategy = limiter && limiter.includes('resistência') ? 'Adicionar uma corrida longa (Z2) semanal.'
     : lowRec ? 'Reduzir intensidade e priorizar Z2/recuperação.'
