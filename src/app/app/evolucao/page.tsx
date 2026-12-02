@@ -332,6 +332,8 @@ export default function EvolucaoPage() {
   const [bioB, setBioB] = useState(1);
   const [bioUncertain, setBioUncertain] = useState<string[]>([]);
   const [bioOutOfRange, setBioOutOfRange] = useState<string[]>([]);
+  const [bioInconsistencies, setBioInconsistencies] = useState<string[]>([]);
+  const [profileHeightCm, setProfileHeightCm] = useState<number | null>(null);
   const [bioDupAck, setBioDupAck] = useState(false);
   const [bioSaving, setBioSaving] = useState(false);
   const [bioForm, setBioForm] = useState<Record<string, string>>({
@@ -354,14 +356,17 @@ export default function EvolucaoPage() {
   async function load() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
-    const [{ data: meas }, { data: sess }, { data: bio }] = await Promise.all([
+    const [{ data: meas }, { data: sess }, { data: bio }, { data: prof }] = await Promise.all([
       supabase.from('body_measurements').select('*').eq('user_id', user.id).order('date', { ascending: true }).limit(90),
       supabase.from('workout_sessions').select('started_at, total_volume_kg').eq('user_id', user.id).order('started_at', { ascending: true }).limit(90),
       supabase.from('bioimpedance_data').select('*').eq('user_id', user.id).order('measured_at', { ascending: false }).limit(20),
+      // SF-03a: a altura entra para a checagem de coerência do IMC informado.
+      supabase.from('profiles').select('height_cm').eq('id', user.id).maybeSingle(),
     ]);
     setMeasurements(meas ?? []);
     setSessions(sess ?? []);
     setBioList(bio ?? []);
+    setProfileHeightCm((prof as { height_cm?: number | null } | null)?.height_cm ?? null);
     setLoading(false);
   }
 
@@ -433,8 +438,9 @@ export default function EvolucaoPage() {
 
   async function saveBioimpedance() {
     if (bioSaving) return; // trava duplo toque
-    const review = reviewBioForm(bioForm, localDateISO());
+    const review = reviewBioForm(bioForm, localDateISO(), profileHeightCm);
     setBioOutOfRange(review.outOfRange);
+    setBioInconsistencies(review.inconsistencies);
     if (review.errors.length) { toast.error(review.errors[0]); return; }
     const dup = findDuplicate(bioForm, bioList as { measured_at: string; weight_kg?: number | null; body_fat_pct?: number | null }[]);
     if (dup && !bioDupAck) { setBioDupAck(true); toast.warning('Já existe uma avaliação nesta data com os mesmos valores. Toque em salvar de novo para manter as duas.'); return; }
@@ -1221,6 +1227,15 @@ export default function EvolucaoPage() {
           </div>
 
           <p className="text-[11px] text-zinc-500">Músculo esquelético é o músculo; massa magra inclui também água, órgãos e ossos — são medidas diferentes.</p>
+          {bioInconsistencies.length > 0 && (
+            <div className="rounded-lg border border-edn-warning/40 bg-edn-warning/10 p-3 text-[12px] text-edn-warning">
+              <p className="font-medium">Os números não fecham entre si:</p>
+              <ul className="mt-1 list-disc pl-4 space-y-0.5">
+                {bioInconsistencies.map((m) => <li key={m}>{m}</li>)}
+              </ul>
+              <p className="mt-1.5 text-zinc-400">Confira no relatório — um dígito trocado aqui desalinha meta, treino e evolução.</p>
+            </div>
+          )}
           <Button className="w-full mt-2" onClick={saveBioimpedance} disabled={bioSaving}>{bioSaving ? 'Salvando…' : bioDupAck ? 'Salvar mesmo assim' : 'Salvar Bioimpedância'}</Button>
         </DialogContent>
       </Dialog>

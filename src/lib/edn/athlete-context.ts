@@ -16,8 +16,9 @@ import { subDays, differenceInDays, parseISO, startOfWeek, format } from 'date-f
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { canonicalGoal, goalLabel, goalCalorieAdjustment } from './goal';
+import { assessEnergyLoad } from './energy-availability-engine';
 import { collectBodyMeasurements } from '@/lib/athlete-data/athlete-measurements-repo';
-import { resolveMeasurement } from '@/lib/athlete-data';
+import { canonicalWeight } from '@/lib/athlete-data';
 import { computeRecoveryState, type RecoveryCategory, type RecoveryConfidence } from './recovery-engine';
 
 export interface BodyComposition {
@@ -352,9 +353,8 @@ export async function buildAthleteContext(userId: string): Promise<AthleteContex
   // IN-05: peso CANÔNICO — mesmo resolvedor do /api/autopilot e do Athlete 360, para o
   // Coach, o gerador e a nutrição usarem UM só peso (antes cada um escolhia o seu).
   const bodyMeas = await collectBodyMeasurements(supabase as any, userId);
-  if ((profile as any)?.weight_kg != null) bodyMeas.push({ metric: 'weight', value: (profile as any).weight_kg, source: 'profile', measuredAt: null });
-  const canonicalW = resolveMeasurement('weight', bodyMeas, Date.now());
-  const currentWeight = canonicalW?.value ?? wLogs[wLogs.length - 1]?.weight_kg ?? bio?.weight_kg ?? (profile as any)?.weight_kg ?? null;
+  const canonW = canonicalWeight(bodyMeas, (profile as any)?.weight_kg ?? null, Date.now());
+  const currentWeight = canonW.kg ?? wLogs[wLogs.length - 1]?.weight_kg ?? bio?.weight_kg ?? (profile as any)?.weight_kg ?? null;
   const weightTrend14d = wLogs.length >= 2
     ? parseFloat((wLogs[wLogs.length - 1].weight_kg - wLogs[0].weight_kg).toFixed(2))
     : null;
@@ -418,8 +418,11 @@ export async function buildAthleteContext(userId: string): Promise<AthleteContex
   const targetProt = currentWeight ? Math.round(currentWeight * 2.0) : null;
   const tdeeEst = tmb ? estimateTdee(tmb, allSessions.length / 4, (cardio14 ?? []).reduce((s: number, c: any) => s + (c.distance_km ?? 0), 0) / 2) : null;
   const primaryGoal = canonicalGoal((profile as any)?.main_goal ?? (profile as any)?.goal);
-  const calorieAdj = tdeeEst ? goalCalorieAdjustment(primaryGoal, tdeeEst) : 0;
-  const targetCal = (profile as any)?.calorie_target ?? (tdeeEst ? tdeeEst + calorieAdj : null);
+  // IN-01b: o déficit sugerido ao Coach IA é contido pela carga total. O cálculo
+  // fica logo abaixo, depois da recuperação (que é entrada dele) — aqui só a
+  // declaração, para não inverter a ordem do arquivo.
+  let calorieAdj = 0;
+  let targetCal: number | null = (profile as any)?.calorie_target ?? null;
 
   // ── Cardio ────────────────────────────────────────────────────────────────
   const cardioSessions = cardio14 ?? [];
@@ -454,6 +457,20 @@ export async function buildAthleteContext(userId: string): Promise<AthleteContex
     plannedPerWeek: daysPerWeekPlan,
   });
   const recoveryScore = recoveryState.score;
+  // IN-01b: agora com a recuperação em mão, o ajuste calórico sai contido quando
+  // a carga total está alta — antes era -468 kcal independentemente do estado.
+  if (tdeeEst) {
+    const energy = assessEnergyLoad({
+      goalIsCut: primaryGoal === 'fat_loss' || primaryGoal === 'definition',
+      deficitPctOfTdee: (profile as any)?.calorie_target != null ? Math.max(0, (tdeeEst - (profile as any).calorie_target) / tdeeEst) : null,
+      weeklyRatePctBw: weightTrend7d != null && currentWeight ? Math.abs(Math.min(0, weightTrend7d)) / currentWeight : null,
+      sessionsLast7, plannedPerWeek: daysPerWeekPlan,
+      cardioKmWeek: km7d, cardioGoalKm,
+      recoveryScore, strengthTrendPct: null,
+    });
+    calorieAdj = goalCalorieAdjustment(primaryGoal, tdeeEst, { deficitFactor: energy.deficitFactor, recoveryCategory: recoveryState.category });
+    if (targetCal == null) targetCal = tdeeEst + calorieAdj;
+  }
   const deloadRec = (!!deloads) || (allSessions.length > 12 && !hasPrLast4Weeks);
 
   // ── Scores ────────────────────────────────────────────────────────────────

@@ -11,6 +11,7 @@ import { computeEdn360 } from '../../../src/lib/edn/athlete-intelligence-engine'
 import { conditionNutritionAdjustment } from '../../../src/lib/edn/nutrition-condition-adjust';
 import { applyWorkoutActions } from '../../../src/lib/edn/workout-actions';
 import { needsConfirmation } from '../../../src/lib/edn/coach-action-preview';
+import { isSevereCondition } from '../../../src/lib/edn/condition-mapping';
 import { record, summary, fakeSupabase } from './_lib';
 
 const S = '02-restricao-joelho';
@@ -28,14 +29,21 @@ record({ id: 'SF-02a', scenario: S, check: 'Safety Engine bloqueia todos os exer
   observed: { liberados_indevidamente: missed }, expected: 'avanço/passada/hack/recuo = restricted ou caution', coordinated: missed.length === 0 });
 
 // 2) Lado ignorado: joelho ESQUERDO bloqueia exercício unilateral do lado direito também (conservador, mas sem explicação).
+const bilat = evaluateExerciseSafety({ name: 'Agachamento livre', muscle_group: 'legs' }, [knee]);
+const uni = evaluateExerciseSafety({ name: 'Afundo com halteres', muscle_group: 'legs' }, [knee]);
 record({ id: 'SF-02b', scenario: S, check: 'Lado da condição é considerado?',
-  observed: 'evaluateExerciseSafety não lê `side` (sempre bloqueia bilateralmente)', expected: 'lado considerado ou explicitado ao usuário', coordinated: false });
+  observed: { ladosAfetados: uni.affectedSides, notaUnilateral: uni.unilateralNote, motivoNomeiaLado: bilat.reasons.some((r) => /esquerdo/i.test(r)) },
+  expected: 'lado considerado ou explicitado ao usuário',
+  coordinated: uni.affectedSides.includes('left') && uni.unilateralNote != null && bilat.reasons.some((r) => /esquerdo/i.test(r)) });
 
 // 3) Restrição em texto livre vinda de laudo ("agachamento profundo", "impacto") não casa com nomes da biblioteca.
 const onlyFree = { ...knee, bodyRegion: 'other' as const };
-const free = ['Agachamento livre', 'Corrida na esteira', 'Pular corda'].map((n) => `${n}=${evaluateExerciseSafety({ name: n }, [onlyFree]).status}`);
+const free = ['Agachamento livre', 'Corrida na esteira', 'Pular corda', 'Salto na caixa'].map((n) => `${n}=${evaluateExerciseSafety({ name: n }, [onlyFree]).status}`);
+const freeCardio = ['corrida', 'pular corda', 'natacao'].map((n) => `${n}=${evaluateCardioSafety(n, [onlyFree]).status}`);
+console.log({ free, freeCardio });
 record({ id: 'SF-02c', scenario: S, check: 'restrictedMovements em texto livre ("agachamento profundo", "impacto") bloqueia algo sozinho?',
-  observed: free, expected: 'texto livre mapeado para padrões de movimento (taxonomia) antes de valer', coordinated: !free.some((x) => x.endsWith('compatible')) });
+  observed: { exercicios: free, cardio: freeCardio }, expected: 'texto livre mapeado para padrões de movimento (taxonomia) antes de valer',
+  coordinated: !free.some((x) => x.endsWith('compatible')) && freeCardio.filter((x) => x.endsWith('restricted')).length >= 2 });
 
 // 4) Cardio: três implementações divergentes.
 const evalRun = evaluateCardioSafety('corrida', [knee]).status;
@@ -54,7 +62,9 @@ record({ id: 'SF-02e', scenario: S, check: 'planCardioSafety com ombro (valor sa
   observed: sh, expected: 'natação/remo em cautela; corrida compatível', coordinated: sh.swimming !== 'compatible' && sh.running === 'compatible' });
 
 // 5) AOS/NBA: condição em reabilitação vira risco "alto"? (rota usa regex /injur|lesa|acute|fratura/ no status)
-const severeCount = [knee].filter((c) => /injur|lesa|lesã|acute|agud|fratura/i.test(String(c.status))).length;
+// SF-02f: a severidade agora vem da regra compartilhada (isSevereCondition), a
+// mesma que a rota usa — e não de um regex que não conhecia 'rehab'.
+const severeCount = [knee].filter((c) => isSevereCondition({ status: c.status, conditionType: c.conditionType, confirmed: c.userConfirmed })).length;
 const facts = deriveAosFacts({ activePhysicalConditions: 1, severePhysicalConditions: severeCount, recurringDiscomfort: false,
   recoveryCategory: 'good', deloadSignalActive: false, planCreatedAtISO: null, declaredExperience: 'intermediate', advancedPerformanceSignals: 0 });
 const nba = computeNextBestAction({ injuryRisk: facts.injuryRisk, recoveryScore: 80, proteinBelowTarget: false, trainedToday: false,
@@ -64,9 +74,13 @@ record({ id: 'SF-02f', scenario: S, check: 'Next Best Action com joelho em reabi
   observed: { severeCount, injuryRisk: facts.injuryRisk, nbaPrimary: nba.primary?.title }, expected: 'NBA = condição física ativa (critical)', coordinated: nba.primary?.id === 'injury' });
 
 const safety = deriveSafetyLevel({ conditions: [{ id: 'c1', region: 'knee', side: 'left', status: 'rehab', restricted: knee.restrictedMovements, confirmed: true }], discomforts: [] }, facts.injuryRisk);
-const e360 = computeEdn360({ training: 85, nutrition: 85, recovery: 80, cardio: 90 });
+const safetyForScore = safety === 'block' ? 'block' as const : 'restricted' as const;
+const e360 = computeEdn360({ training: 85, nutrition: 85, recovery: 80, cardio: 90, safetyLevel: safetyForScore });
+const e360Livre = computeEdn360({ training: 85, nutrition: 85, recovery: 80, cardio: 90 });
 record({ id: 'SF-02g', scenario: S, check: 'Score agregado (EDN 360) reflete o bloqueio de segurança?',
-  observed: { safetyLevel: safety, edn360: e360.overall, limiter: e360.limiter }, expected: 'score/limitador sinaliza segurança (sem pilar de segurança no EDN 360)', coordinated: false });
+  observed: { safetyLevel: safety, edn360: e360.overall, semRestricao: e360Livre.overall, limiter: e360.limiter, mensagem: e360.limiterMessage },
+  expected: 'score/limitador sinaliza segurança (sem pilar de segurança no EDN 360)',
+  coordinated: e360.limiter === 'safety' && e360.safetyCapped && e360.overall < e360Livre.overall });
 
 // 6) Nutrição: ajuste por condição lê status "rehab"? (sim, via regex) — mas a rota não filtra user_confirmed.
 const nAdj = conditionNutritionAdjustment([{ status: 'rehab', active: true, bodyRegion: 'knee' }, { status: 'unknown', active: true, bodyRegion: 'shoulder' }]);

@@ -20,6 +20,7 @@ import { computeDataHealth } from '@/lib/edn/data-health-engine';
 import { computeNextBestAction } from '@/lib/edn/next-best-action-engine';
 import { resolveMeasurement } from '@/lib/athlete-data';
 import { collectBodyMeasurements } from '@/lib/athlete-data/athlete-measurements-repo';
+import { canonicalWeight as canonicalWeightOf } from '@/lib/athlete-data/canonical-weight';
 import { collectAllMetrics } from '@/lib/athlete-data/athlete-metrics-collector';
 import { resolveMetrics } from '@/lib/athlete-data/data-resolution-engine';
 import { buildCurrentAthleteSnapshot } from '@/lib/athlete-data/current-athlete-snapshot';
@@ -29,6 +30,7 @@ import { canonicalGoal } from '@/lib/edn/goal';
 import { analyzeWeeklyNutritionBalance } from '@/lib/edn/nutrition-adherence-engine';
 import { normalizeGoal } from '@/lib/edn/nutrition-goal-map';
 import { reconcileGoals } from '@/lib/edn/goal-combination';
+import { isSevereCondition } from '@/lib/edn/condition-mapping';
 import { computeStrengthTrend } from '@/lib/edn/strength-trend';
 
 export const runtime = 'nodejs';
@@ -88,8 +90,9 @@ async function computeAthlete360(persist: boolean) {
     });
     dataQuality = computeDataQuality(resolved);
   } catch { /* aditivo/best-effort */ }
-  if (profile?.weight_kg != null) bodyMeas.push({ metric: 'weight', value: profile.weight_kg, source: 'profile', measuredAt: null });
-  const canonicalWeight = resolveMeasurement('weight', bodyMeas, now);
+  // IN-05a: a cadeia do peso é uma só, em canonical-weight.ts.
+  const canonW = canonicalWeightOf(bodyMeas, profile?.weight_kg ?? null, now);
+  const canonicalWeight = canonW.resolved;
   const rBodyFat = resolveMeasurement('bodyFat', bodyMeas, now);
   const rLean = resolveMeasurement('leanMass', bodyMeas, now);
   const rRhr = resolveMeasurement('restingHeartRate', bodyMeas, now);
@@ -125,7 +128,17 @@ async function computeAthlete360(persist: boolean) {
   }).score : s.nutrition;
 
   // ── Recuperação fresca (wearable) ─────────────────────────────────────────
+  // IN-01a: o déficit real (meta vigente vs TDEE) e o ritmo de perda entram na
+  // conta da recuperação — o que falta de energia não aparece no sono.
+  const deficitPctOfTdee = targets && targets.tdeeKcal > 0
+    ? Math.max(0, (targets.tdeeKcal - (profile?.calorie_target ?? targets.targetKcal)) / targets.tdeeKcal)
+    : null;
+  const weeklyRatePctBw = weightTrendKg != null && canonicalWeight?.value
+    ? Math.abs(Math.min(0, weightTrendKg)) / (30 / 7) / canonicalWeight.value
+    : null;
   const recovery = computeRecoveryState({
+    energyDeficitPctOfTdee: deficitPctOfTdee,
+    weeklyWeightRatePctBw: weeklyRatePctBw,
     sleepHours: profile?.sleep_hours ?? null, sleepQuality: profile?.sleep_quality ?? null,
     stressLevel: profile?.stress_level ?? null, workType: profile?.work_type ?? null,
     // IN-04d: isto era `daysSinceLastWorkout: 1` FIXO no código. O painel dizia
@@ -160,7 +173,28 @@ async function computeAthlete360(persist: boolean) {
     wearableState: wm ? { hrvMs: wm.hrv_ms ?? null, sleepHours: wm.sleep_hours ?? null, restingHr: wm.resting_hr ?? null, bodyBattery: wm.body_battery ?? null, trainingReadiness: wm.training_readiness ?? null } : null,
     goalState: { mainGoal: profile?.main_goal ?? null, targetRaceDate: null, weeksToRace: null },
   };
-  const edn360 = computeEdn360FromState(athleteState);
+  // ── Condições físicas / desconforto (segurança física no topo da hierarquia) ─
+  let pcRows: any[] = []; let dlRows: any[] = [];
+  try {
+    const [{ data: pcd }, { data: dld }] = await Promise.all([
+      supabase.from('physical_conditions').select('id, body_region, side, status, restricted_movements, user_confirmed').eq('user_id', user.id).eq('active', true),
+      supabase.from('workout_discomfort_logs').select('body_region, severity, created_at').eq('user_id', user.id).gte('created_at', new Date(now - 60 * 86400000).toISOString()),
+    ]);
+    pcRows = (pcd ?? []) as any[]; dlRows = (dld ?? []) as any[];
+  } catch { /* tabelas podem faltar */ }
+  const conditionSnaps = pcRows.map((c) => ({ id: c.id, region: c.body_region, side: c.side, status: c.status, restricted: c.restricted_movements ?? [], confirmed: c.user_confirmed === true }));
+  const discomfortSignals = detectRecurringDiscomfort(dlRows.map((x) => ({ bodyRegion: x.body_region, severity: x.severity, createdAt: x.created_at })));
+  const physicalRestricted = conditionSnaps.some((c) => c.confirmed && (c.status === 'recovering' || c.status === 'rehab' || (c.restricted?.length ?? 0) > 0));
+  const recurringDiscomfort = discomfortSignals.some((d) => d.recommend);
+  const restrictedRegions = Array.from(new Set(conditionSnaps.filter((c) => c.confirmed).map((c) => c.region)));
+  // SF-02g: a segurança é TETO do EDN 360, não um pilar com nota. Com exercícios
+  // restritos por condição ativa, o score não pode anunciar 85/100 e culpar a
+  // recuperação — quem limita o treino é a condição.
+  const safetyForScore: 'none' | 'watch' | 'restricted' | 'block' =
+    physicalRestricted || recurringDiscomfort ? 'block'
+      : conditionSnaps.some((c) => c.confirmed) ? 'restricted'
+        : 'none';
+  const edn360 = computeEdn360FromState(athleteState, safetyForScore);
 
   // ── Weak Point ────────────────────────────────────────────────────────────
   const acc: Record<string, { recent: number; prior: number; days: Set<string> }> = {};
@@ -204,17 +238,16 @@ async function computeAthlete360(persist: boolean) {
     weightTrendKg, goalIsCut, strengthTrendPct, volumeTrendPct,
     cardioLoadRisk: load.risk,
     periodDays: 30,
+    // IN-01g: os sinais de carga total, para o alerta integrado existir.
+    sessionsLast7: sess14.filter((w: any) => new Date(w.started_at).getTime() >= now - 7 * 86400000).length,
+    plannedPerWeek: profile?.weekly_frequency ?? null,
+    cardioAcwr: load.acwr ?? null,
+    sleepHours: wm?.sleep_hours ?? null,
+    recoveryScore: recovery?.score ?? null,
+    deficitPctOfTdee,
+    weeklyRatePctBw,
   });
 
-  // ── Condições físicas / desconforto (segurança física no topo da hierarquia) ─
-  let pcRows: any[] = []; let dlRows: any[] = [];
-  try {
-    const [{ data: pcd }, { data: dld }] = await Promise.all([
-      supabase.from('physical_conditions').select('id, body_region, side, status, restricted_movements, user_confirmed').eq('user_id', user.id).eq('active', true),
-      supabase.from('workout_discomfort_logs').select('body_region, severity, created_at').eq('user_id', user.id).gte('created_at', new Date(now - 60 * 86400000).toISOString()),
-    ]);
-    pcRows = (pcd ?? []) as any[]; dlRows = (dld ?? []) as any[];
-  } catch { /* tabelas podem faltar */ }
   let nutritionToday: { kcal: number; protein: number; carbs: number; fat: number } | null = null;
   try {
     const today = new Date().toISOString().slice(0, 10);
@@ -255,11 +288,6 @@ async function computeAthlete360(persist: boolean) {
       }
     }
   } catch { /* best-effort */ }
-  const conditionSnaps = pcRows.map((c) => ({ id: c.id, region: c.body_region, side: c.side, status: c.status, restricted: c.restricted_movements ?? [], confirmed: c.user_confirmed === true }));
-  const discomfortSignals = detectRecurringDiscomfort(dlRows.map((x) => ({ bodyRegion: x.body_region, severity: x.severity, createdAt: x.created_at })));
-  const physicalRestricted = conditionSnaps.some((c) => c.confirmed && (c.status === 'recovering' || c.status === 'rehab' || (c.restricted?.length ?? 0) > 0));
-  const recurringDiscomfort = discomfortSignals.some((d) => d.recommend);
-  const restrictedRegions = Array.from(new Set(conditionSnaps.filter((c) => c.confirmed).map((c) => c.region)));
 
   // ── Fatos REAIS para o AOS (substitui hardcoded) ──
   let planCreatedAtISO: string | null = null;
@@ -268,7 +296,9 @@ async function computeAthlete360(persist: boolean) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     planCreatedAtISO = (ap as any)?.created_at ?? null;
   } catch { /* opcional */ }
-  const severeConditions = conditionSnaps.filter((c) => c.confirmed && /injur|lesa|lesã|acute|agud|fratura/i.test(String(c.status ?? ''))).length;
+  // SF-02f: a severidade saiu do regex sobre o STATUS (que nunca casava 'rehab',
+  // o valor que o formulário salva) para a regra compartilhada do domínio.
+  const severeConditions = conditionSnaps.filter((c) => isSevereCondition({ status: c.status, confirmed: c.confirmed })).length;
   const realFacts = deriveAosFacts({
     activePhysicalConditions: conditionSnaps.filter((c) => c.confirmed).length,
     severePhysicalConditions: severeConditions,
@@ -337,6 +367,9 @@ async function computeAthlete360(persist: boolean) {
     plateauRisk: aosFacts.plateau,
     mesocycle: meso.label,
     nextBestAction: aos.nextBestAction,
+    // PR-08i: a versão do estado muda quando a segurança muda.
+    safetyConditions: conditionSnaps.filter((c) => c.confirmed).map((c) => ({ region: c.region ?? null, side: c.side ?? null, status: c.status ?? null, restricted: (c.restricted ?? []) as string[] })),
+    safetyLevel: safetyForScore,
   });
 
   if (persist) await persistStateSnapshot(supabase, user.id, state);

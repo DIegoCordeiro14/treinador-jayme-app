@@ -9,36 +9,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { NutritionPhase } from './nutrition-autopilot';
+import { canonicalGoal as edenGoal, GOAL_VOCABULARY, type NutritionGoalKey } from './goal';
 
 // Objetivo canônico (inglês) usado internamente pelos motores.
-export type CanonicalGoal =
-  | 'weight_loss' | 'definition' | 'hypertrophy' | 'lean_bulk'
-  | 'recomposition' | 'performance' | 'maintenance';
-
-// Aliases → objetivo canônico. Cobre todas as variações vistas no app/banco.
-const GOAL_ALIASES: Record<string, CanonicalGoal> = {
-  // perda de gordura / cutting
-  weight_loss: 'weight_loss', fat_loss: 'weight_loss', emagrecimento: 'weight_loss',
-  perder_peso: 'weight_loss', perda_gordura: 'weight_loss', cutting: 'weight_loss',
-  // definição
-  definition: 'definition', definicao: 'definition', 'definição': 'definition',
-  // hipertrofia
-  hypertrophy: 'hypertrophy', hipertrofia: 'hypertrophy', muscle_gain: 'hypertrophy',
-  massa: 'hypertrophy', ganho_muscular: 'hypertrophy',
-  // lean bulk
-  lean_bulk: 'lean_bulk', bulk: 'lean_bulk', mass_gain: 'lean_bulk', ganho_massa: 'lean_bulk',
-  bulking: 'lean_bulk',
-  // recomposição
-  recomposition: 'recomposition', recomposicao: 'recomposition', 'recomposição': 'recomposition',
-  recomp: 'recomposition',
-  // performance / endurance / força (objetivos não-estéticos → disponibilidade energética)
-  performance: 'performance', endurance: 'performance', corrida: 'performance',
-  running: 'performance', resistencia: 'performance',
-  strength: 'performance', forca: 'performance', 'força': 'performance', powerlifting: 'performance',
-  // manutenção
-  maintenance: 'maintenance', manutencao: 'maintenance', 'manutenção': 'maintenance',
-  health: 'maintenance', saude: 'maintenance',
-};
+export type CanonicalGoal = NutritionGoalKey;
 
 // objetivo canônico → fase nutricional (valores PT-BR do NutritionPhase existente)
 const CANONICAL_TO_PHASE: Record<CanonicalGoal, NutritionPhase> = {
@@ -52,13 +26,10 @@ const CANONICAL_TO_PHASE: Record<CanonicalGoal, NutritionPhase> = {
 };
 
 export function normalizeGoal(raw: string | null | undefined): CanonicalGoal {
-  const g = String(raw ?? '').toLowerCase().trim();
-  if (g && GOAL_ALIASES[g]) return GOAL_ALIASES[g];
-  // fallback tolerante por substring (ex: 'weight_loss_fast')
-  for (const [alias, canon] of Object.entries(GOAL_ALIASES)) {
-    if (g && g.includes(alias)) return canon;
-  }
-  return 'maintenance'; // default NEUTRO (objetivo ausente não vira hipertrofia)
+  // IN-07a: uma só tabela de sinônimos, em goal.ts. Este módulo continua dono do
+  // VOCABULÁRIO da nutrição ('weight_loss', 'lean_bulk'…), mas não decide mais
+  // sozinho o que cada string significa.
+  return GOAL_VOCABULARY[edenGoal(raw)].nutrition;
 }
 
 export function deriveGoalPhase(raw: string | null | undefined): NutritionPhase {

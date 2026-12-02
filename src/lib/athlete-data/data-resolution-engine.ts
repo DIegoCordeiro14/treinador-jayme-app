@@ -14,6 +14,7 @@
 
 import type { DataSource, DataConfidence, MeasurementStatus } from './types';
 import { METRIC_CATALOG, sourceConfidenceFor, sourceRankFor, type MetricKey } from './metric-catalog';
+import { isTrendBreak, trendBreakNote } from './trend-break';
 
 export interface MetricMeasurement {
   metric: MetricKey;
@@ -46,6 +47,10 @@ export interface ResolvedMetric {
   sourceCount: number;              // fontes distintas com valor válido
   suspectCount: number;
   conflict: MetricConflict | null;  // divergência entre fontes recentes (§18)
+  /** SF-03d: o valor contradiz o histórico além do fisiologicamente possível. */
+  trendBreak: boolean;
+  /** Explicação em PT-BR de por que o valor pede confirmação (null quando não pede). */
+  suspectNote: string | null;
 }
 
 const MS_DAY = 86_400_000;
@@ -80,15 +85,34 @@ export function resolveMetric(key: MetricKey, all: MetricMeasurement[], nowMs = 
   const mine = all.filter((m) => m.metric === key && m.value != null && Number.isFinite(m.value as number));
   if (mine.length === 0) return null;
 
-  const tagged = mine.map((m) => ({ m, t: tms(m.measuredAt) ?? 0, suspect: isImplausible(key, m.value as number) }));
+  const tagged = mine.map((m) => ({
+    m, t: tms(m.measuredAt) ?? 0, suspect: isImplausible(key, m.value as number),
+    trendBreak: false, note: null as string | null,
+  }));
+
+  // SF-03d: quebra de tendência — valor plausível em si, impossível dado o
+  // histórico (%G 25 → 8 em sete dias). Não sai do cálculo: fica marcado para
+  // o atleta confirmar, com a mesma régua usada pelo measurement-resolver.
+  {
+    const ordered = tagged.filter((x) => x.t > 0 && !x.suspect).sort((a, b) => a.t - b.t);
+    for (let i = 1; i < ordered.length; i++) {
+      const prev = ordered[i - 1], cur = ordered[i];
+      const days = (cur.t - prev.t) / MS_DAY;
+      if (isTrendBreak(key, prev.m.value as number, cur.m.value as number, days)) {
+        cur.trendBreak = true;
+        cur.note = trendBreakNote(key, prev.m.value as number, cur.m.value as number, days);
+      }
+    }
+  }
+
   const plausible = tagged.filter((x) => !x.suspect);
   const pool = plausible.length > 0 ? plausible : tagged;
 
   const best = pool.reduce((a, b) => better(key, a, b));
-  const suspectCount = tagged.filter((x) => x.suspect).length;
+  const suspectCount = tagged.filter((x) => x.suspect || x.trendBreak).length;
   const sourceCount = new Set(mine.map((m) => m.source)).size;
   const ageDays = best.t ? Math.max(0, Math.floor((nowMs - best.t) / MS_DAY)) : null;
-  const status: MeasurementStatus = best.suspect ? 'suspect' : 'valid';
+  const status: MeasurementStatus = best.suspect || best.trendBreak ? 'suspect' : 'valid';
   // PR-05b: um valor que vem SÓ do perfil (número estático da anamnese, sem data de
   // medição) não é uma medição fresca — é uma estimativa. Marca como velho e com
   // confiança baixa para que o dataQuality/UI não o trate como pesagem recente.
@@ -123,6 +147,7 @@ export function resolveMetric(key: MetricKey, all: MetricMeasurement[], nowMs = 
     status, ageDays,
     isStale: profileOnlyStatic ? true : (ageDays != null && ageDays > def.freshnessDays),
     sourceCount, suspectCount, conflict,
+    trendBreak: best.trendBreak, suspectNote: best.note,
   };
 }
 

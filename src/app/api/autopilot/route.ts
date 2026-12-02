@@ -17,6 +17,7 @@ import { computeRecoveryState } from '@/lib/edn/recovery-engine';
 import { computeStrengthTrend } from '@/lib/edn/strength-trend';
 import { resolveMeasurement } from '@/lib/athlete-data';
 import { collectBodyMeasurements } from '@/lib/athlete-data/athlete-measurements-repo';
+import { canonicalWeight } from '@/lib/athlete-data/canonical-weight';
 
 export const runtime = 'nodejs';
 export const maxDuration = 15;
@@ -140,8 +141,9 @@ async function handleAutopilot(applyConfirmed: boolean) {
 
   // ── Peso canônico (Athlete Data Hub) — mesmo resolvedor do Athlete 360 (V9 Bloco 32) ──
   const bodyMeas = await bodyMeasP;
-  if (profile?.weight_kg != null) bodyMeas.push({ metric: 'weight', value: profile.weight_kg, source: 'profile', measuredAt: null });
-  const canonicalWeight = resolveMeasurement('weight', bodyMeas, Date.now());
+  // IN-05a: uma única cadeia de peso para todo o app (canonical-weight.ts).
+  const canonW = canonicalWeight(bodyMeas, profile?.weight_kg ?? null, Date.now());
+  const canonicalW = canonW.resolved;
 
   // ── Pilar 6: Nutrição autônoma ──────────────────────────────────────────
   // NU-03: a entrada é montada pela função única (`buildNutritionAutopilotInput`),
@@ -170,8 +172,8 @@ async function handleAutopilot(applyConfirmed: boolean) {
   const weightTrend = robustWeightTrend(weighIns, { nowMs: Date.now(), windowDays: 28 });
 
   const calculated = computeNutritionTargets(buildNutritionAutopilotInput({
-    canonicalWeightKg: weightTrend.smoothedKg ?? canonicalWeight?.value ?? null,
-    weightIsAssumed: weightTrend.smoothedKg == null && canonicalWeight?.source === 'profile',
+    canonicalWeightKg: weightTrend.smoothedKg ?? canonicalW?.value ?? null,
+    weightIsAssumed: weightTrend.smoothedKg == null && canonicalW?.source === 'profile',
     bio: bio ?? null,
     sessionsLast7: sessions7?.length ?? null,
     weeklyVolumeKg,
@@ -190,7 +192,19 @@ async function handleAutopilot(applyConfirmed: boolean) {
   const daysSince = sessions7?.[0]
     ? Math.floor((Date.now() - new Date(sessions7[0].started_at).getTime()) / 86400000)
     : 999;
+  // IN-01a: energia disponível entra na recuperação. O déficit real (meta vs
+  // TDEE) e o ritmo de perda em % do peso — recuperar custa energia, e o motor
+  // não tinha como saber se o atleta estava cortando 15% ou 30%.
+  const energyWeightKg = weightTrend.smoothedKg ?? canonicalW?.value ?? null;
+  const deficitPctOfTdee = calculated && calculated.tdeeKcal > 0
+    ? Math.max(0, (calculated.tdeeKcal - (profile?.calorie_target ?? calculated.targetKcal)) / calculated.tdeeKcal)
+    : null;
+  const weeklyRatePctBw = weightTrend.weeklyRateKg != null && energyWeightKg
+    ? Math.abs(Math.min(0, weightTrend.weeklyRateKg)) / energyWeightKg
+    : null;
   const recovery = computeRecoveryState({
+    energyDeficitPctOfTdee: deficitPctOfTdee,
+    weeklyWeightRatePctBw: weeklyRatePctBw,
     sleepHours: (profile as any)?.sleep_hours ?? null,
     sleepQuality: (profile as any)?.sleep_quality ?? null,
     stressLevel: (profile as any)?.stress_level ?? null,
@@ -310,9 +324,9 @@ async function handleAutopilot(applyConfirmed: boolean) {
       : (s === 'wearable' || s === 'health_connect') ? 'wearable'
         : s === 'profile' ? 'profile'
           : s == null ? 'estimated'
-            : 'measured')(canonicalWeight?.source);
+            : 'measured')(canonicalW?.source);
   const nutritionConfidence = computeNutritionConfidence({ fields: {
-    weight: canonicalWeight?.value != null ? dv(canonicalWeight.value, dvWeightSource) : null,
+    weight: canonicalW?.value != null ? dv(canonicalW.value, dvWeightSource) : null,
     height: profile?.height_cm != null ? dv(profile.height_cm, 'profile') : dv(175, 'estimated'),
     age: profile?.age != null ? dv(profile.age, 'profile') : dv(30, 'estimated'),
     bodyFat: bio?.body_fat_pct != null ? dv(bio.body_fat_pct, 'bioimpedance') : null,
@@ -356,6 +370,7 @@ async function handleAutopilot(applyConfirmed: boolean) {
     adjustmentAllowed: decision?.adjustmentAllowed ?? false,
     predictedTdee: calculated.tdeeKcal,
     floorKcal: Math.max(calculated.tmbKcal, profile?.gender === 'female' ? 1200 : 1500),
+    weightUnconfirmed: canonW.needsConfirmation,
   }) : null;
   const waterChanged = !!calculated && profile?.water_target_ml !== calculated.waterMl;
   if (calculated && proposal && (proposal.propose || waterChanged)) {
@@ -429,7 +444,11 @@ async function handleAutopilot(applyConfirmed: boolean) {
     recovery,
     persisted,
     pendingTargets,
-    weightSource: canonicalWeight?.source ?? null,
+    weightSource: canonicalW?.source ?? null,
+    // PR-05c: a tela precisa poder perguntar qual pesagem vale.
+    weightConflict: canonW.conflict,
+    weightNeedsConfirmation: canonW.needsConfirmation,
+    weightNote: canonW.note,
     bioUsed: !!bio,
     bioMeasuredAt: bio?.measured_at ?? null,
   });

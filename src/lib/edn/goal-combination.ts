@@ -31,9 +31,16 @@ const DIRECTION: Record<CanonicalGoal, Direction> = {
   recomposition: 'neutral',
   hypertrophy: 'surplus',
   mass_gain: 'surplus',
+  strength: 'neutral',
+  endurance: 'neutral',
   performance: 'neutral',
+  health: 'neutral',
   maintenance: 'neutral',
 };
+
+// IN-07a: força, corrida e performance genérica formam a mesma família para
+// efeito de conflito calórico — todas são objetivos de rendimento, não estéticos.
+const PERF_FAMILY: CanonicalGoal[] = ['strength', 'endurance', 'performance'];
 
 /**
  * Reconcilia objetivo principal + secundário. A prioridade é SEMPRE do principal:
@@ -75,7 +82,7 @@ export function reconcileGoals(
 
   // Um lado puxa calorias (déficit/superávit) e o outro é performance/neutro =
   // conflito moderado: o objetivo calórico manda, mas o secundário pede ajuste.
-  if ((dP === 'deficit' || dP === 'surplus') && secondary === 'performance') {
+  if ((dP === 'deficit' || dP === 'surplus') && PERF_FAMILY.includes(secondary)) {
     return {
       primary, secondary, primaryLabel, secondaryLabel,
       conflict: 'moderate',
@@ -83,7 +90,7 @@ export function reconcileGoals(
       recommendation: `Manter o foco em ${primaryLabel}; ${dP === 'deficit' ? 'manter o déficit moderado e carboidrato ao redor dos treinos-chave' : 'manter o superávit modesto e o volume de corrida controlado'}.`,
     };
   }
-  if (primary === 'performance' && (dS === 'deficit' || dS === 'surplus')) {
+  if (PERF_FAMILY.includes(primary) && (dS === 'deficit' || dS === 'surplus')) {
     return {
       primary, secondary, primaryLabel, secondaryLabel,
       conflict: 'moderate',

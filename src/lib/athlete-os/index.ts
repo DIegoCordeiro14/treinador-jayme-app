@@ -98,8 +98,26 @@ export function buildDecisions(f: AOSFacts): AthleteDecision[] {
   }
 
   // NUTRIÇÃO
-  if (f.goalIsCut && f.weightTrendKg != null && f.weightTrendKg < -1.2 && f.strengthTrendPct != null && f.strengthTrendPct < -5) {
-    push({ domain: 'nutrition', kind: 'reduce', action: 'Reduzir o déficit e reforçar proteína/carbo no treino.', confidence: conf(['peso', 'força']), reason: 'Perda rápida com força caindo — risco de perder músculo.', evidence: ['peso↓ rápido', 'força↓'] });
+  // IN-01d: o gatilho exigia perda rápida E força caindo mais de 5% — e ignorava
+  // a recuperação. O orquestrador então reduzia o treino de hoje sem dizer nada
+  // sobre a comida, deixando a decisão nutricional para outro motor que, isolado,
+  // mandava apertar o déficit. Agora a combinação basta: em corte, recuperação
+  // ruim OU força caindo já pede conter o déficit, junto da redução de carga.
+  const energyStress = f.goalIsCut && (
+    (f.weightTrendKg != null && f.weightTrendKg < -1.2)
+    || f.recoveryCategory === 'low' || f.recoveryCategory === 'critical'
+    || (f.strengthTrendPct != null && f.strengthTrendPct <= -3)
+    || f.cardioLoadRisk === 'alto' || f.cardioLoadRisk === 'elevado'
+  );
+  const energyEv = [
+    f.weightTrendKg != null && f.weightTrendKg < -1.2 ? 'peso↓ rápido' : null,
+    f.strengthTrendPct != null && f.strengthTrendPct <= -3 ? 'força↓' : null,
+    f.recoveryCategory === 'low' || f.recoveryCategory === 'critical' ? `recuperação ${f.recoveryCategory}` : null,
+    f.cardioLoadRisk === 'alto' || f.cardioLoadRisk === 'elevado' ? `cardio ${f.cardioLoadRisk}` : null,
+    f.sleepHours != null && f.sleepHours < 6 ? `sono ${f.sleepHours}h` : null,
+  ].filter(Boolean) as string[];
+  if (energyStress && energyEv.length >= 2) {
+    push({ domain: 'nutrition', kind: 'reduce', action: 'Conter o déficit e reforçar proteína/carboidrato ao redor do treino.', confidence: conf(energyEv), reason: `Carga total alta com energia baixa (${energyEv.join(', ')}) — aprofundar o déficit agora custa músculo e recuperação, não gordura a mais.`, evidence: energyEv });
   } else if (f.adherencePct != null && f.adherencePct < 50) {
     push({ domain: 'nutrition', kind: 'inform', action: 'Melhorar a aderência: registrar as refeições.', confidence: conf(['registros alimentares']), reason: 'Sem dados de alimentação, o ajuste fica no escuro.', evidence: [`aderência ${Math.round(f.adherencePct)}%`] });
   }

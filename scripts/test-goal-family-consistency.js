@@ -12,7 +12,10 @@ let pass = 0, fail = 0;
 const ok = (n, c) => { if (c) { pass++; } else { fail++; console.log('  FAIL:', n); } };
 
 // Reduz cada saída canônica à família comum.
-const famA = (g) => ({ fat_loss: 'cut', definition: 'cut', recomposition: 'recomp', hypertrophy: 'hyper', mass_gain: 'bulk', performance: 'perf', maintenance: 'maint' }[g]);
+// IN-07a: 'strength', 'endurance' e 'health' passaram a ser objetivos canônicos
+// próprios (antes dobravam em 'performance'/'maintenance' e o treino perdia a
+// distinção entre correr 10 km e buscar um agachamento máximo).
+const famA = (g) => ({ fat_loss: 'cut', definition: 'cut', recomposition: 'recomp', hypertrophy: 'hyper', mass_gain: 'bulk', strength: 'perf', endurance: 'perf', performance: 'perf', health: 'maint', maintenance: 'maint' }[g]);
 const famB = (g) => ({ weight_loss: 'cut', definition: 'cut', recomposition: 'recomp', hypertrophy: 'hyper', lean_bulk: 'bulk', performance: 'perf', maintenance: 'maint' }[g]);
 const famC = (g) => ({ cutting: 'cut', recomposition: 'recomp', hypertrophy: 'hyper', lean_bulk: 'bulk', performance: 'perf', maintenance: 'maint' }[g]);
 
@@ -39,6 +42,16 @@ for (const [raw, expected] of Object.entries(cases)) {
 for (const raw of [null, '', 'xyz']) {
   const [a, b, c] = famOf(raw);
   ok(`vazio '${raw}' neutro (não hyper)`, a !== 'hyper' && b !== 'hyper' && c !== 'hyper');
+}
+
+// A tabela única precisa ser TOTAL: todo objetivo canônico tem tradução nos três
+// vocabulários, e os normalizadores derivados saem dela (nada de regex próprio).
+const V = A.GOAL_VOCABULARY;
+ok('GOAL_VOCABULARY cobre todos os objetivos canônicos', Object.values(V).every((x) => x.nutrition && x.progress && x.training));
+for (const raw of Object.keys(cases).concat(['cutting', 'mass_gain', 'bulking', 'weight_loss_fast', 'definicao'])) {
+  const canon = A.canonicalGoal(raw);
+  ok(`'${raw}': nutrição deriva da tabela`, B.normalizeGoal(raw) === V[canon].nutrition);
+  ok(`'${raw}': evolução deriva da tabela`, C.normalizeGoal(raw) === V[canon].progress);
 }
 
 console.log(`\ngoal-family-consistency: ${pass} passaram, ${fail} falharam`);

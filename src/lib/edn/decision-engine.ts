@@ -73,6 +73,12 @@ export function decide(input: DecisionInput): Decision[] {
   // "suba a carga" precisa de base, e aqui não há.
   const lowDataHealth = input.dataHealthScore != null && input.dataHealthScore < 40;
 
+  // IN-01c: hierarquia do curso — RECUPERAÇÃO antes de ENERGIA. Com recuperação
+  // baixa ou crítica o motor mandava, no mesmo dia, "descanse hoje" e "reduza
+  // 100–150 kcal". A segunda orientação é certa isolada e errada junto: quem não
+  // está recuperando não precisa de menos comida.
+  const recoveryFirst = rec.category === 'low' || rec.category === 'critical' || rec.detraining != null;
+
   // ── 1. Recuperação dita o treino de hoje (Pilar 5) ────────────────────────
   // IN-06: destreino vem ANTES da categoria. O estado parece ótimo (descansado,
   // sem fadiga) justamente porque a pessoa não treina há semanas — e era com
@@ -140,7 +146,7 @@ export function decide(input: DecisionInput): Decision[] {
       reason: 'Estagnação prolongada costuma ter componente metabólico — um refeed de carboidratos ajuda a destravar.',
       priority: 2,
     });
-  } else if (input.plateauSeverity === 'moderate' && isCutting) {
+  } else if (input.plateauSeverity === 'moderate' && isCutting && !recoveryFirst) {
     d.push({
       action: 'reduce_calories',
       label: 'Reduzir 100-150 kcal/dia',
@@ -149,9 +155,20 @@ export function decide(input: DecisionInput): Decision[] {
     });
   }
 
+  // E o atleta precisa LER por que a conta não apertou: sem isto, a hierarquia
+  // viraria um silêncio ("por que não mexeu na dieta?").
+  if (recoveryFirst && isCutting) {
+    d.push({
+      action: 'adjust_macros',
+      label: 'Manter as calorias — recuperação primeiro',
+      reason: `Com recuperação ${rec.category === 'critical' ? 'crítica' : rec.detraining ? 'em retomada' : 'baixa'} (${rec.score}/100), aprofundar o déficit agora atrasa a recuperação sem acelerar o resultado. Primeiro sono e carga, depois a conta das calorias.`,
+      priority: 2,
+    });
+  }
+
   // ── 3. Tendência de peso vs objetivo ──────────────────────────────────────
   if (input.weightTrend14d !== null) {
-    if (isCutting && input.weightTrend14d > 0.3) {
+    if (isCutting && input.weightTrend14d > 0.3 && !recoveryFirst) {
       d.push({
         action: 'reduce_calories',
         label: 'Ajustar calorias para baixo',

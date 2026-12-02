@@ -16,7 +16,7 @@ import {
   partialMarkerHold,
   EDN_ACTION_MARKER,
 } from '@/lib/edn/workout-actions';
-import { needsConfirmation, describeAction } from '@/lib/edn/coach-action-preview';
+import { limitationToConditionProposal, needsConfirmation, describeAction } from '@/lib/edn/coach-action-preview';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -214,7 +214,15 @@ INSTRUÇÕES CRÍTICAS:
 
             if (chunk.done) {
               // ── Separa a diretiva da prosa e executa as ações reais ─────────
-              const { clean, actions } = parseWorkoutDirective(fullText);
+              const { clean, actions: parsedActions } = parseWorkoutDirective(fullText);
+              // AI-08b: anotar "dor no joelho esquerdo ao agachar" na memória não
+              // protege ninguém — o gerador de treino lê condições, não memória.
+              // Toda anotação de limitação vira também uma PROPOSTA de condição
+              // física, que passa pelo portão de confirmação como qualquer outra.
+              const actions = parsedActions.flatMap((a) => {
+                const proposal = limitationToConditionProposal(a);
+                return proposal ? [a, proposal] : [a];
+              });
 
               // Garante que toda a prosa limpa foi enviada
               if (clean.length > emittedLen) {

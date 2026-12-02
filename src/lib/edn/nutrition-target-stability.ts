@@ -61,6 +61,13 @@ export interface TargetProposalInput {
   predictedTdee?: number | null;
   /** Piso de segurança da meta (NU-01). A proposta nunca desce abaixo dele. */
   floorKcal: number;
+  /**
+   * PR-05c — o peso canônico está em disputa (duas pesagens recentes discordam,
+   * ou a leitura contradiz o histórico). Enquanto o atleta não disser qual vale,
+   * nenhuma meta nova nasce: mudar o prato por causa de um número duvidoso é
+   * pior do que manter o plano por mais alguns dias.
+   */
+  weightUnconfirmed?: boolean;
   nowMs?: number;
 }
 
@@ -78,7 +85,7 @@ export interface TargetProposal {
   /** Por que mudou — ou por que NÃO mudou. Texto para o atleta. */
   reason: string;
   /** Quando houver proposta travada, o que a travou. */
-  blockedBy: 'deadband' | 'min_interval' | 'not_allowed' | null;
+  blockedBy: 'deadband' | 'min_interval' | 'not_allowed' | 'weight_unconfirmed' | null;
   /** Dias até a próxima janela de proposta, quando travado pelo intervalo. */
   daysUntilEligible: number | null;
 }
@@ -126,6 +133,16 @@ export function proposeTarget(i: TargetProposalInput): TargetProposal {
       deltaKcal: 0, direction: 'none', urgent: false,
       reason: 'Primeira meta calculada a partir do seu peso de tendência.',
       blockedBy: null, daysUntilEligible: null,
+    };
+  }
+
+  // PR-05c: peso em disputa não move meta. A meta vigente continua valendo e a
+  // tela pede a confirmação da pesagem — a conta volta sozinha no dia seguinte.
+  if (i.weightUnconfirmed) {
+    return {
+      kcal: standing, propose: false, deltaKcal: 0, direction: 'none', urgent: false,
+      reason: `Meta mantida em ${standing} kcal: há duas pesagens recentes que não combinam. Confirme qual delas vale e a conta se ajusta.`,
+      blockedBy: 'weight_unconfirmed', daysUntilEligible: null,
     };
   }
 

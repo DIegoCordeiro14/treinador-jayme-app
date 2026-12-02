@@ -18,6 +18,7 @@ import type {
   BodyMetric, DataConfidence, DataSource, Measurement, MeasurementStatus,
   PlausibilityRange, ResolvedMeasurement,
 } from './types';
+import { isTrendBreak, trendBreakNote } from './trend-break';
 
 const MS_DAY = 86_400_000;
 const RECENCY_WINDOW_MS = MS_DAY / 2; // 12h: dentro disso, desempata por confiança
@@ -69,9 +70,9 @@ export function resolveMeasurement(metric: BodyMetric, all: Measurement[], nowMs
   if (mine.length === 0) return null;
 
   // classifica plausibilidade fisiológica
-  type Tagged = { m: Measurement; t: number; suspect: boolean };
+  type Tagged = { m: Measurement; t: number; suspect: boolean; trendBreak: boolean; note: string | null };
   const tagged: Tagged[] = mine.map((m) => ({
-    m, t: tms(m.measuredAt) ?? 0, suspect: isImplausible(metric, m.value as number),
+    m, t: tms(m.measuredAt) ?? 0, suspect: isImplausible(metric, m.value as number), trendBreak: false, note: null,
   }));
 
   // detecção de salto extremo entre pesagens próximas (só p/ peso)
@@ -87,6 +88,23 @@ export function resolveMeasurement(metric: BodyMetric, all: Measurement[], nowMs
     }
   }
 
+  // SF-03c: quebra de tendência entre medições separadas por DIAS. Diferente do
+  // caso acima: 80 kg → 150 kg em minutos é erro de aparelho e sai do cálculo;
+  // %G 25 → 8 em uma semana é um valor possível de ler, mas impossível de
+  // acontecer — então ele CONTINUA sendo o mais recente (é o que o aparelho
+  // diz), só que marcado para confirmação em vez de virar verdade silenciosa.
+  {
+    const ordered = [...tagged].filter((x) => x.t > 0 && !x.suspect).sort((a, b) => a.t - b.t);
+    for (let i = 1; i < ordered.length; i++) {
+      const prev = ordered[i - 1], cur = ordered[i];
+      const days = (cur.t - prev.t) / MS_DAY;
+      if (isTrendBreak(metric, prev.m.value as number, cur.m.value as number, days)) {
+        cur.trendBreak = true;
+        cur.note = trendBreakNote(metric, prev.m.value as number, cur.m.value as number, days);
+      }
+    }
+  }
+
   const plausible = tagged.filter((x) => !x.suspect);
   // se TUDO ficou suspeito (ex.: única leitura fora de faixa), ainda resolvemos
   // sobre o conjunto completo, mas o status final carrega 'suspect'.
@@ -97,8 +115,8 @@ export function resolveMeasurement(metric: BodyMetric, all: Measurement[], nowMs
     return CONF_RANK[confOf(b.m)] > CONF_RANK[confOf(a.m)] ? b : a;                 // empate → confiança
   });
 
-  const suspectCount = tagged.filter((x) => x.suspect).length;
-  const status: MeasurementStatus = best.suspect ? 'suspect' : 'valid';
+  const suspectCount = tagged.filter((x) => x.suspect || x.trendBreak).length;
+  const status: MeasurementStatus = best.suspect || best.trendBreak ? 'suspect' : 'valid';
   const value = Math.round((best.m.value as number) * 100) / 100;
   const ageDays = best.t ? Math.max(0, Math.floor((nowMs - best.t) / MS_DAY)) : null;
 
@@ -107,6 +125,8 @@ export function resolveMeasurement(metric: BodyMetric, all: Measurement[], nowMs
     confidence: confOf(best.m), status, ageDays,
     supersededCount: Math.max(0, pool.length - 1),
     suspectCount,
+    trendBreak: best.trendBreak,
+    suspectNote: best.note,
   };
 }
 

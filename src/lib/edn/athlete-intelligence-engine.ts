@@ -16,27 +16,47 @@ export interface Edn360Input {
   nutrition: number;    // 0–100
   recovery: number;     // 0–100
   cardio: number;       // 0–100
+  /**
+   * SF-02g — nível de segurança (do training-safety-gate / athlete-state-2).
+   * A segurança não é um pilar com nota: é um TETO. Antes um atleta com joelho
+   * em reabilitação e bloqueio ativo de exercícios aparecia com "EDN 360 85 —
+   * limitador: recuperação", como se o que o freasse fosse o sono.
+   */
+  safetyLevel?: SafetyLevel | null;
 }
 
+export type SafetyLevel = 'none' | 'watch' | 'restricted' | 'block';
 export type Edn360Pillar = 'recovery' | 'training' | 'nutrition' | 'cardio';
+export type Edn360Limiter = Edn360Pillar | 'safety';
 
 export interface Edn360Result {
   overall: number;
   scores: Edn360Input;
-  limiter: Edn360Pillar;
+  limiter: Edn360Limiter;
   limiterLabel: string;
   limiterMessage: string;
   nextAction: string;
+  /** Teto aplicado pela segurança, quando houver. */
+  safetyCapped: boolean;
 }
 
-const PILLAR_LABEL: Record<Edn360Pillar, string> = {
+const PILLAR_LABEL: Record<Edn360Limiter, string> = {
   recovery: 'Recuperação', training: 'Treino', nutrition: 'Nutrição', cardio: 'Cardio',
+  safety: 'Segurança',
 };
+
+// Teto do EDN 360 por nível de segurança: com exercícios bloqueados, não existe
+// "atleta 90/100" — existe atleta limitado por uma condição física.
+const SAFETY_CAP: Record<SafetyLevel, number> = { none: 100, watch: 100, restricted: 75, block: 65 };
 
 // Pesos do EDN 360 (recuperação tem peso menor no overall, mas é tratada como
 // limitadora prioritária quando está claramente baixa — fisiologia manda).
 export function computeEdn360(i: Edn360Input): Edn360Result {
-  const overall = Math.round(i.training * 0.34 + i.nutrition * 0.24 + i.cardio * 0.16 + i.recovery * 0.26);
+  const raw = Math.round(i.training * 0.34 + i.nutrition * 0.24 + i.cardio * 0.16 + i.recovery * 0.26);
+  const level: SafetyLevel = i.safetyLevel ?? 'none';
+  const cap = SAFETY_CAP[level];
+  const overall = Math.min(raw, cap);
+  const safetyCapped = overall < raw;
 
   // Limitador: pilar com menor score; recuperação baixa (<55) tem prioridade.
   const entries: [Edn360Pillar, number][] = [
@@ -47,24 +67,32 @@ export function computeEdn360(i: Edn360Input): Edn360Result {
   for (const [p, v] of entries) { if (v < min) { min = v; limiter = p; } }
   if (i.recovery < 55 && limiter !== 'recovery') limiter = 'recovery';
 
-  const limiterMessage: Record<Edn360Pillar, string> = {
+  // Segurança na frente de tudo: uma região em reabilitação define o que dá para
+  // treinar hoje, por mais altos que estejam os outros pilares.
+  let limiterOut: Edn360Limiter = limiter;
+  if (level === 'restricted' || level === 'block') limiterOut = 'safety';
+
+  const limiterMessage: Record<Edn360Limiter, string> = {
     recovery: 'Sua recuperação está abaixo do ideal — ela pode estar limitando sua evolução.',
     training: 'Sua consistência/progressão de treino é o que mais pesa hoje.',
     nutrition: 'Sua nutrição (aderência/ajuste) é o elo mais fraco agora.',
     cardio: 'Seu condicionamento cardiovascular é o ponto a desenvolver.',
+    safety: 'Há uma condição física ativa com exercícios restritos — é ela que define o seu treino agora.',
   };
-  const nextAction: Record<Edn360Pillar, string> = {
+  const nextAction: Record<Edn360Limiter, string> = {
     recovery: 'Priorize sono e reduza volume/intensidade hoje (ex.: -25% no treino pesado).',
     training: 'Cumpra os treinos planejados da semana e mantenha a progressão de carga.',
     nutrition: 'Aperte a aderência alimentar e confirme o ajuste calórico da fase.',
     cardio: 'Adicione 1–2 sessões de Z2 na semana para subir a base aeróbica.',
+    safety: 'Revise em Condições o que está restrito e troque os exercícios da região afetada antes de buscar progressão.',
   };
 
   return {
-    overall, scores: i, limiter,
-    limiterLabel: PILLAR_LABEL[limiter],
-    limiterMessage: limiterMessage[limiter],
-    nextAction: nextAction[limiter],
+    overall, scores: i, limiter: limiterOut,
+    limiterLabel: PILLAR_LABEL[limiterOut],
+    limiterMessage: limiterMessage[limiterOut],
+    nextAction: nextAction[limiterOut],
+    safetyCapped,
   };
 }
 
@@ -133,8 +161,9 @@ export interface AthleteState {
 }
 
 // Deriva o EDN 360 diretamente do AthleteState (decisão central).
-export function computeEdn360FromState(st: AthleteState): Edn360Result {
+export function computeEdn360FromState(st: AthleteState, safetyLevel?: SafetyLevel | null): Edn360Result {
   return computeEdn360({
+    safetyLevel: safetyLevel ?? null,
     training: st.trainingState.score,
     nutrition: st.nutritionState.score,
     recovery: st.recoveryState.score,

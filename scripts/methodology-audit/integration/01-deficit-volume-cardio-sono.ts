@@ -8,6 +8,7 @@ import { decideNutrition } from '../../../src/lib/edn/nutrition-decision-engine'
 import { goalCalorieAdjustment } from '../../../src/lib/edn/goal';
 import { computeEdn360 } from '../../../src/lib/edn/athlete-intelligence-engine';
 import { buildCoachAlerts } from '../../../src/lib/edn/coach-alert-engine';
+import { assessEnergyLoad } from '../../../src/lib/edn/energy-availability-engine';
 import { record, summary } from './_lib';
 
 const S = '01-deficit-volume-cardio-sono';
@@ -15,23 +16,34 @@ const S = '01-deficit-volume-cardio-sono';
 // Atleta sintético: emagrecimento, 6 treinos em 7 dias (plano 5), ~25 km de corrida/semana com ACWR 1.4,
 // sono medido 5,2 h, HRV 12% abaixo da linha de base, força caindo 5%, perdendo 0,8 kg/semana.
 const wearable = { hrvMs: 44, hrvBaselineMs: 50, restingHr: 62, sleepHoursMeasured: 5.2, bodyBattery: 40, trainingReadiness: null, recoveryTimeHours: null };
-const rec = computeRecoveryState({
+const baseRecovery = {
   sleepHours: '5_6h', sleepQuality: 'poor', stressLevel: 'high', workType: 'sedentary',
   daysSinceLastWorkout: 1, avgRir: 1.5, sessionsLast7: 6, plannedPerWeek: 5,
   cardioAcwr: 1.4, recentPerformanceDeltaPct: -5, wearable,
-});
+} as const;
+// Déficit de 25% do TDEE e perda de 0,8 kg/semana num atleta de 80 kg (1%/semana).
+const rec = computeRecoveryState({ ...baseRecovery, energyDeficitPctOfTdee: 0.25, weeklyWeightRatePctBw: 0.01 });
+const recSemEnergia = computeRecoveryState({ ...baseRecovery });
 console.log('Recovery:', rec.score, rec.category, rec.factors);
 
 // 1) O motor de recuperação não recebe o balanço energético (não existe campo para isso).
 record({ id: 'IN-01a', scenario: S, check: 'recovery-engine considera déficit calórico?',
-  observed: `RecoveryInput não tem campo de energia/déficit; score=${rec.score} (${rec.category})`,
-  expected: 'déficit agressivo deve modular a capacidade de recuperação ou, no mínimo, ser fator listado', coordinated: false });
+  observed: { comDeficit: `${rec.score} (${rec.category})`, semDeficit: `${recSemEnergia.score} (${recSemEnergia.category})`,
+    fatorListado: rec.factors.find((f) => /déficit/i.test(f)) ?? null },
+  expected: 'déficit agressivo deve modular a capacidade de recuperação ou, no mínimo, ser fator listado',
+  coordinated: rec.score < recSemEnergia.score && rec.factors.some((f) => /déficit/i.test(f)) });
 
 // 2) Ajuste calórico do objetivo independe de recuperação/cardio/volume.
-const kcalGood = goalCalorieAdjustment('fat_loss', 2600);
+const energia = assessEnergyLoad({ goalIsCut: true, deficitPctOfTdee: 0.25, weeklyRatePctBw: 0.01,
+  sessionsLast7: 6, plannedPerWeek: 5, cardioAcwr: 1.4, cardioKmWeek: 25, cardioGoalKm: 20,
+  sleepHours: 5.2, recoveryScore: rec.score, strengthTrendPct: -5 });
+const kcalSemContexto = goalCalorieAdjustment('fat_loss', 2600);
+const kcalComCarga = goalCalorieAdjustment('fat_loss', 2600, { deficitFactor: energia.deficitFactor, recoveryCategory: rec.category });
+console.log('energia:', energia.risk, energia.drivers);
 record({ id: 'IN-01b', scenario: S, check: 'goalCalorieAdjustment muda com recuperação ruim + cardio alto?',
-  observed: `ajuste=${kcalGood} kcal (função só recebe objetivo e TDEE)`,
-  expected: 'déficit contido quando recuperação ruim e carga total alta', coordinated: false });
+  observed: { semContexto: kcalSemContexto, comCargaTotal: kcalComCarga, risco: energia.risk, fator: energia.deficitFactor },
+  expected: 'déficit contido quando recuperação ruim e carga total alta',
+  coordinated: Math.abs(kcalComCarga) < Math.abs(kcalSemContexto) });
 
 // 3) Decision Engine (pré-treino): peso subiu 0,4 kg em 14 d (retenção comum com cardio/estresse).
 const d = decide({ recovery: rec, plateauSeverity: 'none', mainGoal: 'fat_loss', weightTrend14d: 0.4, hasPrLast4Weeks: false,
@@ -66,7 +78,9 @@ record({ id: 'IN-01f', scenario: S, check: 'decideNutrition reconhece risco ener
 
 // 6) Alerta e score agregado.
 const alerts = buildCoachAlerts({ recoveryCategory: rec.category as any, hrvDropPct: -12, nutritionScore: 75, adherencePct: 85, weightTrendKg: -3.4,
-  goalIsCut: true, strengthTrendPct: -5, volumeTrendPct: 15, cardioLoadRisk: 'elevado', periodDays: 30 });
+  goalIsCut: true, strengthTrendPct: -5, volumeTrendPct: 15, cardioLoadRisk: 'elevado', periodDays: 30,
+  sessionsLast7: 6, plannedPerWeek: 5, cardioAcwr: 1.4, cardioKmWeek: 25, cardioGoalKm: 20, sleepHours: 5.2,
+  recoveryScore: rec.score, deficitPctOfTdee: 0.25, weeklyRatePctBw: 0.01 });
 const e360 = computeEdn360({ training: 80, nutrition: 85, recovery: rec.score, cardio: 90 });
 console.log('alerts:', alerts.map((a) => `${a.domain}/${a.severity}:${a.title}`).join(' | '));
 console.log('EDN360:', e360.overall, e360.limiter);

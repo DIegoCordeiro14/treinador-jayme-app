@@ -4,7 +4,7 @@
 import { reviewBioForm, findDuplicate } from '../../../src/lib/ui/bioimpedance-review';
 import { resolveMeasurement } from '../../../src/lib/athlete-data/measurement-resolver';
 import { resolveMetric } from '../../../src/lib/athlete-data/data-resolution-engine';
-import { getEffectiveObjective } from '../../../src/lib/edn/exercise-selector';
+import { getEffectiveObjective, suggestObjectiveForBodyFat, evaluateObjective } from '../../../src/lib/edn/exercise-selector';
 import { record, summary } from './_lib';
 
 const S = '03-bioimpedancia-inconsistente';
@@ -13,7 +13,7 @@ const today = '2026-12-01';
 // 1) Leitura incoerente: peso 80 kg, massa gorda 30 kg + massa magra 60 kg (=90 kg), IMC 31 com 1,80 m (seria 24,7),
 //    gordura 8% (incompatível com 30 kg de gordura em 80 kg = 37,5%), água 45%.
 const form = { measured_at: today, weight_kg: '80', fat_mass_kg: '30', lean_mass_kg: '60', bmi: '31', body_fat_pct: '8', water_pct: '45', basal_metabolic_rate_kcal: '2100' };
-const rv = reviewBioForm(form, today);
+const rv = reviewBioForm(form, today, 180);
 record({ id: 'SF-03a', scenario: S, check: 'reviewBioForm barra leitura internamente incoerente (massa gorda+magra≠peso; %G≠massa gorda/peso; IMC≠peso/altura²)?',
   observed: rv, expected: 'erro/aviso de inconsistência interna antes de salvar', coordinated: rv.errors.length > 0 });
 
@@ -44,8 +44,21 @@ const after2 = getEffectiveObjective('hypertrophy', 'male', 32);
 console.log({ before, after, after2 });
 record({ id: 'SF-03e', scenario: S, check: 'Uma medição de %G (24→26) troca o objetivo do gerador de treino?',
   observed: { bf24: before, bf26: after, bf32: after2 }, expected: 'tendência de ≥2 medições comparáveis + confirmação do atleta antes de trocar objetivo', coordinated: before === after });
+// SF-03f: a ordem dos limites se mede na SUGESTÃO (quem troca o objetivo de
+// fato é o evaluateObjective, que agora exige tendência — ver SF-03e).
+const sug32 = suggestObjectiveForBodyFat('male', 32);
+const sug26 = suggestObjectiveForBodyFat('male', 26);
+const trocaComTendencia = getEffectiveObjective('hypertrophy', 'male', 32, { comparableMeasurements: 2 });
 record({ id: 'SF-03f', scenario: S, check: 'Ramo "weight_loss se %G>30" é alcançável?',
-  observed: `%G 32 → ${after2} (o teste >25 retorna antes)`, expected: 'regra coerente/alcançável', coordinated: after2 === 'weight_loss' });
+  observed: { sugestao26: sug26, sugestao32: sug32, comTendencia32: trocaComTendencia },
+  expected: 'regra coerente/alcançável', coordinated: sug32 === 'weight_loss' && sug26 === 'recomp' && trocaComTendencia === 'weight_loss' });
+
+// SF-03e (complemento): com uma medição só o app SUGERE em vez de trocar.
+const dec1 = evaluateObjective('hypertrophy', 'male', 32, { comparableMeasurements: 1 });
+record({ id: 'SF-03h', scenario: S, check: 'Medição isolada gera sugestão explícita (em vez de troca silenciosa)?',
+  observed: { effective: dec1.effective, suggested: dec1.suggested, requiresConfirmation: dec1.requiresConfirmation },
+  expected: 'objetivo declarado mantido + sugestão sinalizada para confirmação',
+  coordinated: dec1.effective === 'hypertrophy' && dec1.suggested === 'weight_loss' && dec1.requiresConfirmation });
 
 // 5) Metadados de comparabilidade inexistentes no formulário/tabela.
 record({ id: 'SF-03g', scenario: S, check: 'Formulário registra aparelho/modelo, jejum, horário, hidratação, OCR revisado?',

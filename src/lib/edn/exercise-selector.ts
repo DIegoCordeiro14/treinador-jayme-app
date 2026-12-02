@@ -5,6 +5,8 @@
  * Usa scoring multicritério: objetivo, experiência, limitações, preferências, equipamento.
  */
 
+import { canonicalGoal, GOAL_VOCABULARY } from './goal';
+
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 export type Objective = 'hypertrophy' | 'weight_loss' | 'definition' | 'strength' | 'recomp' | 'running' | 'health';
@@ -412,29 +414,101 @@ export function getSexMuscleOrder(sex: SexType, aestheticGoal?: string): string[
  * V3.2 BF Override: automatically adjusts effective goal based on body fat %.
  * Returns the effective objective to use for exercise selection.
  */
+/**
+ * SF-03f — o que o percentual de gordura SUGERE, com os limites na ordem certa.
+ * A versão anterior testava >25 antes de >30, então o ramo de weight_loss era
+ * inalcançável: 32% de gordura caía em 'recomp' junto com 26%.
+ */
+export function suggestObjectiveForBodyFat(
+  sex: SexType | null,
+  bodyFatPct: number | null,
+): Objective | null {
+  if (bodyFatPct === null || !sex) return null;
+  if (sex === 'male') {
+    if (bodyFatPct > 30) return 'weight_loss';
+    if (bodyFatPct > 25) return 'recomp';
+  } else {
+    if (bodyFatPct > 40) return 'weight_loss';
+    if (bodyFatPct > 35) return 'recomp';
+  }
+  return null;
+}
+
+/**
+ * SF-03e — evidência exigida para TROCAR o objetivo do atleta.
+ *
+ * Uma única bioimpedância trocava o objetivo do gerador de treino sem avisar:
+ * 24% → hipertrofia, 26% → recomposição. Com aparelho doméstico, OCR e medição
+ * fora de jejum, 2 pontos percentuais são ruído — e o atleta recebia outro
+ * plano por causa disso. Agora a troca pede tendência: ao menos duas medições
+ * comparáveis apontando o mesmo lugar, ou a confirmação explícita do atleta.
+ * Com uma medição só, o app SUGERE (o `suggested` abaixo) em vez de trocar.
+ */
+export interface BodyFatEvidence {
+  /** Medições comparáveis recentes que apontam a mesma faixa (inclui a atual). */
+  comparableMeasurements?: number;
+  /** O atleta aceitou mudar de objetivo. */
+  confirmedByAthlete?: boolean;
+}
+
+export const MIN_MEASUREMENTS_TO_SWITCH_OBJECTIVE = 2;
+
+export interface ObjectiveDecision {
+  /** O objetivo que o gerador de treino vai usar de fato. */
+  effective: Objective;
+  /** O objetivo sugerido pelo %G, quando diferente do declarado. */
+  suggested: Objective | null;
+  /** Há sugestão, mas falta evidência: a tela deve perguntar ao atleta. */
+  requiresConfirmation: boolean;
+  reason: string | null;
+}
+
+export function evaluateObjective(
+  mainGoal: string,
+  sex: SexType | null,
+  bodyFatPct: number | null,
+  evidence?: BodyFatEvidence,
+): ObjectiveDecision {
+  const declared = objectiveFromGoal(mainGoal);
+  const suggested = suggestObjectiveForBodyFat(sex, bodyFatPct);
+  if (!suggested || suggested === declared) {
+    return { effective: declared, suggested: null, requiresConfirmation: false, reason: null };
+  }
+  const n = evidence?.comparableMeasurements ?? 0;
+  const hasTrend = n >= MIN_MEASUREMENTS_TO_SWITCH_OBJECTIVE;
+  const confirmed = evidence?.confirmedByAthlete === true;
+  if (hasTrend || confirmed) {
+    return {
+      effective: suggested,
+      suggested,
+      requiresConfirmation: false,
+      reason: confirmed
+        ? `Objetivo ajustado com a sua confirmação: ${bodyFatPct}% de gordura.`
+        : `Objetivo ajustado: ${n} medições apontam ${bodyFatPct}% de gordura.`,
+    };
+  }
+  return {
+    effective: declared,
+    suggested,
+    requiresConfirmation: true,
+    reason: `Uma medição isolada (${bodyFatPct}% de gordura) sugere outra prioridade, mas uma leitura só pode ser ruído de aparelho. O plano segue no objetivo declarado até haver ${MIN_MEASUREMENTS_TO_SWITCH_OBJECTIVE} medições comparáveis ou a sua confirmação.`,
+  };
+}
+
 export function getEffectiveObjective(
   mainGoal: string,
   sex: SexType | null,
   bodyFatPct: number | null,
+  evidence?: BodyFatEvidence,
 ): Objective {
-  if (bodyFatPct !== null && sex) {
-    if (sex === 'male'   && bodyFatPct > 25) return 'recomp';
-    if (sex === 'female' && bodyFatPct > 35) return 'recomp';
-    if (sex === 'male'   && bodyFatPct > 30) return 'weight_loss';
-    if (sex === 'female' && bodyFatPct > 40) return 'weight_loss';
-  }
-  // Map mainGoal → Objective
-  const map: Record<string, Objective> = {
-    fat_loss:      'weight_loss',
-    hypertrophy:   'hypertrophy',
-    recomposition: 'recomp',
-    performance:   'strength',
-    // legacy
-    weight_loss:   'weight_loss',
-    definition:    'definition',
-    strength:      'strength',
-  };
-  return map[mainGoal] ?? 'hypertrophy';
+  return evaluateObjective(mainGoal, sex, bodyFatPct, evidence).effective;
+}
+
+function objectiveFromGoal(mainGoal: string): Objective {
+  // IN-07a: o mapa local tinha `?? 'hypertrophy'` como rede — então 'cutting',
+  // 'health', 'running' e objetivo VAZIO todos geravam plano de hipertrofia.
+  // Agora vem da tabela única (goal.ts), que é total: não há caso sem resposta.
+  return GOAL_VOCABULARY[canonicalGoal(mainGoal)].training;
 }
 
 /**

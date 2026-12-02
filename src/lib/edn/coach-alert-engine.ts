@@ -4,6 +4,8 @@
  * a partir de scores/tendências já calculados pelos motores. Determinístico.
  */
 
+import { assessEnergyLoad } from './energy-availability-engine';
+
 export type AlertSeverity = 'info' | 'atencao' | 'critico' | 'positivo';
 export type AlertDomain = 'treino' | 'nutricao' | 'cardio' | 'recuperacao' | 'evolucao';
 
@@ -27,10 +29,55 @@ export interface AlertInput {
   volumeTrendPct: number | null;
   cardioLoadRisk: 'baixo' | 'ideal' | 'elevado' | 'alto' | null;
   periodDays: number;
+  /**
+   * IN-01g — sinais de carga total/energia. Sem eles o atleta recebia quatro
+   * alertas separados (recuperação, volume, cardio, peso) e nenhum dizia que
+   * eram o MESMO problema. Opcionais: sem eles o motor se comporta como antes.
+   */
+  sessionsLast7?: number | null;
+  plannedPerWeek?: number | null;
+  cardioAcwr?: number | null;
+  cardioKmWeek?: number | null;
+  cardioGoalKm?: number | null;
+  sleepHours?: number | null;
+  recoveryScore?: number | null;
+  deficitPctOfTdee?: number | null;
+  weeklyRatePctBw?: number | null;
 }
 
 export function buildCoachAlerts(i: AlertInput): CoachAlert[] {
   const out: CoachAlert[] = [];
+
+  // ── Carga total / disponibilidade energética (IN-01g) ─────────────────────
+  // Vem PRIMEIRO de propósito: quando a causa é a soma, ela precisa aparecer
+  // antes dos sintomas, senão o atleta corrige um de cada vez e nenhum cede.
+  const energy = assessEnergyLoad({
+    goalIsCut: i.goalIsCut,
+    deficitPctOfTdee: i.deficitPctOfTdee ?? null,
+    weeklyRatePctBw: i.weeklyRatePctBw ?? (i.goalIsCut && i.weightTrendKg != null && i.periodDays > 0
+      // peso perdido no período → fração do peso por semana (sem o peso, usa 80 kg
+      // como referência conservadora: só para graduar o sinal, nunca para prescrever)
+      ? Math.abs(Math.min(0, i.weightTrendKg)) / (i.periodDays / 7) / 80
+      : null),
+    sessionsLast7: i.sessionsLast7 ?? null,
+    plannedPerWeek: i.plannedPerWeek ?? null,
+    cardioAcwr: i.cardioAcwr ?? null,
+    cardioKmWeek: i.cardioKmWeek ?? null,
+    cardioGoalKm: i.cardioGoalKm ?? null,
+    sleepHours: i.sleepHours ?? null,
+    recoveryScore: i.recoveryScore ?? (i.recoveryCategory === 'critical' ? 30 : i.recoveryCategory === 'low' ? 45 : null),
+    strengthTrendPct: i.strengthTrendPct ?? null,
+  });
+  if (energy.cause) {
+    out.push({
+      domain: 'recuperacao',
+      severity: energy.risk === 'severe' ? 'critico' : 'atencao',
+      title: 'Carga total acima da sua energia disponível',
+      reason: energy.cause,
+      action: 'Conter o déficit, reduzir um pouco o volume/cardio da semana e priorizar sono — nesta ordem. Não é para corrigir os quatro de uma vez.',
+      ask: 'Meus sinais de carga total e energia estão ruins ao mesmo tempo (déficit, volume, cardio e sono). Como reorganizar a semana?',
+    });
+  }
 
   // ── Recuperação ───────────────────────────────────────────────────────────
   if (i.recoveryCategory === 'critical' || i.recoveryCategory === 'low') {

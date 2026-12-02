@@ -63,6 +63,10 @@ export interface ResolvedMeasurement {
   /** Medições que foram descartadas/marcadas nesta resolução (auditoria, §32). */
   supersededCount: number;
   suspectCount: number;
+  /** SF-03c: o valor canônico contradiz o histórico além do fisiologicamente possível. */
+  trendBreak?: boolean;
+  /** Explicação em PT-BR de por que o valor pede confirmação (null quando não pede). */
+  suspectNote?: string | null;
 }
 
 /** Faixas fisiológicas conservadoras para detecção de valores implausíveis (§6). */

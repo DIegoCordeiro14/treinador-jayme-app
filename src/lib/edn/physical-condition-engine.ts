@@ -15,9 +15,10 @@
  *  - Sem casamento → compatible.
  */
 import {
-  REGION_SENSITIVE_KEYWORDS, REGION_SENSITIVE_CARDIO,
-  type PhysicalCondition, type BodyRegion,
+  REGION_SENSITIVE_KEYWORDS, REGION_SENSITIVE_CARDIO, REGION_LABEL, SIDE_LABEL,
+  type PhysicalCondition, type BodyRegion, type Side,
 } from './condition-mapping';
+import { matchRestrictedExercise, matchRestrictedCardio } from './movement-taxonomy';
 
 export type SafetyStatus = 'compatible' | 'caution' | 'restricted';
 
@@ -27,6 +28,31 @@ export interface SafetyResult {
   restrictions: string[];          // condições que motivaram
   requiresProfessionalReview: boolean;
   matchedRegions: BodyRegion[];
+  /**
+   * SF-02b — lados afetados pelas condições que motivaram o status. O motor
+   * continua conservador (um joelho esquerdo em reabilitação barra o exercício
+   * unilateral, porque o plano o prescreve para os dois lados), mas agora o
+   * atleta LÊ qual é o lado em vez de receber um bloqueio sem explicação.
+   */
+  affectedSides: Side[];
+  /** Padrões de movimento (taxonomia) que motivaram a restrição. */
+  matchedPatterns: string[];
+  /** Quando o exercício é unilateral e a condição é de um lado só. */
+  unilateralNote: string | null;
+}
+
+// Exercícios executados um lado por vez: o lado da condição muda a conversa.
+const UNILATERAL_HINTS = ['unilateral', 'afundo', 'avanco', 'avanço', 'passada', 'bulgaro', 'búlgaro', 'pistol',
+  'um braco', 'um braço', 'uma perna', 'serrote', 'alternad', 'lunge', 'single', 'step up'];
+
+function isUnilateral(name: string): boolean {
+  const n = norm(name);
+  return UNILATERAL_HINTS.some((h) => n.includes(norm(h)));
+}
+
+function sideLabelOf(side: Side | undefined): string {
+  const l = SIDE_LABEL[side ?? 'na'];
+  return l ? ` (${l.toLowerCase()})` : '';
 }
 
 function norm(s: string): string {
@@ -67,27 +93,53 @@ export function evaluateExerciseSafety(
   const reasons: string[] = [];
   const restrictions: string[] = [];
   const matchedRegions: BodyRegion[] = [];
+  const affectedSides: Side[] = [];
+  const matchedPatterns: string[] = [];
+  let unilateralNote: string | null = null;
   let status: SafetyStatus = 'compatible';
   let requiresProfessionalReview = false;
 
   // Só considera condições ATIVAS e CONFIRMADAS pelo usuário.
   const active = (conditions ?? []).filter(c => c.userConfirmed === true);
+  const unilateral = isUnilateral(exercise.name);
+
+  const flag = (c: PhysicalCondition) => {
+    restrictions.push(c.id ?? c.bodyRegion);
+    matchedRegions.push(c.bodyRegion);
+    if (c.side && !affectedSides.includes(c.side)) affectedSides.push(c.side);
+    if (unilateral && (c.side === 'left' || c.side === 'right') && !unilateralNote) {
+      const afetado = SIDE_LABEL[c.side].toLowerCase();
+      const outro = c.side === 'left' ? 'direito' : 'esquerdo';
+      unilateralNote = `Exercício unilateral: a condição é no lado ${afetado}. O lado ${outro} pode ser mantido com liberação profissional — o plano bloqueia os dois porque é prescrito para ambos.`;
+    }
+  };
 
   for (const c of active) {
-    // 1) Movimento explicitamente restrito confirmado
+    // 1) Movimento explicitamente restrito confirmado (nome literal)
     const restrictedMatch = freeTextRestrictedMatch(exercise.name, c.restrictedMovements);
     if (restrictedMatch) {
       status = 'restricted';
-      reasons.push(`Movimento "${restrictedMatch}" está na lista de restritos (${c.bodyRegion}).`);
-      restrictions.push(c.id ?? c.bodyRegion);
-      matchedRegions.push(c.bodyRegion);
+      reasons.push(`Movimento "${restrictedMatch}" está na lista de restritos (${REGION_LABEL[c.bodyRegion] ?? c.bodyRegion}${sideLabelOf(c.side)}).`);
+      flag(c);
+      continue;
+    }
+
+    // 1b) SF-02c: a frase do laudo via TAXONOMIA de padrões. "Evitar impacto"
+    //     não repete nenhuma palavra de "Pular corda", e era por isso que
+    //     passava: o texto livre só casava por coincidência de vocabulário.
+    const tax = matchRestrictedExercise(exercise.name, c.restrictedMovements);
+    if (tax) {
+      status = 'restricted';
+      matchedPatterns.push(tax.pattern.id);
+      reasons.push(`"${tax.phrase}" descreve ${tax.pattern.label.toLowerCase()}, e este exercício exige esse padrão (${tax.keyword}) — restrição de ${REGION_LABEL[c.bodyRegion] ?? c.bodyRegion}${sideLabelOf(c.side)}.`);
+      flag(c);
       continue;
     }
 
     // 2) Região sensível
     const kw = anyKeyword(exercise.name, REGION_SENSITIVE_KEYWORDS[c.bodyRegion] ?? []);
     if (!kw) continue;
-    matchedRegions.push(c.bodyRegion);
+    flag(c);
 
     if (c.status === 'cleared') {
       // liberado: apenas cautela leve
@@ -97,17 +149,16 @@ export function evaluateExerciseSafety(
       // restrição parcial/desconhecida → cautela (não bloqueia sozinho), pede revisão
       if (status !== 'restricted') status = 'caution';
       requiresProfessionalReview = c.status === 'unknown';
-      reasons.push(`Condição em ${c.bodyRegion} (${c.status}) e o exercício usa "${kw}" — recomenda-se cautela/avaliação.`);
-      restrictions.push(c.id ?? c.bodyRegion);
+      reasons.push(`Condição em ${REGION_LABEL[c.bodyRegion] ?? c.bodyRegion}${sideLabelOf(c.side)} (${c.status}) e o exercício usa "${kw}" — recomenda-se cautela/avaliação.`);
     } else {
       // recovering | rehab → restrito
       status = 'restricted';
-      reasons.push(`Condição em recuperação/reabilitação na região ${c.bodyRegion} e o exercício exige "${kw}".`);
-      restrictions.push(c.id ?? c.bodyRegion);
+      reasons.push(`Condição em recuperação/reabilitação na região ${REGION_LABEL[c.bodyRegion] ?? c.bodyRegion}${sideLabelOf(c.side)} e o exercício exige "${kw}".`);
     }
   }
 
-  return { status, reasons, restrictions, requiresProfessionalReview, matchedRegions };
+  if (unilateralNote && status !== 'compatible') reasons.push(unilateralNote);
+  return { status, reasons, restrictions, requiresProfessionalReview, matchedRegions, affectedSides, matchedPatterns, unilateralNote: status === 'compatible' ? null : unilateralNote };
 }
 
 /** Avalia uma modalidade de cardio contra as condições confirmadas. */
@@ -118,19 +169,34 @@ export function evaluateCardioSafety(
   const reasons: string[] = [];
   const restrictions: string[] = [];
   const matchedRegions: BodyRegion[] = [];
+  const affectedSides: Side[] = [];
+  const matchedPatterns: string[] = [];
   let status: SafetyStatus = 'compatible';
   let requiresProfessionalReview = false;
   const active = (conditions ?? []).filter(c => c.userConfirmed === true);
 
   for (const c of active) {
+    // SF-02c: "evitar impacto" no laudo passa a valer para corrida, corda e HIIT
+    // mesmo quando a região registrada não é a sensível ao impacto.
+    const tax = matchRestrictedCardio(cardioType, c.restrictedMovements);
+    if (tax) {
+      status = 'restricted';
+      matchedPatterns.push(tax.pattern.id);
+      matchedRegions.push(c.bodyRegion);
+      if (c.side && !affectedSides.includes(c.side)) affectedSides.push(c.side);
+      restrictions.push(c.id ?? c.bodyRegion);
+      reasons.push(`"${tax.phrase}" descreve ${tax.pattern.label.toLowerCase()}, e ${cardioType} exige esse padrão — restrição de ${REGION_LABEL[c.bodyRegion] ?? c.bodyRegion}${sideLabelOf(c.side)}.`);
+      continue;
+    }
     const kw = anyKeyword(cardioType, REGION_SENSITIVE_CARDIO[c.bodyRegion] ?? []);
     if (!kw) continue;
+    if (c.side && !affectedSides.includes(c.side)) affectedSides.push(c.side);
     matchedRegions.push(c.bodyRegion);
     if (c.status === 'cleared') { if (status === 'compatible') status = 'caution'; reasons.push(`${cardioType}: região ${c.bodyRegion} liberada — atenção ao impacto.`); }
     else if (c.status === 'partial' || c.status === 'unknown') { if (status !== 'restricted') status = 'caution'; requiresProfessionalReview = c.status === 'unknown'; reasons.push(`${cardioType} tem impacto sobre ${c.bodyRegion} (${c.status}).`); restrictions.push(c.id ?? c.bodyRegion); }
-    else { status = 'restricted'; reasons.push(`${cardioType} exige a região ${c.bodyRegion} em recuperação — priorizar baixo impacto.`); restrictions.push(c.id ?? c.bodyRegion); }
+    else { status = 'restricted'; reasons.push(`${cardioType} exige a região ${REGION_LABEL[c.bodyRegion] ?? c.bodyRegion}${sideLabelOf(c.side)} em recuperação — priorizar baixo impacto.`); restrictions.push(c.id ?? c.bodyRegion); }
   }
-  return { status, reasons, restrictions, requiresProfessionalReview, matchedRegions };
+  return { status, reasons, restrictions, requiresProfessionalReview, matchedRegions, affectedSides, matchedPatterns, unilateralNote: null };
 }
 
 /** Resumo para o dashboard: 🟢 sem restrições / 🟡 acompanhamento / 🔴 restrições ativas. */

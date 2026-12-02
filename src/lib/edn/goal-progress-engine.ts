@@ -9,20 +9,15 @@
 // principal avanço e do principal limitador. Puro/determinístico.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type Goal =
-  | 'cutting' | 'hypertrophy' | 'lean_bulk' | 'recomposition'
-  | 'performance' | 'maintenance';
+import { canonicalGoal, GOAL_VOCABULARY, type ProgressGoalKey } from './goal';
 
-// normaliza objetivos livres do perfil para os canônicos
+export type Goal = ProgressGoalKey;
+
+// IN-07a: deriva da tabela única (goal.ts). O regex próprio daqui mandava
+// 'mass_gain' para 'maintenance' — um atleta em ganho de massa era avaliado
+// como se estivesse só mantendo.
 export function normalizeGoal(raw: string | null | undefined): Goal {
-  const g = (raw ?? '').toLowerCase();
-  if (/fat|emagre|defin|cut|weight_loss/.test(g)) return 'cutting';
-  if (/lean|bulk_limpo|lean_bulk/.test(g)) return 'lean_bulk';
-  if (/recomp/.test(g)) return 'recomposition';
-  if (/perf|running|corrida|endurance|cardio|strength|forca|força|powerlift/.test(g)) return 'performance';
-  if (/manut|maint|health|saude/.test(g)) return 'maintenance';
-  if (/hyper|hipert|massa|bulk|ganho/.test(g)) return 'hypertrophy';
-  return 'maintenance'; // default NEUTRO (não presumir hipertrofia p/ objetivo vazio)
+  return GOAL_VOCABULARY[canonicalGoal(raw)].progress;
 }
 
 export interface GoalProgressInput {

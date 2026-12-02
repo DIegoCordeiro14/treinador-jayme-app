@@ -4,6 +4,7 @@ import { NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { resolveMeasurement } from "@/lib/athlete-data";
 import { collectBodyMeasurements } from "@/lib/athlete-data/athlete-measurements-repo";
+import { canonicalWeight } from "@/lib/athlete-data/canonical-weight";
 import { evaluateExerciseSafety } from "@/lib/edn/physical-condition-engine";
 import { buildGenerationIntelligence } from "@/lib/edn/generation-intelligence";
 import { orchestrateGenerationV3 } from "@/lib/edn/workout-generation-orchestrator-v3";
@@ -13,6 +14,8 @@ import { buildGenerationExplanation } from "@/lib/edn/generation-explanation-eng
 import { getDefaultProvider, EDN_SYSTEM_PROMPT } from "@/lib/ai-coach";
 import {
   getEffectiveObjective,
+  evaluateObjective,
+  suggestObjectiveForBodyFat,
   getSexMuscleOrder,
   buildWorkoutRationale,
   type SexType,
@@ -143,7 +146,9 @@ export async function POST(req: NextRequest) {
     // ─── Resolve sex ──────────────────────────────────────────────────────────
     const gender = profileData?.gender ?? null;
     const sex: SexType | null = gender === 'male' || gender === 'female' ? gender : null;
-    const mainGoal  = profileData?.main_goal ?? goal ?? 'hypertrophy';
+    // IN-07a: sem objetivo no perfil, o default NÃO é hipertrofia (plano de ganho
+    // para quem talvez queira secar). Cai no neutro do normalizador único.
+    const mainGoal  = profileData?.main_goal ?? goal ?? '';
     const aestheticGoal = profileData?.aesthetic_goal ?? null;
     const effectiveExperience = profileData?.experience_level ?? experienceLevel ?? 'beginner';
 
@@ -152,8 +157,7 @@ export async function POST(req: NextRequest) {
     let canonicalWeightKg: number | null = null;
     try {
       const bodyMeas = await collectBodyMeasurements(supabase, user.id);
-      if (profileData?.weight_kg != null) bodyMeas.push({ metric: 'weight', value: profileData.weight_kg, source: 'profile', measuredAt: null });
-      canonicalWeightKg = resolveMeasurement('weight', bodyMeas, Date.now())?.value ?? null;
+      canonicalWeightKg = canonicalWeight(bodyMeas, profileData?.weight_kg ?? null, Date.now()).kg;
     } catch { /* best-effort: cai no fallback abaixo */ }
     const effectiveWeight  = canonicalWeightKg ?? bioData?.weight_kg  ?? profileData?.weight_kg ?? weightKg;
     const effectiveHeight  = profileData?.height_cm ?? heightCm;
@@ -182,8 +186,31 @@ export async function POST(req: NextRequest) {
     const bioCtx = bioCtxParts.length > 0 ? `\nBioimpedância: ${bioCtxParts.join(' ')}.` : '';
 
     // ─── V3.2: BF Override + Effective Objective ─────────────────────────────
-    const effectiveObjective = getEffectiveObjective(mainGoal, sex, effectiveBF ?? null);
-    const bfOverrideApplied  = effectiveObjective === 'recomp' && !mainGoal.includes('recomp');
+    // SF-03e: trocar o objetivo do atleta exige TENDÊNCIA. Conta quantas das
+    // medições recentes (180 dias) apontam a mesma prioridade que a última —
+    // uma leitura isolada de aparelho doméstico não muda o plano, só sugere.
+    let bfComparable = 0;
+    try {
+      const sinceBf = new Date(Date.now() - 180 * 86400000).toISOString();
+      const { data: bfRows } = await supabase
+        .from('bioimpedance_data')
+        .select('body_fat_pct, measured_at')
+        .eq('user_id', user.id)
+        .not('body_fat_pct', 'is', null)
+        .gte('measured_at', sinceBf)
+        .order('measured_at', { ascending: false })
+        .limit(6);
+      const target = suggestObjectiveForBodyFat(sex, effectiveBF ?? null);
+      if (target) {
+        for (const row of (bfRows ?? []) as { body_fat_pct: number | null }[]) {
+          if (suggestObjectiveForBodyFat(sex, row.body_fat_pct ?? null) === target) bfComparable++;
+          else break; // a sequência de medições concordantes termina aqui
+        }
+      }
+    } catch { /* sem histórico: fica na sugestão, não troca o objetivo */ }
+    const objectiveDecision = evaluateObjective(mainGoal, sex, effectiveBF ?? null, { comparableMeasurements: bfComparable });
+    const effectiveObjective = objectiveDecision.effective;
+    const bfOverrideApplied  = objectiveDecision.suggested !== null && !objectiveDecision.requiresConfirmation;
 
     // ─── V8: Weak Point Engine — músculo atrasado pelo histórico (60d) ────────
     let weakPointStr = '';
@@ -250,9 +277,14 @@ export async function POST(req: NextRequest) {
       : '';
 
     // ─── V3.2: BF override rule ───────────────────────────────────────────────
+    const OBJ_PT: Record<string, string> = { recomp: 'recomposição', weight_loss: 'emagrecimento', hypertrophy: 'hipertrofia', strength: 'força', definition: 'definição' };
     const bfOverrideStr = bfOverrideApplied
-      ? `\nBF override: usuário declarou ${mainGoal} mas BF=${effectiveBF}% exige recomposição — priorize multiarticulares metabólicos + menor descanso (45-60s).`
-      : '';
+      ? `\nBF override: usuário declarou ${mainGoal} mas BF=${effectiveBF}% (${bfComparable} medições concordantes) indica ${OBJ_PT[effectiveObjective] ?? effectiveObjective} — priorize multiarticulares metabólicos + menor descanso (45-60s).`
+      : objectiveDecision.requiresConfirmation
+        // SF-03e: uma medição só não troca o plano. A IA fica sabendo, para
+        // poder comentar, mas o treino continua no objetivo declarado.
+        ? `\nBF=${effectiveBF}% sugeriria ${OBJ_PT[objectiveDecision.suggested!] ?? objectiveDecision.suggested}, mas é uma medição isolada: MANTENHA o objetivo declarado (${mainGoal}) e, se couber, sugira repetir a bioimpedância para confirmar.`
+        : '';
 
     // ─── Módulo 0 BLOCO 3: Prioridades musculares ─────────────────────────────
     const priorities = [profileData?.priority_muscle_1, profileData?.priority_muscle_2].filter(Boolean) as string[];

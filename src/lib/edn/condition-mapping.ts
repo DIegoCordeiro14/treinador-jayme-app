@@ -92,3 +92,29 @@ export function normalizeSide(raw: string | null | undefined): Side {
   if (/esquerd|left|\be\b/.test(r)) return 'left';
   return 'na';
 }
+
+/**
+ * SF-02f — uma condição física é SEVERA (risco de lesão alto) quando está em
+ * recuperação/reabilitação ou quando o tipo é lesão/cirurgia/fratura.
+ *
+ * A rota do Athlete 360 media isso com um regex sobre o STATUS
+ * (`/injur|lesa|acute|fratura/`), mas o formulário salva status 'rehab' e o tipo
+ * em outra coluna — então um joelho em reabilitação contava como ZERO condição
+ * severa, o risco de lesão ficava 'low' e o Next Best Action do dia era
+ * "Treino de hoje, bora treinar".
+ */
+export function isSevereCondition(c: {
+  status?: string | null;
+  conditionType?: string | null;
+  confirmed?: boolean | null;
+  userConfirmed?: boolean | null;
+}): boolean {
+  const confirmed = c.confirmed ?? c.userConfirmed;
+  if (confirmed === false) return false;
+  const st = String(c.status ?? '').toLowerCase();
+  const ty = String(c.conditionType ?? '').toLowerCase();
+  if (/rehab|reabilit|recovering|recupera|acute|agud/.test(st)) return true;
+  if (/injur|lesa|lesã|surgery|cirurg|fracture|fratura/.test(st)) return true;
+  if (/injury|lesao|lesão|surgery|cirurgia|fracture|fratura/.test(ty)) return true;
+  return false;
+}

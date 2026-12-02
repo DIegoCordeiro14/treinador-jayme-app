@@ -13,6 +13,8 @@
  * Sem wearable e sem anamnese, o motor devolvia 75 pontos e categoria 'good':
  * uma recuperação inventada, que depois liberava progressão de carga.
  */
+import { deficitRecoveryPenalty } from './energy-availability-engine';
+
 export type RecoveryCategory = 'excellent' | 'good' | 'moderate' | 'low' | 'critical' | 'unknown';
 
 export const RECOVERY_CATEGORY_LABELS: Record<RecoveryCategory, string> = {
@@ -82,6 +84,14 @@ export interface RecoveryInput {
   plannedPerWeek: number;
   // Carga de endurance / cardio (opcional): razão agudo:crônico (ACWR). >1.5 = pico de carga.
   cardioAcwr?: number | null;
+  /**
+   * IN-01a — energia disponível. O motor media sono, sessões, ACWR e performance
+   * e nunca soube se o atleta estava num déficit de 15% ou de 30%: dois corpos
+   * diferentes recebiam o mesmo "recuperação boa". Recuperar custa energia.
+   */
+  energyDeficitPctOfTdee?: number | null;
+  /** Ritmo de perda semanal em fração do peso (0.01 = 1%/semana). */
+  weeklyWeightRatePctBw?: number | null;
   // Tendência de performance recente (opcional): variação % do top set nas últimas sessões.
   // Negativo = performance caindo (fadiga). Ex.: -8 = -8%.
   recentPerformanceDeltaPct?: number | null;
@@ -223,6 +233,14 @@ export function computeRecoveryState(input: RecoveryInput): RecoveryState {
     if (input.recentPerformanceDeltaPct <= -7) { score -= 10; factors.push(`Performance caiu ${Math.abs(Math.round(input.recentPerformanceDeltaPct))}% nas últimas sessões — sinal de fadiga acumulada`); }
     else if (input.recentPerformanceDeltaPct <= -3) { score -= 5; factors.push(`Leve queda de performance (${Math.round(input.recentPerformanceDeltaPct)}%) nas últimas sessões`); }
     else if (input.recentPerformanceDeltaPct >= 5) { score += 3; factors.push(`Performance em alta (+${Math.round(input.recentPerformanceDeltaPct)}%) — boa adaptação`); }
+  }
+
+  // IN-01a: déficit energético entra DEPOIS dos outros fatores e só com o que
+  // eles não contam (sono, volume e ACWR já pesaram acima).
+  const energyPenalty = deficitRecoveryPenalty(input.energyDeficitPctOfTdee, input.weeklyWeightRatePctBw);
+  if (energyPenalty.points > 0) {
+    score -= energyPenalty.points;
+    if (energyPenalty.factor) factors.push(energyPenalty.factor);
   }
 
   score = Math.max(0, Math.min(100, Math.round(score)));

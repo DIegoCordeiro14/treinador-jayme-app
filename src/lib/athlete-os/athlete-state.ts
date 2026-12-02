@@ -49,6 +49,14 @@ export interface MergeInput {
   plateauRisk: boolean;
   mesocycle: string | null;
   nextBestAction: AthleteDecision | null;
+  /**
+   * PR-08i — condições físicas confirmadas (região|lado|status|movimentos). Não
+   * entravam no hash: cadastrar uma lesão no joelho deixava a versão IDÊNTICA,
+   * e quem só reavalia quando a versão muda (planos, Coach, caches) seguia com
+   * o estado anterior — inclusive gerando treino sem saber da restrição.
+   */
+  safetyConditions?: { region: string | null; side?: string | null; status: string | null; restricted?: string[] }[] | null;
+  safetyLevel?: string | null;
 }
 
 function fatigueFrom(recoveryCategory: string): AthleteState['fatigue'] {
@@ -65,6 +73,12 @@ export function stateVersion(parts: MergeInput): number {
     parts.edn360.overall, parts.recovery.category, parts.nutrition.phase, parts.cardio.loadRisk,
     parts.weakPoints, parts.injuryRisk, parts.plateauRisk, parts.mesocycle,
     parts.nextBestAction?.action ?? null,
+    // PR-08i: a segurança física faz parte da identidade do estado.
+    (parts.safetyConditions ?? [])
+      .map((c) => [c.region ?? '', c.side ?? '', c.status ?? '', (c.restricted ?? []).slice().sort().join(',')].join('|'))
+      .slice()
+      .sort(),
+    parts.safetyLevel ?? null,
   ]);
   let h = 0;
   for (let i = 0; i < key.length; i++) { h = (h * 31 + key.charCodeAt(i)) | 0; }

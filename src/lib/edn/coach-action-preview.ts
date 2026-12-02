@@ -13,9 +13,57 @@ export const ALL_ACTION_TYPES: readonly WorkoutActionType[] = [
   'remove_training_restriction',
 ] as const;
 
+// AI-08b: "limitação" anotada na memória é informação de SAÚDE, não preferência.
+// O Coach gravava "dor no joelho esquerdo ao agachar" direto, sem portão: a frase
+// voltava no prompt (e o Coach passava a falar dela), mas nenhuma condição era
+// criada — então o gerador de treino continuava prescrevendo agachamento. A
+// anotação agora pede confirmação e vem acompanhada da proposta de registrar a
+// condição, que é o que de fato muda o treino.
+const LIMITATION_KINDS = ['limitacao', 'limitação', 'lesao', 'lesão', 'condicao', 'condição', 'dor'];
+const LIMITATION_WORDS = /(dor|dores|doi|lesao|lesão|lesionad|machuc|estalo|travad|hernia|hérnia|tendinit|bursit|condromal|artrose|cirurgia|operad|fisioterap|rompiment|entorse|luxa)/i;
+
+/** A anotação descreve uma limitação física (e não uma preferência)? */
+export function isPhysicalLimitationMemory(a: Pick<WorkoutAction, 'type' | 'memoryKind' | 'memoryContent'>): boolean {
+  if (a.type !== 'remember') return false;
+  const kind = String(a.memoryKind ?? '').toLowerCase();
+  if (LIMITATION_KINDS.includes(kind)) return true;
+  return LIMITATION_WORDS.test(String(a.memoryContent ?? ''));
+}
+
 /** Só anotar na memória do Coach é aplicado sem confirmação (não altera plano, metas, dados ou saúde). */
-export function needsConfirmation(a: Pick<WorkoutAction, 'type'>): boolean {
-  return a.type !== 'remember';
+export function needsConfirmation(a: Pick<WorkoutAction, 'type' | 'memoryKind' | 'memoryContent'>): boolean {
+  if (a.type === 'remember') return isPhysicalLimitationMemory(a);
+  return true;
+}
+
+// Regiões reconhecíveis no texto livre da anotação, para propor a condição já
+// com a região certa. Sem casar nada, a proposta vai como 'other' e a tela pede.
+const REGION_WORDS: [string, string][] = [
+  ['joelho', 'knee'], ['ombro', 'shoulder'], ['lombar', 'spine'], ['coluna', 'spine'], ['costas', 'spine'],
+  ['cervical', 'spine'], ['quadril', 'hip'], ['punho', 'wrist'], ['cotovelo', 'elbow'],
+  ['tornozelo', 'ankle'], ['pe ', 'foot'], ['pé', 'foot'], ['calcanhar', 'foot'],
+];
+
+/**
+ * Converte a anotação de limitação na PROPOSTA de condição física que o Safety
+ * Engine entende. Não aplica nada — devolve a ação para o portão de confirmação.
+ */
+export function limitationToConditionProposal(a: Pick<WorkoutAction, 'type' | 'memoryKind' | 'memoryContent' | 'reason'>): WorkoutAction | null {
+  if (!isPhysicalLimitationMemory(a)) return null;
+  const txt = String(a.memoryContent ?? '');
+  const low = txt.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const region = REGION_WORDS.find(([w]) => low.includes(w.normalize('NFD').replace(/[̀-ͯ]/g, '').trim()))?.[1] ?? 'other';
+  const side = /esquerd/.test(low) ? 'left' : /direit/.test(low) ? 'right' : /ambos|bilater/.test(low) ? 'bilateral' : 'na';
+  return {
+    type: 'add_physical_condition',
+    conditionType: 'pain',
+    bodyRegion: region,
+    side,
+    conditionTitle: txt.slice(0, 120),
+    conditionStatus: 'unknown',
+    restrictedMovements: [txt.slice(0, 120)],
+    reason: a.reason ?? 'Relatado por você na conversa com o Coach — registrar como condição é o que faz o gerador de treino respeitar.',
+  } as WorkoutAction;
 }
 
 /** Ações que apagam ou removem algo — pedem confirmação extra na tela. */
