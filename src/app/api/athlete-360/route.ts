@@ -136,7 +136,7 @@ async function computeAthlete360(persist: boolean) {
   const sessions7 = sess14.filter((w: any) => new Date(w.started_at).getTime() >= now - 7 * 86400000).length;
   const athleteState: AthleteState = {
     profile: { sex: profile?.gender ?? null, age: profile?.age ?? null, heightCm: profile?.height_cm ?? null, experience: (profile as any)?.experience_level ?? null, mainGoal: profile?.main_goal ?? null, aestheticGoal: (profile as any)?.aesthetic_goal ?? null, sport: (profile as any)?.athlete_sport ?? null },
-    bodyComposition: { weightKg: bio?.weight_kg ?? profile?.weight_kg ?? null, bodyFatPct: bio?.body_fat_pct ?? null, leanMassKg: bio?.lean_mass_kg ?? null, tmbKcal: targets?.tmbKcal ?? null },
+    bodyComposition: { weightKg: canonicalWeight?.value ?? bio?.weight_kg ?? profile?.weight_kg ?? null, bodyFatPct: rBodyFat?.value ?? bio?.body_fat_pct ?? null, leanMassKg: rLean?.value ?? bio?.lean_mass_kg ?? null, tmbKcal: targets?.tmbKcal ?? null },
     trainingState: { score: Math.round((s.consistency + s.progression) / 2), sessionsLast7: sessions7, weeklyVolumeKg: Math.round(sess14.reduce((a: number, w: any) => a + (w.total_volume_kg ?? 0), 0) / 2), consistency: s.consistency, progression: s.progression },
     cardioState: { score: cardioScore, km7: Math.round(kmIn(7) * 10) / 10, km28: Math.round(kmIn(28) * 10) / 10, loadRisk: load.risk },
     nutritionState: { score: nutritionScore, phase: targets?.phaseLabel ?? null, targetKcal: targets?.targetKcal ?? null, adherencePct: Math.round(Math.min(100, (loggedDays / 14) * 100)) },
@@ -352,7 +352,7 @@ async function computeAthlete360(persist: boolean) {
   if (persist) try {
     await supabase.from('athlete_daily_snapshots').upsert({
       user_id: user.id, as_of_date: new Date().toISOString().slice(0, 10),
-      weight_kg: (bio?.weight_kg ?? profile?.weight_kg ?? null),
+      weight_kg: (canonicalWeight?.value ?? bio?.weight_kg ?? profile?.weight_kg ?? null),
       edn_score: Math.round((edn360 as any)?.overall ?? s.overall ?? 0),
       recovery_score: recovery?.score ?? null,
       training_score: Math.round(((s.consistency ?? 0) + (s.progression ?? 0)) / 2),

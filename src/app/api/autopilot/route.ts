@@ -270,8 +270,16 @@ async function handleAutopilot(applyConfirmed: boolean) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const conditionAdj = conditionNutritionAdjustment(((pcRows ?? []) as any[]).map((c) => ({ status: c.status, active: c.active !== false, bodyRegion: c.body_region })));
   const adjustedRecScore = Math.max(0, recScore - conditionAdj.recoveryScorePenalty);
+  // IN-05a: peso pela mesma resolução canônica do bloco acima (recência > fonte),
+  // mapeando a fonte do resolver para o enum de confiança da nutrição.
+  const dvWeightSource = ((s: string | null | undefined): 'bioimpedance' | 'profile' | 'wearable' | 'measured' | 'estimated' =>
+    s === 'bioimpedance' ? 'bioimpedance'
+      : (s === 'wearable' || s === 'health_connect') ? 'wearable'
+        : s === 'profile' ? 'profile'
+          : s == null ? 'estimated'
+            : 'measured')(canonicalWeight?.source);
   const nutritionConfidence = computeNutritionConfidence({ fields: {
-    weight: bio?.weight_kg != null ? dv(bio.weight_kg, 'bioimpedance') : profile?.weight_kg != null ? dv(profile.weight_kg, 'profile') : null,
+    weight: canonicalWeight?.value != null ? dv(canonicalWeight.value, dvWeightSource) : null,
     height: profile?.height_cm != null ? dv(profile.height_cm, 'profile') : dv(175, 'estimated'),
     age: profile?.age != null ? dv(profile.age, 'profile') : dv(30, 'estimated'),
     bodyFat: bio?.body_fat_pct != null ? dv(bio.body_fat_pct, 'bioimpedance') : null,

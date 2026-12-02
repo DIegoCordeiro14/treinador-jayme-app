@@ -2,6 +2,8 @@ import { detectWeakPoint, type MuscleVolume } from '@/lib/edn/athlete-intelligen
 import { analyzeWorkoutContext } from '@/lib/edn/workout-intelligence-engine';
 import { NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { resolveMeasurement } from "@/lib/athlete-data";
+import { collectBodyMeasurements } from "@/lib/athlete-data/athlete-measurements-repo";
 import { evaluateExerciseSafety } from "@/lib/edn/physical-condition-engine";
 import { buildGenerationIntelligence } from "@/lib/edn/generation-intelligence";
 import { orchestrateGenerationV3 } from "@/lib/edn/workout-generation-orchestrator-v3";
@@ -145,8 +147,15 @@ export async function POST(req: NextRequest) {
     const aestheticGoal = profileData?.aesthetic_goal ?? null;
     const effectiveExperience = profileData?.experience_level ?? experienceLevel ?? 'beginner';
 
-    // ─── Biometrics (bioimpedance > manual) ───────────────────────────────────
-    const effectiveWeight  = bioData?.weight_kg  ?? profileData?.weight_kg ?? weightKg;
+    // ─── Biometrics (peso pela resolução canônica: recência > fonte > confiança,
+    //     o MESMO valor que autopilot/athlete-360/Coach usam) ───────────────────
+    let canonicalWeightKg: number | null = null;
+    try {
+      const bodyMeas = await collectBodyMeasurements(supabase, user.id);
+      if (profileData?.weight_kg != null) bodyMeas.push({ metric: 'weight', value: profileData.weight_kg, source: 'profile', measuredAt: null });
+      canonicalWeightKg = resolveMeasurement('weight', bodyMeas, Date.now())?.value ?? null;
+    } catch { /* best-effort: cai no fallback abaixo */ }
+    const effectiveWeight  = canonicalWeightKg ?? bioData?.weight_kg  ?? profileData?.weight_kg ?? weightKg;
     const effectiveHeight  = profileData?.height_cm ?? heightCm;
     const effectiveBF      = bioData?.body_fat_pct ?? bodyFatPct;
     const effectiveBmi     = bioData?.bmi ?? (effectiveWeight && effectiveHeight ? parseFloat((effectiveWeight / Math.pow(effectiveHeight / 100, 2)).toFixed(1)) : null);
