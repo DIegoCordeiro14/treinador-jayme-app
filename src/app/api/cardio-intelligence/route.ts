@@ -34,7 +34,7 @@ export async function GET(_req: NextRequest) { try {
   const d90 = new Date(now - 90 * 86400000);
 
   const [{ data: profile }, { data: runs }, { data: wearable }, { data: sessions7 }, { data: pcRows }, { data: activePlan }] = await Promise.all([
-    supabase.from('profiles').select('age, gender, main_goal, athlete_sport, target_race_date, sleep_hours, sleep_quality, stress_level, work_type, weekly_frequency').eq('id', user.id).maybeSingle(),
+    supabase.from('profiles').select('age, gender, main_goal, aesthetic_goal, athlete_sport, target_race_date, sleep_hours, sleep_quality, stress_level, work_type, weekly_frequency').eq('id', user.id).maybeSingle(),
     supabase.from('cardio_sessions').select('performed_at, created_at, distance_km, duration_min, avg_hr, avg_heart_rate, type').eq('user_id', user.id).is('deleted_at', null).gte('created_at', d90.toISOString()).order('created_at', { ascending: true }),
     supabase.from('wearable_metrics').select('hrv_ms, hrv_baseline_ms, resting_hr, sleep_hours, body_battery, training_readiness, recovery_time_hours').eq('user_id', user.id).order('recorded_at', { ascending: false }).limit(1).maybeSingle(),
     supabase.from('workout_sessions').select('started_at').eq('user_id', user.id).gte('started_at', new Date(now - 7 * 86400000).toISOString()),
@@ -131,6 +131,12 @@ export async function GET(_req: NextRequest) { try {
     conditions: ((pcRows ?? []) as any[]) // CA-02: restrição confirmada troca a modalidade do plano
       .filter((c) => c.user_confirmed === true)
       .map((c) => ({ bodyRegion: c.body_region, status: c.status, active: c.active !== false, userConfirmed: true })),
+    // CA-16: nível real do corredor + objetivo secundário (estético) individualizam a dose
+    level: runner.level,
+    secondaryGoal: (profile as any)?.aesthetic_goal ?? null,
+    // CA-17 / CA-04: FCmáx só quando MEDIDA (pico real); senão RPE/fala
+    maxHr: maxHrSeen > 0 ? maxHrSeen : null,
+    restingHr: (wearable as any)?.resting_hr ?? null,
   });
 
   // ── Diagnóstico único (cardio-diagnosis-engine) ──

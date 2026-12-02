@@ -12,9 +12,11 @@
 import { computeCardioPrescription, type CardioAutopilotInput } from './cardio-autopilot';
 import { computeCardioEvolution, type CardioRun, type WeekTarget, type RecoveryCategory } from './cardio-progression-engine';
 import { planCardioSafety, type PhysicalConditionLite } from './cardio-safety-planner';
+import { canonicalGoal } from './goal';
 
 export type CardioModality = 'running' | 'walking' | 'cycling' | 'swimming' | 'hiit' | 'rowing' | 'other';
 export type RacePriority = 'hypertrophy_first' | 'race_first' | 'balanced';
+export type RunnerLevel = 'iniciante' | 'intermediario' | 'avancado' | 'competitivo';
 
 export interface CardioPlanInput {
   goal: string | null;                 // objetivo oficial
@@ -34,9 +36,26 @@ export interface CardioPlanInput {
   strengthPriority: boolean;           // hipertrofia é prioridade?
   // segurança (CA-02): condições físicas CONFIRMADAS e ativas, para trocar modalidade restrita
   conditions?: PhysicalConditionLite[];
+  // CA-16: individualização — nível do corredor e objetivo secundário
+  level?: RunnerLevel | null;
+  secondaryGoal?: string | null;
+  // CA-17: âncoras de intensidade alternativas (quando houver base)
+  maxHr?: number | null;
+  restingHr?: number | null;
+  thresholdPaceSecPerKm?: number | null;   // ritmo de limiar do atleta (s/km), se conhecido
 }
 
 export interface AdaptiveGoal { min: number; ideal: number; safetyLimit: number; }
+
+// CA-17: alvo de intensidade por zona com âncoras redundantes (FC, pace, RPE, teste da fala).
+export interface IntensityTarget {
+  zone: 'z2' | 'threshold' | 'interval';
+  label: string;
+  rpe: string;            // percepção de esforço (0–10)
+  talkTest: string;       // teste da fala (sempre disponível, sem equipamento)
+  hrRange: [number, number] | null;   // bpm, só quando há FCmáx
+  paceRange: string | null;           // min:seg/km, só quando há ritmo de limiar
+}
 
 export interface CardioPlan {
   modality: CardioModality;
@@ -52,10 +71,40 @@ export interface CardioPlan {
   canIncreaseLoad: boolean;
   adjustedForRecovery: boolean;
   racePriority: RacePriority;
+  intensityTargets: IntensityTarget[]; // CA-17
   explanation: string[];
 }
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+
+// CA-17: formata s/km → "m:ss/km".
+function fmtPace(secPerKm: number): string {
+  const s = Math.max(0, Math.round(secPerKm));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}/km`;
+}
+
+// CA-17: constrói as âncoras de intensidade. RPE e teste da fala SEMPRE existem;
+// FC só quando há FCmáx (Karvonen simples com FCrep quando disponível); pace só
+// quando há ritmo de limiar do atleta.
+function buildIntensityTargets(maxHr: number | null, restingHr: number | null, thrPace: number | null): IntensityTarget[] {
+  const hrAt = (loPct: number, hiPct: number): [number, number] | null => {
+    if (maxHr == null || maxHr <= 0) return null;
+    const rest = restingHr ?? 0;
+    const reserve = maxHr - rest;
+    const lo = Math.round(rest + reserve * loPct);
+    const hi = Math.round(rest + reserve * hiPct);
+    return [lo, hi];
+  };
+  const paceAround = (deltaLo: number, deltaHi: number): string | null => {
+    if (thrPace == null || thrPace <= 0) return null;
+    return `${fmtPace(thrPace + deltaLo)}–${fmtPace(thrPace + deltaHi)}`;
+  };
+  return [
+    { zone: 'z2', label: 'Base (Z2)', rpe: 'RPE 3–4', talkTest: 'Consegue conversar em frases completas.', hrRange: hrAt(0.60, 0.70), paceRange: paceAround(60, 90) },
+    { zone: 'threshold', label: 'Limiar', rpe: 'RPE 7–8', talkTest: 'Só frases curtas.', hrRange: hrAt(0.80, 0.88), paceRange: paceAround(-5, 5) },
+    { zone: 'interval', label: 'Intervalado', rpe: 'RPE 9–10', talkTest: 'Palavras soltas apenas.', hrRange: hrAt(0.90, 0.96), paceRange: paceAround(-25, -10) },
+  ];
+}
 
 function derivePhase(raceWeeks: number | null, weeksOnPlan: number): CardioPlan['phase'] {
   if (raceWeeks != null) {
@@ -117,6 +166,16 @@ export function buildCardioPlan(i: CardioPlanInput): CardioPlan {
   if (recoveryPoor) { sessions = Math.max(1, sessions - 1); minutes = Math.max(15, minutes - 10); adjustedForRecovery = true; explanation.push('Recuperação baixa — cardio contido nesta semana.'); }
   if (racePriority === 'hypertrophy_first') { sessions = Math.min(sessions, 3); minutes = Math.min(minutes, 30); }
 
+  // CA-16: nível do corredor modula a dose; objetivo secundário ajusta o equilíbrio.
+  const level = i.level ?? null;
+  if (level === 'iniciante') { minutes = Math.min(minutes, 35); sessions = Math.min(sessions, 4); explanation.push('Corredor iniciante — sessões mais curtas e progressão conservadora.'); }
+  else if (level === 'avancado' || level === 'competitivo') { explanation.push(`Corredor ${level} — longão e intensidade mais altos liberados conforme a fase.`); }
+  const secondary = i.secondaryGoal ? canonicalGoal(i.secondaryGoal) : null;
+  if ((secondary === 'hypertrophy' || secondary === 'mass_gain') && racePriority !== 'race_first') {
+    sessions = Math.min(sessions, 3); minutes = Math.min(minutes, 40);
+    explanation.push('Objetivo secundário de hipertrofia — cardio contido para não competir com o ganho de massa.');
+  }
+
   const phase = derivePhase(i.raceWeeks, i.weeksOnPlan);
 
   // 5) meta de km ADAPTATIVA (faixa) a partir do alvo da próxima semana da progressão
@@ -134,7 +193,9 @@ export function buildCardioPlan(i: CardioPlanInput): CardioPlan {
   if (phase === 'taper' || recoveryPoor) dist = { z2Pct: 90, thresholdPct: 7, intervalPct: 3 };
 
   // 7) longão e intervalado (só corrida e nunca sob restrição/cautela de impacto)
-  const longRunKm = modality === 'running' && phase !== 'taper' && !cautionOnChosen ? Math.round(idealKm * 0.35) : null;
+  // CA-16: fração do longão cresce com o nível do corredor.
+  const longRunFrac = level === 'iniciante' ? 0.30 : level === 'avancado' ? 0.40 : level === 'competitivo' ? 0.45 : 0.35;
+  const longRunKm = modality === 'running' && phase !== 'taper' && !cautionOnChosen ? Math.round(idealKm * longRunFrac) : null;
   const intervalSession = (phase === 'build' || phase === 'peak') && !recoveryPoor && !cautionOnChosen
     ? (modality === 'running' ? '4–6× 800m a ritmo forte, trote de recuperação' : 'Intervalado moderado conforme modalidade')
     : null;
@@ -142,10 +203,14 @@ export function buildCardioPlan(i: CardioPlanInput): CardioPlan {
   explanation.push(`Meta ${weeklyKm.min}–${weeklyKm.safetyLimit} km (ideal ${weeklyKm.ideal}), ${sessions}×${minutes}min, fase ${phase}.`);
   if (!canIncreaseLoad) explanation.push('Sem validação para subir carga — consolidar antes de progredir.');
 
+  // CA-17: âncoras de intensidade (FC quando houver FCmáx; pace quando houver limiar; RPE/fala sempre)
+  const intensityTargets = buildIntensityTargets(i.maxHr ?? null, i.restingHr ?? null, i.thresholdPaceSecPerKm ?? null);
+  if (i.maxHr == null) explanation.push('Sem FCmáx medida — intensidade ancorada em percepção de esforço (RPE) e teste da fala.');
+
   return {
     modality, phaseLabel: presc.phaseLabel, phase,
     sessionsPerWeek: sessions, minutesPerSession: minutes,
     intensityDistribution: dist, weeklyKm, longRunKm, intervalSession,
-    progression: evo.nextTargets, canIncreaseLoad, adjustedForRecovery, racePriority, explanation,
+    progression: evo.nextTargets, canIncreaseLoad, adjustedForRecovery, racePriority, intensityTargets, explanation,
   };
 }

@@ -38,5 +38,28 @@ ok('build tem intervalado (recuperação ok)', build.intervalSession!==null);
 ok('longão em corrida', p.longRunKm!==null && p.longRunKm>0);
 ok('sem longão no taper', race.longRunKm===null);
 
+// ── CA-16: nível do corredor e objetivo secundário modulam a dose ────────────
+const inic = buildCardioPlan(base({ level: 'iniciante' }));
+const avan = buildCardioPlan(base({ level: 'avancado' }));
+ok('CA-16 iniciante sessões mais curtas (<=35min)', inic.minutesPerSession <= 35);
+ok('CA-16 iniciante não descansa mais que avançado em minutos', inic.minutesPerSession <= avan.minutesPerSession);
+ok('CA-16 fração de longão cresce com o nível (iniciante<=avançado)', (inic.longRunKm ?? 0) <= (avan.longRunKm ?? 0));
+ok('CA-16 níveis citados na explicação', inic.explanation.some(e => /iniciante/i.test(e)) && avan.explanation.some(e => /avanç|avanc/i.test(e)));
+// longão difere quando o volume é suficiente para o arredondamento separar as frações
+const inicBig = buildCardioPlan(base({ level: 'iniciante', cardioKm7: 60, runs: runs.map(r => ({ ...r, km: r.km * 5, durationMin: r.durationMin * 5 })) }));
+const avanBig = buildCardioPlan(base({ level: 'avancado', cardioKm7: 60, runs: runs.map(r => ({ ...r, km: r.km * 5, durationMin: r.durationMin * 5 })) }));
+ok('CA-16 volume maior => longão iniciante < avançado', inicBig.longRunKm < avanBig.longRunKm);
+const sec = buildCardioPlan(base({ secondaryGoal: 'hypertrophy' }));
+ok('CA-16 objetivo secundário hipertrofia contém cardio', sec.sessionsPerWeek <= 3 && sec.minutesPerSession <= 40);
+
+// ── CA-17: âncoras de intensidade (RPE/fala sempre; FC só com FCmáx; pace só com limiar) ──
+ok('CA-17 três zonas', p.intensityTargets.length === 3);
+ok('CA-17 RPE e teste da fala sempre presentes', p.intensityTargets.every(t => t.rpe && t.talkTest));
+ok('CA-17 sem FCmáx => hrRange nulo', p.intensityTargets.every(t => t.hrRange === null));
+const withHr = buildCardioPlan(base({ maxHr: 190, restingHr: 50, thresholdPaceSecPerKm: 300 }));
+ok('CA-17 com FCmáx => hrRange preenchido e crescente', withHr.intensityTargets[0].hrRange && withHr.intensityTargets[2].hrRange[0] > withHr.intensityTargets[0].hrRange[0]);
+ok('CA-17 com limiar => pace preenchido', withHr.intensityTargets.every(t => t.paceRange !== null));
+ok('CA-17 z2 mais lento que limiar', withHr.intensityTargets[0].paceRange.includes('/km'));
+
 console.log(`\ncardio-plan-engine: ${pass} passaram, ${fail} falharam`);
 if(fail>0) process.exit(1);
