@@ -343,7 +343,13 @@ export default function EvolucaoPage() {
     basal_metabolic_rate_kcal: '', visceral_fat_level: '',
     bone_mass_kg: '', protein_pct: '', skeletal_muscle_mass_kg: '',
     lean_mass_kg: '', fat_mass_kg: '',
+    // SF-03g: comparabilidade. Duas leituras do mesmo corpo em condições
+    // diferentes (pós-treino desidratado vs jejum) não são a mesma medida — e o
+    // app tratava as duas como iguais.
+    device_model: '', measured_time: '', hydration_note: '',
   });
+  const [bioFasted, setBioFasted] = useState<boolean | null>(null);
+  const [bioOcrReviewed, setBioOcrReviewed] = useState(false);
 
   useEffect(() => { load(); }, []);
   useEffect(() => {
@@ -442,6 +448,13 @@ export default function EvolucaoPage() {
     setBioOutOfRange(review.outOfRange);
     setBioInconsistencies(review.inconsistencies);
     if (review.errors.length) { toast.error(review.errors[0]); return; }
+    // SF-03g: campo que o OCR leu com incerteza BLOQUEIA o salvamento até você
+    // confirmar. Antes era só destacado em amarelo — e um dígito errado entrava
+    // como medição, virava tendência e mexia em meta e treino.
+    if (bioUncertain.length > 0 && !bioOcrReviewed) {
+      toast.error(`Confirme os ${bioUncertain.length} campo(s) destacados (leitura incerta do relatório) e marque "revisei" antes de salvar.`);
+      return;
+    }
     const dup = findDuplicate(bioForm, bioList as { measured_at: string; weight_kg?: number | null; body_fat_pct?: number | null }[]);
     if (dup && !bioDupAck) { setBioDupAck(true); toast.warning('Já existe uma avaliação nesta data com os mesmos valores. Toque em salvar de novo para manter as duas.'); return; }
     setBioSaving(true);
@@ -477,8 +490,22 @@ export default function EvolucaoPage() {
       lean_mass_kg: num('lean_mass_kg'),
       fat_mass_kg: num('fat_mass_kg'),
     };
-    const bioResult = await insertOrQueue(supabase, [{ table: 'bioimpedance_data', rows: [{ id: newId(), ...payload }] }], 'Bioimpedância');
+    const bioId = newId();
+    const bioResult = await insertOrQueue(supabase, [{ table: 'bioimpedance_data', rows: [{ id: bioId, ...payload }] }], 'Bioimpedância');
     if (bioResult === 'error') { toast.error('Erro ao salvar bioimpedância'); return; }
+    // SF-03g: comparabilidade em UPDATE separado — colunas aditivas não podem
+    // derrubar o registro da medição.
+    if (bioResult === 'sent' && (bioForm.device_model || bioFasted != null || bioForm.measured_time || bioForm.hydration_note || bioUncertain.length)) {
+      try {
+        await supabase.from('bioimpedance_data').update({
+          device_model: bioForm.device_model || null,
+          fasted: bioFasted,
+          measured_time: bioForm.measured_time || null,
+          hydration_note: bioForm.hydration_note || null,
+          ocr_reviewed: bioUncertain.length > 0 ? bioOcrReviewed : null,
+        }).eq('id', bioId);
+      } catch { /* colunas ainda não existem */ }
+    }
     emitAthleteEvent({ userId: 'self', eventType: 'BIOIMPEDANCE_IMPORTED', occurredAt: new Date().toISOString(), source: 'bioimpedance' });
     if (bioResult === 'sent') flushQueue(supabase).catch(() => {});
     toast.success(bioResult === 'queued' ? 'Bioimpedância salva offline — será enviada ao reconectar.' : 'Bioimpedância registrada! Recalculando macros nutricionais…');
@@ -1225,6 +1252,38 @@ export default function EvolucaoPage() {
               <NumInput label="Metabolismo Basal (kcal)" field="basal_metabolic_rate_kcal" placeholder="1876" form={bioForm} setForm={setBioForm} step="1" uncertain={bioUncertain.includes('basal_metabolic_rate_kcal')} invalid={bioOutOfRange.includes('basal_metabolic_rate_kcal')} />
             </div>
           </div>
+
+          {/* SF-03g: condições da medição — é o que permite dizer se duas leituras
+              são comparáveis entre si. */}
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <label htmlFor="bio-device" className="text-[11px] text-zinc-400">Aparelho</label>
+              <input id="bio-device" value={bioForm.device_model} onChange={(e) => setBioForm(p => ({ ...p, device_model: e.target.value }))} placeholder="Ex.: Mi Body Scale 2"
+                className="flex h-10 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100 focus:outline-none focus:ring-2 focus:ring-edn-primary" />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="bio-time" className="text-[11px] text-zinc-400">Horário</label>
+              <input id="bio-time" type="time" value={bioForm.measured_time} onChange={(e) => setBioForm(p => ({ ...p, measured_time: e.target.value }))}
+                className="flex h-10 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100 focus:outline-none focus:ring-2 focus:ring-edn-primary" />
+            </div>
+            <div className="space-y-1 col-span-2">
+              <span className="text-[11px] text-zinc-400">Estava em jejum?</span>
+              <div className="flex gap-2">
+                {[{ v: true, l: 'Sim' }, { v: false, l: 'Não' }].map(o => (
+                  <button key={o.l} type="button" aria-pressed={bioFasted === o.v} onClick={() => setBioFasted(bioFasted === o.v ? null : o.v)}
+                    className={cn('px-3 py-1.5 rounded-full text-xs font-semibold border', bioFasted === o.v ? 'border-edn-primary bg-edn-primary/15 text-edn-primary' : 'border-zinc-700 text-zinc-400')}>{o.l}</button>
+                ))}
+              </div>
+              <p className="text-[11px] text-zinc-500">Jejum, horário e aparelho mudam a leitura de gordura e água. Sem eles, duas medições não são comparáveis.</p>
+            </div>
+          </div>
+
+          {bioUncertain.length > 0 && (
+            <label className="flex items-start gap-2 rounded-lg border border-edn-warning/40 bg-edn-warning/10 p-3 text-[12px] text-edn-warning">
+              <input type="checkbox" checked={bioOcrReviewed} onChange={(e) => setBioOcrReviewed(e.target.checked)} className="mt-0.5" />
+              <span>Revisei os {bioUncertain.length} campo(s) destacados — o relatório foi lido com incerteza nesses valores e eles entram como medição sua.</span>
+            </label>
+          )}
 
           <p className="text-[11px] text-zinc-500">Músculo esquelético é o músculo; massa magra inclui também água, órgãos e ossos — são medidas diferentes.</p>
           {bioInconsistencies.length > 0 && (

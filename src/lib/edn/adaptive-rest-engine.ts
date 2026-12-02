@@ -221,10 +221,18 @@ export function prescribeRest(
   // RIR só conta quando foi CONFIRMADO pelo atleta. Pré-preenchido não é
   // informação — é o palpite do plano.
   const rirUsable = done.actualRir != null && done.actualRirConfirmed !== false;
-  const effectiveRir = rirUsable ? done.actualRir : null;
+  // RS-03/C17: sem RIR informado, o motor NÃO pode supor folga. Tratar "não sei"
+  // como RIR alto dava MENOS descanso do que uma série confirmada no alvo — ou
+  // seja, a ignorância virava recuperação. Na ausência do relato, vale o RIR
+  // PLANEJADO (o esforço que a prescrição pedia), e o desvio do plano não entra:
+  // não há desvio a medir quando não se sabe o que aconteceu.
+  const effectiveRir = rirUsable ? done.actualRir : (done.plannedRir ?? null);
   if (done.actualRir != null && !rirUsable) {
-    reasonCodes.push('RIR não confirmado nesta série — o descanso usa a demanda do exercício, não o esforço relatado.');
+    reasonCodes.push('RIR não confirmado nesta série — o descanso usa a demanda do exercício e o esforço planejado.');
     ruleIds.push('rest.rir_requires_confirmation');
+  } else if (!rirUsable && done.plannedRir != null) {
+    reasonCodes.push(`RIR não informado — descanso calculado pelo esforço planejado (RIR ${done.plannedRir}).`);
+    ruleIds.push('rest.rir_assumed_planned');
   }
   // (a) proximidade da falha: curva única e saturada (sem dupla contagem)
   const prox = failureProximitySeconds(effectiveRir);
@@ -234,7 +242,7 @@ export function prescribeRest(
     if ((effectiveRir ?? 9) <= 0) reasonCodes.push('Série levada à falha.');
   }
   // (b) desvio do plano: simétrico — série mais fácil REDUZ o descanso
-  const dev = planDeviationSeconds(effectiveRir, done.plannedRir);
+  const dev = rirUsable ? planDeviationSeconds(effectiveRir, done.plannedRir) : 0;
   if (dev !== 0) {
     adjustments.push({
       reason: dev > 0 ? `Esforço acima do planejado (RIR ${effectiveRir} < ${done.plannedRir})` : `Esforço abaixo do planejado (RIR ${effectiveRir} > ${done.plannedRir})`,
@@ -296,13 +304,30 @@ export function prescribeRest(
   // observações o motor cobre ~2/3 da distância. Preferimos isso a um motor que
   // persegue a própria sombra até o máximo — a estabilidade é o que protege o
   // atleta de transformar treino em espera.
+  // RS-13/C10b/C10c: o aprendizado individual convergia só 50–67% do caminho
+  // (peso n/(n+k)), então NUNCA chegava ao descanso que o atleta de fato usa; e
+  // com peso cheio ele perseguia a própria sombra — cada sessão a recomendação
+  // subia, o atleta estendia de novo, e o número ia ao teto.
+  //
+  // A saída é ancorar: o aprendizado pode levar a prescrição ATÉ A BANDA em
+  // torno da conta metodológica, e dentro dessa banda vale integralmente (a
+  // partir de 8 observações). Converge para a preferência real do atleta
+  // (C10b) e não deriva, porque a banda é medida sempre a partir da conta, não
+  // da recomendação anterior (C10c).
   const SHRINK_K = 4;
+  const LEARN_BAND_SECONDS = 75;
   let confidence: RestConfidence = 'low';
   const sample = history.sampleSize ?? 0;
   if (history.learnedPreferredSeconds != null && sample >= 4) {
-    const w = sample / (sample + SHRINK_K);
-    const pull = Math.round((history.learnedPreferredSeconds - mid) * w);
-    if (pull !== 0) { adjustments.push({ reason: `Resposta histórica individual ao descanso (${sample} obs, peso ${Math.round(w * 100)}%)`, seconds: pull }); mid += pull; }
+    const w = sample >= 8 ? 1 : sample / (sample + SHRINK_K);
+    const rawPull = (history.learnedPreferredSeconds - mid) * w;
+    const pull = Math.round(clamp(rawPull, -LEARN_BAND_SECONDS, LEARN_BAND_SECONDS));
+    if (pull !== 0) {
+      const capped = Math.abs(rawPull) > LEARN_BAND_SECONDS;
+      adjustments.push({ reason: `Resposta histórica individual ao descanso (${sample} obs, peso ${Math.round(w * 100)}%${capped ? `, limitado a ${LEARN_BAND_SECONDS}s da conta` : ''})`, seconds: pull });
+      mid += pull;
+      if (capped) reasonCodes.push(`Seu histórico pede mais descanso do que a conta sugere — ajustado até o limite de ${LEARN_BAND_SECONDS}s.`);
+    }
     confidence = sample >= 8 ? 'high' : 'medium';
     reasonCodes.push('Ajustado pela sua resposta histórica ao descanso.');
     ruleIds.push('rest.individual_learning');

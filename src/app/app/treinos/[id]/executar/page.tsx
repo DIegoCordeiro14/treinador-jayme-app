@@ -27,6 +27,7 @@ import {
 } from '@/lib/edn/session-rest-integration';
 import { loadRestObservationsFor, toRestHistoryDbRow } from '@/lib/edn/rest-history-repo';
 import { summarizeWorkout } from '@/lib/ui/workout-summary';
+import { checkAndSavePR } from '@/lib/edn/pr-engine';
 import type { RestObservation } from '@/lib/edn/rest-response-profile';
 import { autoSetTypes, defaultSets, plannedRirFor, type UiSetType, type SetPlanContext, type Experience } from '@/lib/edn/set-types';
 
@@ -35,7 +36,7 @@ import { autoSetTypes, defaultSets, plannedRirFor, type UiSetType, type SetPlanC
 type SetType = UiSetType;
 // plannedRir = RIR prescrito ao montar a série; rir = RIR informado ao concluir (Bloco 13/49).
 // restPrescribedSec/restActualSec = descanso APÓS esta série (Blocos 16/49).
-interface SetEntry { weight: string; reps: string; rir: string; plannedRir?: string; completed: boolean; setType: SetType; source?: string; addedDuringSession?: boolean; additionReason?: string; completedAt?: number; startedAt?: number; restPrescribedSec?: number; restActualSec?: number; restReasons?: string[]; }
+interface SetEntry { weight: string; reps: string; rir: string; plannedRir?: string; technique?: string; completed: boolean; setType: SetType; source?: string; addedDuringSession?: boolean; additionReason?: string; completedAt?: number; startedAt?: number; restPrescribedSec?: number; restActualSec?: number; restReasons?: string[]; }
 
 const SET_TYPE_CONFIG: Record<SetType, { label: string; color: string; bg: string }> = {
   aquecimento: { label: 'Aquecimento', color: 'text-sky-400',    bg: 'bg-sky-400/15 border-sky-400/30' },
@@ -175,6 +176,38 @@ export default function ExecutarPage() {
     window.addEventListener('popstate', onPop);
     return () => { window.removeEventListener('popstate', onPop); };
   }, [showAddSet]);
+  // TR-26: o ajuste do dia era SÓ TEXTO. O atleta lia "Working −20%, RIR ≥ 3" e
+  // a tela mantinha todas as séries e o mesmo RIR prescrito. Agora o ajuste se
+  // aplica às linhas da sessão — com um toque, nunca automaticamente.
+  const [adjustApplied, setAdjustApplied] = useState(false);
+  function applyAdaptiveSession() {
+    const sess = preCheck?.session;
+    if (!sess || adjustApplied) return;
+    let removed = 0;
+    setExStates(prev => prev.map(st => {
+      const effective = st.sets.filter(x => isEffectiveSetType(x.setType));
+      const keep = Math.max(1, Math.round(effective.length * (sess.workingVolumePct / 100)));
+      const toDrop = Math.max(0, effective.length - keep);
+      // corta as ÚLTIMAS séries efetivas não concluídas (preserva o top set)
+      const dropIds = new Set<number>();
+      for (let i = st.sets.length - 1; i >= 0 && dropIds.size < toDrop; i--) {
+        const x = st.sets[i];
+        if (!x.completed && isEffectiveSetType(x.setType) && x.setType !== 'top') dropIds.add(i);
+      }
+      removed += dropIds.size;
+      const sets = st.sets
+        .filter((_, i) => !dropIds.has(i))
+        .map(x => {
+          if (x.completed || !isEffectiveSetType(x.setType)) return x;
+          const planned = Math.max(Number(x.plannedRir || '2'), sess.targetRirMin);
+          return { ...x, plannedRir: String(planned) };
+        });
+      return { ...st, sets };
+    }));
+    setAdjustApplied(true);
+    toast.success(`Ajuste do dia aplicado: ${removed} série(s) a menos e RIR alvo ≥ ${sess.targetRirMin}.`);
+  }
+
   function addDynamicSet(type: AddSetType) {
     setShowAddSet(false);
     const ex = exercises[currentIdx]; const st0 = exStates[currentIdx];
@@ -221,7 +254,6 @@ export default function ExecutarPage() {
   }
   const [prevLoads, setPrevLoads] = useState<Record<string, number>>({});
   const [prevTimes, setPrevTimes] = useState<Record<string, number>>({}); // isométrico: tempo (s) anterior
-  const [ednSuggestions, setEdnSuggestions] = useState<Record<string, { suggestedWeight: number; model: string; stagnant: boolean }>>({});
   const [currentIdx, setCurrentIdx] = useState(0);
   const [phase, setPhase] = useState<'warmup' | 'active' | 'summary'>('warmup');
   const [isPaused, setIsPaused] = useState(false);
@@ -338,15 +370,10 @@ export default function ExecutarPage() {
           });
           setPrevLoads(loads);
           setPrevTimes(times);
-          // Calcular sugestões EDN simples
-          const suggestions: Record<string, { suggestedWeight: number; model: string; stagnant: boolean }> = {};
-          Object.entries(byEx).forEach(([eid, weights]) => {
-            const sorted = [...new Set(weights)].sort((a, b) => b - a);
-            const top = sorted[0] ?? 0;
-            const stagnant = sorted.length < 2 ? false : (sorted[0] - sorted[sorted.length - 1]) < 2.5;
-            suggestions[eid] = { suggestedWeight: stagnant ? top : top + 2.5, model: stagnant ? 'Estagnado — tente aumentar o volume' : 'Progressão linear', stagnant };
-          });
-          setEdnSuggestions(suggestions);
+          // TR-14: aqui havia uma TERCEIRA progressão — "maior carga + 2,5 kg", ou
+          // "estagnado" quando as cargas variavam menos de 2,5 kg, sem olhar reps
+          // nem RIR. Contradizia a prescrição do /api/prescribe-loads na mesma
+          // tela. A sugestão passou a ser só a do motor único (prescriptions).
           setExStates(exs.map(ex => ({ sets: mkSets(ex), tip: null, tipLoading: false, feedback: null, feedbackLoading: false })));
         } else {
           setExStates(exs.map(ex => ({ sets: mkSets(ex), tip: null, tipLoading: false, feedback: null, feedbackLoading: false })));
@@ -558,6 +585,24 @@ export default function ExecutarPage() {
     setPhase('summary');
   }
 
+  // RS-08/C8: a técnica da série passa a ser marcável. O motor de descanso já
+  // sabia prescrever micro-pausa de rest-pause (10–20 s) e 0 s de drop set — mas
+  // não havia como dizer a ele que a série era isso, e toda série saía 'normal'.
+  const TECHNIQUE_CYCLE: (string | undefined)[] = [undefined, 'rest_pause', 'drop_set'];
+  const TECHNIQUE_LABEL: Record<string, string> = { rest_pause: 'Rest-pause', drop_set: 'Drop set' };
+  function cycleTechnique(exIdx: number, sIdx: number) {
+    setExStates(prev => {
+      const n = [...prev];
+      const sets = [...n[exIdx].sets];
+      const cur = sets[sIdx].technique;
+      const next = TECHNIQUE_CYCLE[(TECHNIQUE_CYCLE.indexOf(cur) + 1) % TECHNIQUE_CYCLE.length];
+      sets[sIdx] = { ...sets[sIdx], technique: next };
+      n[exIdx] = { ...n[exIdx], sets };
+      return n;
+    });
+    markStructureChanged(exIdx);
+  }
+
   function cycleSetType(exIdx: number, sIdx: number) {
     setExStates(p => {
       const n = [...p];
@@ -674,6 +719,7 @@ export default function ExecutarPage() {
     const finishedAt = new Date();
     let totalVolume = 0;
     const allSets: object[] = [];
+    const techniques: (string | null)[] = [];
     const setWindows: { endedAt: number | null; startMs: number; endMs: number }[] = [];
     let setWindowPrevMs = startedAt.current.getTime();
     exercises.forEach((ex, ei) => {
@@ -696,6 +742,8 @@ export default function ExecutarPage() {
           rir_source: s.rir !== '' ? 'user_confirmed' : null,
           methodology_version: s.restPrescribedSec != null ? REST_RULE_VERSION : null,
           prescription_reason_codes: s.restReasons?.length ? s.restReasons : null });
+        // RS-08: a técnica vai por fora do insert (coluna aditiva), na mesma ordem.
+        techniques.push(s.technique ?? null);
       });
     });
     // Análises do Coach EDN por exercício (exercise_id -> texto)
@@ -738,6 +786,38 @@ export default function ExecutarPage() {
       const restRows = restOutcomesRef.current.map(o => toRestHistoryDbRow(user.id, { ...o, sessionId }, newId()));
       try { await insertOrQueue(supabase, [{ table: 'rest_prescription_history', rows: restRows }], 'Descanso'); } catch { /* */ }
       restOutcomesRef.current = [];
+    }
+    // RS-08: técnica da série em UPDATE separado — a coluna é aditiva e não pode
+    // derrubar o insert da sessão num banco anterior à migração.
+    if (result !== 'queued' && techniques.some(Boolean)) {
+      try {
+        for (let k = 0; k < setRows.length; k++) {
+          const t = techniques[k];
+          if (!t) continue;
+          await supabase.from('session_sets').update({ technique: t }).eq('id', (setRows[k] as { id: string }).id);
+        }
+      } catch { /* coluna ainda não existe */ }
+    }
+
+    // TR-29: o recorde é derivado da sessão e gravado COM user_id. O motor de PR
+    // existia e não tinha chamador (e gravava sem dono, então a RLS barrava):
+    // o sinal "PR nos últimos 28 dias", que libera tentativa de PR e progressão,
+    // era sempre falso.
+    if (result !== 'queued') {
+      try {
+        for (let ei = 0; ei < exercises.length; ei++) {
+          const exRow = exercises[ei];
+          const done = (exStates[ei]?.sets ?? []).filter(x => x.completed && isEffectiveSetType(x.setType));
+          if (!done.length) continue;
+          const best = done
+            .map(x => ({ kg: parseFloat(x.weight) || 0, reps: parseInt(x.reps) || 0 }))
+            .filter(x => x.kg > 0 && x.reps > 0)
+            .sort((a, b) => (b.kg * b.reps) - (a.kg * a.reps))[0];
+          if (!best) continue;
+          const volume = done.reduce((acc, x) => acc + (parseFloat(x.weight) || 0) * (parseInt(x.reps) || 0), 0);
+          await checkAndSavePR({ exerciseId: exRow.exercise_id, exerciseName: exRow.exercise.name, weightKg: best.kg, reps: best.reps, sessionVolume: Math.round(volume), userId: user.id });
+        }
+      } catch { /* recorde é aditivo: nunca derruba o treino salvo */ }
     }
     clearProgress();
     // Native Data Bridge: se nenhuma série recebeu FC do relógio agora, enfileira enriquecimento
@@ -798,6 +878,16 @@ export default function ExecutarPage() {
                   <span className="text-[10px] font-semibold text-orange-300 bg-orange-500/10 px-2 py-0.5 rounded-full">Carga {preCheck.session.loadDeltaPct}%</span>
                 )}
               </div>
+            )}
+            {preCheck.session && preCheck.session.intensity !== 'normal' && preCheck.session.intensity !== 'push' && phase === 'warmup' && (
+              <button
+                type="button"
+                onClick={applyAdaptiveSession}
+                disabled={adjustApplied}
+                className="w-full mt-1 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-60 text-xs font-semibold text-zinc-100 transition-colors"
+              >
+                {adjustApplied ? 'Ajuste aplicado às séries' : 'Aplicar este ajuste às séries de hoje'}
+              </button>
             )}
             {preCheck.session?.allowPr && (
               <span className="inline-block text-[10px] font-semibold text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded-full">Dia bom para tentar PR</span>
@@ -1101,7 +1191,6 @@ export default function ExecutarPage() {
           {ex && !iso && (() => {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const p = (prescriptions as any)[ex.id];
-            const sg = ednSuggestions[ex.exercise_id];
             if (p && !p.noHistory && p.topSet) {
               return (
                 <div className="rounded-lg border px-3 py-2.5 flex items-center gap-3 border-edn-primary/20 bg-edn-primary/5">
@@ -1114,18 +1203,9 @@ export default function ExecutarPage() {
                 </div>
               );
             }
-            if (!sg) return null;
-            return (
-              <div className={cn('rounded-lg border px-3 py-2.5 flex items-center gap-3', sg.stagnant ? 'border-yellow-500/30 bg-yellow-500/5' : 'border-edn-primary/20 bg-edn-primary/5')}>
-                <TrendingUp className={cn('h-4 w-4 shrink-0', sg.stagnant ? 'text-yellow-400' : 'text-edn-primary')} />
-                <div>
-                  <p className={cn('text-xs font-bold', sg.stagnant ? 'text-yellow-300' : 'text-edn-primary-soft')}>
-                    {sg.stagnant ? '⚠ Estagnação detectada — aumente volume ou mude progressão' : `Sugestão EDN: ${sg.suggestedWeight}kg (Top Set)`}
-                  </p>
-                  <p className="text-[10px] text-zinc-500">{sg.model}</p>
-                </div>
-              </div>
-            );
+            // Sem histórico suficiente não há sugestão: melhor nada do que um
+            // número inventado (TR-14).
+            return null;
           })()}
 
           {/* Próxima série — foco da execução (V10 Blocos 15/17). Registro rápido sem rolar a tela.
@@ -1225,11 +1305,13 @@ export default function ExecutarPage() {
                 <div key={si} className={cn('relative grid grid-cols-[76px_1fr_1fr_56px_44px] items-center gap-2 px-3 py-2.5 border-b border-zinc-800/50 last:border-0 transition-colors', s.completed && 'bg-edn-success/5')}>
                   <button
                     onClick={() => !s.completed && cycleSetType(currentIdx, si)}
+                    onContextMenu={(e) => { if (!s.completed) { e.preventDefault(); cycleTechnique(currentIdx, si); } }}
                     disabled={s.completed}
-                    aria-label={`Série ${n}: ${typeConf.label}. Toque para mudar o tipo`}
+                    aria-label={`Série ${n}: ${typeConf.label}${s.technique ? ` (${TECHNIQUE_LABEL[s.technique]})` : ''}. Toque para mudar o tipo; toque longo para marcar a técnica`}
                     className={cn('text-[10px] font-bold px-1.5 py-1.5 rounded-md border text-center leading-tight truncate transition-colors', typeConf.bg, typeConf.color, s.completed ? 'cursor-default opacity-70' : 'hover:brightness-110 cursor-pointer')}
                   >
                     {typeConf.label}
+                    {s.technique && <span className="block text-[9px] font-semibold text-purple-300">{TECHNIQUE_LABEL[s.technique]}</span>}
                   </button>
                   {s.addedDuringSession && !s.completed && (
                     <button onClick={() => { if (parseFloat(s.weight) > 0 && !window.confirm('Remover esta série adicionada?')) return; removeSet(currentIdx, si); }} className="absolute right-0.5 top-0.5 z-10 text-[11px] text-edn-danger-soft px-1.5" aria-label={`Remover a série ${n} adicionada`}>✕</button>
@@ -1303,6 +1385,36 @@ export default function ExecutarPage() {
                   )}
                 </div>
                 <ExerciseMediaPlayer url={ex.exercise.youtube_url} name={ex.exercise.name} compact />
+                {/* TR-31: a orientação técnica do catálogo (dicas e erros comuns)
+                    só aparecia na biblioteca. É na execução que ela importa —
+                    e não depende da IA nem de conexão. */}
+                {(() => {
+                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                  const meta = ex.exercise as any;
+                  const tips: string[] = Array.isArray(meta?.tips) ? meta.tips : [];
+                  const errs: string[] = Array.isArray(meta?.common_errors) ? meta.common_errors : [];
+                  if (!tips.length && !errs.length) return null;
+                  return (
+                    <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 space-y-2">
+                      {tips.length > 0 && (
+                        <div>
+                          <p className="text-[11px] font-bold text-emerald-300">Execução</p>
+                          <ul className="mt-1 list-disc pl-4 space-y-0.5 text-xs text-zinc-300">
+                            {tips.slice(0, 4).map((t) => <li key={t}>{t}</li>)}
+                          </ul>
+                        </div>
+                      )}
+                      {errs.length > 0 && (
+                        <div>
+                          <p className="text-[11px] font-bold text-orange-300">Erros comuns</p>
+                          <ul className="mt-1 list-disc pl-4 space-y-0.5 text-xs text-zinc-300">
+                            {errs.slice(0, 4).map((t) => <li key={t}>{t}</li>)}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </details>
           )}

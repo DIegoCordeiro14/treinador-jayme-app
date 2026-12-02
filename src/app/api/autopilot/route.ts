@@ -150,6 +150,19 @@ async function handleAutopilot(applyConfirmed: boolean) {
   // a mesma usada por /nutrition-coach, /generate-nutrition, /calibration e
   // /athlete-360 — antes cada rota montava a sua e o mesmo atleta via metas
   // diferentes em telas diferentes.
+  // Colunas ADITIVAS (NU-05/NU-27): lidas à parte, porque um SELECT com coluna
+  // inexistente derruba a consulta inteira. Antes da migração, o app segue com
+  // o comportamento de hoje; depois dela, passa a usar sem mais nenhuma mudança.
+  let extraProfile: { calorie_target_set_at?: string | null; dietary_pattern?: string | null; food_restrictions?: string[] | null; disliked_foods?: string[] | null } = {};
+  try {
+    const { data: extra } = await supabase
+      .from('profiles')
+      .select('calorie_target_set_at, dietary_pattern, food_restrictions, disliked_foods')
+      .eq('id', user.id)
+      .maybeSingle();
+    if (extra) extraProfile = extra as typeof extraProfile;
+  } catch { /* colunas ainda não existem */ }
+
   const nutritionProfile = {
     weight_kg: profile?.weight_kg ?? null,
     height_cm: profile?.height_cm ?? null,
@@ -160,6 +173,11 @@ async function handleAutopilot(applyConfirmed: boolean) {
     work_type: (profile as any)?.work_type ?? null,
     cardio_frequency: (profile as any)?.cardio_frequency ?? null,
     meals_per_day: profile?.meals_per_day ?? null,
+    // NU-27: padrão alimentar e restrições (colunas aditivas — ausentes, o motor
+    // segue como omnívoro sem restrição, que é o comportamento de antes).
+    dietary_pattern: extraProfile.dietary_pattern ?? null,
+    food_restrictions: extraProfile.food_restrictions ?? null,
+    disliked_foods: extraProfile.disliked_foods ?? null,
   };
   // NU-05/06: o peso que entra na prescrição é o de TENDÊNCIA (reta robusta de
   // Theil–Sen sobre a série de pesagens), não a última pesagem. Com a última
@@ -364,7 +382,9 @@ async function handleAutopilot(applyConfirmed: boolean) {
   let pendingTargets: { calorieTarget: { from: number | null; to: number }; waterMl: { from: number | null; to: number }; reason: string } | null = null;
   const proposal = calculated ? proposeTarget({
     standingKcal: profile?.calorie_target ?? null,
-    standingSinceMs: null,
+    // NU-05: com a data da meta vigente, o intervalo mínimo de 14 dias passa a
+    // valer de fato (antes só a banda morta segurava a oscilação).
+    standingSinceMs: extraProfile.calorie_target_set_at ? new Date(extraProfile.calorie_target_set_at).getTime() : null,
     computedKcal: calculated.targetKcal,
     action: decision?.recommendedAction ?? null,
     adjustmentAllowed: decision?.adjustmentAllowed ?? false,
@@ -376,10 +396,10 @@ async function handleAutopilot(applyConfirmed: boolean) {
   if (calculated && proposal && (proposal.propose || waterChanged)) {
     const firstTarget = profile?.calorie_target == null;
     if (firstTarget || applyConfirmed) {
-      const { error } = await supabase
-        .from('profiles')
-        .update({ calorie_target: proposal.kcal, water_target_ml: calculated.waterMl })
-        .eq('id', user.id);
+      const patch: Record<string, unknown> = { calorie_target: proposal.kcal, water_target_ml: calculated.waterMl };
+      let { error } = await supabase.from('profiles').update({ ...patch, calorie_target_set_at: new Date().toISOString() }).eq('id', user.id);
+      // NU-05: se a coluna ainda não existe, grava sem ela (não perde a meta).
+      if (error) ({ error } = await supabase.from('profiles').update(patch).eq('id', user.id));
       persisted = !error;
     } else if (proposal.propose) {
       pendingTargets = {

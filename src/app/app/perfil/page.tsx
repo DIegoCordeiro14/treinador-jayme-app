@@ -56,6 +56,8 @@ interface AnamneseForm {
   limitations: string[]; limitation_description: string;
   favorite_exercises: string[]; disliked_exercises: string[]; forbidden_exercises: string[];
   meals_per_day: string;
+  dietary_pattern: string;
+  food_restrictions: string[];
 }
 
 const SPORT_LABELS: Record<string, string> = {
@@ -82,6 +84,8 @@ const EMPTY_FORM: AnamneseForm = {
   limitations: [], limitation_description: '',
   favorite_exercises: [], disliked_exercises: [], forbidden_exercises: [],
   meals_per_day: '',
+  dietary_pattern: '',
+  food_restrictions: [],
 };
 
 // Sincroniza o campo legado `goal` (enum) a partir do main_goal da anamnese
@@ -226,6 +230,8 @@ export default function PerfilPage() {
           disliked_exercises: (p.disliked_exercises as string[]) ?? [],
           forbidden_exercises: (p.forbidden_exercises as string[]) ?? [],
           meals_per_day: p.meals_per_day?.toString() ?? '',
+          dietary_pattern: (p as { dietary_pattern?: string|null }).dietary_pattern ?? '',
+          food_restrictions: (p as { food_restrictions?: string[]|null }).food_restrictions ?? [],
         });
         setEvaluation({
           phase: p.edn_phase ?? undefined,
@@ -267,7 +273,7 @@ export default function PerfilPage() {
   const set = (k: keyof AnamneseForm) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
   const setInput = (k: keyof AnamneseForm) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const toggleBool = (k: keyof AnamneseForm) => setForm((f) => ({ ...f, [k]: !f[k] }));
-  const toggleInList = (k: 'available_equipment' | 'cardio_types' | 'limitations' | 'favorite_exercises' | 'disliked_exercises' | 'forbidden_exercises', value: string) =>
+  const toggleInList = (k: 'available_equipment' | 'cardio_types' | 'limitations' | 'favorite_exercises' | 'disliked_exercises' | 'forbidden_exercises' | 'food_restrictions', value: string) =>
     setForm((f) => {
       const list = f[k] as string[];
       return { ...f, [k]: list.includes(value) ? list.filter((x) => x !== value) : [...list, value] };
@@ -332,6 +338,14 @@ export default function PerfilPage() {
     });
 
     if (error) { toast.error('Erro ao salvar perfil'); setSaving(false); return; }
+
+    // NU-27: alimentação em UPDATE separado — as colunas são aditivas, e um
+    // banco anterior à migração não pode derrubar o resto do perfil.
+    try {
+      await supabase.from('profiles')
+        .update({ dietary_pattern: form.dietary_pattern || null, food_restrictions: form.food_restrictions })
+        .eq('id', user.id);
+    } catch { /* colunas ainda não existem */ }
 
     // Lembrete diário de treino no Android (APEX V14 · M-07): no horário habitual do atleta
     const reminderHour = form.preferred_time === 'morning' ? 7 : form.preferred_time === 'afternoon' ? 16 : 18;
@@ -501,6 +515,18 @@ export default function PerfilPage() {
                 <div className="space-y-1.5">
                   <Label htmlFor="p-meals">Refeições por dia</Label>
                   <input id="p-meals" type="number" inputMode="numeric" value={form.meals_per_day} onChange={setInput('meals_per_day')} placeholder="3" min={1} className={inputCls} />
+                </div>
+                {/* NU-27: o motor de nutrição não sabia o que você come — a meta
+                    de proteína saía em frango e whey para quem é vegano. */}
+                <SelectField id="p-diet" label="Padrão alimentar" value={form.dietary_pattern} onChange={set('dietary_pattern')} options={{ omnivoro: 'Como de tudo', vegetariano: 'Vegetariano', vegano: 'Vegano', outro: 'Outro' }} />
+                <div className="space-y-2 sm:col-span-2">
+                  <p className="text-sm font-medium text-zinc-300">Restrições alimentares</p>
+                  <div className="flex flex-wrap gap-2">
+                    {Object.entries({ lactose: 'Lactose', gluten: 'Glúten', ovo: 'Ovo', soja: 'Soja', peixe: 'Peixe', frutos_do_mar: 'Frutos do mar', amendoim: 'Amendoim' }).map(([k, v]) => (
+                      <button key={k} type="button" aria-pressed={form.food_restrictions.includes(k)} onClick={() => toggleInList('food_restrictions', k)} className={chipCls(form.food_restrictions.includes(k))}>{v}</button>
+                    ))}
+                  </div>
+                  <p className="text-xs text-zinc-500">As calorias e a proteína não mudam com isso — mudam as fontes sugeridas. Alergia grave ou condição clínica: fale com um profissional de saúde.</p>
                 </div>
                 <div className="space-y-1.5 sm:col-span-2">
                   <span className="text-sm font-medium text-zinc-300">Peso atual</span>

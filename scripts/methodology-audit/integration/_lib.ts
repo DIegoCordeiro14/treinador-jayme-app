@@ -83,3 +83,12 @@ export function fakeSupabase(db: DB) {
   }
   return { client: { from: (t: string) => builder(t) } as any, log, db };
 }
+
+/** Lê um arquivo do repositório (para checar o que uma TELA/ROTA realmente faz). */
+export function readRepoFile(relFile: string): string {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const fs = require('fs') as typeof import('fs');
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const path = require('path') as typeof import('path');
+  return fs.readFileSync(path.resolve(__dirname, '..', '..', '..', relFile), 'utf8');
+}

@@ -13,7 +13,9 @@ import { check, info, summary } from './_harness';
 type Prof = NutritionAutopilotInput['profile'];
 const baseProfile = (p: Partial<Prof>): Prof => ({
   weight_kg: null, height_cm: null, age: null, gender: 'male', main_goal: null, weekly_frequency: null,
-  work_type: 'sedentary', cardio_frequency: 'none', meals_per_day: 4, ...p,
+  work_type: 'sedentary', cardio_frequency: 'none', meals_per_day: 4,
+  // NU-27: o motor passou a aceitar padrão alimentar e restrições.
+  dietary_pattern: null, food_restrictions: null, disliked_foods: null, ...p,
 });
 
 function macroKcal(t: { proteinG: number; carbsG: number; fatG: number }) { return t.proteinG * 4 + t.carbsG * 4 + t.fatG * 9; }
@@ -148,7 +150,19 @@ info('P6c.periodo-fixo-30d', `perda de 1,2 kg em 3 dias reais, rota informa peri
 
 // ── Perfil 7: restrição alimentar ────────────────────────────────────────────
 const inputKeys = Object.keys(baseProfile({}));
-check('P7.restricao-alimentar-suportada', inputKeys.some((k) => /restri|veg|aler|intol/i.test(k)), `campos do perfil aceitos pelo motor: ${inputKeys.join(', ')}`);
+check('P7.restricao-alimentar-suportada', inputKeys.some((k) => /restri|diet|veg|aler|intol/i.test(k)), `campos do perfil aceitos pelo motor: ${inputKeys.join(', ')}`);
+// NU-27: a conta NÃO muda com o padrão alimentar (um vegano precisa da mesma
+// proteína); o que muda são as fontes e o aviso de viabilidade.
+const pOmni = computeNutritionTargets({ bio: null, profile: baseProfile({ weight_kg: 80, height_cm: 178, age: 30, main_goal: 'hypertrophy', weekly_frequency: 4 }) })!;
+const pVegano = computeNutritionTargets({ bio: null, profile: baseProfile({ weight_kg: 80, height_cm: 178, age: 30, main_goal: 'hypertrophy', weekly_frequency: 4, dietary_pattern: 'vegano', food_restrictions: ['lactose'] }) })!;
+check('P7b.conta-nao-muda-com-padrao', pOmni.proteinG === pVegano.proteinG && pOmni.targetKcal === pVegano.targetKcal,
+  `omnívoro ${pOmni.proteinG}g/${pOmni.targetKcal}kcal vs vegano ${pVegano.proteinG}g/${pVegano.targetKcal}kcal`);
+check('P7c.fontes-respeitam-padrao-e-restricao',
+  pVegano.proteinSources.length > 0
+  && !pVegano.proteinSources.some((f) => /frango|carne|peixe|ovo|whey|iogurte|queijo/i.test(f))
+  && pVegano.dietaryNotes.length > 0,
+  `fontes: ${pVegano.proteinSources.join(', ')} | avisos: ${pVegano.dietaryNotes.length}`);
+check('P7d.omnivoro-sem-restricao-mantem-fontes', pOmni.proteinSources.some((f) => /frango/i.test(f)), pOmni.proteinSources.join(', '));
 
 // ── Extremos: metas impossíveis / gordura / carbo ────────────────────────────
 const pX = computeNutritionTargets({ bio: null, profile: baseProfile({ weight_kg: 150, height_cm: 160, age: 50, gender: 'female', main_goal: 'definition', weekly_frequency: 0 }) });

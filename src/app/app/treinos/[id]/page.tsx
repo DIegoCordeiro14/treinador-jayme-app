@@ -30,6 +30,7 @@ import type { WorkoutPlan, Exercise, WorkoutExerciseWithExercise, MuscleGroup } 
 import { cn } from "@/lib/utils";
 import { AutoProgressionBanner } from "@/components/workout/auto-progression-banner";
 import { generateFallbackPlan } from "@/lib/edn/fallback-plan-generator";
+import { defaultSets, type Experience } from "@/lib/edn/set-types";
 
 // ─── Split Templates (fallback) ───────────────────────────────────────────────
 // ─── Rótulos de dia (fallback) ───────────────────────────────────────────────
@@ -100,6 +101,8 @@ export default function PlanDetailPage() {
     rep_range: { min: number; max: number }; focus_muscle?: string | null;
   } | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
+  // TR-03/TR-05: nível do atleta — define o RIR prescrito e se há Top Set.
+  const [athleteLevel, setAthleteLevel] = useState<Experience>("intermediate");
   const [replaceExisting, setReplaceExisting] = useState(true);
   const [biometricNote, setBiometricNote] = useState("");
   const [aiError, setAiError] = useState<string|null>(null);
@@ -238,6 +241,7 @@ export default function PlanDetailPage() {
     const bodyFatPct = measurement?.body_fat_pct??null;
     const highBMI = !!bmi&&bmi>28;
     const experienceLevel = profile?.experience_level??"beginner";
+    setAthleteLevel(experienceLevel as "beginner"|"intermediate"|"advanced");
 
     // Build biometric note
     const notes: string[] = [];
@@ -359,11 +363,31 @@ export default function PlanDetailPage() {
         const inserts = dayPlan.exercises.map((ex,idx)=>({
           workout_day_id:dayPlan.dayId, exercise_id:ex.exerciseId, sets:ex.sets,
           reps_min:ex.repsMin, reps_max:ex.repsMax, rest_seconds:ex.restSeconds,
-          order_index:startIdx+idx, notes:"",
+          // TR-03: as notes do gerador (Top Set, RIR, observações) eram
+          // descartadas com notes:"" — a prescrição de intensidade sumia.
+          order_index:startIdx+idx, notes:ex.notes??"",
         }));
         if (inserts.length) {
-          const { error } = await supabase.from("workout_exercises").insert(inserts);
+          const { data: inseridos, error } = await supabase.from("workout_exercises").insert(inserts).select("id, exercise_id, sets, reps_min, reps_max");
           if (error) throw error;
+          // TR-03/TR-05/TR-19: a ESTRUTURA de séries é persistida junto do plano
+          // (workout_exercise_sets). Sem isto, a execução caía no padrão e o RIR
+          // prescrito pelo gerador nunca chegava ao atleta.
+          const { data:{ user } } = await supabase.auth.getUser();
+          if (user && inseridos?.length) {
+            const setRows: Record<string, unknown>[] = [];
+            for (const we of inseridos as { id:string; exercise_id:string; sets:number; reps_min:number|null; reps_max:number|null }[]) {
+              const meta = allExercises.find((e: Exercise) => e.id === we.exercise_id) as (Exercise & { is_compound?:boolean|null })|undefined;
+              defaultSets(we.sets ?? 3, { isCompound: meta?.is_compound ?? null, experience: athleteLevel }).forEach((d, i) => {
+                setRows.push({
+                  user_id:user.id, workout_exercise_id:we.id, position:i+1, set_type:d.setType,
+                  reps_min:we.reps_min ?? null, reps_max:we.reps_max ?? null,
+                  target_rir:Number(d.plannedRir), is_active:true, updated_at:new Date().toISOString(),
+                });
+              });
+            }
+            if (setRows.length) await supabase.from("workout_exercise_sets").insert(setRows);
+          }
         }
       }
       toast.success("Treino montado pelo Coach EDN!");

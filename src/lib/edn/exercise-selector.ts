@@ -578,7 +578,11 @@ export function buildWorkoutRationale(params: {
   } else if (experience === 'intermediate') {
     lines.push(`📈 **Nível Intermediário**: mix de máquinas e livres. Progressão EDN com RIR 2-3 — o ponto ideal entre volume e recuperação para naturais.`);
   } else {
-    lines.push(`🏆 **Nível Avançado**: Top Sets + Back-offs na prescrição e exercícios livres dominando para máximo recrutamento neuromuscular. Quando uma série for marcada como rest-pause ou drop-set, o cronômetro ajusta o descanso para a técnica.`);
+    // TR-30: a frase prometia que marcar uma série como rest-pause/drop-set
+    // ajustava o cronômetro. O motor de descanso entende a técnica, mas a tela
+    // não tem como marcá-la e o banco não a guarda — então a promessa era falsa.
+    // Volta quando o registro por técnica existir de ponta a ponta.
+    lines.push(`🏆 **Nível Avançado**: Top Sets + Back-offs na prescrição e exercícios livres dominando para máximo recrutamento neuromuscular.`);
   }
 
   // 4. BF composition insight

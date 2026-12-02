@@ -80,14 +80,21 @@ console.log('== RS-04: série mais FÁCIL que o planejado reduz o descanso ==');
 
 console.log('== RS-03: RIR pré-preenchido não é informação ==');
 {
-  const confirmado = rec(SQUAT, { setType: 'top', actualRir: 2, plannedRir: 2, actualRirConfirmed: true }, {});
-  const naoConfirmado = rec(SQUAT, { setType: 'top', actualRir: 2, plannedRir: 2, actualRirConfirmed: false }, {});
+  // RS-03/C17: um RIR não confirmado é IGNORADO como relato — o que entra é o
+  // esforço PLANEJADO. Com RIR relatado 0 e plano 2, confirmar muda o descanso;
+  // não confirmar devolve o mesmo que não ter relatado nada.
+  const confirmado = rec(SQUAT, { setType: 'top', actualRir: 0, plannedRir: 2, actualRirConfirmed: true }, {});
+  const naoConfirmado = rec(SQUAT, { setType: 'top', actualRir: 0, plannedRir: 2, actualRirConfirmed: false }, {});
+  const semRelato = rec(SQUAT, { setType: 'top', actualRir: null, plannedRir: 2 }, {});
   ok(naoConfirmado !== confirmado, `RIR confirmado ${confirmado}s vs não confirmado ${naoConfirmado}s`);
+  ok(naoConfirmado === semRelato, `não confirmado (${naoConfirmado}s) = sem relato (${semRelato}s): o palpite do plano não vira medição`);
+  ok(semRelato < confirmado, `sem relato usa o esforço planejado (${semRelato}s), falha confirmada pede mais (${confirmado}s)`);
   const p = E.prescribeRest(SQUAT, set({ setType: 'top', actualRirConfirmed: false }), nxt({}), { level: 0.2 });
   ok(p.methodologyRuleIds.includes('rest.rir_requires_confirmation'), 'regra registrada para auditoria');
   ok(p.reasonCodes.some((r) => /não confirmado/.test(r)), 'e o atleta é avisado do porquê');
   // omitir a flag mantém o comportamento antigo (compatibilidade)
-  ok(rec(SQUAT, { setType: 'top', actualRir: 2, plannedRir: 2 }, {}) === confirmado, 'sem a flag: trata como confirmado (compatível)');
+  const confirmadoRir2 = rec(SQUAT, { setType: 'top', actualRir: 2, plannedRir: 2, actualRirConfirmed: true }, {});
+  ok(rec(SQUAT, { setType: 'top', actualRir: 2, plannedRir: 2 }, {}) === confirmadoRir2, 'sem a flag: trata como confirmado (compatível)');
 }
 
 console.log('== RS-09: fadiga contínua, não degrau em 0,7 ==');

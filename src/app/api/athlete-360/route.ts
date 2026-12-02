@@ -31,6 +31,7 @@ import { analyzeWeeklyNutritionBalance } from '@/lib/edn/nutrition-adherence-eng
 import { normalizeGoal } from '@/lib/edn/nutrition-goal-map';
 import { reconcileGoals } from '@/lib/edn/goal-combination';
 import { isSevereCondition } from '@/lib/edn/condition-mapping';
+import { isEffectiveSetType } from '@/lib/edn/set-types';
 import { computeStrengthTrend } from '@/lib/edn/strength-trend';
 
 export const runtime = 'nodejs';
@@ -200,6 +201,8 @@ async function computeAthlete360(persist: boolean) {
   const acc: Record<string, { recent: number; prior: number; days: Set<string> }> = {};
   for (const row of (setsR.data ?? []) as any[]) {
     if (row.completed === false) continue;
+    // TR-35: só séries efetivas — aquecimento não define ponto fraco.
+    if (!isEffectiveSetType(row.set_type)) continue;
     const mg = row.exercise?.muscle_group; const startedAt = row.session?.started_at;
     if (!mg || !startedAt) continue;
     const vol = (row.weight_kg ?? 0) * (row.reps_done ?? 0);

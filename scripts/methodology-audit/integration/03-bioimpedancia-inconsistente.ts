@@ -5,7 +5,7 @@ import { reviewBioForm, findDuplicate } from '../../../src/lib/ui/bioimpedance-r
 import { resolveMeasurement } from '../../../src/lib/athlete-data/measurement-resolver';
 import { resolveMetric } from '../../../src/lib/athlete-data/data-resolution-engine';
 import { getEffectiveObjective, suggestObjectiveForBodyFat, evaluateObjective } from '../../../src/lib/edn/exercise-selector';
-import { record, summary } from './_lib';
+import { record, summary, readRepoFile } from './_lib';
 
 const S = '03-bioimpedancia-inconsistente';
 const today = '2026-12-01';
@@ -61,8 +61,19 @@ record({ id: 'SF-03h', scenario: S, check: 'Medição isolada gera sugestão exp
   coordinated: dec1.effective === 'hypertrophy' && dec1.suggested === 'weight_loss' && dec1.requiresConfirmation });
 
 // 5) Metadados de comparabilidade inexistentes no formulário/tabela.
+// SF-03g: a tela passou a pedir aparelho, jejum, horário e hidratação, e a
+// BLOQUEAR o salvamento enquanto os campos lidos com incerteza pelo OCR não
+// forem confirmados. As colunas são aditivas (migração
+// 20261202_auditoria_metodologia_pendencias.sql).
+const telaBio = readRepoFile('src/app/app/evolucao/page.tsx');
+const sqlPend = readRepoFile('supabase/migrations/20261202_auditoria_metodologia_pendencias.sql');
+const camposComparabilidade = ['device_model', 'fasted', 'measured_time', 'hydration_note', 'ocr_reviewed'];
+const naTela = camposComparabilidade.filter((c) => telaBio.includes(c));
+const naMigracao = camposComparabilidade.filter((c) => new RegExp(`bioimpedance_data[\s\S]{0,400}${c}|${c}`).test(sqlPend));
+const bloqueiaOcr = /bioUncertain\.length > 0 && !bioOcrReviewed/.test(telaBio);
 record({ id: 'SF-03g', scenario: S, check: 'Formulário registra aparelho/modelo, jejum, horário, hidratação, OCR revisado?',
-  observed: "payload salvo: source (padrão 'Zepp Life') + valores; uncertain_fields do OCR só destacados, não bloqueiam; sem device/jejum/horário",
-  expected: 'campos de comparabilidade + bloqueio de campos incertos até revisão', coordinated: false });
+  observed: { camposNaTela: naTela, camposNaMigracao: naMigracao, bloqueiaSalvarComOcrIncerto: bloqueiaOcr },
+  expected: 'campos de comparabilidade + bloqueio de campos incertos até revisão',
+  coordinated: naTela.length === camposComparabilidade.length && naMigracao.length === camposComparabilidade.length && bloqueiaOcr });
 
 summary(S);

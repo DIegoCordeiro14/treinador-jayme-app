@@ -23,13 +23,18 @@ export function epley1RM(weight: number, reps: number): number {
 }
 
 /** Busca PRs atuais do usuário para um exercício */
-export async function getCurrentPRs(exerciseId: string): Promise<{
+export async function getCurrentPRs(exerciseId: string, userId?: string): Promise<{
   max_load: number; max_reps: number; max_volume: number; max_1rm: number;
 }> {
   const supabase = createClient();
+  // TR-29: sem user_id a consulta lia (e a escrita gravava) PR sem dono — com RLS
+  // ativa, nada entrava, e o sinal "PR nos últimos 28 dias" era sempre falso.
+  const uid = userId ?? (await supabase.auth.getUser()).data.user?.id;
+  if (!uid) return { max_load: 0, max_reps: 0, max_volume: 0, max_1rm: 0 };
   const { data } = await supabase
     .from('personal_records')
     .select('type, value')
+    .eq('user_id', uid)
     .eq('exercise_id', exerciseId);
 
   const prMap: Record<string, number> = {};
@@ -49,10 +54,14 @@ export async function checkAndSavePR(params: {
   weightKg: number;
   reps: number;
   sessionVolume: number;
+  /** TR-29 — dono do recorde. Sem isto a linha não passa pela RLS. */
+  userId?: string;
 }): Promise<PRResult[]> {
   const { exerciseId, exerciseName, weightKg, reps, sessionVolume } = params;
   const supabase = createClient();
-  const current = await getCurrentPRs(exerciseId);
+  const uid = params.userId ?? (await supabase.auth.getUser()).data.user?.id;
+  if (!uid) return [];
+  const current = await getCurrentPRs(exerciseId, uid);
   const new1rm  = epley1RM(weightKg, reps);
   const prs: PRResult[] = [];
 
@@ -79,11 +88,12 @@ export async function checkAndSavePR(params: {
 
       // Salvar no banco
       await supabase.from('personal_records').upsert({
+        user_id: uid,
         exercise_id: exerciseId,
         type: check.type,
         value: check.next,
         achieved_at: new Date().toISOString(),
-      }, { onConflict: 'exercise_id,type' });
+      }, { onConflict: 'user_id,exercise_id,type' });
     }
   }
   return prs;

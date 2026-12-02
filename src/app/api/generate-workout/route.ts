@@ -7,6 +7,7 @@ import { collectBodyMeasurements } from "@/lib/athlete-data/athlete-measurements
 import { canonicalWeight } from "@/lib/athlete-data/canonical-weight";
 import { isEffectiveSetType } from "@/lib/edn/set-types";
 import { classifyPattern } from "@/lib/edn/exercise-rotation-engine";
+import { checkSessionDuration, trimToDuration } from "@/lib/edn/session-duration";
 import { evaluateExerciseSafety } from "@/lib/edn/physical-condition-engine";
 import { buildGenerationIntelligence } from "@/lib/edn/generation-intelligence";
 import { orchestrateGenerationV3 } from "@/lib/edn/workout-generation-orchestrator-v3";
@@ -221,13 +222,17 @@ export async function POST(req: NextRequest) {
       const since = new Date(Date.now() - 60 * 86400000).toISOString();
       const { data: wpSets } = await supabase
         .from('session_sets')
-        .select('weight_kg, reps_done, completed, session:workout_sessions!inner(started_at, user_id), exercise:exercises(muscle_group)')
+        // TR-35: set_type entra na conta. O ponto fraco era tonelagem com
+        // aquecimento dentro: mudar o nº de aquecimentos de um exercício mudava
+        // qual músculo "estava atrasado".
+        .select('weight_kg, reps_done, set_type, completed, session:workout_sessions!inner(started_at, user_id), exercise:exercises(muscle_group)')
         .eq('session.user_id', user.id)
         .gte('session.started_at', since);
       const acc: Record<string, { recent: number; prior: number; days: Set<string> }> = {};
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       for (const row of (wpSets ?? []) as any[]) {
         if (row.completed === false) continue;
+        if (!isEffectiveSetType(row.set_type)) continue;
         const mg = row.exercise?.muscle_group; const st = row.session?.started_at;
         if (!mg || !st) continue;
         const vol = (row.weight_kg ?? 0) * (row.reps_done ?? 0);
@@ -711,6 +716,24 @@ Mantenha as notes com no máximo 6 palavras. ${dayCount} dias (dayIndex 0-${dayC
       for (const ex of (safeExercises as any[])) metaById[ex.id] = { id: ex.id, name: ex.name, muscle_group: ex.muscle_group, equipment: ex.equipment ?? 'machine', is_compound: ex.is_compound, difficulty: ex.difficulty };
       const priorityMuscles = [profileData?.priority_muscle_1, profileData?.priority_muscle_2, weakMuscle].filter((x): x is string => !!x);
       parsed.days = reorderPlan(parsed.days, { metaById, priorityMuscles, objective: effectiveObjective, highFatigue: effectiveObjective === 'strength' });
+
+      // TR-23: reparo determinístico — se a sessão não cabe no tempo declarado,
+      // corta volume NÃO ESSENCIAL (isolado, grupo não prioritário) em vez de
+      // encurtar o descanso ou entregar um treino que o atleta abandona no meio.
+      const availMin = profileData?.session_duration_min != null ? Number(profileData.session_duration_min) : null;
+      if (availMin) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        parsed.days = parsed.days.map((d: any) => {
+          const rows = (d.exercises ?? []).map((e: any) => ({
+            exerciseId: e.exerciseId, sets: Number(e.sets ?? 0), restSeconds: e.restSeconds ?? null,
+            isCompound: metaById[e.exerciseId]?.is_compound ?? null, muscle_group: metaById[e.exerciseId]?.muscle_group ?? null,
+          }));
+          const trimmed = trimToDuration(rows, availMin, { priorityMuscles, experience: effectiveLevelKey as any });
+          if (!trimmed.removedSets) return d;
+          const byId = new Map(trimmed.exercises.map((x) => [x.exerciseId, x.sets]));
+          return { ...d, exercises: (d.exercises ?? []).map((e: any) => ({ ...e, sets: byId.get(e.exerciseId) ?? e.sets })), durationNote: trimmed.note };
+        });
+      }
     } catch { /* aditivo: mantém a ordem da IA se falhar */ }
 
     // ─── GERAÇÃO v3: validação determinística pós-IA (gate de qualidade) ──────
@@ -727,8 +750,16 @@ Mantenha as notes com no máximo 6 palavras. ${dayCount} dias (dayIndex 0-${dayC
           const pat = classifyPattern({ id: e.exerciseId, name: meta?.name ?? '', muscle_group: meta?.muscle_group ?? 'full_body', equipment: meta?.equipment ?? '', is_compound: meta?.is_compound });
           return { exerciseId: e.exerciseId, muscle_group: meta?.muscle_group ?? 'full_body', sets: Number(e.sets ?? 0), pattern: (pat.pattern === 'other' ? 'isolation' : pat.pattern) as any };
         }) }));
-        const { validation, equilibrium } = genV3.validate(vDays);
-        qualityV3 = { equilibriumScore: equilibrium.score, verdict: equilibrium.verdict, needsRebalance: equilibrium.needsRebalance, issues: validation.issues, priorityAllocations: genV3.priorityAllocations, recoveryBudget: genV3.recoveryBudget, balanceAdjustments: genV3.balance?.adjustments ?? [], coverage: genV3.coverage };
+        // TR-23: a duração estimada entra no gate. Era `sessionDurationOk: true`
+        // fixo — o app perguntava o tempo por sessão e ignorava a resposta.
+        const durations = parsed.days.map((d: any) => checkSessionDuration((d.exercises ?? []).map((e: any) => {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const meta = (safeExercises as any[]).find((x) => x.id === e.exerciseId);
+          return { sets: Number(e.sets ?? 0), restSeconds: e.restSeconds ?? null, isCompound: meta?.is_compound ?? null, experience: effectiveLevelKey as any };
+        }), profileData?.session_duration_min != null ? Number(profileData.session_duration_min) : null));
+        const durationOk = durations.every((x: { withinBudget: boolean }) => x.withinBudget);
+        const { validation, equilibrium } = genV3.validate(vDays, { sessionDurationOk: durationOk });
+        qualityV3 = { equilibriumScore: equilibrium.score, verdict: equilibrium.verdict, needsRebalance: equilibrium.needsRebalance, issues: validation.issues, priorityAllocations: genV3.priorityAllocations, recoveryBudget: genV3.recoveryBudget, balanceAdjustments: genV3.balance?.adjustments ?? [], coverage: genV3.coverage, duration: durations };
       }
     } catch { /* aditivo */ }
 

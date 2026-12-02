@@ -182,7 +182,12 @@
     "body_score",
     "body_type",
     "bone_mass_kg",
-    "protein_pct"
+    "protein_pct",
+    "device_model",
+    "fasted",
+    "measured_time",
+    "hydration_note",
+    "ocr_reviewed"
   ],
   "body_measurements": [
     "id",
@@ -381,7 +386,11 @@
     "objective_tags",
     "is_metabolic",
     "is_compound",
-    "is_isometric"
+    "is_isometric",
+    "primary_muscles",
+    "secondary_muscles",
+    "movement_pattern",
+    "functional_family"
   ],
   "food_logs": [
     "id",
@@ -630,7 +639,11 @@
     "athlete_sport",
     "last_health_sync_at",
     "weak_point",
-    "target_protein_g"
+    "target_protein_g",
+    "calorie_target_set_at",
+    "dietary_pattern",
+    "food_restrictions",
+    "disliked_foods"
   ],
   "progressions": [
     "id",
@@ -713,7 +726,9 @@
     "actual_rest_seconds",
     "rir_source",
     "methodology_version",
-    "prescription_reason_codes"
+    "prescription_reason_codes",
+    "technique",
+    "rir_confirmed"
   ],
   "team_members": [
     "team_id",
@@ -838,7 +853,8 @@
     "target_rir",
     "is_active",
     "created_at",
-    "updated_at"
+    "updated_at",
+    "technique"
   ],
   "workout_exercises": [
     "id",
@@ -931,5 +947,18 @@
     "action_type",
     "status",
     "applied_at"
+  ],
+  "training_blocks": [
+    "id",
+    "user_id",
+    "plan_id",
+    "phase",
+    "focus_muscles",
+    "started_on",
+    "weeks",
+    "volume_factor",
+    "target_rir_min",
+    "notes",
+    "created_at"
   ]
 }

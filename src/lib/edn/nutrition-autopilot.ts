@@ -72,6 +72,18 @@ export interface NutritionAutopilotInput {
     work_type: string | null;       // sedentary | moderate | active
     cardio_frequency: string | null;// none | 1_2x | 3_4x | 5x_plus
     meals_per_day: number | null;
+    /**
+     * NU-27 — padrão alimentar e restrições. O motor aceitava peso, altura,
+     * idade, sexo, objetivo, frequência, trabalho, cardio e refeições/dia — e
+     * nada sobre o que a pessoa come. Com isso, a proteína saía em "frango e
+     * whey" para um vegano, e o plano inteiro ia para o lixo na primeira leitura.
+     *
+     * Aqui eles NÃO mudam a conta de calorias e macros (um vegano precisa da
+     * mesma proteína): mudam as FONTES sugeridas e o aviso de viabilidade.
+     */
+    dietary_pattern?: string | null;        // omnivoro | vegetariano | vegano | outro
+    food_restrictions?: string[] | null;    // lactose | gluten | amendoim | ...
+    disliked_foods?: string[] | null;
   };
   // Alinhamento com o treino real (Módulo 4) — opcional
   training?: {
@@ -115,6 +127,15 @@ export interface NutritionTargets {
   // ── Data Hub ──
   assumptionUsed: boolean;      // §11 — algum dado corporal foi assumido/estimado
   weightConfidence: 'high' | 'medium' | 'low'; // confiança do peso usado
+  // ── NU-27 ──
+  /** Padrão alimentar considerado ('omnivoro' quando não declarado). */
+  dietaryPattern: string;
+  /** Restrições consideradas (alergia/intolerância/escolha). */
+  foodRestrictions: string[];
+  /** Fontes de proteína compatíveis com o padrão e as restrições. */
+  proteinSources: string[];
+  /** O que a restrição exige de atenção para a meta ser viável. */
+  dietaryNotes: string[];
 }
 
 // Normaliza objetivos heterogêneos do banco para uma fase nutricional.
@@ -315,7 +336,45 @@ export function computeNutritionTargets(input: NutritionAutopilotInput): Nutriti
     trainingAlignment,
     assumptionUsed: weightIsAssumed,
     weightConfidence,
+    ...resolveDietary(profile.dietary_pattern ?? null, profile.food_restrictions ?? null, proteinG),
   };
+}
+
+// ── NU-27: padrão alimentar e restrições ────────────────────────────────────
+// Não mexem na CONTA (um vegano precisa da mesma proteína por kg): mexem nas
+// FONTES e no aviso de viabilidade. Prescrever "frango e whey" para quem não
+// come isso é entregar um plano que não começa.
+const PROTEIN_SOURCES: Record<string, string[]> = {
+  omnivoro: ['frango', 'ovos', 'carne vermelha magra', 'peixe', 'whey', 'iogurte natural', 'queijo branco'],
+  vegetariano: ['ovos', 'iogurte natural', 'queijo branco', 'whey', 'lentilha', 'grão-de-bico', 'tofu'],
+  vegano: ['tofu', 'tempeh', 'lentilha', 'grão-de-bico', 'feijão', 'proteína de soja/ervilha', 'seitan'],
+};
+
+const RESTRICTION_FILTERS: Record<string, RegExp> = {
+  lactose: /whey|iogurte|queijo|leite/i,
+  leite: /whey|iogurte|queijo|leite/i,
+  gluten: /seitan|p[aã]o|trigo/i,
+  soja: /tofu|tempeh|soja|seitan/i,
+  ovo: /ovos?/i,
+  peixe: /peixe|atum|salm[aã]o/i,
+  frutos_do_mar: /camar[aã]o|frutos do mar/i,
+  amendoim: /amendoim/i,
+};
+
+export function resolveDietary(pattern: string | null, restrictions: string[] | null, proteinG: number): {
+  dietaryPattern: string; foodRestrictions: string[]; proteinSources: string[]; dietaryNotes: string[];
+} {
+  const pat = (pattern ?? 'omnivoro').toLowerCase().trim();
+  const key = pat.includes('vegan') ? 'vegano' : pat.includes('vegetari') ? 'vegetariano' : 'omnivoro';
+  const restr = (restrictions ?? []).map((r) => String(r).toLowerCase().trim()).filter(Boolean);
+  const blocked = restr.map((r) => RESTRICTION_FILTERS[r]).filter(Boolean) as RegExp[];
+  const sources = (PROTEIN_SOURCES[key] ?? PROTEIN_SOURCES.omnivoro).filter((f) => !blocked.some((re) => re.test(f)));
+  const notes: string[] = [];
+  if (key === 'vegano') notes.push(`Padrão vegano: a meta de ${proteinG} g de proteína é a mesma, mas exige combinar fontes (leguminosas + cereais) e volume maior de comida.`);
+  else if (key === 'vegetariano') notes.push('Padrão vegetariano: ovos e lácteos cobrem bem a proteína; leguminosas completam.');
+  if (restr.length) notes.push(`Restrições consideradas: ${restr.join(', ')} — as fontes sugeridas já excluem o que você não pode comer.`);
+  if (sources.length <= 2) notes.push('Sobraram poucas fontes de proteína compatíveis: vale apoio de um nutricionista para fechar a meta com segurança.');
+  return { dietaryPattern: key, foodRestrictions: restr, proteinSources: sources, dietaryNotes: notes };
 }
 
 // ── NU-10: peso de REFERÊNCIA para a proteína ───────────────────────────────

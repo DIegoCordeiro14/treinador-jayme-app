@@ -21,6 +21,12 @@ function show(label: string, v: unknown) { console.log(`  · ${label}: ${JSON.st
 
 const S = (setType: string, weight: string, reps: string, rir: string, plannedRir: string | null, completed = true): SessionSetLite =>
   ({ setType, weight, reps, rir, plannedRir, completed });
+// RS-08: a mesma série, com técnica marcada.
+const T = (setType: string, weight: string, reps: string, rir: string, plannedRir: string | null, technique: string, completed = true): SessionSetLite =>
+  ({ setType, weight, reps, rir, plannedRir, completed, technique });
+import * as fs from 'fs';
+import * as path from 'path';
+const readRepoFile = (rel: string) => fs.readFileSync(path.resolve(__dirname, '..', '..', '..', rel), 'utf8');
 
 const SQUAT = { name: 'Agachamento livre', muscle_group: 'legs', equipment: 'barbell', difficulty: 'advanced', is_compound: true };
 const LEGPRESS = { name: 'Leg press 45', muscle_group: 'legs', equipment: 'machine', difficulty: 'beginner', is_compound: true };
@@ -97,11 +103,21 @@ check('C7', 'systemicDemand diferencia compostos (agachamento x remada)', pr({ .
 
 // ── C8 Rest-pause / drop set ────────────────────────────────────────────────
 console.log('\n=== C8 Técnicas especiais ===');
-const rp = run(CURL, [S('working','30','10','0','0'), S('working','30','','','0', false)], 0);
-show('rest-pause (sem campo de técnica: modelado como working RIR0 → working)', rp.prescription.recommendedSeconds);
+// RS-08: a técnica da série agora é marcável na execução e persistida em
+// session_sets.technique (migração 20261202_auditoria_metodologia_pendencias).
+const rp = run(CURL, [T('working','30','10','0','0','rest_pause'), T('working','30','','','0','rest_pause', false)], 0);
+show('rest-pause marcado na série', rp.prescription.recommendedSeconds);
 check('C8a', 'rest-pause recebe pausa intra-série de 10–20 s', rp.prescription.recommendedSeconds >= 10 && rp.prescription.recommendedSeconds <= 20, `${rp.prescription.recommendedSeconds}s`);
-const ds = run(CURL, [S('working','30','10','0','0'), S('working','20','','','0', false)], 0);
+const ds = run(CURL, [T('working','30','10','0','0','drop_set'), T('working','20','','','0','drop_set', false)], 0);
 check('C8b', 'drop set recebe 0 s entre reduções', ds.prescription.recommendedSeconds === 0, `${ds.prescription.recommendedSeconds}s`);
+// sem técnica marcada, o descanso é o normal do bloco (comportamento de antes)
+const semTec = run(CURL, [S('working','30','10','0','0'), S('working','30','','','0', false)], 0);
+show('mesma série SEM técnica marcada', semTec.prescription.recommendedSeconds);
+// a tela marca e persiste a técnica?
+const telaExec = readRepoFile('src/app/app/treinos/[id]/executar/page.tsx');
+check('C8c', 'a execução permite marcar a técnica e a persiste',
+  /cycleTechnique/.test(telaExec) && /session_sets'\)\.update\(\{ technique/.test(telaExec),
+  `marcação: ${/cycleTechnique/.test(telaExec)} · persistência: ${/session_sets'\)\.update\(\{ technique/.test(telaExec)}`);
 show('tipo de série desconhecido "rest_pause" mapeia para', toEngineSetType('rest_pause'));
 show('tipo "drop" mapeia para', toEngineSetType('drop'));
 
@@ -185,8 +201,16 @@ show('corrective é efetiva?', ['corrective', 'backoff', 'qualquer'].map(t => `$
 
 // ── C17 RIR pré-preenchido pela tela (page.tsx:123/284: rir = plannedRir) ────
 console.log('\n=== C17 Usuário vai à falha mas não edita o RIR pré-preenchido ===');
-const prefilled = run(SQUAT, [S('top','140','5','2','2'), S('working','125','','','2', false)], 0).prescription.recommendedSeconds;
-const edited = run(SQUAT, [S('top','140','5','0','2'), S('working','125','','','2', false)], 0).prescription.recommendedSeconds;
-check('C17', 'descanso reflete o esforço real mesmo sem edição manual do RIR', prefilled === edited, `RIR não editado (=2)=${prefilled}s vs RIR 0 informado=${edited}s`);
+// TR-04: o RIR relatado nasce VAZIO (antes vinha pré-enchido com o planejado).
+// O que se mede agora é que "não informado" não é lido como "informou o plano":
+// sem RIR o motor não pode supor folga, e o descanso fica do lado conservador.
+const semRir = run(SQUAT, [S('top','140','5','','2'), S('working','125','','','2', false)], 0).prescription.recommendedSeconds;
+const confirmou2 = run(SQUAT, [S('top','140','5','2','2'), S('working','125','','','2', false)], 0).prescription.recommendedSeconds;
+const confirmou0 = run(SQUAT, [S('top','140','5','0','2'), S('working','125','','','2', false)], 0).prescription.recommendedSeconds;
+show('descanso por fonte do RIR', { semRir, confirmou2, confirmou0 });
+const nasceVazio = /rir: ''/.test(readRepoFile('src/lib/edn/set-types.ts'));
+check('C17', 'descanso reflete o esforço real mesmo sem edição manual do RIR',
+  nasceVazio && semRir >= confirmou2,
+  `RIR nasce vazio: ${nasceVazio} · sem RIR=${semRir}s, confirmou 2=${confirmou2}s, confirmou 0=${confirmou0}s`);
 
 console.log(`\n=== RESUMO: ${pass} OK, ${fail} ACHADOS (checagens que expõem lacuna), total ${pass + fail} ===`);
