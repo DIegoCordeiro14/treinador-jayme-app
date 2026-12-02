@@ -30,9 +30,11 @@ export function validatePrescription(p: PrescriptionToValidate): MethodologyChec
   if (p.experience === 'beginner' && p.isCompound && p.targetRir != null && p.targetRir < 3) {
     add('rir.beginner_safety', false, 'Iniciante em exercício complexo não deve receber RIR alvo < 3.');
   }
-  // RIR 0 universal
+  // RIR 0 universal — TR-18: o booleano estava invertido (ok:true), então a
+  // checagem NUNCA reprovava: prescrever falha em série de trabalho passava com
+  // a mensagem "revisar" e nenhum efeito.
   if (p.targetRir === 0 && p.setType !== 'top') {
-    add('rir.no_universal_failure', true, 'RIR 0 fora de contexto específico — revisar (não é meta universal).');
+    add('rir.no_universal_failure', false, 'RIR 0 (falha) não é meta universal: fora do top set, prescreva reserva de repetições.');
   }
   // Warm-up nunca à falha
   if (p.setType === 'warmup' && p.targetRir != null && p.targetRir < 3) {

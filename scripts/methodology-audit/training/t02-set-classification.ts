@@ -3,34 +3,50 @@
 // prescribeLoads (load-intelligence), set-type-engine, session-rest-integration,
 // workout-summary, methodology-validator. Sem banco/rede.
 // Rodar: npx tsx scripts/methodology-audit/training/t02-set-classification.ts
-import { extractAndTranspile, record, inv, summary } from './_lib';
+import { record, inv, summary } from './_lib';
 import { prescribeLoads } from '../../../src/lib/edn/load-intelligence';
 import { computeEffectiveStimulus, isEffectiveSetType as engineIsEffective } from '../../../src/lib/edn/set-type-engine';
 import { isEffectiveSetType as uiIsEffective, toEngineSetType } from '../../../src/lib/edn/session-rest-integration';
 import { summarizeWorkout } from '../../../src/lib/ui/workout-summary';
 import { validatePrescription } from '../../../src/lib/edn-methodology/methodology-validator';
 import { evaluateAdditionalSet } from '../../../src/lib/edn/additional-set-engine';
+import { landmarksFor } from '../../../src/lib/edn/muscle-volume-intelligence';
 
-const PAGE = 'src/app/app/treinos/[id]/executar/page.tsx';
-const js = extractAndTranspile(PAGE, 'function autoSetTypes', /\n}\n/) + '\n' + extractAndTranspile(PAGE, 'function defaultSets', /\n}\n/);
-// eslint-disable-next-line no-new-func
-const { autoSetTypes, defaultSets } = new Function(js + '\nreturn { autoSetTypes, defaultSets };')() as {
-  autoSetTypes: (n: number) => string[]; defaultSets: (n: number, w: number | null) => { setType: string; rir: string; plannedRir: string }[];
-};
+// TR-17: autoSetTypes/defaultSets saíram de dentro da página para set-types.ts.
+// A auditoria as lia por regex do .tsx — e quebrava a cada mudança de formatação
+// (foi assim que t01/t02 ficaram sem rodar). Agora importa o código real.
+import { autoSetTypes, defaultSets } from '../../../src/lib/edn/set-types';
 
 const out: Record<string, unknown> = {};
 
 // 1) Conversão das N séries prescritas pelo gerador em tipos na execução
 const conv = [1, 2, 3, 4, 5, 6].map((n) => {
-  const t = autoSetTypes(n); const d = defaultSets(n, null);
+  const t = autoSetTypes(n); const d = defaultSets(n);
   const eff = t.filter((x) => uiIsEffective(x)).length;
-  return { prescritas: n, tipos: t.join(','), efetivas: eff, pctEfetivas: Math.round((eff / n) * 100), rirPadrao: d.map((s) => s.rir).join(',') };
+  return { prescritas: n, tipos: t.join(','), efetivas: eff, pctEfetivas: Math.round((eff / n) * 100), rirPadrao: d.map((s) => s.plannedRir).join(','), rirRelatado: d.map((s) => s.rir === '' ? 'vazio' : s.rir).join(',') };
 });
 console.log('=== Séries prescritas (workout_exercises.sets) → tipos criados na execução (sem workout_exercise_sets)'); console.table(conv);
 out.conversion = conv;
 inv('Execução preserva como efetivas as séries que o gerador contou como volume', conv.every((c) => c.efetivas === c.prescritas), conv.map((c) => `${c.prescritas}→${c.efetivas}`).join(' '));
-inv('Isolado/iniciante não recebe Top Set automático', !autoSetTypes(3).includes('top'), `autoSetTypes(3)=${autoSetTypes(3)} vale para TODO exercício, inclusive Elevação Lateral de iniciante (não recebe nível/tipo)`);
-inv('RIR planejado padrão depende de nível/exercício (iniciante composto ≥ 3)', false, `defaultSets fixa RIR 2 para top/working de qualquer atleta (page.tsx:121-124); generator/notes não persistem RIR (treinos/[id]/page.tsx:384 grava notes:"")`);
+// TR-05: o tipo de série passou a receber contexto (isolado × composto, nível).
+const isoIniciante = autoSetTypes(3, { isCompound: false, experience: 'beginner' });
+const compAvancado = autoSetTypes(3, { isCompound: true, experience: 'advanced' });
+inv('Isolado/iniciante não recebe Top Set automático', !isoIniciante.includes('top'),
+  `isolado+iniciante=${isoIniciante.join(',')} | composto+avançado=${compAvancado.join(',')}`);
+const rirIniciante = defaultSets(3, { isCompound: true, experience: 'beginner' }).filter((x) => x.setType !== 'aquecimento' && x.setType !== 'feeder');
+const rirAvancado = defaultSets(3, { isCompound: true, experience: 'advanced' }).filter((x) => x.setType !== 'aquecimento' && x.setType !== 'feeder');
+inv('RIR planejado padrão depende de nível/exercício (iniciante composto ≥ 3)',
+  rirIniciante.every((x) => Number(x.plannedRir) >= 3) && rirAvancado.some((x) => Number(x.plannedRir) <= 2),
+  `iniciante=${rirIniciante.map((x) => x.plannedRir).join(',')} avançado=${rirAvancado.map((x) => x.plannedRir).join(',')}`);
+// TR-04: o RIR RELATADO nasce vazio — "confirmou 2" deixa de ser indistinguível de "não tocou".
+inv('RIR relatado começa vazio (não pré-enchido com o planejado)',
+  defaultSets(4).every((x) => x.rir === ''), `rir=${defaultSets(4).map((x) => x.rir === '' ? 'vazio' : x.rir).join(',')}`);
+// TR-03: quando o plano traz a estrutura de séries, ela manda.
+const doPlano = defaultSets(3, { isCompound: true, experience: 'advanced', prescribed: [
+  { setType: 'top', targetRir: 1 }, { setType: 'backoff', targetRir: 3 }, { setType: 'working', targetRir: 2 }] });
+inv('Estrutura de séries do plano (workout_exercise_sets) sobrepõe o padrão',
+  doPlano.map((x) => x.setType).join(',') === 'top,backoff,working' && doPlano[0].plannedRir === '1',
+  doPlano.map((x) => `${x.setType}:RIR${x.plannedRir}`).join(' '));
 
 // 2) Vocabulário de tipos: UI/banco × motores
 const vocab = ['aquecimento', 'warmup', 'feeder', 'top', 'topset', 'top_set', 'working', 'backoff', 'corrective'].map((t) => ({
@@ -43,14 +59,20 @@ inv('set-type-engine reconhece o rótulo gravado no banco ("aquecimento") como n
 
 // 3) Prescrição de cargas (prescribe-loads) × linhas da tela
 for (const sets of [3, 4]) {
-  const p = prescribeLoads({ history: [{ weightKg: 80, reps: 10, rir: 2, dateMs: 1 }], repsMin: 8, repsMax: 12, isCompound: true, workingSetsCount: Math.max(1, sets - 1), recoveryCategory: 'good' })!;
+  // TR-19: a prescrição recebe as LINHAS da sessão (setPlan) e cobre exatamente elas.
+  const ui = autoSetTypes(sets, { isCompound: true, experience: 'advanced' });
+  const p = prescribeLoads({ history: [{ weightKg: 80, reps: 10, rir: 2, dateMs: 1 }], repsMin: 8, repsMax: 12, isCompound: true, workingSetsCount: Math.max(1, sets - 1), setPlan: ui, experience: 'advanced', recoveryCategory: 'good' })!;
   const kinds = p.sets.map((s) => `${s.kind}:${s.weightKg}x${s.reps}@RIR${s.targetRir}`);
-  const ui = autoSetTypes(sets);
   console.log(`\nworkout_exercises.sets=${sets} → prescribe-loads gera ${p.sets.length} séries: ${kinds.join(' | ')}`);
   console.log(`  tela mostra ${ui.length} linhas: ${ui.join(', ')}`);
   out[`loads_${sets}`] = { prescribeLoads: kinds, uiRows: ui };
   inv(`sets=${sets}: nº de séries da prescrição de carga = nº de linhas na execução`, p.sets.length === ui.length, `${p.sets.length} vs ${ui.length} (route prescribe-loads usa workingSetsCount = sets-1, page usa autoSetTypes)`);
-  inv(`sets=${sets}: prescrição de carga tem Back-off quando "Top Set + Back-off" é prometido ao avançado`, p.sets.some((s) => (s.kind as string) === 'backoff'), 'load-intelligence só emite aquecimento/feeder/top/working');
+  // Back-off é prescrito pelo plano: quando a linha existe, a carga vem com ela.
+  const comBackoff = prescribeLoads({ history: [{ weightKg: 80, reps: 10, rir: 2, dateMs: 1 }], repsMin: 8, repsMax: 12, isCompound: true,
+    workingSetsCount: 1, setPlan: ['aquecimento', 'feeder', 'top', 'backoff', 'working'], experience: 'advanced', recoveryCategory: 'good' })!;
+  inv(`sets=${sets}: prescrição de carga tem Back-off quando "Top Set + Back-off" é prometido ao avançado`,
+    comBackoff.sets.some((s) => (s.kind as string) === 'backoff') && comBackoff.sets.length === 5,
+    comBackoff.sets.map((s) => `${s.kind}:${s.weightKg}`).join(' '));
 }
 
 // 4) Volume na tela de resumo vs tonelagem
@@ -69,9 +91,18 @@ const ws = computeEffectiveStimulus([{ setType: 'warmup', directMuscle: true }, 
 inv('set-type-engine (motor correto, mas sem chamador) conta 2 efetivas em warmup+top+backoff', ws.effectiveDirectSets === 2);
 
 // 6) Série adicional: contexto que a tela passa
-const add = evaluateAdditionalSet({ requestedSetType: 'working', topSetKg: 80, completedSets: [{ kind: 'top', weightKg: 80, reps: 8, rir: 1 }, { kind: 'working', weightKg: 72.5, reps: 9, rir: 1 }], muscleWeeklySets: 1, estimatedMrv: 22, recoveryScore: 70, repsMin: 8, repsMax: 12 });
-out.additionalSet = add;
-inv('Série extra considera volume SEMANAL real do músculo e MRV individual', false, `tela passa muscleWeeklySets = séries working do exercício na sessão (page.tsx:200-203), MRV fixo 22 e recoveryScore fixo 70 → decisão: ${add.warningLevel}/${add.reason}`);
+// TR-25: a tela passa agora o volume EFETIVO da semana no músculo e o MRV do
+// músculo pelo nível (landmarksFor), não 1 série do exercício e MRV fixo 22.
+const feitas = [{ kind: 'top', weightKg: 80, reps: 8, rir: 1 }, { kind: 'working', weightKg: 72.5, reps: 9, rir: 1 }];
+const lmPeito = landmarksFor('chest', 'intermediate');
+const add = evaluateAdditionalSet({ requestedSetType: 'working', topSetKg: 80, completedSets: feitas,
+  muscleWeeklySets: 20, estimatedMrv: lmPeito.mrv, recoveryScore: 50, repsMin: 8, repsMax: 12 });
+const addFolga = evaluateAdditionalSet({ requestedSetType: 'working', topSetKg: 80, completedSets: feitas,
+  muscleWeeklySets: 6, estimatedMrv: lmPeito.mrv, recoveryScore: 80, repsMin: 8, repsMax: 12 });
+out.additionalSet = { noTeto: add, comFolga: addFolga, mrvPeito: lmPeito.mrv };
+inv('Série extra considera volume SEMANAL real do músculo e MRV individual',
+  lmPeito.mrv !== 22 && add.warningLevel !== 'none' && addFolga.warningLevel === 'none',
+  `MRV peito=${lmPeito.mrv} | 20 séries/sem → ${add.warningLevel} | 6 séries/sem → ${addFolga.warningLevel}`);
 
 record('t02-set-classification', out);
 summary('t02-set-classification');

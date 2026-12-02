@@ -5,6 +5,7 @@
  */
 import { NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { applyWorkoutActions } from '@/lib/edn/workout-actions';
 import { invalidateAthleteContext } from '@/lib/edn/athlete-context';
 
 export const runtime = 'nodejs';
@@ -54,7 +55,11 @@ export async function POST(req: NextRequest) {
       }
 
       case 'apply_deload': {
-        // Create a deload record
+        // TR-16: era um CAMINHO PARALELO — gravava uma linha em `deloads` com
+        // "volume −50%" fixo, dizia ao atleta para reduzir metade do volume e
+        // não mexia em uma única série do plano. Agora delega ao mesmo motor do
+        // Coach (create_deload), que aplica por nível e grava a carga que exibe.
+        const [res] = await applyWorkoutActions(supabase, user.id, [{ type: 'create_deload', reason: action.reason ?? 'stagnation' }]);
         await supabase.from('deloads').insert({
           user_id: user.id,
           start_date: new Date().toISOString().slice(0, 10),
@@ -65,7 +70,7 @@ export async function POST(req: NextRequest) {
           notes: 'Deload aplicado via Coach EDN',
         });
         invalidateAthleteContext(user.id);
-        return Response.json({ success: true, message: 'Deload ativado — reduza volume 50% esta semana.' });
+        return Response.json({ success: res.ok, message: res.message });
       }
 
       case 'add_cardio_goal': {

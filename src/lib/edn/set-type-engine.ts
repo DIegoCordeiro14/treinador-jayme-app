@@ -3,8 +3,11 @@
 // Classifica séries e conta apenas o ESTÍMULO EFETIVO (sem contar warm-up/feeder
 // como efetivas; sem dupla contagem de Top+Back-off). Separa direto de indireto.
 import { getRule } from '../edn-methodology/methodology-registry';
+import { normalizeSetType, isEffectiveSetType as canonIsEffective } from './set-types';
 
-export type SetType = 'warmup' | 'feeder' | 'working' | 'top' | 'backoff' | 'corrective';
+// TR-17: o tipo vem do vocabulário único (era redeclarado aqui).
+export type { EngineSetType as SetType } from './set-types';
+import type { EngineSetType as SetType } from './set-types';
 
 export interface CountedSet { setType: SetType; directMuscle: boolean }
 
@@ -16,9 +19,12 @@ export interface EffectiveStimulus {
   notes: string[];
 }
 
-export function isEffectiveSetType(t: SetType): boolean {
-  const r = getRule(`set.${t === 'warmup' ? 'warmup' : t === 'feeder' ? 'feeder' : t === 'top' ? 'top' : t === 'backoff' ? 'backoff' : t === 'corrective' ? 'corrective' : 'working'}`);
-  return (r?.parameters.countsAsEffective as boolean) ?? (t === 'working' || t === 'top' || t === 'backoff');
+// TR-17: aceita qualquer grafia (UI, banco, IA) e responde pelo vocabulário
+// único. O registry continua podendo sobrescrever por regra documentada.
+export function isEffectiveSetType(t: SetType | string): boolean {
+  const canon = normalizeSetType(t);
+  const r = getRule(`set.${canon === 'aquecimento' ? 'warmup' : canon}`);
+  return (r?.parameters.countsAsEffective as boolean) ?? canonIsEffective(canon);
 }
 
 export function computeEffectiveStimulus(sets: CountedSet[], indirectWeight = 0.5): EffectiveStimulus {

@@ -82,3 +82,8 @@ export function summary(file: string) {
   console.log(`\n[${file}] invariantes: ${pass} PASS / ${fail} FAIL (de ${pass + fail})`);
   record(`${file}-summary`, { pass, fail, total: pass + fail, failures });
 }
+
+/** Lê um arquivo do repositório (para checar o que uma ROTA realmente seleciona). */
+export function readRepoFile(relFile: string): string {
+  return fs.readFileSync(path.join(ROOT, relFile), 'utf8');
+}

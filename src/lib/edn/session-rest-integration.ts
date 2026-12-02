@@ -14,17 +14,15 @@
 import { prescribeRest, type ExerciseRestMeta, type RestPrescription, type SetType, type SetTechnique, type RestContext } from './adaptive-rest-engine';
 import { learnRestPreference, type RestLearningResult, type RestObservation } from './rest-response-profile';
 import { classifyPattern } from './exercise-rotation-engine';
+import { toEngineSetType as toCanonEngineSetType, isEffectiveSetType as canonIsEffective } from './set-types';
 
 export const REST_RULE_VERSION = 'v9-rest-1';
 
-const UI_TO_ENGINE: Record<string, SetType> = {
-  aquecimento: 'warmup', warmup: 'warmup', feeder: 'feeder', top: 'top',
-  working: 'working', backoff: 'backoff', corrective: 'corrective',
-};
-const EFFECTIVE: ReadonlySet<SetType> = new Set<SetType>(['working', 'top', 'backoff']);
-
+// TR-17: a tradução UI → motor vive em set-types.ts (vocabulário único). Este
+// mapa local cobria 7 grafias e ignorava 'topset'/'top_set'/'back-off', que a IA
+// e planos antigos usam — e o que não casava virava 'working' em silêncio.
 export function toEngineSetType(uiType: string): SetType {
-  return UI_TO_ENGINE[uiType] ?? 'working';
+  return toCanonEngineSetType(uiType) as SetType;
 }
 
 // RS-08: técnica da série vinda da UI/plano → técnica do motor.
@@ -38,7 +36,7 @@ export function toEngineTechnique(uiTechnique: string | null | undefined): SetTe
 }
 
 export function isEffectiveSetType(uiType: string): boolean {
-  return EFFECTIVE.has(toEngineSetType(uiType));
+  return canonIsEffective(uiType);
 }
 
 export interface RestExerciseInfo {
@@ -157,7 +155,7 @@ export function prescribeSessionRest(i: SessionRestInput): SessionRestResult {
   const prescription = prescribeRest(
     exerciseRestMeta(i.exercise),
     { setType: doneType, plannedRir: num(done.plannedRir), actualRir: num(done.rir), reps, load, performanceDropVsPrev, technique: doneTechnique },
-    { setType: nextType, isEffective: EFFECTIVE.has(nextType), sameTechniqueContinuation, nextExercise: nextExerciseMeta },
+    { setType: nextType, isEffective: canonIsEffective(nextType), sameTechniqueContinuation, nextExercise: nextExerciseMeta },
     { level: fatigueLevel },
     { learnedPreferredSeconds: learning.learnedPreferredSeconds, sampleSize: learning.sampleSize },
     i.context ?? {},

@@ -40,6 +40,12 @@ export function suggestNextSet(p: LastPerformance): ProgressionSuggestion {
   // Sinais de segurança/contexto → manter ou reduzir (prioridade)
   if (p.discomfort) { reasons.push('Desconforto relatado — não aumentar carga.'); return { ...base, action: 'hold_contextual', suggestedLoad: p.load }; }
   if (p.techniqueDeteriorated) { reasons.push('Técnica deteriorada — manter carga e reforçar execução.'); return { ...base, action: 'hold_contextual', suggestedLoad: p.load }; }
+  // TR-13: abaixo do mínimo da faixa E na falha = carga alta demais. Antes caía
+  // no "manter", e o atleta repetia a semana seguinte na mesma carga impossível.
+  if (p.reps != null && p.reps < p.repsMin && rir.value != null && rir.value <= 0 && p.load != null) {
+    reasons.push(`Só ${p.reps} reps (mínimo ${p.repsMin}) e na falha — reduzir carga para treinar dentro da faixa.`);
+    return { ...base, action: 'reduce_load', suggestedLoad: Math.round((p.load - inc) * 100) / 100 };
+  }
   if (rir.value != null && rir.value < p.targetRir) {
     reasons.push(`Esforço acima do alvo (RIR ${rir.value} < ${p.targetRir}) — manter ou reduzir.`);
     const reduce = p.recoveryCompromised && p.load != null;
@@ -47,6 +53,16 @@ export function suggestNextSet(p: LastPerformance): ProgressionSuggestion {
   }
   if (p.recoveryCompromised) { reasons.push('Recuperação comprometida — manter carga.'); return { ...base, action: 'hold', suggestedLoad: p.load }; }
   if (p.inDeficitPreservingPerf) { reasons.push('Déficit energético — preservar performance já é progresso contextual.'); return { ...base, action: 'hold_contextual', suggestedLoad: p.load }; }
+
+  // TR-13: PROGREDIR exige esforço CONHECIDO. O RIR resolvido cai no planejado
+  // quando o atleta não informou nada (source 'planned'), e progredir em cima
+  // disso é tratar a prescrição como medição: se o plano pedia RIR 2 e a pessoa
+  // foi à falha sem registrar, a carga subia.
+  const effortKnown = rir.source === 'reported' || rir.source === 'estimated';
+  if (!effortKnown) {
+    reasons.push('Esforço não informado (RIR em branco) — manter a prescrição. A carga sobe quando houver RIR registrado.');
+    return { ...base, action: 'hold', suggestedLoad: p.load };
+  }
 
   // Progressão dupla: atingiu topo da faixa com RIR ok → aumenta carga e volta reps ao mínimo da faixa
   if (p.reps != null && p.reps >= p.repsMax && rir.value != null && rir.value >= p.targetRir) {

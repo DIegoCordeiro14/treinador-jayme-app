@@ -1,6 +1,6 @@
-const R=require('./.tmp/rr/reps-range.js');
-const L=require('./.tmp/rr/load-intelligence.js');
-const A=require('./.tmp/rr/additional-set-engine.js');
+const R=require('./.tmp/rr/edn/reps-range.js');
+const L=require('./.tmp/rr/edn/load-intelligence.js');
+const A=require('./.tmp/rr/edn/additional-set-engine.js');
 let pass=0,fail=0; const check=(n,c,x)=>{c?(pass++,console.log('  ✓ '+n)):(fail++,console.log('  ✗ '+n+(x?' → '+x:'')));};
 console.log('\n== clamp central ==');
 check('acima do teto → teto', R.clampRepsToExerciseRange(20,8,12)===12);

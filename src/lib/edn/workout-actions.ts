@@ -397,11 +397,17 @@ async function applyOne(supabase: any, userId: string, a: WorkoutAction): Promis
 
       const scope = a.dayId ? 'no dia' : 'no plano ativo';
       const reason = a.reason ?? (anySignal ? 'Fadiga/estagnação detectada no histórico.' : 'Deload preventivo solicitado.');
-      await logCoachDecision(supabase, userId, 'treino', `Deload aplicado ${scope} (–40% séries, –12% carga por 7 dias)`, reason);
-      await logTimeline(supabase, userId, 'deload', 'Deload aplicado', `${scope}: ${changed} exercício(s), carga reduzida por 7 dias`);
-      await logDecision(supabase, userId, { trigger: anySignal ? 'fadiga/estagnacao' : 'deload_solicitado', engine: 'deload-engine', domain: 'recovery', decision: `Deload ${scope}: -40% séries, -12% carga por 7 dias`, inputs: { changed, scope, anySignal }, applied: changed > 0 });
+      // TR-16: o texto diz o que foi APLICADO. Antes anunciava "−40% séries,
+      // −12% carga" para todo mundo, enquanto o motor aplicava −10% de carga ao
+      // iniciante (séries mantidas) e −50% de volume ao intermediário.
+      const applied = experience === 'beginner'
+        ? 'carga ~10% abaixo do seu top, mantendo séries e repetições'
+        : 'volume reduzido à metade, mantendo a carga';
+      await logCoachDecision(supabase, userId, 'treino', `Deload aplicado ${scope} (${applied}, por 7 dias)`, reason);
+      await logTimeline(supabase, userId, 'deload', 'Deload aplicado', `${scope}: ${changed} exercício(s) — ${applied}`);
+      await logDecision(supabase, userId, { trigger: anySignal ? 'fadiga/estagnacao' : 'deload_solicitado', engine: 'deload-engine', domain: 'recovery', decision: `Deload ${scope}: ${applied} (7 dias)`, inputs: { changed, scope, anySignal, experience }, applied: changed > 0 });
       return { ok: changed > 0, message: changed > 0
-        ? `Deload aplicado ${scope}: ${changed} exercício(s) com séries e carga reduzidas por 7 dias (lido do seu histórico).`
+        ? `Deload aplicado ${scope}: ${changed} exercício(s) — ${applied}, por 7 dias (lido do seu histórico).`
         : 'Deload não alterou os exercícios.' };
     }
 

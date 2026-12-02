@@ -15,6 +15,7 @@ import { detectMesocyclePhase } from '../../../src/lib/edn/training-periodizatio
 import { buildAthleteTrainingSnapshot, type SnapshotSetRow } from '../../../src/lib/edn/athlete-training-snapshot';
 import { analyzeExerciseHistory } from '../../../src/lib/edn/exercise-history-intelligence';
 import { safeTargetRir } from '../../../src/lib/edn/rir-rpe-engine';
+import { defaultSets } from '../../../src/lib/edn/set-types';
 
 const out: Record<string, unknown> = {};
 const cases = [
@@ -67,7 +68,13 @@ inv('P6 (sem RIR): não sobe carga sem saber o esforço', !/increase_load/.test(
 
 // RIR alvo para iniciante
 out.safeTargetRir = { beginnerCompound: safeTargetRir('beginner', true, 2), note: 'motor existe mas não é chamado em produção' };
-inv('Iniciante em composto recebe RIR planejado ≥ 3 na execução', false, 'defaultSets usa RIR 2 (t02); safeTargetRir (rir-rpe-engine) só é importado por double-progression-engine, sem chamador');
+// TR-05: safeTargetRir passou a decidir de fato (set-types.defaultSets e load-intelligence).
+const rirIniciante = defaultSets(3, { isCompound: true, experience: 'beginner' }).filter((x) => x.setType === 'top' || x.setType === 'working');
+const prescIniciante = prescribeLoads({ history: [{ weightKg: 60, reps: 10, rir: 2, dateMs: 1 }], repsMin: 8, repsMax: 12, isCompound: true, workingSetsCount: 2, experience: 'beginner', recoveryCategory: 'good' })!;
+out.safeTargetRir = { beginnerCompound: safeTargetRir('beginner', true, 2), execucao: rirIniciante.map((x) => x.plannedRir), prescricao: prescIniciante.sets.filter((x) => x.kind === 'top' || x.kind === 'working').map((x) => x.targetRir) };
+inv('Iniciante em composto recebe RIR planejado ≥ 3 na execução',
+  rirIniciante.every((x) => Number(x.plannedRir) >= 3) && (prescIniciante.topSet.targetRir ?? 0) >= 3,
+  `execução=${rirIniciante.map((x) => x.plannedRir).join(',')} prescrição top=${prescIniciante.topSet.targetRir}`);
 
 // Deload: cinco números para o mesmo conceito
 {
@@ -89,7 +96,14 @@ inv('Iniciante em composto recebe RIR planejado ≥ 3 na execução', false, 'de
   inv('Deload diferencia iniciante (−10% carga, mantém séries) de intermediário/avançado (−50% volume, carga mantida)',
     dBeg.deloadSets === 4 && dBeg.deloadLoadKg === 90 && dInt.deloadSets === 2 && dInt.deloadLoadKg === 100,
     `iniciante ${dBeg.currentSets}→${dBeg.deloadSets} séries @ ${dBeg.deloadLoadKg}kg · inter ${dInt.currentSets}→${dInt.deloadSets} @ ${dInt.deloadLoadKg}kg`);
-  inv('Um único caminho de deload aplica os números que exibe', false, 'quatro caminhos com números distintos (tabela acima)');
+  // TR-16: o número GRAVADO pelo deload-engine é o que a prescrição aplica, e
+  // apply_deload deixou de ser caminho paralelo (delega ao create_deload).
+  const liComPlano = prescribeLoads({ history: [{ weightKg: 100, reps: 8, rir: 1, dateMs: 3 }], repsMin: 8, repsMax: 12, isCompound: true,
+    workingSetsCount: 3, recoveryCategory: 'good', deloadActive: true, deloadLoadKg: dBeg.deloadLoadKg })!;
+  out.deloadSingleSource = { gravado: dBeg.deloadLoadKg, prescrito: liComPlano.topSet.weightKg };
+  inv('Um único caminho de deload aplica os números que exibe',
+    liComPlano.topSet.weightKg === dBeg.deloadLoadKg,
+    `gravado ${dBeg.deloadLoadKg}kg → prescrito ${liComPlano.topSet.weightKg}kg`);
 }
 
 // Periodização: fase por calendário

@@ -41,6 +41,8 @@ export interface MuscleVolumePlan {
   target_weekly_sets: number;
   recommended_frequency: 1 | 2 | 3;
   is_weak_point: boolean;
+  /** TR-12 — grupo priorizado pelo atleta (não é ponto fraco detectado). */
+  is_declared_priority?: boolean;
   reason: string;
 }
 
@@ -48,6 +50,13 @@ export interface VolumeIntelligenceInput {
   muscles: MuscleVolumeState[];
   experience: ExperienceLevel;
   weakPoints?: string[];                       // grupos priorizados
+  /**
+   * TR-12 — prioridades DECLARADAS pelo atleta (priority_muscle_1/2). Existiam
+   * três regras textuais conflitantes e nenhum efeito determinístico: o plano
+   * dizia "prioridade peito via posição>seleção>frequência" e o alvo de volume
+   * de peito saía idêntico ao de qualquer outro grupo.
+   */
+  declaredPriorities?: string[];
   recovery?: RecoveryCategory;
   cardioInterferenceMuscles?: string[];        // grupos afetados por cardio
   individualLandmarks?: Record<string, VolumeLandmarks>; // override do training-response-profile
@@ -73,6 +82,15 @@ const BASE_LANDMARKS: Record<string, VolumeLandmarks> = {
 };
 
 const DEFAULT_LM: VolumeLandmarks = { mev: 8, mav: 14, mrv: 18 };
+
+/**
+ * TR-08 — grupos que um plano de hipertrofia precisa cobrir. O alvo de volume
+ * saía SÓ do histórico (snapshot.perMuscle), então atleta novo não recebia alvo
+ * nenhum: o validador não tinha o que comparar e a IA escolhia o volume livre.
+ */
+export const TRAINABLE_MUSCLE_GROUPS: readonly string[] = [
+  'chest', 'back', 'legs', 'glutes', 'shoulders', 'biceps', 'triceps', 'abs', 'calves',
+];
 
 // Teto do curso: a faixa prática vai até ~20 séries/sem (avançado). Nunca ultrapassa 20.
 const COURSE_CEILING = 20;
@@ -117,6 +135,7 @@ function frequencyForSets(sets: number): 1 | 2 | 3 {
 export function planMuscleVolume(input: VolumeIntelligenceInput): MuscleVolumePlan[] {
   const recovery = input.recovery ?? 'good';
   const weak = new Set(input.weakPoints ?? []);
+  const declared = new Set(input.declaredPriorities ?? []);
   const cardioHit = new Set(input.cardioInterferenceMuscles ?? []);
   const recoveryPoor = recovery === 'low' || recovery === 'critical';
 
@@ -151,6 +170,17 @@ export function planMuscleVolume(input: VolumeIntelligenceInput): MuscleVolumePl
       reasons.push('Ponto fraco — priorizar volume no topo da faixa adaptativa.');
     }
 
+    // TR-12: prioridade declarada tem EFEITO — alvo no topo da faixa produtiva
+    // (teto do MRV, nunca além) e frequência mínima de 2x/semana. Acima do MRV a
+    // prioridade não vira mais volume: viraria lesão, não resultado.
+    const isPriority = declared.has(m.muscle_group);
+    if (isPriority && status !== 'over_mrv') {
+      target = Math.min(lm.mrv, Math.max(target, lm.mav + 2));
+      reasons.push('Prioridade declarada — volume no topo da faixa, com frequência 2x/semana.');
+    } else if (isPriority) {
+      reasons.push('Prioridade declarada, mas o grupo já está acima do MRV — sustentar antes de somar volume.');
+    }
+
     // recuperação baixa: conter
     if (recoveryPoor) {
       target = Math.max(lm.mev, target - 2);
@@ -164,7 +194,9 @@ export function planMuscleVolume(input: VolumeIntelligenceInput): MuscleVolumePl
     }
 
     target = Math.max(0, Math.round(target));
-    const frequency = frequencyForSets(target);
+    const frequency = isPriority && status !== 'over_mrv'
+      ? (Math.max(2, frequencyForSets(target)) as 1 | 2 | 3)
+      : frequencyForSets(target);
 
     return {
       muscle_group: m.muscle_group,
@@ -174,6 +206,7 @@ export function planMuscleVolume(input: VolumeIntelligenceInput): MuscleVolumePl
       target_weekly_sets: target,
       recommended_frequency: frequency,
       is_weak_point: isWeak,
+      is_declared_priority: isPriority,
       reason: reasons.join(' '),
     };
   });

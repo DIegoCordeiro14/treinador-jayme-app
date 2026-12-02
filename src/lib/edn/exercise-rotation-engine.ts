@@ -104,7 +104,7 @@ export interface RotationResult {
   ranked: { candidate: RotationCandidate; score: number }[];
 }
 
-function scoreCandidate(target: PatternProfile, cand: RotationCandidate, targetId: string): number {
+function scoreCandidate(target: PatternProfile, cand: RotationCandidate, targetId: string, targetName: string): number {
   if (cand.id === targetId) return -1; // nunca o mesmo
   const cp = classifyPattern(cand);
   let score = 0;
@@ -112,6 +112,13 @@ function scoreCandidate(target: PatternProfile, cand: RotationCandidate, targetI
   // grupo muscular igual é obrigatório para pontuar alto
   if (cp.muscle_group === target.muscle_group) score += 40;
   else return 0;
+
+  // TR-21: a FUNÇÃO vem antes do padrão. Família diferente dentro do mesmo
+  // grupo não é substituto — é outro exercício (extensora por flexora).
+  const tf = functionalFamily(targetName, target.pattern);
+  const cf = functionalFamily(cand.name, cp.pattern);
+  if (tf !== cf) return 0;
+  score += 30;
 
   // mesmo padrão de movimento é o mais importante
   if (cp.pattern === target.pattern) score += 35;
@@ -128,6 +135,49 @@ function scoreCandidate(target: PatternProfile, cand: RotationCandidate, targetI
   return score;
 }
 
+/**
+ * TR-21/TR-32 — FAMÍLIA FUNCIONAL do exercício.
+ *
+ * O padrão de movimento ('isolation', 'squat'…) é grosso demais para escolher um
+ * substituto: dentro de "legs/isolation" cabem Cadeira Extensora e Cadeira
+ * Flexora, que são ANTAGONISTAS — e o motor trocava uma pela outra. "legs"
+ * também mistura quadríceps e posteriores. A família descreve a FUNÇÃO
+ * articular, que é o que um substituto precisa preservar.
+ */
+export type FunctionalFamily = string;
+
+const FAMILY_RULES: [RegExp, FunctionalFamily][] = [
+  [/extensora|extensao de joelho|leg extension/, 'knee_extension'],
+  [/flexora|leg curl|flexao de joelho/, 'knee_flexion'],
+  [/abdutora|abducao/, 'hip_abduction'],
+  [/adutora|aducao/, 'hip_adduction'],
+  [/panturrilha|gemeos|soleo|calf/, 'ankle_plantar_flexion'],
+  [/punho|antebraco|wrist/, 'wrist'],
+  [/rosca inversa/, 'elbow_flexion_pronated'],
+  [/rosca|curl|biceps/, 'elbow_flexion'],
+  [/coice de gluteo|kickback|coice/, 'hip_extension_isolated'],
+  [/triceps|frances|testa|mergulho|supino fechado/, 'elbow_extension'],
+  [/elevacao lateral|lateral raise/, 'shoulder_abduction'],
+  [/elevacao frontal|front raise/, 'shoulder_flexion'],
+  [/inverso|face pull|remada alta|reverse fly/, 'scapular_rear_delt'],
+  [/encolhimento|shrug/, 'scapular_elevation'],
+  [/crucifixo|crossover|voador|pec deck|fly/, 'horizontal_adduction'],
+  [/pullover/, 'shoulder_extension_lat'],
+  [/abdominal|prancha|obliquo|roda|elevacao de pernas|rotacao|crunch|plank/, 'core'],
+  [/hiperextensao|extensao lombar/, 'spinal_extension'],
+  [/elevacao pelvica|hip thrust|ponte/, 'hip_extension_bridge'],
+  [/stiff|terra romeno|romanian/, 'hinge_posterior'],
+  [/levantamento terra|deadlift/, 'hinge_deadlift'],
+  [/farmer|burpee|swing/, 'conditioning'],
+  [/sumo/, 'squat_sumo'],
+];
+
+export function functionalFamily(name: string, pattern: MovementPattern): FunctionalFamily {
+  const n = norm(name);
+  for (const [re, f] of FAMILY_RULES) if (re.test(n)) return f;
+  return pattern;
+}
+
 function isRelatedPattern(a: MovementPattern, b: MovementPattern): boolean {
   const push = new Set<MovementPattern>(['horizontal_push', 'vertical_push']);
   const pull = new Set<MovementPattern>(['horizontal_pull', 'vertical_pull']);
@@ -139,16 +189,28 @@ function isRelatedPattern(a: MovementPattern, b: MovementPattern): boolean {
   );
 }
 
+export interface RotationOptions {
+  /**
+   * TR-21 — equipamento que o atleta REALMENTE tem. Sem isto, quem treina em
+   * casa (halteres + peso corporal) recebia substituto de máquina de academia:
+   * o motor via o catálogo inteiro como disponível.
+   */
+  availableEquipment?: string[] | null;
+}
+
 export function pickRotation(
   target: RotationCandidate,
   candidates: RotationCandidate[],
-  excludeIds: string[] = []
+  excludeIds: string[] = [],
+  opts?: RotationOptions
 ): RotationResult {
   const tp = classifyPattern(target);
   const exclude = new Set([target.id, ...excludeIds]);
-  const ranked = candidates
+  const equip = (opts?.availableEquipment ?? []).filter(Boolean);
+  const pool = equip.length ? candidates.filter((c) => equip.includes(c.equipment)) : candidates;
+  const ranked = pool
     .filter((c) => !exclude.has(c.id))
-    .map((c) => ({ candidate: c, score: scoreCandidate(tp, c, target.id) }))
+    .map((c) => ({ candidate: c, score: scoreCandidate(tp, c, target.id, target.name) }))
     .filter((r) => r.score > 0)
     .sort((a, b) => b.score - a.score);
 

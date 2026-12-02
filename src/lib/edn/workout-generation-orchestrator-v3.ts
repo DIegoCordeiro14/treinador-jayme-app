@@ -63,11 +63,24 @@ export function orchestrateGenerationV3(i: OrchestratorInput): GenerationV3 {
   // 9. Effective volume (direct + indirect)
   const effectiveVolume = safe(() => computeEffectiveVolume(i.plannedForVolume), { direct: {}, indirect: {}, effective: {} } as EffectiveVolumeResult, warnings, 'effective-volume');
 
+  // TR-09: há DOIS momentos — antes da IA (sem plano) e depois dela (com plano).
+  // Antes, `plannedForVolume` e `plannedPatterns` vêm vazios, e o guarda de
+  // equilíbrio lia "0 séries em tudo": o prompt afirmava ao modelo que o atleta
+  // estava desequilibrado em todos os grupos e que TODOS os padrões faltavam —
+  // uma afirmação falsa sobre um plano que ainda não existia.
+  const hasPlan = (i.plannedForVolume?.length ?? 0) > 0 || (i.plannedPatterns?.length ?? 0) > 0;
+  const NEUTRAL_BALANCE = { pairs: [], floorViolations: [], balanced: true, adjustments: [] } as BalanceGuardResult;
+  const NEUTRAL_COVERAGE = { expected: [], covered: [], missing: [], coveragePct: 100, adequate: true, note: '' } as CoverageResult;
+
   // 10. Muscle balance guard
-  const balance = safe(() => checkBalance({ effectiveVolume: effectiveVolume.effective, minFloor: i.minFloor }), { pairs: [], floorViolations: [], balanced: true, adjustments: [] } as BalanceGuardResult, warnings, 'balance');
+  const balance = hasPlan
+    ? safe(() => checkBalance({ effectiveVolume: effectiveVolume.effective, minFloor: i.minFloor }), NEUTRAL_BALANCE, warnings, 'balance')
+    : NEUTRAL_BALANCE;
 
   // 16. Movement pattern coverage
-  const coverage = safe(() => analyzeCoverage(i.objective, i.plannedPatterns), { expected: [], covered: [], missing: [], coveragePct: 100, adequate: true, note: '' } as CoverageResult, warnings, 'coverage');
+  const coverage = hasPlan
+    ? safe(() => analyzeCoverage(i.objective, i.plannedPatterns), NEUTRAL_COVERAGE, warnings, 'coverage')
+    : NEUTRAL_COVERAGE;
 
   // ── Bloco de prompt (números vêm daqui; a IA só organiza) ──
   const lines: string[] = [];
@@ -78,11 +91,34 @@ export function orchestrateGenerationV3(i: OrchestratorInput): GenerationV3 {
   lines.push(`• Orçamento de recuperação: ${recoveryBudget.verdict} (capacidade ${recoveryBudget.capacityScore}/100, até +${recoveryBudget.extraSetsAllowed} séries). ${recoveryBudget.verdict === 'add_stimulus' ? 'Pode adicionar estímulo estratégico.' : 'NÃO inflar volume — redistribuir/estabilizar.'}`);
   const volLine = Object.entries(i.volumeTargets).slice(0, 12).map(([m, t]) => `${m}=${t}`);
   if (volLine.length) lines.push('• Volume-alvo/semana (efetivo, já considerando indireto): ' + volLine.join('; ') + '.');
-  if (balance.adjustments.length) lines.push('• Equilíbrio a preservar: ' + balance.adjustments.slice(0, 4).join(' ') );
-  if (!coverage.adequate) lines.push('• Cobrir padrões ausentes: ' + coverage.missing.join(', ') + '.');
+  if (hasPlan && balance.adjustments.length) lines.push('• Equilíbrio a preservar: ' + balance.adjustments.slice(0, 4).join(' '));
+  if (hasPlan && !coverage.adequate) lines.push('• Cobrir padrões ausentes: ' + coverage.missing.join(', ') + '.');
+  if (!hasPlan) {
+    const expected = analyzeCoverage(i.objective, []).expected;
+    if (expected.length) lines.push('• Padrões a cobrir no plano: ' + expected.join(', ') + '.');
+  }
   const promptBlock = '\n' + lines.join('\n');
 
-  const validate = (planDays: { exercises: ValidatorPlanExercise[] }[], ctx?: { recoveryRespected?: boolean; sessionDurationOk?: boolean }) => {
+  const validate = (planDays: { exercises: ValidatorPlanExercise[] }[], ctx?: { recoveryRespected?: boolean; sessionDurationOk?: boolean; patterns?: string[] }) => {
+    // TR-09: equilíbrio e cobertura do PLANO PROPOSTO — antes vinham do cálculo
+    // pré-IA (plano vazio), então todo plano era reprovado por "desequilíbrio"
+    // e "cobertura inadequada" independentemente do que a IA devolveu.
+    const planRows = planDays.flatMap((d) => d.exercises.map((e) => ({
+      muscle_group: e.muscle_group, pattern: e.pattern ?? 'isolation', sets: e.sets,
+    })));
+    const planEffective = safe(() => computeEffectiveVolume(planRows), { direct: {}, indirect: {}, effective: {} } as EffectiveVolumeResult, warnings, 'plan-effective-volume');
+    const planBalance = planRows.length
+      ? safe(() => checkBalance({ effectiveVolume: planEffective.effective, minFloor: i.minFloor }), NEUTRAL_BALANCE, warnings, 'plan-balance')
+      : NEUTRAL_BALANCE;
+    // O vocabulário de padrão do volume efetivo ('isolation', 'lunge', 'carry')
+    // é mais largo que o da cobertura; o que não existe lá é ignorado.
+    const COVERAGE_PATTERNS: readonly string[] = ['squat', 'hinge', 'horizontal_push', 'horizontal_pull', 'vertical_push', 'vertical_pull', 'unilateral', 'stability'];
+    const planPatterns = (ctx?.patterns ?? planDays.flatMap((d) => d.exercises.map((e) => String(e.pattern ?? 'isolation'))))
+      .filter((x) => COVERAGE_PATTERNS.includes(x)) as CoveragePattern[];
+    const planCoverage = planRows.length
+      ? safe(() => analyzeCoverage(i.objective, planPatterns), NEUTRAL_COVERAGE, warnings, 'plan-coverage')
+      : NEUTRAL_COVERAGE;
+
     const vInput: ValidatorInput = {
       days: planDays,
       safeExerciseIds: i.safeExerciseIds,
@@ -90,27 +126,27 @@ export function orchestrateGenerationV3(i: OrchestratorInput): GenerationV3 {
       restrictedIds: i.restrictedIds,
       volumeTargets: i.volumeTargets,
       priorityMuscles,
-      balanced: balance.balanced,
+      balanced: planBalance.balanced,
       recoveryRespected: ctx?.recoveryRespected ?? true,
       sessionDurationOk: ctx?.sessionDurationOk ?? true,
-      patternCoverageOk: coverage.adequate,
+      patternCoverageOk: planCoverage.adequate,
     };
     const validation = validatePlan(vInput);
     const eqInput: EquilibriumInput = {
       priorityRespected: !validation.issues.some((x) => x.stage === 'priority'),
-      muscleBalanced: balance.balanced,
+      muscleBalanced: planBalance.balanced,
       volumeWithinTargets: !validation.issues.some((x) => x.stage === 'volume'),
       frequencyAdequate: true,
       recoveryRespected: ctx?.recoveryRespected ?? true,
       sessionDurationOk: ctx?.sessionDurationOk ?? true,
       cardioConsidered: true,
       safetyRespected: !validation.issues.some((x) => x.stage === 'safety'),
-      patternCoverageOk: coverage.adequate,
+      patternCoverageOk: planCoverage.adequate,
       historyRespected: true,
       adherenceFriendly: true,
     };
     const equilibrium = computeEquilibriumScore(eqInput);
-    return { validation, equilibrium };
+    return { validation, equilibrium, balance: planBalance, coverage: planCoverage, effectiveVolume: planEffective };
   };
 
   return { priorityAllocations, recoveryBudget, effectiveVolume, balance, coverage, promptBlock, warnings, validate };

@@ -20,8 +20,11 @@ const PHASE_LABEL: Record<MesocyclePhase, string> = {
 };
 
 export function detectMesocyclePhase(i: MesocycleInput): MesocycleResult {
-  // Deload: recuperação baixa OU 5+ semanas sem deload com volume alto e sem PR
-  if (i.recoveryCategory === 'critical' || (i.recoveryCategory === 'low' && i.weeksOnPlan % 5 === 0)) {
+  // Deload: recuperação baixa OU 5+ semanas sem deload com volume alto e sem PR.
+  // TR-16/TR-27: a condição era `recuperação baixa E semana múltipla de 5`, então
+  // a fase de deload dependia do CALENDÁRIO: o mesmo atleta mal recuperado era
+  // 'volume' na semana 4 e 'deload' na 5. Fadiga não espera a semana certa.
+  if (i.recoveryCategory === 'critical' || i.recoveryCategory === 'low') {
     return { phase: 'deload', label: PHASE_LABEL.deload, focus: 'Reduzir volume ~40% e intensidade — supercompensar.' };
   }
   if (i.weeksOnPlan >= 5 && !i.hadPrRecently && (i.recentVolumeTrendPct ?? 0) <= 0) {

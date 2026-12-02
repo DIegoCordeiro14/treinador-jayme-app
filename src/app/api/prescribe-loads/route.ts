@@ -4,6 +4,11 @@ import { prescribeLoads, roundToAvailableLoad, type SetPerf, type RecoveryCatego
 import { buildSetProfiles, profileFor, type SetHistoryRecord } from '@/lib/edn/set-progression-engine';
 import { analyzeFeedbackLoop, type SessionOutcome } from '@/lib/edn/feedback-loop-engine';
 import { isDeloadActive, parseLocalDate } from '@/lib/edn/deload-expiry';
+import { autoSetTypes } from '@/lib/edn/set-types';
+import { classifyPattern } from '@/lib/edn/exercise-rotation-engine';
+
+// TR-20/TR-22: padrões multiarticulares — fallback quando is_compound é nulo.
+const COMPOUND_PATTERNS = ['squat', 'hinge', 'lunge', 'horizontal_push', 'vertical_push', 'horizontal_pull', 'vertical_pull', 'carry'];
 
 export const runtime = 'nodejs';
 export const maxDuration = 15;
@@ -23,7 +28,7 @@ export async function GET(req: NextRequest) {
   // valida posse do dia
   const { data: day } = await supabase
     .from('workout_days')
-    .select('id, plan_id, plan:workout_plans!inner(user_id, deload_until), workout_exercises(id, exercise_id, sets, reps_min, reps_max, deload_active, deload_load_kg, pre_deload_sets, exercise:exercises(name, muscle_group))')
+    .select('id, plan_id, plan:workout_plans!inner(user_id, deload_until), workout_exercises(id, exercise_id, sets, reps_min, reps_max, deload_active, deload_load_kg, pre_deload_sets, exercise:exercises(name, muscle_group, is_compound))')
     .eq('id', dayId)
     .maybeSingle();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -45,8 +50,26 @@ export async function GET(req: NextRequest) {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const exercises: any[] = (day as any).workout_exercises ?? [];
-  const compoundMuscles = ['legs', 'back', 'chest'];
   const out: Record<string, unknown> = {};
+
+  // TR-05: nível do atleta — piso de RIR e existência de Top Set.
+  const { data: profRow } = await supabase.from('profiles').select('experience_level').eq('id', user.id).maybeSingle();
+  const experience = ((profRow as any)?.experience_level ?? 'intermediate') as 'beginner' | 'intermediate' | 'advanced';
+
+  // TR-19: as LINHAS da sessão (estrutura salva no plano). A prescrição de carga
+  // tem de cobrir exatamente estas linhas — nem a mais, nem a menos.
+  const planSets: Record<string, { setType: string; targetRir: number | null }[]> = {};
+  try {
+    const { data: cfg } = await supabase
+      .from('workout_exercise_sets')
+      .select('workout_exercise_id, position, set_type, target_rir')
+      .in('workout_exercise_id', exercises.map((e) => e.id))
+      .eq('is_active', true)
+      .order('position', { ascending: true });
+    for (const c of (cfg ?? []) as any[]) {
+      (planSets[c.workout_exercise_id] ?? (planSets[c.workout_exercise_id] = [])).push({ setType: c.set_type, targetRir: c.target_rir ?? null });
+    }
+  } catch { /* tabela pode faltar: cai no padrão de autoSetTypes */ }
 
   for (const ex of exercises) {
     const exId = ex.exercise_id;
@@ -70,13 +93,26 @@ export async function GET(req: NextRequest) {
     }
     const history = Object.values(bySession).sort((a, b) => (a.dateMs ?? 0) - (b.dateMs ?? 0)).slice(-10);
 
+    // TR-20: composto vem de exercises.is_compound. Deduzir pelo GRUPO MUSCULAR
+    // (legs/back/chest) classificava Cadeira Extensora como composto e Rosca
+    // Direta de pé como isolado — o que muda nº de aquecimentos e % dos working.
+    const isCompound = ex.exercise?.is_compound != null
+      ? ex.exercise.is_compound === true
+      : COMPOUND_PATTERNS.includes(classifyPattern({ id: ex.exercise_id, name: ex.exercise?.name ?? '', muscle_group: ex.exercise?.muscle_group ?? '', equipment: '' }).pattern);
+    const setPlan = (planSets[ex.id] ?? []).length
+      ? planSets[ex.id].map((x) => x.setType)
+      : autoSetTypes(ex.sets ?? 3, { isCompound, experience });
     const presc = prescribeLoads({
       history,
       repsMin: ex.reps_min ?? 8, repsMax: ex.reps_max ?? 12,
-      isCompound: compoundMuscles.includes(ex.exercise?.muscle_group),
+      isCompound,
       workingSetsCount: Math.max(1, (ex.sets ?? 3) - 1),
+      setPlan,
+      experience,
       recoveryCategory,
       deloadActive,
+      // TR-16: a carga de deload exibida no plano é a que vale na série.
+      deloadLoadKg: ex.deload_active === true ? (ex.deload_load_kg ?? null) : null,
     });
     // Histórico por POSIÇÃO de série (working) — cada working usa a resposta real da sua posição
     const typeMap: Record<string, any> = { aquecimento: 'aquecimento', warmup: 'aquecimento', feeder: 'feeder', top: 'top', top_set: 'top', working: 'working', backoff: 'backoff', corrective: 'corrective' };

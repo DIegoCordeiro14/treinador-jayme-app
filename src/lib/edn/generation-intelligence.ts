@@ -17,7 +17,7 @@ import {
 } from './athlete-training-snapshot';
 import { analyzeExerciseHistory, retainedExerciseIds, exercisesToSwap } from './exercise-history-intelligence';
 import { pickRotation, type RotationCandidate } from './exercise-rotation-engine';
-import { planMuscleVolume, type VolumeLandmarks } from './muscle-volume-intelligence';
+import { planMuscleVolume, TRAINABLE_MUSCLE_GROUPS, type VolumeLandmarks } from './muscle-volume-intelligence';
 import { bestSplit } from './split-generation-engine';
 import { rankBySuitability, type SuitabilityExercise } from './exercise-suitability-score';
 import { analyzeStagnation } from './stagnation-engine';
@@ -27,6 +27,8 @@ export interface GenerationIntelligenceInput {
   sets: SnapshotSetRow[];
   candidates: (SuitabilityExercise & RotationCandidate)[]; // catálogo seguro
   weakPoints?: string[];
+  /** TR-12 — prioridades declaradas (profiles.priority_muscle_1/2). */
+  declaredPriorities?: string[];
   recovery?: 'excellent' | 'good' | 'moderate' | 'low' | 'critical';
   cardio?: { sessions_last_7d: number; minutes_last_7d: number; interfering_muscles: string[] };
   restrictions?: SnapshotConditionRestriction[];
@@ -80,7 +82,8 @@ export function buildGenerationIntelligence(input: GenerationIntelligenceInput):
     const target = input.candidates.find((c) => c.id === d.exercise_id) ?? {
       id: d.exercise_id, name: d.exercise_name, muscle_group: d.muscle_group, equipment: 'machine',
     };
-    const rot = pickRotation(target as RotationCandidate, input.candidates, retainedIds);
+    // TR-21: o substituto respeita o equipamento que o atleta tem.
+    const rot = pickRotation(target as RotationCandidate, input.candidates, retainedIds, { availableEquipment: input.profile.available_equipment ?? null });
     return {
       from_id: d.exercise_id,
       from_name: d.exercise_name,
@@ -92,14 +95,25 @@ export function buildGenerationIntelligence(input: GenerationIntelligenceInput):
   });
 
   // 4) Volume + frequência por grupo
-  const volumePlan = planMuscleVolume({
-    muscles: snapshot.perMuscle.map((m) => ({
+  // TR-08: todos os grupos do plano recebem alvo, mesmo sem histórico (0 séries
+  // é um dado, não ausência de dado). Sem isto o atleta novo ia para a IA sem
+  // nenhum alvo de volume e o validador pós-IA não tinha com o que comparar.
+  const seen = new Set(snapshot.perMuscle.map((m) => m.muscle_group));
+  const musclesForPlan = [
+    ...snapshot.perMuscle.map((m) => ({
       muscle_group: m.muscle_group,
       weekly_sets: m.weekly_sets,
       sessions_per_week: m.sessions_per_week,
     })),
+    ...TRAINABLE_MUSCLE_GROUPS.filter((mg) => !seen.has(mg)).map((mg) => ({
+      muscle_group: mg, weekly_sets: 0, sessions_per_week: 0,
+    })),
+  ];
+  const volumePlan = planMuscleVolume({
+    muscles: musclesForPlan,
     experience: input.profile.experience,
     weakPoints: input.weakPoints,
+    declaredPriorities: input.declaredPriorities,
     recovery,
     cardioInterferenceMuscles: snapshot.cardioInterferenceMuscles,
     individualLandmarks: input.individualLandmarks,

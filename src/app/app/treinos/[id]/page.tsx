@@ -29,41 +29,16 @@ import { MUSCLE_GROUP_LABELS, MUSCLE_GROUP_COLORS, GOAL_LABELS } from "@/types";
 import type { WorkoutPlan, Exercise, WorkoutExerciseWithExercise, MuscleGroup } from "@/types";
 import { cn } from "@/lib/utils";
 import { AutoProgressionBanner } from "@/components/workout/auto-progression-banner";
+import { generateFallbackPlan } from "@/lib/edn/fallback-plan-generator";
 
 // ─── Split Templates (fallback) ───────────────────────────────────────────────
-const SPLIT_TEMPLATES: Record<number, MuscleGroup[][]> = {
-  2: [["chest","shoulders","triceps","abs"],["back","biceps","legs","calves"]],
-  3: [["chest","triceps","shoulders"],["back","biceps"],["legs","calves","abs"]],
-  4: [["chest","triceps","abs"],["back","biceps"],["shoulders","abs"],["legs","calves"]],
-  5: [["chest","triceps"],["back","biceps"],["legs","calves"],["shoulders","abs"],["chest","back","legs"]],
-  6: [["chest","triceps"],["back","biceps"],["legs","calves"],["shoulders","abs"],["chest","back"],["legs","abs"]],
-};
-
-type GoalParams = { setsCompound:number; setsIsolation:number; repsMinCompound:number; repsMaxCompound:number; repsMinIsolation:number; repsMaxIsolation:number; restCompound:number; restIsolation:number };
-const GOAL_PARAMS: Record<string,GoalParams> = {
-  definition: { setsCompound:4, setsIsolation:3, repsMinCompound:10, repsMaxCompound:15, repsMinIsolation:12, repsMaxIsolation:20, restCompound:75, restIsolation:60 },
-  weight_loss: { setsCompound:3, setsIsolation:3, repsMinCompound:12, repsMaxCompound:18, repsMinIsolation:15, repsMaxIsolation:20, restCompound:60, restIsolation:45 },
-  hypertrophy: { setsCompound:4, setsIsolation:3, repsMinCompound:8, repsMaxCompound:12, repsMinIsolation:10, repsMaxIsolation:15, restCompound:90, restIsolation:75 },
-  strength: { setsCompound:5, setsIsolation:4, repsMinCompound:4, repsMaxCompound:6, repsMinIsolation:6, repsMaxIsolation:10, restCompound:180, restIsolation:120 },
-};
-const COMPOUND_KW = ["Supino","Agachamento","Levantamento Terra","Remada Curvada","Puxada","Desenvolvimento com Barra","Stiff","Leg Press"];
-const MUSCLE_PRIORITY: Partial<Record<MuscleGroup,string[]>> = {
-  chest:["Supino Reto","Supino Inclinado","Crucifixo"],
-  back:["Puxada Frontal","Remada Curvada","Levantamento Terra"],
-  shoulders:["Desenvolvimento com Barra","Desenvolvimento Arnold","Elevação Lateral"],
-  biceps:["Rosca Direta","Rosca Scott"],
-  triceps:["Tríceps Testa","Tríceps Corda"],
-  legs:["Agachamento","Leg Press 45°","Stiff","Cadeira Extensora","Cadeira Flexora"],
-  calves:["Panturrilha em Pé"],
-  abs:["Abdominal Crunch"],
-};
+// ─── Rótulos de dia (fallback) ───────────────────────────────────────────────
 const DAY_LABELS: Record<string,string> = {
   "chest,triceps,abs":"Peito + Tríceps + Abs","chest,triceps":"Peito + Tríceps",
   "chest,triceps,shoulders":"Push (Empurra)","back,biceps":"Costas + Bíceps",
   "shoulders,abs":"Ombros + Abs","legs,calves":"Pernas","legs,calves,abs":"Pernas + Abs",
 };
-function getDayLabel(g: MuscleGroup[]){ const k=g.join(","); return DAY_LABELS[k]??g.map(x=>MUSCLE_GROUP_LABELS[x]??x).join(" + "); }
-function isCompound(n:string){ return COMPOUND_KW.some(k=>n.includes(k)); }
+function getDayLabel(g: string[]){ const k=g.join(","); return DAY_LABELS[k]??g.map(x=>MUSCLE_GROUP_LABELS[x as MuscleGroup]??x).join(" + "); }
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type AutoExercise = {
@@ -73,39 +48,20 @@ type AutoExercise = {
 };
 type DayPlan = { dayId:string; dayName:string; focusLabel:string; muscleGroups:MuscleGroup[]; exercises:AutoExercise[] };
 
-// ─── Fallback generator ───────────────────────────────────────────────────────
-function generateFallback(sortedDays:{id:string;name:string}[], daysPerWeek:number, goal:string, pool:Exercise[], level:string, highBMI:boolean, excluded:Set<string>=new Set()): DayPlan[] {
-  const template = SPLIT_TEMPLATES[Math.min(daysPerWeek,6)] ?? SPLIT_TEMPLATES[3];
-  let effectiveGoal = goal; if(level==="beginner"&&goal==="hypertrophy") effectiveGoal="hypertrophy";
-  const params = GOAL_PARAMS[effectiveGoal] ?? GOAL_PARAMS["hypertrophy"];
-  // TR-02: o gerador reserva aplica os mesmos filtros de segurança — nunca usa um exercício
-  // proibido pelo atleta ou restrito por condição física confirmada.
-  const safePool = excluded.size ? pool.filter(ex => !excluded.has(ex.name.toLowerCase())) : pool;
-  const filtered = safePool.filter(ex => level!=="beginner"||ex.difficulty!=="advanced");
-  return sortedDays.map((day,i) => {
-    const mgs = template[i%template.length];
-    const dayEx: AutoExercise[] = [];
-    let order = 0;
-    mgs.forEach((mg,mgIdx) => {
-      const prio = MUSCLE_PRIORITY[mg]??[];
-      let exs = filtered.filter(e=>e.muscle_group===mg).sort((a,b)=>{
-        const aP=prio.indexOf(a.name); const bP=prio.indexOf(b.name);
-        return (aP===-1?99:aP)-(bP===-1?99:bP);
-      });
-      if(highBMI&&mg==="legs") exs=[...exs.filter(e=>e.equipment==="machine"),...exs.filter(e=>e.equipment!=="machine")];
-      const max = mgIdx===0?3:mgIdx===1?2:1;
-      exs.slice(0,Math.min(max,exs.length)).forEach(ex=>{
-        const comp=isCompound(ex.name);
-        dayEx.push({ exerciseId:ex.id, exerciseName:ex.name, muscleGroup:ex.muscle_group,
-          sets:comp?params.setsCompound:params.setsIsolation,
-          repsMin:comp?params.repsMinCompound:params.repsMinIsolation,
-          repsMax:comp?params.repsMaxCompound:params.repsMaxIsolation,
-          restSeconds:comp?params.restCompound:params.restIsolation,
-          orderIndex:order++ });
-      });
-    });
-    return { dayId:day.id, dayName:day.name, focusLabel:getDayLabel(mgs), muscleGroups:mgs, exercises:dayEx };
-  });
+// ─── Gerador reserva ─────────────────────────────────────────────────────────
+// TR-02/TR-24: saiu desta tela para src/lib/edn/fallback-plan-generator.ts —
+// divisão do split-engine (mesma do gerador principal) e os mesmos filtros de
+// segurança. Aqui fica só a adaptação de tipos da tela.
+function generateFallback(sortedDays:{id:string;name:string}[], daysPerWeek:number, goal:string, pool:Exercise[], level:string, highBMI:boolean, excluded:Set<string>=new Set(), availableEquipment?:string[]|null): DayPlan[] {
+  return generateFallbackPlan(
+    sortedDays,
+    pool.map(e => ({ id:e.id, name:e.name, muscle_group:e.muscle_group, equipment:e.equipment ?? null, difficulty:(e as { difficulty?:string|null }).difficulty ?? null })),
+    { daysPerWeek, goal, level, highBMI, excludedNames:excluded, availableEquipment, muscleLabels:MUSCLE_GROUP_LABELS as Record<string,string> },
+  ).map(d => ({
+    dayId:d.dayId, dayName:d.dayName, focusLabel:d.focusLabel || getDayLabel(d.muscleGroups),
+    muscleGroups:d.muscleGroups as MuscleGroup[],
+    exercises:d.exercises.map(e => ({ ...e, muscleGroup:e.muscleGroup as MuscleGroup })),
+  }));
 }
 
 // ─── Progression history type ─────────────────────────────────────────────────

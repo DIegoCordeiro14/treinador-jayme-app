@@ -37,9 +37,19 @@ const PATTERN_TO_FATIGUE: Record<string, FatiguePattern> = {
   squat: 'squat', hinge: 'hinge', lunge: 'lunge', isolation: 'isolation', other: 'isolation',
 };
 
-function technicalDemand(meta: PlanExerciseMeta): number {
+// TR-22: padrões multiarticulares — quando `exercises.is_compound` é nulo (boa
+// parte do catálogo), a ordem caía inteira em `!!undefined` = isolado, e um
+// Crucifixo vinha antes do Supino Reto. O padrão de movimento é o fallback.
+const COMPOUND_PATTERNS: readonly string[] = ['squat', 'hinge', 'lunge', 'horizontal_push', 'vertical_push', 'horizontal_pull', 'vertical_pull', 'carry'];
+
+function isCompoundOf(meta: PlanExerciseMeta, pattern: string): boolean {
+  if (meta.is_compound != null) return meta.is_compound === true;
+  return COMPOUND_PATTERNS.includes(pattern);
+}
+
+function technicalDemand(meta: PlanExerciseMeta, compound: boolean): number {
   const diff = meta.difficulty === 'advanced' ? 0.9 : meta.difficulty === 'intermediate' ? 0.6 : 0.35;
-  const compoundBoost = meta.is_compound ? 0.15 : 0;
+  const compoundBoost = compound ? 0.15 : 0;
   return Math.min(1, diff + compoundBoost);
 }
 
@@ -59,14 +69,15 @@ export function reorderDay(exercises: AiPlanExercise[], ctx: ReorderContext): Ai
   const orderInputs: OrderExercise[] = exercises.map((e) => {
     const meta = ctx.metaById[e.exerciseId] ?? { id: e.exerciseId, name: e.exerciseId, muscle_group: 'full_body', equipment: 'machine' };
     const pat = classifyPattern({ id: meta.id, name: meta.name, muscle_group: meta.muscle_group, equipment: meta.equipment, is_compound: meta.is_compound });
+    const compound = isCompoundOf(meta, pat.pattern);
     const fatigue = exerciseFatigueCost({
       exerciseId: meta.id, name: meta.name,
       pattern: PATTERN_TO_FATIGUE[pat.pattern] ?? 'isolation',
-      is_compound: !!meta.is_compound, sets: e.sets ?? 3, targetRir: e.targetRir ?? 2,
+      is_compound: compound, sets: e.sets ?? 3, targetRir: e.targetRir ?? 2,
     });
     return {
       id: e.exerciseId, name: meta.name, muscle_group: meta.muscle_group,
-      is_compound: !!meta.is_compound, technicalDemand: technicalDemand(meta),
+      is_compound: compound, technicalDemand: technicalDemand(meta, compound),
       isPriorityMuscle: priority.has(meta.muscle_group), fatigueCost: fatigue,
       caution: caution.has(e.exerciseId),
     };

@@ -51,8 +51,12 @@ const candidates = [
 ];
 const rot = pickRotation(inclineBarbell, candidates);
 ok('rotação escolhe supino inclinado halteres', rot.replacement && rot.replacement.id === 'id');
-ok('crucifixo pontua menos que supino halteres',
-   rot.ranked.find(r=>r.candidate.id==='id').score > rot.ranked.find(r=>r.candidate.id==='fly').score);
+// TR-21: crucifixo não é substituto de supino — é outra FUNÇÃO (adução
+// horizontal vs empurrar). Antes só pontuava menos e podia entrar quando não
+// houvesse supino disponível; agora fica fora da lista.
+ok('crucifixo fica fora (função diferente do supino)', !rot.ranked.some(r=>r.candidate.id==='fly'));
+ok('supino inclinado halteres pontua acima do supino reto (mesmo ângulo)',
+   rot.ranked.find(r=>r.candidate.id==='id').score > rot.ranked.find(r=>r.candidate.id==='flat').score);
 ok('remada (outro grupo) fica de fora', !rot.ranked.some(r=>r.candidate.id==='row'));
 
 // classificação de padrões

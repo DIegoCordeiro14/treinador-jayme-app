@@ -92,6 +92,8 @@ export interface MuscleSnapshot {
   sessions_per_week: number;
   last_trained_days_ago: number | null;
   distinct_exercises: number;
+  /** TR-07 — semanas realmente cobertas pelo histórico (base da taxa semanal). */
+  weeks_covered?: number;
 }
 
 export interface AthleteTrainingSnapshot {
@@ -220,7 +222,18 @@ export function buildAthleteTrainingSnapshot(input: SnapshotInput): AthleteTrain
   }
   perExercise.sort((a, b) => b.sessions - a.sessions);
 
-  const weeksInWindow = WINDOW_DAYS / 7;
+  // TR-07: a janela é de 90 dias, mas o DIVISOR tem de ser o período realmente
+  // coberto. Dividir por 90/7 sempre fazia o atleta novo (ou de volta) aparecer
+  // "abaixo do MEV": quem treinou 8 séries/semana por duas semanas era
+  // registrado com 1,2 séries/semana, e o gerador recebia a ordem de subir
+  // volume de um atleta que já estava na faixa.
+  const MIN_WEEKS_FOR_RATE = 1;
+  const oldestMs = sets.reduce<number | null>((m, s) => {
+    const t = new Date(s.performed_at).getTime();
+    return Number.isNaN(t) ? m : (m == null || t < m ? t : m);
+  }, null);
+  const coveredDays = oldestMs != null ? Math.min(WINDOW_DAYS, Math.max(7, Math.ceil((nowMs - oldestMs) / MS_DAY) + 1)) : WINDOW_DAYS;
+  const weeksInWindow = Math.max(MIN_WEEKS_FOR_RATE, coveredDays / 7);
   const byMuscle = new Map<string, SnapshotSetRow[]>();
   for (const s of sets) {
     const arr = byMuscle.get(s.muscle_group) ?? [];
@@ -238,6 +251,7 @@ export function buildAthleteTrainingSnapshot(input: SnapshotInput): AthleteTrain
       sessions_per_week: Math.round((days.size / weeksInWindow) * 10) / 10,
       last_trained_days_ago: last ? daysAgo(last.performed_at, nowMs) : null,
       distinct_exercises: new Set(rows.map((s) => s.exercise_id)).size,
+      weeks_covered: Math.round(weeksInWindow * 10) / 10,
     });
   }
   perMuscle.sort((a, b) => b.weekly_sets - a.weekly_sets);

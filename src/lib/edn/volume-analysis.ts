@@ -2,8 +2,12 @@
  * Volume Analysis — EDN V8
  * Monitora volume por grupo muscular (séries semanais, frequência) e detecta
  * excesso/insuficiência, recomendando séries-alvo. Determinístico.
- * Faixas de referência (séries efetivas/semana, naturais): MEV ~8, MAV 12–18, MRV ~22.
+ * TR-11 — as faixas (MEV/MAV/MRV) vêm de landmarksFor (muscle-volume-intelligence),
+ * a fonte única. Este arquivo tinha as suas próprias constantes (MEV 8, MAV 12–18,
+ * MRV 22) e o muscle-volume-intelligence tinha outras (peito MEV 10, MRV 18, com
+ * escala por nível): o mesmo atleta aparecia "ideal" numa tela e "abaixo" na outra.
  */
+import { landmarksFor, type ExperienceLevel } from './muscle-volume-intelligence';
 
 export interface MuscleWeekVolume {
   muscle: string;
@@ -11,6 +15,10 @@ export interface MuscleWeekVolume {
   setsPrevWeek: number | null;
   frequency: number;           // nº de dias que treinou o grupo na semana
   perfTrendPct: number | null; // tendência de performance (volume de carga) — opcional
+  /** Nível do atleta: escala os landmarks (iniciante precisa de menos volume). */
+  experience?: ExperienceLevel | null;
+  /** Landmarks individuais medidos para este músculo, quando existirem. */
+  individualLandmarks?: { mev: number; mav: number; mrv: number } | null;
 }
 
 export interface MuscleVolumeVerdict {
@@ -29,9 +37,10 @@ const MUSCLE_LABEL: Record<string, string> = {
 };
 const label = (m: string) => MUSCLE_LABEL[m] ?? (m ? m.charAt(0).toUpperCase() + m.slice(1) : m);
 
-const MEV = 8, MAV_LOW = 12, MAV_HIGH = 18, MRV = 22;
-
 export function analyzeMuscleVolume(m: MuscleWeekVolume): MuscleVolumeVerdict {
+  const lm = landmarksFor(m.muscle, m.experience ?? 'intermediate', m.individualLandmarks ?? undefined);
+  const MEV = lm.mev, MAV_LOW = lm.mev + 2, MAV_HIGH = lm.mav, MRV = lm.mrv;
+  void MEV;
   const changePct = m.setsPrevWeek && m.setsPrevWeek > 0
     ? Math.round(((m.setsThisWeek - m.setsPrevWeek) / m.setsPrevWeek) * 100)
     : null;

@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { resolveMeasurement } from "@/lib/athlete-data";
 import { collectBodyMeasurements } from "@/lib/athlete-data/athlete-measurements-repo";
 import { canonicalWeight } from "@/lib/athlete-data/canonical-weight";
+import { isEffectiveSetType } from "@/lib/edn/set-types";
+import { classifyPattern } from "@/lib/edn/exercise-rotation-engine";
 import { evaluateExerciseSafety } from "@/lib/edn/physical-condition-engine";
 import { buildGenerationIntelligence } from "@/lib/edn/generation-intelligence";
 import { orchestrateGenerationV3 } from "@/lib/edn/workout-generation-orchestrator-v3";
@@ -455,7 +457,11 @@ CONDIÇÕES FÍSICAS (adaptar treino): ${conditions.map((c) => `${c.bodyRegion}/
       const since90 = new Date(Date.now() - 90 * 86400000).toISOString();
       const { data: histSets } = await supabase
         .from('session_sets')
-        .select('exercise_id, weight_kg, reps_done, rir, completed, session:workout_sessions!inner(started_at, user_id), exercise:exercises(name, muscle_group)')
+        // TR-06: set_type entra no SELECT. Sem ele, is_working_set ficava
+        // undefined e o snapshot contava aquecimento e feeder como volume — o
+        // histórico saía ~2x maior e o gerador recebia "acima do MRV" de um
+        // atleta que estava na faixa.
+        .select('exercise_id, weight_kg, reps_done, rir, set_type, completed, session:workout_sessions!inner(started_at, user_id), exercise:exercises(name, muscle_group)')
         .eq('session.user_id', user.id)
         .gte('session.started_at', since90);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -469,6 +475,7 @@ CONDIÇÕES FÍSICAS (adaptar treino): ${conditions.map((c) => `${c.bodyRegion}/
           weight_kg: r.weight_kg ?? null,
           reps: r.reps_done ?? null,
           rir: r.rir ?? null,
+          is_working_set: isEffectiveSetType(r.set_type),
         }));
       // Read path: landmarks individuais persistidos (resposta ao volume aprendida)
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -498,6 +505,9 @@ CONDIÇÕES FÍSICAS (adaptar treino): ${conditions.map((c) => `${c.bodyRegion}/
         },
         sets: snapSets,
         candidates,
+        // TR-12: a prioridade declarada passa a mudar o ALVO de volume, não só o
+        // texto do prompt.
+        declaredPriorities: [profileData?.priority_muscle_1, profileData?.priority_muscle_2].filter((x): x is string => !!x),
         weakPoints: weakMuscle ? [weakMuscle] : [],
         recovery: 'good',
         likedIds: [...favoriteIds] as string[],
@@ -712,7 +722,10 @@ Mantenha as notes com no máximo 6 palavras. ${dayCount} dias (dayIndex 0-${dayC
         const vDays = parsed.days.map((d: any) => ({ exercises: (d.exercises ?? []).map((e: any) => {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const meta = (safeExercises as any[]).find((x) => x.id === e.exerciseId);
-          return { exerciseId: e.exerciseId, muscle_group: meta?.muscle_group ?? 'full_body', sets: Number(e.sets ?? 0) };
+          // TR-10: o padrão vai junto, para o validador medir volume EFETIVO
+          // (direto + indireto) — a mesma métrica do alvo enviado à IA.
+          const pat = classifyPattern({ id: e.exerciseId, name: meta?.name ?? '', muscle_group: meta?.muscle_group ?? 'full_body', equipment: meta?.equipment ?? '', is_compound: meta?.is_compound });
+          return { exerciseId: e.exerciseId, muscle_group: meta?.muscle_group ?? 'full_body', sets: Number(e.sets ?? 0), pattern: (pat.pattern === 'other' ? 'isolation' : pat.pattern) as any };
         }) }));
         const { validation, equilibrium } = genV3.validate(vDays);
         qualityV3 = { equilibriumScore: equilibrium.score, verdict: equilibrium.verdict, needsRebalance: equilibrium.needsRebalance, issues: validation.issues, priorityAllocations: genV3.priorityAllocations, recoveryBudget: genV3.recoveryBudget, balanceAdjustments: genV3.balance?.adjustments ?? [], coverage: genV3.coverage };

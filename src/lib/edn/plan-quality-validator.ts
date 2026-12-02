@@ -7,10 +7,14 @@
 // reparo determinístico ou regeneração. Nunca aprova plano inválido.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { computeEffectiveVolume, type MovementKind } from './effective-muscle-volume-engine';
+
 export interface ValidatorPlanExercise {
   exerciseId: string;
   muscle_group: string;
   sets: number;
+  /** TR-10 — padrão de movimento, para medir volume EFETIVO (direto + indireto). */
+  pattern?: MovementKind;
 }
 
 export interface ValidatorInput {
@@ -18,7 +22,7 @@ export interface ValidatorInput {
   safeExerciseIds: string[];         // catálogo permitido
   forbiddenIds: string[];
   restrictedIds: string[];           // condições físicas
-  volumeTargets: Record<string, number>;  // alvo/semana por grupo
+  volumeTargets: Record<string, number>;  // alvo/semana por grupo (métrica EFETIVA)
   priorityMuscles: string[];
   balanced: boolean;                 // do muscle-balance-guard
   recoveryRespected: boolean;
@@ -56,9 +60,19 @@ export function validatePlan(i: ValidatorInput): ValidationResult {
   if (unsafe.length) issues.push({ stage: 'safety', severity: 'block', message: `${unsafe.length} exercício(s) fora do catálogo seguro/restrito.` });
   else passed.push('safety');
 
-  // volume por grupo
+  // volume por grupo — TR-10: a MESMA métrica do alvo.
+  // O prompt manda à IA "volume-alvo/semana (efetivo, já considerando indireto)"
+  // e o validador comparava com a soma de séries DIRETAS: tríceps com 9,2 séries
+  // efetivas (contando o que vem de supino/desenvolvimento) era medido como 3 e
+  // reprovado por "fora do alvo". Agora as duas pontas falam a mesma língua.
+  const effective = computeEffectiveVolume(allEx.map((e) => ({
+    muscle_group: e.muscle_group,
+    pattern: e.pattern ?? 'isolation',
+    sets: e.sets,
+  })));
   const weekly: Record<string, number> = {};
-  for (const e of allEx) weekly[e.muscle_group] = (weekly[e.muscle_group] ?? 0) + e.sets;
+  for (const [mg, v] of Object.entries(effective.effective)) weekly[mg] = Math.round(v * 10) / 10;
+  for (const e of allEx) if (weekly[e.muscle_group] == null) weekly[e.muscle_group] = e.sets;
   for (const [mg, tgt] of Object.entries(i.volumeTargets)) {
     const got = weekly[mg] ?? 0;
     if (tgt > 0 && got === 0) issues.push({ stage: 'volume', severity: 'repair', message: `${mg} sem volume (alvo ${tgt}).` });

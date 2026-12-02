@@ -1,4 +1,4 @@
-const E=require('./.tmp/as/additional-set-engine.js');
+const E=require('./.tmp/as/edn/additional-set-engine.js');
 let pass=0,fail=0; const check=(n,c,x)=>{c?(pass++,console.log('  ✓ '+n)):(fail++,console.log('  ✗ '+n+(x?' → '+x:'')));};
 const ctx=(over={})=>Object.assign({ requestedSetType:'working', topSetKg:100, completedSets:[{kind:'top',weightKg:100,reps:8,rir:2},{kind:'working',weightKg:90,reps:9,rir:1}], muscleWeeklySets:10, estimatedMrv:22, recoveryScore:80, repsMin:8, repsMax:12 }, over);
 console.log('\n== evaluateAdditionalSet ==');

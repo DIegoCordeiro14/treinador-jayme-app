@@ -5,6 +5,10 @@
  */
 
 import { clampRepsToExerciseRange } from './reps-range';
+import { normalizeSetType, toEngineSetType, isEffectiveSetType } from './set-types';
+import { safeTargetRir } from './rir-rpe-engine';
+import { suggestNextSet } from './double-progression-engine';
+import { validatePrescription } from '../edn-methodology/methodology-validator';
 
 export type RecoveryCategory = 'excellent' | 'good' | 'moderate' | 'low' | 'critical';
 
@@ -18,14 +22,29 @@ export interface LoadInput {
   workingSetsCount: number;    // nº de working sets a prescrever
   recoveryCategory: RecoveryCategory;
   deloadActive?: boolean;
+  /**
+   * TR-16 — carga de deload JÁ GRAVADA no plano (workout_exercises.deload_load_kg).
+   * O número era escrito pelo deload-engine e nunca lido: a prescrição aplicava o
+   * seu próprio −10% do último top, então o atleta via um número no plano e
+   * recebia outro na tela da série.
+   */
+  deloadLoadKg?: number | null;
   warmupSetsCount?: number;      // aquecimentos (default: 2 se carga pesada, senão 1)
   feederSetsCount?: number;      // feeders (default: 2 se pesada, senão 1)
   equipmentStep?: number;        // menor incremento do equipamento (kg)
   experience?: string;           // beginner | intermediate | advanced
+  /**
+   * TR-19 — as LINHAS reais da sessão, na ordem (vocabulário de set-types).
+   * Sem isto a prescrição inventava a sua própria contagem (workingSetsCount =
+   * sets − 1 mais aquecimentos próprios) e saía com 8 séries para uma tela de 6:
+   * parte da prescrição de carga era descartada em silêncio, e o Back-off
+   * prometido ao avançado nunca recebia carga nenhuma.
+   */
+  setPlan?: string[];
 }
 
 export interface PrescribedSet {
-  kind: 'aquecimento' | 'feeder' | 'top' | 'working';
+  kind: 'aquecimento' | 'feeder' | 'top' | 'working' | 'backoff' | 'corrective';
   weightKg: number;
   reps: number;
   targetRir?: number | null;
@@ -39,6 +58,8 @@ export interface LoadPrescription {
   strategy: string;
   reason: string;
   confidence?: number;
+  /** TR-17/TR-18 — o que o validador metodológico reprovou nesta prescrição. */
+  warnings?: string[];
 }
 
 // Arredonda para o incremento de anilha plausível.
@@ -70,33 +91,67 @@ export function prescribeLoads(i: LoadInput): LoadPrescription | null {
 
   let topW: number, topReps: number, strategy: string, reason: string;
   if (i.deloadActive || critical) {
-    topW = roundToIncrement(base * 0.9);
+    topW = i.deloadActive && i.deloadLoadKg != null && i.deloadLoadKg > 0
+      ? i.deloadLoadKg                                   // o número do plano é o número da tela
+      : roundToIncrement(base * 0.9);
     topReps = i.repsMax;
     strategy = 'Deload estratégico';
-    reason = i.deloadActive ? 'Semana de deload — carga reduzida para recuperar.' : 'Recuperação crítica — carga reduzida, foco em técnica.';
-  } else if (lowRec) {
-    topW = base; topReps = Math.max(i.repsMin, Math.min(i.repsMax, last.reps));
-    strategy = 'Consolidação';
-    reason = 'Recuperação baixa — manter a carga do último top set.';
-  } else if (reachedTop) {
-    topW = roundToIncrement(base + loadStep(base)); topReps = i.repsMin;
-    strategy = 'Dupla progressão (carga)';
-    reason = `No último top você fez ${last.reps} reps (≥ alvo ${i.repsMax})${last.rir != null ? ` com RIR ${last.rir}` : ''} — sobe a carga e recomeça em ${i.repsMin} reps.`;
+    reason = i.deloadActive
+      ? (i.deloadLoadKg != null && i.deloadLoadKg > 0
+          ? `Semana de deload — carga de ${i.deloadLoadKg}kg, a mesma gravada no seu plano.`
+          : 'Semana de deload — carga reduzida para recuperar.')
+      : 'Recuperação crítica — carga reduzida, foco em técnica.';
   } else {
-    topW = base; topReps = Math.min(i.repsMax, last.reps + 1);
-    strategy = 'Progressão por repetições';
-    reason = `Ainda dentro da faixa (${last.reps}/${i.repsMin}-${i.repsMax}) — manter carga e buscar +1 rep.`;
+    // TR-13/TR-14: a decisão de progressão é UMA — a progressão dupla
+    // condicionada ao RIR (double-progression-engine). Este motor tinha a sua
+    // própria regra e subia carga quando o atleta bateu o topo da faixa SEM ter
+    // informado o RIR (`last.rir == null || last.rir >= 1`): esforço
+    // desconhecido lido como folga.
+    const targetRir = safeTargetRir((i.experience as 'beginner' | 'intermediate' | 'advanced') ?? 'intermediate', i.isCompound, 2);
+    const sug = suggestNextSet({
+      load: base, reps: last.reps, repsMin: i.repsMin, repsMax: i.repsMax, targetRir,
+      rir: { planned: targetRir, reportedByAthlete: last.rir ?? null, estimated: null },
+      recoveryCompromised: lowRec,
+      loadIncrement: loadStep(base),
+    });
+    const why = sug.reasonCodes[0] ?? '';
+    if (sug.action === 'increase_load') {
+      topW = roundToIncrement(sug.suggestedLoad ?? base); topReps = i.repsMin;
+      strategy = 'Dupla progressão (carga)';
+      reason = `${why} Sobe a carga e recomeça em ${i.repsMin} reps.`;
+    } else if (sug.action === 'increase_reps') {
+      topW = base; topReps = Math.min(i.repsMax, last.reps + 1);
+      strategy = 'Progressão por repetições';
+      reason = `${why} Manter carga e buscar +1 rep.`;
+    } else if (sug.action === 'reduce_load') {
+      topW = roundToIncrement(sug.suggestedLoad ?? base); topReps = i.repsMin;
+      strategy = 'Redução de carga';
+      reason = why;
+    } else {
+      topW = base; topReps = Math.max(i.repsMin, Math.min(i.repsMax, last.reps));
+      strategy = 'Consolidação';
+      reason = lowRec ? 'Recuperação baixa — manter a carga do último top set.' : why || 'Manter a prescrição até o esforço alvo ser atingido.';
+    }
   }
+  void reachedTop;
 
   const clampReps = (r: number) => clampRepsToExerciseRange(r, i.repsMin, i.repsMax);
   const round = (w: number) => roundToAvailableLoad(w, { step: i.equipmentStep });
   const heavy = topW >= 60 || i.isCompound;
   const overallConf = Math.max(40, Math.min(100, 55 + Math.min(hist.length, 8) * 5 - (lowRec || critical ? 8 : 0)));
 
+  // TR-19: quando a sessão informa as linhas, a prescrição segue EXATAMENTE elas.
+  const plan = (i.setPlan ?? []).map((t) => normalizeSetType(t));
+  const planned = plan.length > 0;
+  const countOf = (t: string) => plan.filter((x) => x === t).length;
+
   // Nº de aquecimentos/feeders — proporcional à carga/complexidade
-  const nWarm = i.warmupSetsCount ?? (heavy ? 2 : 1);
-  const nFeed = i.feederSetsCount ?? (topW >= 80 && i.isCompound ? 2 : 1);
-  const nWork = Math.max(0, i.workingSetsCount);
+  const nWarm = planned ? countOf('aquecimento') : (i.warmupSetsCount ?? (heavy ? 2 : 1));
+  const nFeed = planned ? countOf('feeder') : (i.feederSetsCount ?? (topW >= 80 && i.isCompound ? 2 : 1));
+  const nWork = planned ? countOf('working') : Math.max(0, i.workingSetsCount);
+  const nBack = planned ? countOf('backoff') : 0;
+  const nCorr = planned ? countOf('corrective') : 0;
+  const hasTop = planned ? countOf('top') > 0 : true;
 
   const sets: PrescribedSet[] = [];
 
@@ -123,8 +178,12 @@ export function prescribeLoads(i: LoadInput): LoadPrescription | null {
   }
 
   // ── Top Set (âncora) ──────────────────────────────────────────────────────
-  const topSet: PrescribedSet = { kind: 'top', weightKg: topW, reps: clampReps(topReps), targetRir: 2, pctOfTop: 100, reason, confidence: overallConf };
-  sets.push(topSet);
+  // O top set é sempre a ÂNCORA do cálculo (os demais saem de uma % dele), mas
+  // só entra nas linhas quando a sessão o prescreve (TR-05: isolado/iniciante
+  // treina em working, sem série pesada).
+  const topRir = safeTargetRir((i.experience as 'beginner' | 'intermediate' | 'advanced') ?? 'intermediate', i.isCompound, 2);
+  const topSet: PrescribedSet = { kind: 'top', weightKg: topW, reps: clampReps(topReps), targetRir: topRir, pctOfTop: 100, reason, confidence: overallConf };
+  if (hasTop) sets.push(topSet);
 
   // ── Working / Back-off: 88–92% do top, degrau leve a cada série (fadiga) ───
   const workReps = clampReps(topReps + 2);
@@ -138,7 +197,40 @@ export function prescribeLoads(i: LoadInput): LoadPrescription | null {
       confidence: overallConf - 3 });
   }
 
-  return { sets, topSet, strategy, reason, confidence: overallConf } as LoadPrescription;
+  // ── Back-off: mesmo esforço com menos carga (TR-19) ───────────────────────
+  // "Top Set + Back-off" era prometido ao avançado e o Back-off saía sem carga:
+  // o motor só emitia aquecimento/feeder/top/working.
+  for (let k = 0; k < nBack; k++) {
+    const pct = Math.max(0.75, 0.85 - k * 0.03 - recDrop);
+    sets.push({ kind: 'backoff', weightKg: round(topW * pct), reps: clampReps(topReps + 3), targetRir: Math.max(1, topRir + 1), pctOfTop: Math.round(pct * 100),
+      reason: 'Back-off — mesma qualidade de esforço com menos carga, para somar volume sem repetir o pico.', confidence: overallConf - 3 });
+  }
+  for (let k = 0; k < nCorr; k++) {
+    sets.push({ kind: 'corrective', weightKg: round(topW * 0.5), reps: clampReps(i.repsMax), targetRir: 4, pctOfTop: 50,
+      reason: 'Corretiva — padrão de movimento e controle, longe da falha.', confidence: overallConf - 10 });
+  }
+
+  // TR-19: quando a sessão informou as linhas, devolve na MESMA ordem delas.
+  const ordered = planned
+    ? plan.map((t) => {
+        const idx = sets.findIndex((x) => normalizeSetType(x.kind) === t);
+        return idx >= 0 ? sets.splice(idx, 1)[0] : null;
+      }).filter((x): x is PrescribedSet => !!x)
+    : sets;
+
+  // TR-17/TR-18: o validador metodológico existia e não era chamado por ninguém.
+  const warnings: string[] = [];
+  for (const st of ordered) {
+    for (const c of validatePrescription({
+      setType: toEngineSetType(st.kind), targetRir: st.targetRir ?? null,
+      countsAsEffective: isEffectiveSetType(st.kind), restSeconds: null,
+      isCompound: i.isCompound, experience: (i.experience as 'beginner' | 'intermediate' | 'advanced') ?? 'intermediate',
+    })) {
+      if (!c.ok) warnings.push(c.message);
+    }
+  }
+
+  return { sets: ordered, topSet, strategy, reason, confidence: overallConf, warnings: warnings.length ? [...new Set(warnings)] : undefined } as LoadPrescription;
 }
 
 /**

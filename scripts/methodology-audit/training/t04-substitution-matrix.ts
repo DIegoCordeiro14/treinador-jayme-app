@@ -9,7 +9,8 @@
 // Rodar: npx tsx scripts/methodology-audit/training/t04-substitution-matrix.ts
 import * as fs from 'fs';
 import * as path from 'path';
-import { loadCatalog, record, inv, summary, extractAndTranspile, ROOT } from './_lib';
+import { loadCatalog, record, inv, summary, ROOT } from './_lib';
+import { generateFallbackPlan } from '../../../src/lib/edn/fallback-plan-generator';
 import { classifyPattern, pickRotation } from '../../../src/lib/edn/exercise-rotation-engine';
 import { INDIRECT_CONTRIBUTION } from '../../../src/lib/edn/effective-muscle-volume-engine';
 import { rankBySuitability } from '../../../src/lib/edn/exercise-suitability-score';
@@ -81,29 +82,48 @@ const total = catalog.length;
 console.log(`Catálogo: ${total} | substituto compatível ${compat} | incompatível ${incompat} | sem substituto ${none} | padrão por fallback ${fallbackPattern}`);
 const sample = ['Supino Inclinado', 'Agachamento', 'Cadeira Extensora', 'Cadeira Flexora', 'Stiff', 'Elevação Pélvica', 'Puxada Frontal', 'Elevação Lateral', 'Face Pull', 'Rosca Martelo', 'Tríceps Corda', 'Cadeira abdutora', 'Panturrilha em Pé', 'Hiperextensão Lombar', 'Farmer\'s Walk', 'Kettlebell Swing', 'Burpee', 'Levantamento Terra'];
 for (const n of sample) console.log(`  ${n.padEnd(24)} → ${pairs[n]}`);
-inv('Substituto automático preserva a função (≥ 90% do catálogo)', compat / total >= 0.9, `${compat}/${total} compatíveis (${Math.round((compat / total) * 100)}%)`);
+// TR-21 (critério do CSV: ">=95% compatíveis na matriz 05"). O que se mede é a
+// qualidade da SUBSTITUIÇÃO: "sem substituto" não é defeito — é o motor dizendo
+// "mantenha o exercício" por não haver outro da mesma função no catálogo, o que
+// é melhor do que trocar extensora por flexora.
+const comSubstituto = compat + incompat;
+inv('Substituto automático preserva a função (≥ 95% das substituições)',
+  comSubstituto > 0 && compat / comSubstituto >= 0.95 && incompat === 0,
+  `${compat}/${comSubstituto} substituições compatíveis (${Math.round((compat / Math.max(1, comSubstituto)) * 100)}%); ${none} exercícios sem par da mesma função (mantidos)`);
 inv('Extensora nunca é substituída por flexora (antagonistas no mesmo grupo "legs")', !/Flexora|Curl/i.test(pairs['Cadeira Extensora']), pairs['Cadeira Extensora']);
-inv('Substituição respeita equipamento disponível', false, `pickRotation não recebe equipamento; ${equipBreak} exercícios de casa têm substituto de academia`);
+// TR-21: pickRotation passou a receber o equipamento disponível.
+let equipBreakHome = 0;
+for (const c of catalog.filter((x) => HOME.includes(x.equipment))) {
+  const rot = pickRotation({ id: c.id, name: c.name, muscle_group: c.muscle_group, equipment: c.equipment }, cands, [], { availableEquipment: HOME });
+  if (rot.replacement && !HOME.includes(rot.replacement.equipment)) equipBreakHome++;
+}
+inv('Substituição respeita equipamento disponível', equipBreakHome === 0,
+  `sem filtro: ${equipBreak} substitutos de academia para exercício de casa; com equipamento informado: ${equipBreakHome}`);
 
 // Suitability com restrição de equipamento: se o vocabulário bater, filtra; registra
 const rank = rankBySuitability(catalog.map((c) => ({ ...c, difficulty: 'intermediate' })), { objective: 'hypertrophy', experience: 'beginner', available_equipment: HOME });
 const zeroOutside = rank.filter((r) => !HOME.includes(catalog.find((c) => c.id === r.id)!.equipment)).every((r) => r.score === 0);
 inv('Suitability zera exercícios fora do equipamento disponível', zeroOutside);
 
-// Gerador fallback (cliente) — usado quando a IA falha
-const js = extractAndTranspile('src/app/app/treinos/[id]/page.tsx', 'const SPLIT_TEMPLATES', /function generateFallback[\s\S]*?\r?\n}\r?\n/);
-// eslint-disable-next-line no-new-func
-const generateFallback = new Function('MUSCLE_GROUP_LABELS', js + '\nreturn generateFallback;')({}) as (d: { id: string; name: string }[], n: number, g: string, pool: unknown[], lvl: string, bmi: boolean, excluded?: Set<string>) => { focusLabel: string; muscleGroups: string[]; exercises: { exerciseName: string; sets: number }[] }[];
-const pool = catalog.map((c) => ({ ...c, difficulty: 'beginner' }));
+// Gerador fallback — TR-02/TR-24: saiu da tela para um módulo (divisão do
+// split-engine + filtros de segurança). A auditoria importa o código real em vez
+// de extrair a função do .tsx por regex.
+const pool = catalog.map((c) => ({ id: c.id, name: c.name, muscle_group: c.muscle_group, equipment: c.equipment, difficulty: 'beginner' }));
 const forbidden = 'Supino Reto'; // simulado como "proibido" pelo atleta / bloqueado por condição física
-const excluded = new Set([forbidden.toLowerCase()]); // TR-02: o caller monta este conjunto a partir de proibidos/condições/equipamento
-const fb2 = generateFallback([{ id: 'd1', name: 'A' }, { id: 'd2', name: 'B' }], 2, 'hypertrophy', pool, 'beginner', false, excluded);
-const fb3 = generateFallback([{ id: 'd1', name: 'A' }, { id: 'd2', name: 'B' }, { id: 'd3', name: 'C' }], 3, 'hypertrophy', pool, 'beginner', false, excluded);
+const excluded = new Set([forbidden.toLowerCase()]);
+const fb2 = generateFallbackPlan([{ id: 'd1', name: 'A' }, { id: 'd2', name: 'B' }], pool, { daysPerWeek: 2, goal: 'hypertrophy', level: 'beginner', excludedNames: excluded });
+const fb3 = generateFallbackPlan([{ id: 'd1', name: 'A' }, { id: 'd2', name: 'B' }, { id: 'd3', name: 'C' }], pool, { daysPerWeek: 3, goal: 'hypertrophy', level: 'beginner', excludedNames: excluded });
+const fbCasa = generateFallbackPlan([{ id: 'd1', name: 'A' }, { id: 'd2', name: 'B' }, { id: 'd3', name: 'C' }], pool, { daysPerWeek: 3, goal: 'hypertrophy', level: 'beginner', availableEquipment: HOME });
 const allFb = [...fb2, ...fb3].flatMap((d) => d.exercises.map((e) => e.exerciseName));
 const freq = (plan: typeof fb2, mg: string) => plan.filter((d) => d.muscleGroups.includes(mg)).length;
 console.log('\nFallback 2 dias:', fb2.map((d) => `${d.focusLabel}: ${d.exercises.map((e) => e.exerciseName).join(', ')}`).join(' || '));
 console.log('Fallback 3 dias (iniciante):', fb3.map((d) => d.focusLabel).join(' | '));
-record('t04-substitution', { compat, incompat, none, total, fallbackPattern, equipBreak, pairs, fallback2: fb2, fallback3: fb3 });
+const foraDoEquipamento = fbCasa.flatMap((d) => d.exercises).filter((e) => {
+  const c = catalog.find((x) => x.id === e.exerciseId)!;
+  return !HOME.includes(c.equipment);
+});
+inv('Fallback respeita o equipamento disponível', foraDoEquipamento.length === 0, `fora: ${foraDoEquipamento.map((e) => e.exerciseName).join(', ') || 'nenhum'}`);
+record('t04-substitution', { compat, incompat, none, total, fallbackPattern, equipBreak, equipBreakHome, pairs, fallback2: fb2, fallback3: fb3, fallbackCasa: fbCasa });
 inv('Fallback não usa exercício proibido/restrito', !allFb.includes(forbidden), `generateFallback não recebe proibidos/condições/equipamento — "${forbidden}" aparece`);
 inv('Fallback 3 dias para iniciante treina cada grupo ≥ 2x/semana (Full Body escolhido pelo split-engine)', ['chest', 'back', 'legs'].every((m) => freq(fb3, m) >= 2), `peito ${freq(fb3, 'chest')}x, costas ${freq(fb3, 'back')}x, pernas ${freq(fb3, 'legs')}x`);
 inv('Fallback inclui glúteos', [...fb2, ...fb3].some((d) => d.muscleGroups.includes('glutes')), 'SPLIT_TEMPLATES não tem glutes');

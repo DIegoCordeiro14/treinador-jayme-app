@@ -3,7 +3,8 @@
 // orchestrator v3 + plan-quality-validator + plan-postprocess), com os MESMOS
 // parâmetros que a rota passa (ver route.ts:449-465 e 538-550). Sem banco/rede.
 // Rodar: npx tsx scripts/methodology-audit/training/t01-generation-volume.ts
-import { loadCatalog, record, inv, summary, extractAndTranspile } from './_lib';
+import { loadCatalog, record, inv, summary, readRepoFile } from './_lib';
+import { autoSetTypes } from '../../../src/lib/edn/set-types';
 import { buildGenerationIntelligence } from '../../../src/lib/edn/generation-intelligence';
 import { orchestrateGenerationV3 } from '../../../src/lib/edn/workout-generation-orchestrator-v3';
 import { computeEffectiveVolume, type MovementKind } from '../../../src/lib/edn/effective-muscle-volume-engine';
@@ -15,10 +16,8 @@ const catalog = loadCatalog();
 const NOW = Date.parse('2026-12-01T12:00:00Z');
 const byName = (n: string) => { const e = catalog.find((c) => c.name === n); if (!e) throw new Error('sem ' + n); return e; };
 
-// Tipos de série que a tela de execução cria por padrão (código real extraído da página)
-const autoSetTypesJs = extractAndTranspile('src/app/app/treinos/[id]/executar/page.tsx', 'function autoSetTypes', /\n}\n/);
-// eslint-disable-next-line no-new-func
-const autoSetTypes: (n: number) => string[] = new Function(autoSetTypesJs + '\nreturn autoSetTypes;')();
+// Tipos de série que a tela de execução cria por padrão (código real, importado
+// de set-types.ts — antes extraído do .tsx por regex, o que quebrava a auditoria)
 
 // Histórico sintético: cada exercício registrado como a tela grava (autoSetTypes) — linhas com set_type,
 // mas a rota NÃO seleciona set_type (route.ts:417), então is_working_set fica undefined.
@@ -57,7 +56,7 @@ for (const f of fixtures) {
   console.log(`\n=== Fixture ${f.id}: ${f.label}`);
   const g = buildGenerationIntelligence({
     profile: { sex: 'male', experience: f.exp, objective: 'hypertrophy', aesthetic_goal: null, days_per_week: f.days, available_equipment: f.equipment },
-    sets: f.sets, candidates, weakPoints: f.weak ?? [], recovery: 'good', likedIds: [], dislikedIds: [], individualLandmarks: {}, nowMs: NOW,
+    sets: f.sets, candidates, weakPoints: f.weak ?? [], declaredPriorities: f.declaredPriorities ?? [], recovery: 'good', likedIds: [], dislikedIds: [], individualLandmarks: {}, nowMs: NOW,
   });
   // exatamente como a rota monta o v3 (route.ts:510-550)
   const volumeTargets: Record<string, number> = {}; const minFloor: Record<string, number> = {};
@@ -87,8 +86,20 @@ for (const f of fixtures) {
   inv(`${f.id}: bloco v3 enviado à IA não afirma desequilíbrio/padrões ausentes sem plano (plannedForVolume=[] na rota)`, v3.balance.balanced || g.volumePlan.length === 0 ? (v3.coverage.adequate || g.volumePlan.length === 0) : false,
     `balanced=${v3.balance.balanced}, floorViolations=${v3.balance.floorViolations.length}, coverage=${v3.coverage.coveragePct}% → prompt: "${v3.promptBlock.split('\n').filter((l) => /Equilíbrio|padrões/.test(l)).join(' / ').slice(0, 160)}"`);
   if (f.declaredPriorities) {
+    // TR-12: a prioridade declarada muda o alvo (topo da faixa) e a frequência.
     const pa = v3.priorityAllocations.find((p) => p.muscle_group === 'chest');
-    inv(`${f.id}: prioridade declarada vira volume/frequência efetivos no plano determinístico`, false, `prioridade só gera texto (${pa?.level} via ${pa?.interventionOrder.join('>')}); volumePlan de peito não muda: ${JSON.stringify(res.volumePlan.find((v) => v.m === 'chest'))}`);
+    const semPrioridade = buildGenerationIntelligence({
+      profile: { sex: 'male', experience: f.exp, objective: 'hypertrophy', aesthetic_goal: null, days_per_week: f.days, available_equipment: f.equipment },
+      sets: f.sets, candidates, weakPoints: [], declaredPriorities: [], recovery: 'good', likedIds: [], dislikedIds: [], individualLandmarks: {}, nowMs: NOW,
+    }).volumePlan.find((v) => v.muscle_group === 'chest');
+    const comPrioridade = g.volumePlan.find((v) => v.muscle_group === 'chest');
+    const mudou = !!comPrioridade && !!semPrioridade
+      && (comPrioridade.target_weekly_sets > semPrioridade.target_weekly_sets
+        || comPrioridade.recommended_frequency > semPrioridade.recommended_frequency
+        || comPrioridade.status === 'over_mrv');
+    inv(`${f.id}: prioridade declarada vira volume/frequência efetivos no plano determinístico`,
+      mudou && comPrioridade!.is_declared_priority === true && comPrioridade!.target_weekly_sets <= comPrioridade!.landmarks.mrv,
+      `${pa?.level} via ${pa?.interventionOrder.join('>')} | sem prioridade ${semPrioridade?.target_weekly_sets}x${semPrioridade?.recommended_frequency} → com prioridade ${comPrioridade?.target_weekly_sets}x${comPrioridade?.recommended_frequency} (status ${comPrioridade?.status}, MRV ${comPrioridade?.landmarks.mrv})`);
   }
 }
 
@@ -101,7 +112,15 @@ for (const f of fixtures) {
   const chest1 = g1.volumePlan.find((v) => v.muscle_group === 'chest')!, chest2 = g2.volumePlan.find((v) => v.muscle_group === 'chest')!;
   console.log(`\n=== Volume histórico de peito (route: sem set_type) = ${chest1.current_weekly_sets} séries/sem; só efetivas = ${chest2.current_weekly_sets}`);
   out.warmupInHistory = { routeCount: chest1.current_weekly_sets, effectiveOnly: chest2.current_weekly_sets, statusRoute: chest1.status, statusEffective: chest2.status, targetRoute: chest1.target_weekly_sets, targetEffective: chest2.target_weekly_sets };
-  inv('Volume histórico usado na geração exclui aquecimento/feeder', chest1.current_weekly_sets === chest2.current_weekly_sets, `rota conta ${chest1.current_weekly_sets} vs efetivo ${chest2.current_weekly_sets} (route.ts:417 não seleciona set_type)`);
+  // TR-06: a rota passou a selecionar set_type e a derivar is_working_set, então
+  // a contagem da geração é a mesma do volume efetivo. Verifica as duas pontas:
+  // o cálculo (com a flag) e a rota que a alimenta.
+  const routeSrc = readRepoFile('src/app/api/generate-workout/route.ts');
+  const rotaSelecionaTipo = /session_sets[\s\S]{0,600}set_type/.test(routeSrc) && /is_working_set:\s*isEffectiveSetType/.test(routeSrc);
+  out.warmupInHistory = { ...(out.warmupInHistory as object), rotaSelecionaTipo };
+  inv('Volume histórico usado na geração exclui aquecimento/feeder',
+    rotaSelecionaTipo && chest2.current_weekly_sets < chest1.current_weekly_sets,
+    `sem a flag conta ${chest1.current_weekly_sets}; com set_type (como a rota faz agora) ${chest2.current_weekly_sets}; rota seleciona set_type: ${rotaSelecionaTipo}`);
   // janela fixa de 90 dias: atleta com 2 semanas de histórico
   const short = history(HIST_EX, 4, 2, 4, true);
   const g3 = buildGenerationIntelligence({ profile: p, sets: short, candidates, nowMs: NOW });
@@ -139,13 +158,25 @@ for (const f of fixtures) {
   const executedEffective: Record<string, number> = {};
   for (const d of plan) for (const e of d.exercises) { const m = meta[e.exerciseId].muscle_group; const eff2 = autoSetTypes(e.sets).filter((t) => ['top', 'working', 'backoff'].includes(t)).length; executedEffective[m] = (executedEffective[m] ?? 0) + eff2; }
   const v3 = orchestrateGenerationV3({ objective: 'hypertrophy', experience: 'intermediate', priorities: [], budget: { recoveryScore: null, hrvTrendPerWeek: null, sleepHours: null, acwr: null, recentWeeklySets: null, avgRir: null, sessionDurationMin: 60, weeklyFrequency: 4, cardioSessionsPerWeek: 0, experience: 'intermediate', priorVolumeResponsePositive: null }, volumeTargets: { chest: 12, triceps: 10, biceps: 10, back: 14 }, minFloor: { chest: 10 }, plannedForVolume: [], plannedPatterns: [], safeExerciseIds: catalog.map((c) => c.id), forbiddenIds: [], restrictedIds: [] });
-  const val = v3.validate(plan.map((d) => ({ exercises: d.exercises.map((e) => ({ exerciseId: e.exerciseId, muscle_group: meta[e.exerciseId].muscle_group, sets: e.sets })) })));
+  // TR-10: o validador recebe o padrão de cada exercício e mede VOLUME EFETIVO,
+  // a mesma métrica do alvo que o prompt manda à IA.
+  const vDays = plan.map((d) => ({ exercises: d.exercises.map((e) => {
+    const c = meta[e.exerciseId];
+    const pat = classifyPattern({ id: c.id, name: c.name, muscle_group: c.muscle_group, equipment: c.equipment });
+    return { exerciseId: e.exerciseId, muscle_group: c.muscle_group, sets: e.sets, pattern: (pat.pattern === 'other' ? 'isolation' : pat.pattern) as MovementKind };
+  }) }));
+  const val = v3.validate(vDays);
   const table = ['chest', 'triceps', 'biceps', 'back', 'shoulders', 'legs', 'glutes'].map((m) => ({ m, prescritas_diretas: eff.direct[m] ?? 0, efetivo_com_indireto: eff.effective[m] ?? 0, efetivas_apos_execucao: executedEffective[m] ?? 0 }));
   console.log('\n=== Volume semanal do plano B (séries):'); console.table(table);
   console.log('validator issues:', val.validation.issues.map((i) => i.message).join(' | ') || '(nenhum)');
   out.planB = { order: { day0: orderDay0, day3: orderDay3 }, volume: table, validatorIssues: val.validation.issues, equilibrium: val.equilibrium };
   const tri = table.find((t) => t.m === 'triceps')!;
-  inv('Validador pós-IA usa a mesma métrica do alvo (efetivo com indireto)', false, `prompt diz "efetivo, já considerando indireto" (orchestrator:80) mas validatePlan soma só séries diretas (plan-quality-validator:61): tríceps direto=${tri.prescritas_diretas} vs efetivo=${tri.efetivo_com_indireto}`);
+  // Com alvo de tríceps 10 e 9,2 séries EFETIVAS, não há issue de volume; se o
+  // validador ainda somasse só as 3 diretas, reprovaria "fora do alvo".
+  const triIssue = val.validation.issues.find((x) => x.stage === 'volume' && /triceps/.test(x.message));
+  out.validatorMetric = { triDireto: tri.prescritas_diretas, triEfetivo: tri.efetivo_com_indireto, issue: triIssue?.message ?? null };
+  inv('Validador pós-IA usa a mesma métrica do alvo (efetivo com indireto)', !triIssue,
+    `tríceps direto=${tri.prescritas_diretas} efetivo=${tri.efetivo_com_indireto} (alvo 10) → issue: ${triIssue?.message ?? 'nenhuma'}`);
   const ch = table.find((t) => t.m === 'chest')!;
   inv('Séries prescritas pelo gerador = séries efetivas executadas (sem conversão silenciosa em aquecimento)', ch.prescritas_diretas === ch.efetivas_apos_execucao, `peito: prescritas ${ch.prescritas_diretas} → efetivas na execução ${ch.efetivas_apos_execucao}`);
   // duração estimada (estimativa da AUDITORIA: 40 s/série + descanso prescrito; a app não calcula)

@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { newId, insertOrQueue, flushQueue } from '@/lib/offline-queue';
 import { suggestProgression } from '@/lib/edn/progression-engine';
 import { evaluateAdditionalSet, type AddSetType } from '@/lib/edn/additional-set-engine';
+import { landmarksFor } from '@/lib/edn/muscle-volume-intelligence';
 import {
   ChevronLeft, ChevronRight, CheckCircle2, Circle, Bot, TrendingUp,
   Loader2, Trophy, Clock, ArrowLeft, Play,
@@ -27,8 +28,11 @@ import {
 import { loadRestObservationsFor, toRestHistoryDbRow } from '@/lib/edn/rest-history-repo';
 import { summarizeWorkout } from '@/lib/ui/workout-summary';
 import type { RestObservation } from '@/lib/edn/rest-response-profile';
+import { autoSetTypes, defaultSets, plannedRirFor, type UiSetType, type SetPlanContext, type Experience } from '@/lib/edn/set-types';
 
-type SetType = 'aquecimento' | 'feeder' | 'top' | 'working' | 'backoff' | 'corrective';
+// TR-17: o vocabulário de tipo de série é um só, em set-types.ts (antes a tela
+// tinha o seu, os motores tinham outros dois e a auditoria lia este por regex).
+type SetType = UiSetType;
 // plannedRir = RIR prescrito ao montar a série; rir = RIR informado ao concluir (Bloco 13/49).
 // restPrescribedSec/restActualSec = descanso APÓS esta série (Blocos 16/49).
 interface SetEntry { weight: string; reps: string; rir: string; plannedRir?: string; completed: boolean; setType: SetType; source?: string; addedDuringSession?: boolean; additionReason?: string; completedAt?: number; startedAt?: number; restPrescribedSec?: number; restActualSec?: number; restReasons?: string[]; }
@@ -43,17 +47,6 @@ const SET_TYPE_CONFIG: Record<SetType, { label: string; color: string; bg: strin
 };
 const SET_TYPE_CYCLE: SetType[] = ['aquecimento', 'feeder', 'top', 'working', 'backoff', 'corrective'];
 
-function autoSetTypes(count: number): SetType[] {
-  // TR-01: `count` são as séries EFETIVAS prescritas pelo gerador (= o volume contado).
-  // Aquecimento e feeder são ADICIONADOS à parte (preparação) e NÃO contam como volume —
-  // antes eram descontados do total, o que subcontava o volume (ex.: 4 prescritas viravam
-  // 2 efetivas). Agora N prescritas = N efetivas, com aquecimentos no topo.
-  const n = Math.max(1, count);
-  const warm: SetType[] = n >= 4 ? ['aquecimento', 'feeder'] : n >= 2 ? ['aquecimento'] : [];
-  const effective: SetType[] = ['top'];
-  for (let i = 1; i < n; i++) effective.push('working');
-  return [...warm, ...effective];
-}
 interface ExState {
   sets: SetEntry[];
   tip: string | null; tipLoading: boolean;
@@ -117,15 +110,6 @@ const MUSCLE_PT: Record<string, string> = {
   calves: 'Panturrilha', forearms: 'Antebraco', full_body: 'Corpo Todo',
 };
 const RIR_OPTS = ['0', '1', '2', '3', '4'];
-
-function defaultSets(count: number, prevW: number | null): SetEntry[] {
-  const types = autoSetTypes(count); // já inclui aquecimentos à parte (TR-01)
-  void prevW;
-  return types.map((t) => {
-    const rir = t === 'aquecimento' ? '4' : t === 'feeder' ? '3' : '2';
-    return { weight: '', reps: '', rir, plannedRir: rir, completed: false, setType: t };
-  });
-}
 
 export default function ExecutarPage() {
   const supabase = createClient();
@@ -199,10 +183,20 @@ export default function ExecutarPage() {
     const presc = (prescriptions as any)[ex.id];
     const topKg = presc?.topSet?.weightKg ?? ((parseFloat(st0.sets.find(x => x.setType === 'top')?.weight || '') || 0) || 50);
     const completed = st0.sets.filter(x => x.completed).map(x => ({ kind: x.setType, weightKg: parseFloat(x.weight) || 0, reps: parseInt(x.reps) || 0, rir: x.rir !== '' ? parseInt(x.rir) : null }));
-    const workingDone = completed.filter(x => x.kind === 'working' || x.kind === 'backoff').length;
+    // TR-25: o motor recebia como "volume semanal do músculo" as séries daquele
+    // EXERCÍCIO na sessão (3 ou 4), MRV fixo 22 e recuperação fixa 70 — com isso
+    // o aviso de teto produtivo nunca disparava. Agora: volume efetivo real da
+    // semana no músculo, MRV do músculo pelo nível e a recuperação do dia.
+    const muscle = ex.exercise?.muscle_group ?? '';
+    const naSessao = exercises.reduce((acc, e, idx) => {
+      if ((e.exercise?.muscle_group ?? '') !== muscle) return acc;
+      return acc + (exStates[idx]?.sets.filter(x => x.completed && isEffectiveSetType(x.setType)).length ?? 0);
+    }, 0);
+    const semanal = (weeklyMuscleSets[muscle] ?? 0) + naSessao;
+    const lm = landmarksFor(muscle, level ?? 'intermediate');
     const dec = evaluateAdditionalSet({
       requestedSetType: type, topSetKg: topKg, completedSets: completed,
-      muscleWeeklySets: workingDone, estimatedMrv: 22, recoveryScore: 70,
+      muscleWeeklySets: semanal, estimatedMrv: lm.mrv, recoveryScore: preCheck?.recovery?.score ?? 70,
       repsMin: ex.reps_min ?? 8, repsMax: ex.reps_max ?? 12,
     });
     const proceed = () => {
@@ -236,6 +230,10 @@ export default function ExecutarPage() {
   const [liveHr, setLiveHr] = useState<number | null>(null);
   const [metrics, setMetrics] = useState<WorkoutMetrics | null>(null);
   const [preCheck, setPreCheck] = useState<PreCheck | null>(null);
+  // TR-05: nível do atleta — define piso de RIR e se o exercício leva Top Set.
+  const [level, setLevel] = useState<Experience | null>(null);
+  // TR-25: séries EFETIVAS já feitas na semana por músculo (fora desta sessão).
+  const [weeklyMuscleSets, setWeeklyMuscleSets] = useState<Record<string, number>>({});
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startedAt = useRef<Date>(new Date());
@@ -268,10 +266,29 @@ export default function ExecutarPage() {
       if (!user) return;
       // Encerra deload vencido ANTES de ler as séries (data local; falha/offline não bloqueia)
       try { await fetch('/api/plan-maintenance', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dayId, localDate: localDateStr() }) }); } catch { /* offline */ }
-      const [{ data: dayData }, { data: sessions }] = await Promise.all([
+      const [{ data: dayData }, { data: sessions }, { data: prof }] = await Promise.all([
         supabase.from('workout_days').select('name, workout_exercises(*, exercise:exercises(*))').eq('id', dayId).single(),
         supabase.from('workout_sessions').select('id').eq('user_id', user.id).order('started_at', { ascending: false }).limit(10),
+        // TR-05: o nível do atleta define o piso de RIR e se há Top Set.
+        supabase.from('profiles').select('experience_level').eq('id', user.id).maybeSingle(),
       ]);
+      const athleteLevel = ((prof as any)?.experience_level ?? null) as Experience | null;
+      setLevel(athleteLevel);
+      // TR-25: volume efetivo da semana por músculo (base real do teto produtivo).
+      try {
+        const { data: wk } = await supabase
+          .from('session_sets')
+          .select('set_type, completed, session:workout_sessions!inner(started_at, user_id), exercise:exercises(muscle_group)')
+          .eq('session.user_id', user.id)
+          .gte('session.started_at', new Date(Date.now() - 7 * 86400000).toISOString());
+        const acc: Record<string, number> = {};
+        for (const r of (wk ?? []) as any[]) {
+          if (r.completed === false || !isEffectiveSetType(r.set_type)) continue;
+          const mg = r.exercise?.muscle_group; if (!mg) continue;
+          acc[mg] = (acc[mg] ?? 0) + 1;
+        }
+        setWeeklyMuscleSets(acc);
+      } catch { /* sem histórico: cai no que foi feito na sessão */ }
       if (!dayData) { setLoading(false); return; }
       const exs = ((dayData as any).workout_exercises ?? []) as WorkoutExerciseWithExercise[];
       exs.sort((a, b) => a.order_index - b.order_index);
@@ -288,15 +305,19 @@ export default function ExecutarPage() {
         for (const c of (cfg ?? []) as any[]) (cfgByEx[c.workout_exercise_id] ?? (cfgByEx[c.workout_exercise_id] = [])).push(c);
       } catch { /* tabela pode faltar */ }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const mkSets = (ex: any, prevW: number | null): SetEntry[] => {
-        const cfg = cfgByEx[ex.id];
-        if (cfg && cfg.length) {
-          return cfg.map((c: any) => {
-            const rir = c.target_rir != null ? String(c.target_rir) : (c.set_type === 'aquecimento' ? '4' : c.set_type === 'feeder' ? '3' : '2');
-            return { weight: '', reps: '', rir, plannedRir: rir, completed: false, setType: (c.set_type as SetType), source: 'plan' };
-          });
-        }
-        return defaultSets(ex.sets, prevW);
+      // TR-04/TR-05: o RIR RELATADO começa vazio (pré-enchê-lo com o planejado
+      // tornava impossível saber se o atleta confirmou ou não tocou no campo) e o
+      // RIR prescrito respeita nível + tipo de exercício.
+      const mkSets = (ex: any): SetEntry[] => {
+        const ctx: SetPlanContext = {
+          isCompound: ex?.exercise?.is_compound ?? null,
+          experience: athleteLevel,
+          prescribed: (cfgByEx[ex.id] ?? []).map((c: any) => ({ setType: c.set_type, targetRir: c.target_rir })),
+        };
+        return defaultSets(ex.sets, ctx).map((d) => ({
+          weight: '', reps: '', rir: d.rir, plannedRir: d.plannedRir, completed: false,
+          setType: d.setType, source: (cfgByEx[ex.id] ?? []).length ? 'plan' : undefined,
+        }));
       };
       if (sessions?.length) {
         const ids = sessions.map(s => s.id);
@@ -326,12 +347,12 @@ export default function ExecutarPage() {
             suggestions[eid] = { suggestedWeight: stagnant ? top : top + 2.5, model: stagnant ? 'Estagnado — tente aumentar o volume' : 'Progressão linear', stagnant };
           });
           setEdnSuggestions(suggestions);
-          setExStates(exs.map(ex => ({ sets: mkSets(ex, loads[ex.exercise_id] ?? null), tip: null, tipLoading: false, feedback: null, feedbackLoading: false })));
+          setExStates(exs.map(ex => ({ sets: mkSets(ex), tip: null, tipLoading: false, feedback: null, feedbackLoading: false })));
         } else {
-          setExStates(exs.map(ex => ({ sets: mkSets(ex, null), tip: null, tipLoading: false, feedback: null, feedbackLoading: false })));
+          setExStates(exs.map(ex => ({ sets: mkSets(ex), tip: null, tipLoading: false, feedback: null, feedbackLoading: false })));
         }
       } else {
-        setExStates(exs.map(ex => ({ sets: mkSets(ex, null), tip: null, tipLoading: false, feedback: null, feedbackLoading: false })));
+        setExStates(exs.map(ex => ({ sets: mkSets(ex), tip: null, tipLoading: false, feedback: null, feedbackLoading: false })));
       }
       setLoading(false);
     })();
@@ -407,6 +428,17 @@ export default function ExecutarPage() {
     };
   }, []);
 
+  // TR-33: o RIR alvo que vai para a IA é o PRESCRITO do exercício, não o 2 fixo
+  // que estava no código — a IA analisava "foi à falha" num atleta cujo plano
+  // pedia RIR 3, e lia RIR vazio como 0.
+  const plannedRirOf = useCallback((idx: number): number => {
+    const sets = exStates[idx]?.sets ?? [];
+    const eff = sets.find((x) => isEffectiveSetType(x.setType));
+    const v = eff?.plannedRir ?? '';
+    const n = v !== '' ? parseInt(v) : NaN;
+    return Number.isFinite(n) ? n : plannedRirFor('working', { experience: level });
+  }, [exStates, level]);
+
   const loadTip = useCallback(async (idx: number, exs: WorkoutExerciseWithExercise[], loads: Record<string, number>) => {
     if (idx >= exs.length) return;
     const ex = exs[idx];
@@ -414,7 +446,7 @@ export default function ExecutarPage() {
     try {
       const res = await fetch('/api/workout-coach', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'tip', exercise: { name: ex.exercise.name, muscle_group: MUSCLE_PT[ex.exercise.muscle_group] ?? ex.exercise.muscle_group, sets: ex.sets, reps_min: ex.reps_min, reps_max: ex.reps_max, notes: ex.notes }, target_rir: 2, previous_load: loads[ex.exercise_id] ?? null, isometric: !!(ex.exercise as any)?.is_isometric,
+        body: JSON.stringify({ mode: 'tip', exercise: { name: ex.exercise.name, muscle_group: MUSCLE_PT[ex.exercise.muscle_group] ?? ex.exercise.muscle_group, sets: ex.sets, reps_min: ex.reps_min, reps_max: ex.reps_max, notes: ex.notes }, target_rir: plannedRirOf(idx), previous_load: loads[ex.exercise_id] ?? null, isometric: !!(ex.exercise as any)?.is_isometric,
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           prescribed: (() => { const p = (prescriptions as any)[ex.id]; return p && !p.noHistory && p.topSet ? { topKg: p.topSet.weightKg, topReps: p.topSet.reps, strategy: p.strategy } : null; })() }),
       });
@@ -444,7 +476,7 @@ export default function ExecutarPage() {
     try {
       const res = await fetch('/api/workout-coach', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'feedback', exercise: { name: ex.exercise.name, reps_min: ex.reps_min, reps_max: ex.reps_max }, sets_data: done.map(s => ({ weight_kg: parseFloat(s.weight) || 0, reps_done: parseInt(s.reps) || 0, rir: parseInt(s.rir) || 0 })), target_rir: 2, isometric: isoEx, avg_hr: liveHr, next_suggestion: nextSuggestion }),
+        body: JSON.stringify({ mode: 'feedback', exercise: { name: ex.exercise.name, reps_min: ex.reps_min, reps_max: ex.reps_max }, sets_data: done.map(s => ({ weight_kg: parseFloat(s.weight) || 0, reps_done: parseInt(s.reps) || 0, rir: s.rir !== '' ? parseInt(s.rir) : null })), target_rir: plannedRirOf(idx), isometric: isoEx, avg_hr: liveHr, next_suggestion: nextSuggestion }),
       });
       const { message } = await res.json();
       setExStates(p => { const n = [...p]; n[idx] = { ...n[idx], feedback: message ?? null, feedbackLoading: false }; return n; });
