@@ -32,4 +32,14 @@ ok(s4.limiter.key==='cardio_load','ACWR alto -> limitador cardio_load');
 ok(Array.isArray(s1.conditions) && s1.sleep && s1.calendar && s1.trends && 'safetyLevel' in s1,'superset com blocos novos');
 ok(s1.recovery.category==='good','base preservada');
 
+// PR-08i: a versão do V2 muda quando a segurança/condições mudam (mesmo base)
+const vNone = m.buildAthleteStateV2(base({version:100}), extras()).version;
+const kneeExtras = extras({conditions:[{id:'x',region:'knee',side:'na',status:'recovering',restricted:['agachamento'],confirmed:true}]});
+const vKnee = m.buildAthleteStateV2(base({version:100}), kneeExtras).version;
+ok(vNone !== vKnee, 'versão V2 muda ao confirmar condição (mesmo base)');
+const vKnee2 = m.buildAthleteStateV2(base({version:100}), kneeExtras).version;
+ok(vKnee === vKnee2, 'versão V2 determinística para a mesma entrada');
+const vDisc = m.buildAthleteStateV2(base({version:100}), extras({discomforts:[{region:'shoulder',count:3,recommend:true}]})).version;
+ok(vDisc !== vNone, 'versão V2 muda com desconforto recorrente');
+
 if(fail){console.error(fail+' falharam');process.exit(1);} else console.log('TODOS OS TESTES PASSARAM');

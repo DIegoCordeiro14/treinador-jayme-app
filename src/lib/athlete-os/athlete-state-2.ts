@@ -75,11 +75,29 @@ export function detectLimiter(base: AthleteState, extras: AthleteStateV2Extras, 
   return null;
 }
 
+// PR-08i: a versão do V2 precisa mudar quando a SEGURANÇA/condições mudam — não só
+// quando o base muda. Sem isso, confirmar uma lesão que não altera injuryRisk deixava
+// a versão idêntica e os consumidores não reavaliavam. Hash determinístico.
+function hashStr(s: string): number {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) | 0; }
+  return h >>> 0;
+}
+export function stateVersionV2(baseVersion: number, extras: Pick<AthleteStateV2Extras, 'conditions' | 'discomforts'>, safetyLevel: SafetyLevel, limiterKey: string | null): number {
+  const condSig = [...extras.conditions]
+    .map(c => `${c.region}:${c.side}:${c.status}:${c.confirmed ? 1 : 0}:${[...c.restricted].sort().join(',')}`)
+    .sort()
+    .join('|');
+  const discSig = [...extras.discomforts].map(d => `${d.region}:${d.count}:${d.recommend ? 1 : 0}`).sort().join('|');
+  return hashStr(`${baseVersion}~${safetyLevel}~${limiterKey ?? ''}~${condSig}~${discSig}`);
+}
+
 export function buildAthleteStateV2(base: AthleteState, extras: AthleteStateV2Extras): AthleteStateV2 {
   const safetyLevel = deriveSafetyLevel(extras, base.injuryRisk);
   const limiter = detectLimiter(base, extras, safetyLevel);
   return {
     ...base,
+    version: stateVersionV2(base.version, extras, safetyLevel, limiter?.key ?? null),
     conditions: extras.conditions,
     discomforts: extras.discomforts,
     sleep: extras.sleep,
