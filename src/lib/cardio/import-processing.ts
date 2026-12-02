@@ -4,6 +4,7 @@
  * FC média/máx/mín, tempo por zona, distribuição %, deriva cardíaca e pace×FC.
  * A IA NÃO calcula esses números — apenas interpreta o resultado.
  */
+import { resolveMaxHr, type HrMaxSource } from '../edn/heart-rate-zone-engine';import { cleanHeartRate } from '../edn/hr-outlier-engine';
 
 export interface ImportedGpsPoint { timestamp?: string | null; latitude: number; longitude: number; altitude?: number | null; accuracy?: number | null; speedMps?: number | null; bearing?: number | null }
 export interface ImportedHeartRateSample { timestamp?: string | null; bpm: number }
@@ -39,7 +40,10 @@ export function processGpsPoints(points: ImportedGpsPoint[]): ImportedGpsPoint[]
 // ── FC: zonas por %FCmáx (Z1<60, Z2 60-70, Z3 70-80, Z4 80-90, Z5 90+) ─────────
 export interface HrMetrics {
   avg: number | null; max: number | null; min: number | null;
-  maxHrRef: number;                 // FC máx de referência usada nas zonas
+  maxHrRef: number | null;          // CA-06: FC máx de referência; null quando não há base
+  maxHrRefSource?: HrMaxSource;     // de onde veio
+  reliableMax?: number | null;      // pico SUSTENTADO (sem outliers)
+  hrFlags?: string[];               // o que o motor de outlier removeu
   timeInZonePct: number[];          // [Z1..Z5] em % das amostras
   drift: number | null;             // deriva: FC média 2ª metade vs 1ª metade (%)
   samples: number;
@@ -47,11 +51,33 @@ export interface HrMetrics {
 
 export function processHeartRate(samples: ImportedHeartRateSample[], maxHrProvided: number | null, age: number | null): HrMetrics {
   const bpms = samples.map(s => s.bpm).filter(b => Number.isFinite(b) && b >= 30 && b <= 230);
-  if (!bpms.length) return { avg: null, max: null, min: null, maxHrRef: maxHrProvided ?? (age ? 220 - age : 190), timeInZonePct: [0, 0, 0, 0, 0], drift: null, samples: 0 };
+  if (!bpms.length) {
+    // CA-06/TC-17: sem amostras e sem idade não existe FCmáx de referência. Antes
+    // devolvia 190 fixo e as zonas saíam calculadas sobre um número inventado.
+    const r = resolveMaxHr({ configuredMaxHr: maxHrProvided, age });
+    return { avg: null, max: null, min: null, maxHrRef: r.maxHr, maxHrRefSource: r.source, reliableMax: null, hrFlags: ['sem amostras de FC'], timeInZonePct: [0, 0, 0, 0, 0], drift: null, samples: 0 };
+  }
   const max = Math.max(...bpms);
   const min = Math.min(...bpms);
   const avg = Math.round(bpms.reduce((a, b) => a + b, 0) / bpms.length);
-  const maxHrRef = Math.max(maxHrProvided ?? 0, age ? 220 - age : 0, max) || max;
+
+  // CA-06/TC-19: o pico da sessão passa pelo motor de outlier antes de virar
+  // referência. Um único artefato de 224 bpm não é a FCmáx do atleta.
+  const cleaned = cleanHeartRate(
+    samples.map((s, idx) => {
+      const t = s.timestamp ? new Date(s.timestamp).getTime() : NaN;
+      return { tSec: Number.isFinite(t) ? Math.round(t / 1000) : idx, bpm: s.bpm };
+    }),
+    { historicalMax: maxHrProvided ?? null },
+  );
+  const resolved = resolveMaxHr({
+    measuredMaxHr: cleaned.reliableMax,
+    configuredMaxHr: maxHrProvided,
+    age,
+  });
+  // sem medida confiável, sem configurada e sem idade: usa o pico limpo observado
+  const maxHrRef = resolved.maxHr ?? cleaned.reliableMax ?? max;
+
   const zoneCount = [0, 0, 0, 0, 0];
   for (const b of bpms) {
     const pct = b / maxHrRef;
@@ -67,7 +93,7 @@ export function processHeartRate(samples: ImportedHeartRateSample[], maxHrProvid
     const a2 = bpms.slice(mid).reduce((a, b) => a + b, 0) / (bpms.length - mid);
     if (a1 > 0) drift = Math.round(((a2 - a1) / a1) * 1000) / 10;
   }
-  return { avg, max, min, maxHrRef, timeInZonePct, drift, samples: bpms.length };
+  return { avg, max, min, maxHrRef, maxHrRefSource: resolved.source, reliableMax: cleaned.reliableMax, hrFlags: cleaned.flags, timeInZonePct, drift, samples: bpms.length };
 }
 
 // Estado da importação (sincronização incremental).

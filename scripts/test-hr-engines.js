@@ -38,5 +38,18 @@ const samples=[{tSec:0,bpm:120},{tSec:10,bpm:120},{tSec:20,bpm:175}];
 const secs=timeInZones(samples, z.zones);
 ok('distribui segundos nas zonas', secs.reduce((a,b)=>a+b,0)===20);
 
+// CA-06: nenhuma FCmax inventada e uma fonte unica
+const none = computeHrZones({});
+ok('CA-06 sem FC, sem idade => FCmax null', none.maxHr === null);
+ok('CA-06 sem base => fonte "none"', none.maxHrSource === 'none');
+ok('CA-06 sem base => nenhuma zona', none.zones.length === 0);
+ok('CA-06 resolveMaxHr({}) devolve null', resolveMaxHr({}).maxHr === null && resolveMaxHr({}).source === 'none');
+ok('CA-06 idade invalida nao vira estimativa', resolveMaxHr({ age: 0 }).maxHr === null && resolveMaxHr({ age: 150 }).maxHr === null);
+ok('CA-06 so idade => estimativa Nes', resolveMaxHr({ age: 45 }).maxHr === Math.round(211 - 0.64 * 45) && resolveMaxHr({ age: 45 }).source === 'age_estimate');
+ok('CA-06 configurada vence a idade', resolveMaxHr({ configuredMaxHr: 185, age: 45 }).maxHr === 185 && resolveMaxHr({ configuredMaxHr: 185, age: 45 }).source === 'configured');
+ok('CA-06 medida vence a configurada', resolveMaxHr({ measuredMaxHr: 196, configuredMaxHr: 185, age: 45 }).source === 'measured');
+ok('CA-06 medida implausivel (<120) e ignorada', resolveMaxHr({ measuredMaxHr: 100, age: 45 }).source === 'age_estimate');
+ok('CA-06 com idade as zonas voltam', computeHrZones({ age: 45 }).zones.length === 5);
+
 console.log(`\nhr-outlier + zones: ${pass} passaram, ${fail} falharam`);
 if(fail>0) process.exit(1);

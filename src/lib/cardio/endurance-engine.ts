@@ -6,6 +6,7 @@
  * A IA apenas interpreta o que sai daqui — nunca inventa pace/FC/zonas/carga.
  */
 
+import { resolveMaxHr } from '../edn/heart-rate-zone-engine';
 export type RecoveryCategory = 'excellent' | 'good' | 'moderate' | 'low' | 'critical';
 
 // ── 2. Classificação do corredor ────────────────────────────────────────────
@@ -94,13 +95,19 @@ export function computeTrainingZones(i: ZonesInput): ZonesResult | null {
   // CA-04: uma FCmáx "medida" só vale como medida se for plausível vs idade. Uma FC máxima
   // vinda de médias (ex.: maior FC média ÷ 0,92) costuma ficar bem abaixo da estimativa por
   // idade — nesse caso ela NÃO é um pico real: caímos para a estimativa e rotulamos "estimado".
-  const ageEst = i.age ? 220 - i.age : null;
+  // CA-06: a FCmáx vem do motor único (heart-rate-zone-engine). Aqui só se decide
+  // se o valor "medido" é plausível como PICO; o resto é delegado.
+  const ageEst = resolveMaxHr({ age: i.age ?? null }).maxHr;
   const measuredPlausible = i.maxHrMeasured != null
     && i.maxHrMeasured <= 225
     && (ageEst == null || i.maxHrMeasured >= ageEst - 25);
-  const maxHr = measuredPlausible ? i.maxHrMeasured! : ageEst;
+  const resolved = resolveMaxHr({
+    measuredMaxHr: measuredPlausible ? i.maxHrMeasured : null,
+    age: i.age ?? null,
+  });
+  const maxHr = resolved.maxHr;
   if (!maxHr) return null;
-  const source: ZonesResult['source'] = measuredPlausible ? 'medido' : 'estimado';
+  const source: ZonesResult['source'] = resolved.source === 'measured' ? 'medido' : 'estimado';
   const rest = i.restingHr ?? null;
   // Karvonen quando há FC repouso; senão % da FC máx
   const at = (pct: number) => rest != null ? Math.round(rest + (maxHr - rest) * pct) : Math.round(maxHr * pct);

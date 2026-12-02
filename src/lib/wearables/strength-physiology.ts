@@ -8,6 +8,7 @@
  * A IA NUNCA inventa esses números — eles vêm exclusivamente das amostras reais.
  * Quando não há amostras cobrindo a janela de uma série, os campos ficam null.
  */
+import { resolveMaxHr as resolveHrMax } from '../edn/heart-rate-zone-engine';
 
 export interface HrSample { t: number; bpm: number }
 export interface CalorieSample { t: number; kcal: number } // kcal acumulados no intervalo terminando em t
@@ -33,11 +34,13 @@ export function hrZoneFromPct(pct: number): HrZone {
   return 5;
 }
 
-/** FCmáx: usa o fornecido; senão 220 - idade; senão null. */
+/**
+ * CA-06 — FCmáx delegada ao motor único (heart-rate-zone-engine). Antes este
+ * módulo usava 220−idade enquanto o cardio usava Nes et al, e a mesma pessoa via
+ * duas FCmáx e duas faixas de Z2 em telas diferentes.
+ */
 export function resolveMaxHr(providedMaxHr: number | null, age: number | null): number | null {
-  if (providedMaxHr && providedMaxHr > 0) return Math.round(providedMaxHr);
-  if (age && age > 0 && age < 120) return Math.round(220 - age);
-  return null;
+  return resolveHrMax({ configuredMaxHr: providedMaxHr, age }).maxHr;
 }
 
 export interface MapPhysiologyInput {

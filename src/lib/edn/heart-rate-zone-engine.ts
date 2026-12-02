@@ -7,7 +7,8 @@
 // Mesmo motor para corrida/caminhada/ciclismo/HIIT/musculação/importação. Puro.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type HrMaxSource = 'measured' | 'configured' | 'age_estimate';
+// CA-06: 'none' quando não há base nenhuma — sem FCmáx inventada.
+export type HrMaxSource = 'measured' | 'configured' | 'age_estimate' | 'none';
 export type HrZoneMethod = 'karvonen' | 'pct_max';
 
 export interface HrZoneInput {
@@ -20,25 +21,37 @@ export interface HrZoneInput {
 export interface HrZone { zone: number; label: string; low: number; high: number; }
 
 export interface HrZonesResult {
-  maxHr: number;
+  maxHr: number | null;        // CA-06: null quando não há FC medida, configurada nem idade
   maxHrSource: HrMaxSource;
   method: HrZoneMethod;
-  zones: HrZone[];
+  zones: HrZone[];             // vazio quando maxHr é null
 }
 
 const ZONE_LABELS = ['Recuperação', 'Aeróbico leve', 'Aeróbico', 'Limiar', 'VO2máx'];
 // faixas por fração da reserva (Karvonen) ou do máximo (%FCmáx)
 const ZONE_BOUNDS = [[0.50, 0.60], [0.60, 0.70], [0.70, 0.80], [0.80, 0.90], [0.90, 1.00]];
 
-export function resolveMaxHr(i: HrZoneInput): { maxHr: number; source: HrMaxSource } {
+/**
+ * CA-06 — FONTE ÚNICA da FCmáx para todo o app: medida limpa > configurada pelo
+ * atleta > estimativa por idade (Nes et al, mais precisa que 220−idade).
+ *
+ * Sem nenhuma das três, devolve null. A idade padrão 30 que existia aqui fazia
+ * aparecer "FCmáx 192" e cinco zonas de FC para quem nunca informou nada —
+ * número inventado apresentado como se fosse do atleta.
+ */
+export function resolveMaxHr(i: HrZoneInput): { maxHr: number | null; source: HrMaxSource } {
   if (i.measuredMaxHr != null && i.measuredMaxHr >= 120) return { maxHr: Math.round(i.measuredMaxHr), source: 'measured' };
   if (i.configuredMaxHr != null && i.configuredMaxHr >= 120) return { maxHr: Math.round(i.configuredMaxHr), source: 'configured' };
-  const age = i.age ?? 30;
-  return { maxHr: Math.round(211 - 0.64 * age), source: 'age_estimate' }; // Nes et al (mais precisa que 220-idade)
+  const age = i.age;
+  if (age != null && Number.isFinite(age) && age > 0 && age < 120) {
+    return { maxHr: Math.round(211 - 0.64 * age), source: 'age_estimate' };
+  }
+  return { maxHr: null, source: 'none' };
 }
 
 export function computeHrZones(i: HrZoneInput): HrZonesResult {
   const { maxHr, source } = resolveMaxHr(i);
+  if (maxHr == null) return { maxHr: null, maxHrSource: 'none', method: 'pct_max', zones: [] };
   const useKarvonen = i.restingHr != null && i.restingHr >= 30 && i.restingHr < maxHr;
   const method: HrZoneMethod = useKarvonen ? 'karvonen' : 'pct_max';
   const rest = i.restingHr ?? 0;

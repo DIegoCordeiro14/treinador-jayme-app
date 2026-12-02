@@ -25,10 +25,10 @@ import { check, summary } from './_harness';
   check('TC-15', 'S4 sem FC e sem idade (motor usado na tela)', 'nenhuma zona sem FC base', z === null, `computeTrainingZones → ${JSON.stringify(z)}`);
   const u = computeHrZones({});
   check('TC-16', 'S4 sem FC e sem idade (motor "unificado")', 'nenhuma zona sem FC base',
-    false === (u.zones.length > 0 && u.maxHrSource === 'age_estimate'), `computeHrZones({}) → FCmáx ${u.maxHr} (idade padrão 30 inventada), ${u.zones.length} zonas`);
+    u.maxHr === null && u.maxHrSource === 'none' && u.zones.length === 0, `computeHrZones({}) → FCmáx ${u.maxHr}, fonte "${u.maxHrSource}", ${u.zones.length} zonas`);
   const imp = processHeartRate([], null, null);
   check('TC-17', 'S4 importação sem amostras e sem idade', 'sem FC/idade não deve haver FCmáx de referência inventada',
-    imp.maxHrRef !== 190, `processHeartRate([],null,null).maxHrRef = ${imp.maxHrRef}`);
+    imp.maxHrRef === null && imp.maxHrRefSource === 'none', `processHeartRate([],null,null).maxHrRef = ${imp.maxHrRef} (fonte "${imp.maxHrRefSource}")`);
 }
 
 // ─── Divergência entre as implementações de FCmáx ───
@@ -38,8 +38,8 @@ import { check, summary } from './_harness';
   const b = computeHrZones({ age, restingHr: rest });
   const c = resolveMaxHrStrength(null, age);
   check('TC-18', `idade ${age}, FCrep ${rest}`, 'uma única FCmáx/zonas para todo o app',
-    a?.maxHr === b.maxHr && b.maxHr === c,
-    `endurance-engine 220−idade=${a?.maxHr} (Z2 ${a?.zones[1].hrLow}–${a?.zones[1].hrHigh}) · heart-rate-zone-engine Nes=${b.maxHr} (Z2 ${b.zones[1].low}–${b.zones[1].high}) · strength-physiology=${c}`);
+    a?.maxHr === b.maxHr && b.maxHr === c && a?.zones[1].hrLow === b.zones[1].low,
+    `endurance-engine=${a?.maxHr} (Z2 ${a?.zones[1].hrLow}–${a?.zones[1].hrHigh}) · heart-rate-zone-engine=${b.maxHr} (Z2 ${b.zones[1].low}–${b.zones[1].high}) · strength-physiology=${c}`);
 }
 
 // ─── Outlier: pico espúrio na importação ───
@@ -49,7 +49,8 @@ import { check, summary } from './_harness';
   const imp = processHeartRate(samples.map((s) => ({ timestamp: null, bpm: s.bpm })), null, 30);
   const clean = cleanHeartRate(samples);
   check('TC-19', 'importação com 1 pico de 224 bpm', 'FCmáx de referência não pode vir de amostra isolada (motor de outlier existe)',
-    imp.maxHrRef < 200, `import-processing maxHrRef=${imp.maxHrRef}; hr-outlier-engine reliableMax=${clean.reliableMax} (flags: ${clean.flags.join('; ')}) — hr-outlier-engine não é chamado por nenhum caminho de produção`);
+    (imp.maxHrRef ?? 999) < 200 && imp.reliableMax === clean.reliableMax,
+    `import-processing maxHrRef=${imp.maxHrRef} (fonte "${imp.maxHrRefSource}"), reliableMax=${imp.reliableMax}; hr-outlier-engine reliableMax=${clean.reliableMax} (flags: ${(imp.hrFlags ?? []).join('; ')})`);
 }
 
 // ─── Karvonen/FC de reserva quando há FC de repouso ───
