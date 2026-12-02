@@ -71,7 +71,7 @@
     "test:priority": "tsc src/lib/edn/priority-allocation-engine.ts --outDir scripts/.tmp/pa --module commonjs --target es2019 --skipLibCheck && node scripts/test-priority-allocation.js",
     "test:budget": "tsc src/lib/edn/priority-budget-engine.ts --outDir scripts/.tmp/pb --module commonjs --target es2019 --skipLibCheck && node scripts/test-priority-budget.js",
     "test:effective-volume": "tsc src/lib/edn/effective-muscle-volume-engine.ts src/lib/edn/muscle-balance-guard.ts --outDir scripts/.tmp/eb --module commonjs --target es2019 --skipLibCheck && node scripts/test-effvol-balance.js",
-    "test:balance": "node scripts/test-effvol-balance.js",
+    "test:balance": "tsc src/lib/edn/effective-muscle-volume-engine.ts src/lib/edn/muscle-balance-guard.ts --outDir scripts/.tmp/eb --module commonjs --target es2019 --skipLibCheck && node scripts/test-effvol-balance.js",
     "test:role": "tsc src/lib/edn/exercise-role-engine.ts src/lib/edn/movement-pattern-engine.ts --outDir scripts/.tmp/rm --module commonjs --target es2019 --skipLibCheck && node scripts/test-role-movement.js",
     "test:fatigue": "tsc src/lib/edn/fatigue-state-engine.ts src/lib/edn/activity-impact-engine.ts --outDir scripts/.tmp/fs --module commonjs --target es2019 --skipLibCheck && node scripts/test-fatigue-state.js",
     "test:specialization": "tsc src/lib/edn/specialization-block-engine.ts src/lib/edn/priority-response-engine.ts --outDir scripts/.tmp/sr --module commonjs --target es2019 --skipLibCheck && node scripts/test-specialization-response.js",

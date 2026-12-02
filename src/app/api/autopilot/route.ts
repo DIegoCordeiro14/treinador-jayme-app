@@ -10,6 +10,7 @@ import { normalizeGoal } from '@/lib/edn/nutrition-goal-map';
 import { computeNutritionConfidence, dv } from '@/lib/edn/nutrition-confidence-system';
 import { buildNutritionState } from '@/lib/athlete-os/nutrition-state';
 import { conditionNutritionAdjustment } from '@/lib/edn/nutrition-condition-adjust';
+import { analyzeNutritionAdherence } from '@/lib/edn/nutrition-adherence-engine';
 import { logNutritionTelemetry } from '@/lib/edn/nutrition-telemetry';
 import { computeCardioPrescription, STRENGTH_FIRST_GOALS } from '@/lib/edn/cardio-autopilot';
 import { computeRecoveryState } from '@/lib/edn/recovery-engine';
@@ -110,7 +111,8 @@ async function handleAutopilot(applyConfirmed: boolean) {
       .order('started_at', { ascending: true }),
     supabase
       .from('food_logs')
-      .select('logged_at')
+      // NU-09: macros por dia, para medir a aderência À META (e não só o registro)
+      .select('logged_at, log_date, calories_kcal, protein_g, carbs_g, fat_g')
       .eq('user_id', user.id)
       .gte('logged_at', new Date(Date.now() - 14 * 86400000).toISOString()),
     supabase
@@ -254,7 +256,9 @@ async function handleAutopilot(applyConfirmed: boolean) {
       .map(r => ({ exerciseId: r.exercise_id, weightKg: r.weight_kg ?? null, reps: r.reps_done ?? null, performedAtMs: new Date(r.session.started_at).getTime() })),
     Date.now(),
   ).strengthTrendPct;
-  const loggedDays = foodDays ? new Set(foodDays.map((r: { logged_at: string }) => r.logged_at.slice(0, 10))).size : 0;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const foodRows = (foodDays ?? []) as any[];
+  const loggedDays = new Set(foodRows.map((r) => String(r.log_date ?? r.logged_at).slice(0, 10))).size;
 
   const nutritionSignals = nutrition ? detectNutritionAdjustments({
     phase: nutrition.phase,
@@ -271,6 +275,25 @@ async function handleAutopilot(applyConfirmed: boolean) {
   // ── §1/§2/§15: diagnóstico ÚNICO + confiança + estado canônico ───────────
   const loggingAdherence = Math.min(1, loggedDays / 14);
   const canonicalGoal = normalizeGoal((profile as any)?.main_goal ?? (profile as any)?.goal ?? null);
+  // NU-09: aderência À META. O motor de aderência por macro existia e nunca era
+  // chamado — `targetAdherence` chegava sempre nulo ao diagnóstico, que então
+  // culpava a meta (platô) por quem simplesmente comia acima dela.
+  const intakeByDay = new Map<string, { dateISO: string; calories: number; protein: number; carbs: number; fat: number }>();
+  for (const r of foodRows) {
+    const d = String(r.log_date ?? r.logged_at).slice(0, 10);
+    const cur = intakeByDay.get(d) ?? { dateISO: d, calories: 0, protein: 0, carbs: 0, fat: 0 };
+    cur.calories += Number(r.calories_kcal ?? 0);
+    cur.protein += Number(r.protein_g ?? 0);
+    cur.carbs += Number(r.carbs_g ?? 0);
+    cur.fat += Number(r.fat_g ?? 0);
+    intakeByDay.set(d, cur);
+  }
+  const adherence = nutrition && intakeByDay.size >= 5
+    ? analyzeNutritionAdherence([...intakeByDay.values()],
+      { calories: nutrition.targetKcal, protein: nutrition.proteinG, carbs: nutrition.carbsG, fat: nutrition.fatG },
+      canonicalGoal, 14)
+    : null;
+  const targetAdherence = adherence?.targetAdherence ?? null;
   const recScore = recovery?.score ?? (recovery?.category === 'low' || recovery?.category === 'critical' ? 35 : recovery?.category === 'moderate' ? 55 : 72);
   // §16: condição física ativa reduz treino → conter agressividade do déficit.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -300,13 +323,13 @@ async function handleAutopilot(applyConfirmed: boolean) {
     strengthTrendPct, volumeTrendPct,
     cardioLoad: cardioKmWeek ?? null,
     recoveryScore: adjustedRecScore, hrvTrend: 'unknown', sleepTrend: 'unknown',
-    loggingAdherence, targetAdherence: null,
+    loggingAdherence, targetAdherence,
     dataConfidence: nutritionConfidence.score / 100,
   }) : null;
   const nutritionState = nutrition ? buildNutritionState({
     phase: nutrition.phase, calorieTarget: nutrition.targetKcal, tdee: nutrition.tdeeKcal,
-    proteinAdherence: null, carbVsDemand: 'unknown', hydrationStatus: 'unknown',
-    loggingAdherence, targetAdherence: null, metabolicConfidence: null, decision,
+    proteinAdherence: adherence?.perMacro.protein.adherence ?? null, carbVsDemand: 'unknown', hydrationStatus: 'unknown',
+    loggingAdherence, targetAdherence, metabolicConfidence: null, decision,
   }) : null;
   if (decision && decision.adjustmentAllowed) { await logNutritionTelemetry(supabase, user.id, 'decision', { state: decision.state, action: decision.recommendedAction, confidence: decision.confidence, dataConfidence: nutritionConfidence.score, estimated: nutritionConfidence.estimatedFields.length }); }
 

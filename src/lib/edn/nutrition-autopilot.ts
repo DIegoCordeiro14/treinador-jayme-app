@@ -78,6 +78,12 @@ export interface NutritionAutopilotInput {
     sessionsLast7?: number | null;       // nº de treinos de força nos últimos 7 dias
     weeklyVolumeKg?: number | null;       // volume total semanal
     cardioKmThisWeek?: number | null;     // km de corrida/cardio na semana
+    /**
+     * NU-13 — gasto LÍQUIDO de cardio na semana (kcal), do cardio-energy-engine.
+     * Quando presente, entra em kcal no TDEE e o fator de atividade deixa de
+     * embutir cardio. Ausente, vale o fator (comportamento antigo).
+     */
+    cardioNetKcalWeek?: number | null;
   } | null;
 }
 
@@ -89,6 +95,11 @@ export interface NutritionTargets {
   goalAdjustmentKcal: number;  // ex: -400 (déficit) ou +250 (superávit)
   proteinG: number;
   proteinGPerKg: number;
+  /** NU-10: peso sobre o qual a proteína foi calculada, e de onde ele vem. */
+  proteinRefWeightKg: number;
+  proteinRefBasis: 'total' | 'adjusted' | 'lean_based';
+  /** A proteína bateu no teto de % das calorias (meta calórica aperta a faixa). */
+  proteinCapped: boolean;
   carbsG: number;
   fatG: number;
   waterMl: number;
@@ -145,7 +156,13 @@ export function computeNutritionTargets(input: NutritionAutopilotInput): Nutriti
       ? 10 * weight + 6.25 * h - 5 * a - 161
       : 10 * weight + 6.25 * h - 5 * a + 5;
     source = 'mifflin';
-    explanation.push(`TMB ${Math.round(tmb)}kcal via Mifflin-St Jeor (sem bioimpedância — importe uma para maior precisão).`);
+    // NU-26: altura e idade entravam com default silencioso (175 cm / 30 anos).
+    // Um erro de 10 cm move a TMB em ~60 kcal; o atleta tem de saber que o
+    // número foi estimado e com qual valor.
+    const assumed: string[] = [];
+    if (profile.height_cm == null) assumed.push('altura 175cm (assumida)');
+    if (profile.age == null) assumed.push('idade 30 anos (assumida)');
+    explanation.push(`TMB ${Math.round(tmb)}kcal via Mifflin-St Jeor (sem bioimpedância — importe uma para maior precisão)${assumed.length ? ` · ${assumed.join(' e ')} — complete o perfil para a TMB sair do seu dado real` : ''}.`);
   }
 
   // ── 2. Fator de atividade → TDEE ──────────────────────────────────────────
@@ -157,16 +174,28 @@ export function computeNutritionTargets(input: NutritionAutopilotInput): Nutriti
   if (profile.work_type === 'moderate') af += 0.05;
   if (profile.work_type === 'active') af += 0.12;
   const cardioKm = training?.cardioKmThisWeek ?? null;
-  if (cardioKm != null && cardioKm > 0) {
-    // ~0.9 kcal/kg/km já é embutido como leve aumento do fator de atividade
-    af += Math.min(0.12, (cardioKm / 100));
-  } else if (profile.cardio_frequency === '1_2x') af += 0.03;
-  else if (profile.cardio_frequency === '3_4x') af += 0.06;
-  else if (profile.cardio_frequency === '5x_plus') af += 0.1;
+  // NU-13: quando o gasto LÍQUIDO de cardio da semana está disponível, ele entra
+  // em kcal no TDEE, não como percentual no fator de atividade. O fator tinha
+  // teto de +0,12 e cobria só ~55% do custo real de quem corre 40 km/semana.
+  const cardioNetKcalWeek = training?.cardioNetKcalWeek ?? null;
+  const useNetCardio = cardioNetKcalWeek != null && cardioNetKcalWeek > 0;
+
+  // Bônus declarado no perfil (sem dado real de cardio).
+  const declaredCardioAf = profile.cardio_frequency === '1_2x' ? 0.03
+    : profile.cardio_frequency === '3_4x' ? 0.06
+      : profile.cardio_frequency === '5x_plus' ? 0.1 : 0;
+  if (!useNetCardio) {
+    // NU-14: o cardio MEDIDO nunca pode valer menos que o declarado. Antes,
+    // quem dizia "corro 5x/semana" (+0,10) e registrava 8 km (+0,08) via a meta
+    // CAIR depois de correr — o app punia o registro.
+    const measuredCardioAf = cardioKm != null && cardioKm > 0 ? Math.min(0.12, cardioKm / 100) : 0;
+    af += Math.max(declaredCardioAf, measuredCardioAf);
+  }
   af = Math.round(af * 100) / 100;
 
-  const tdee = Math.round(tmb * af);
-  explanation.push(`TDEE ${tdee}kcal = TMB × ${af} (${freq}x musculação/sem${realSessions != null ? ' — treino real 7d' : ''}, trabalho ${profile.work_type ?? 'n/d'}${cardioKm ? `, ${cardioKm.toFixed(1)}km cardio/sem` : ''}).`);
+  const cardioDailyKcal = useNetCardio ? Math.round(cardioNetKcalWeek! / 7) : 0;
+  const tdee = Math.round(tmb * af) + cardioDailyKcal;
+  explanation.push(`TDEE ${tdee}kcal = TMB × ${af} (${freq}x musculação/sem${realSessions != null ? ' — treino real 7d' : ''}, trabalho ${profile.work_type ?? 'n/d'})${useNetCardio ? ` + ${cardioDailyKcal}kcal/dia de cardio (gasto líquido real de ${Math.round(cardioNetKcalWeek!)}kcal na semana, já descontada a taxa basal do tempo de treino)` : cardioKm ? ` — inclui ${cardioKm.toFixed(1)}km de cardio/sem no fator` : ''}.`);
 
   // ── 3. Fase + ajuste pelo objetivo ────────────────────────────────────────
   const phase = deriveGoalPhase(profile.main_goal);
@@ -213,9 +242,18 @@ export function computeNutritionTargets(input: NutritionAutopilotInput): Nutriti
   else if (phase === 'manutencao') proteinPerKg = 1.8;
   else proteinPerKg = 2.0; // hipertrofia / lean bulk
   proteinPerKg = Math.min(2.2, Math.max(1.6, proteinPerKg)); // trava na faixa do curso
-  const proteinG = Math.round(weight * proteinPerKg);
+  // NU-10: g/kg sobre o peso de REFERÊNCIA (total, ou ajustado quando há BF
+  // alto/IMC ≥ 30), com teto de % das calorias.
+  const proteinRef = proteinReferenceWeight({
+    weightKg: weight, heightCm: profile.height_cm, gender: profile.gender,
+    bodyFatPct: bf, leanMassKg: bio?.lean_mass_kg ?? null,
+  });
+  const prot = resolveProteinG(targetKcal, proteinRef.refWeightKg, proteinPerKg);
+  const proteinG = prot.proteinG;
+  if (proteinRef.note) explanation.push(proteinRef.note);
+  if (prot.capNote) explanation.push(prot.capNote);
   const { fatPct, fatG, carbsG } = splitMacros(targetKcal, proteinG, phase);
-  explanation.push(`Proteína ${proteinG}g (${proteinPerKg}g/kg), gordura ${fatG}g (${Math.round(fatPct * 100)}% das kcal), carboidrato ${carbsG}g (restante — combustível do treino).`);
+  explanation.push(`Proteína ${proteinG}g (${proteinPerKg}g/kg de ${proteinRef.refWeightKg}kg${proteinRef.basis === 'total' ? '' : ' de referência'}), gordura ${fatG}g (${Math.round(fatPct * 100)}% das kcal), carboidrato ${carbsG}g (restante — combustível do treino).`);
 
   // ── 5. Água ───────────────────────────────────────────────────────────────
   const waterMl = Math.round((weight * 40) / 100) * 100;
@@ -261,6 +299,9 @@ export function computeNutritionTargets(input: NutritionAutopilotInput): Nutriti
     goalAdjustmentKcal: adj,
     proteinG,
     proteinGPerKg: proteinPerKg,
+    proteinRefWeightKg: proteinRef.refWeightKg,
+    proteinRefBasis: proteinRef.basis,
+    proteinCapped: prot.capped,
     carbsG,
     fatG,
     waterMl,
@@ -274,6 +315,80 @@ export function computeNutritionTargets(input: NutritionAutopilotInput): Nutriti
     trainingAlignment,
     assumptionUsed: weightIsAssumed,
     weightConfidence,
+  };
+}
+
+// ── NU-10: peso de REFERÊNCIA para a proteína ───────────────────────────────
+// A proteína vinha de g/kg sobre o peso TOTAL. Para quem tem muita gordura isso
+// prescreve proteína para massa que não demanda proteína: 2,2 g/kg em 150 kg dá
+// 330 g, que numa meta de 2.500 kcal são 53% das calorias — fora de qualquer
+// faixa e tomando o lugar do carboidrato que sustenta o treino.
+//
+// A correção clínica padrão é o peso ajustado: peso ideal + 40% do excesso
+// (Devine para o peso ideal). Quando há bioimpedância, a massa magra entra na
+// conta direto. A troca só acontece com BF alto ou IMC ≥ 30 — para o atleta
+// comum nada muda.
+export const HIGH_BF_MALE = 25;
+export const HIGH_BF_FEMALE = 32;
+/**
+ * Teto da proteína como fração das calorias da meta (NU-10). É uma trava contra
+ * o absurdo (330 g numa meta de 1.500 kcal = 88% das calorias), NÃO um reajuste
+ * da faixa do curso: um corte a 2,2 g/kg chega a ~36% das calorias e isso é
+ * normal, então o teto fica acima disso para não reescrever a prescrição de
+ * quem está dentro da regra.
+ */
+export const PROTEIN_KCAL_CAP_PCT = 0.45;
+
+export interface ProteinReference {
+  refWeightKg: number;
+  basis: 'total' | 'adjusted' | 'lean_based';
+  note: string | null;
+}
+
+export function proteinReferenceWeight(i: {
+  weightKg: number; heightCm: number | null; gender: string | null;
+  bodyFatPct: number | null; leanMassKg: number | null;
+}): ProteinReference {
+  const h = i.heightCm ?? 175;
+  const female = i.gender === 'female';
+  const bmi = h > 0 ? i.weightKg / ((h / 100) ** 2) : 0;
+  const highBf = i.bodyFatPct != null && i.bodyFatPct > (female ? HIGH_BF_FEMALE : HIGH_BF_MALE);
+  if (!highBf && bmi < 30) return { refWeightKg: i.weightKg, basis: 'total', note: null };
+
+  // Com massa magra medida: magra + 25% da gordura (a gordura tem alguma
+  // demanda proteica, mas longe da magra).
+  if (i.leanMassKg != null && i.leanMassKg > 0 && i.leanMassKg < i.weightKg) {
+    const ref = Math.round((i.leanMassKg + 0.25 * (i.weightKg - i.leanMassKg)) * 10) / 10;
+    return {
+      refWeightKg: ref, basis: 'lean_based',
+      note: `Proteína calculada sobre ${ref}kg (massa magra ${i.leanMassKg.toFixed(1)}kg + 25% da gordura), não sobre os ${i.weightKg.toFixed(1)}kg totais — gordura corporal não demanda proteína como músculo.`,
+    };
+  }
+
+  // Sem composição: peso ajustado de Devine.
+  const inches = h / 2.54;
+  const ibw = Math.max(40, (female ? 45.5 : 50) + 2.3 * Math.max(0, inches - 60));
+  const ref = Math.round((ibw + 0.4 * Math.max(0, i.weightKg - ibw)) * 10) / 10;
+  if (ref >= i.weightKg) return { refWeightKg: i.weightKg, basis: 'total', note: null };
+  return {
+    refWeightKg: ref, basis: 'adjusted',
+    note: `Proteína calculada sobre o peso ajustado de ${ref}kg (peso ideal ${ibw.toFixed(1)}kg + 40% do excesso), não sobre os ${i.weightKg.toFixed(1)}kg totais${bmi >= 30 ? ` (IMC ${bmi.toFixed(1)})` : ''}. Importe uma bioimpedância para usar a sua massa magra real.`,
+  };
+}
+
+/**
+ * NU-10/NU-12: proteína em gramas, com teto de % das calorias da meta. Sem o
+ * teto, uma meta vigente baixa com proteína alta zerava o carboidrato e os
+ * macros estouravam a própria meta.
+ */
+export function resolveProteinG(targetKcal: number, refWeightKg: number, proteinPerKg: number):
+  { proteinG: number; capped: boolean; capNote: string | null } {
+  const wanted = Math.round(refWeightKg * proteinPerKg);
+  const maxG = Math.floor((targetKcal * PROTEIN_KCAL_CAP_PCT) / 4);
+  if (wanted <= maxG) return { proteinG: wanted, capped: false, capNote: null };
+  return {
+    proteinG: maxG, capped: true,
+    capNote: `Proteína limitada a ${maxG}g (${Math.round(PROTEIN_KCAL_CAP_PCT * 100)}% das ${targetKcal}kcal). Os ${wanted}g da faixa não caberiam na meta sem zerar o carboidrato do treino — se a intenção é manter essa proteína, a meta calórica precisa subir.`,
   };
 }
 
@@ -316,15 +431,25 @@ function buildDayTypes(targetKcal: number, proteinG: number, fatG: number, carbs
  * do motor. Proteína (g/kg) não depende das kcal e é preservada.
  */
 export function withConfirmedTarget(t: NutritionTargets, confirmedKcal: number, confirmedWaterMl: number | null): NutritionTargets {
-  const { fatG, carbsG } = splitMacros(confirmedKcal, t.proteinG, t.phase);
+  // NU-12: a proteína é recalculada contra a meta VIGENTE. Antes ela vinha do
+  // cálculo novo e, numa meta vigente baixa, o carboidrato zerava e os macros
+  // estouravam a própria meta (1.500 kcal exibidos, 1.698 kcal nos macros).
+  const prot = resolveProteinG(confirmedKcal, t.proteinRefWeightKg, t.proteinGPerKg);
+  const { fatG, carbsG } = splitMacros(confirmedKcal, prot.proteinG, t.phase);
+  const extra = [`Meta vigente: ${confirmedKcal}kcal (confirmada por você). O novo cálculo (${t.targetKcal}kcal) aguarda sua confirmação.`];
+  if (prot.capNote) extra.push(prot.capNote);
+  const closes = Math.abs((prot.proteinG * 4 + carbsG * 4 + fatG * 9) - confirmedKcal) / confirmedKcal <= 0.05;
+  if (!closes) extra.push(`Atenção: os macros não fecham na meta vigente de ${confirmedKcal}kcal — ela é incompatível com a proteína e a gordura mínimas desta fase. Recalcule a meta.`);
   return {
     ...t,
     targetKcal: confirmedKcal,
     goalAdjustmentKcal: confirmedKcal - t.tdeeKcal,
+    proteinG: prot.proteinG,
+    proteinCapped: prot.capped,
     fatG, carbsG,
     waterMl: confirmedWaterMl ?? t.waterMl,
-    dayTypes: buildDayTypes(confirmedKcal, t.proteinG, fatG, carbsG),
-    explanation: [...t.explanation, `Meta vigente: ${confirmedKcal}kcal (confirmada por você). O novo cálculo (${t.targetKcal}kcal) aguarda sua confirmação.`],
+    dayTypes: buildDayTypes(confirmedKcal, prot.proteinG, fatG, carbsG),
+    explanation: [...t.explanation, ...extra],
   };
 }
 

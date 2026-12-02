@@ -6,7 +6,7 @@ import {
 } from '../../../src/lib/edn/nutrition-autopilot';
 import { decideNutrition, type NutritionDecisionInput } from '../../../src/lib/edn/nutrition-decision-engine';
 import { calibrateMetabolism } from '../../../src/lib/edn/metabolic-calibration-engine';
-import { computeCardioEnergy } from '../../../src/lib/edn/cardio-energy-engine';
+import { computeCardioEnergy, weeklyCardioNetKcal } from '../../../src/lib/edn/cardio-energy-engine';
 import { computeAdaptiveEnergy } from '../../../src/lib/edn/adaptive-energy-engine';
 import { check, info, summary } from './_harness';
 
@@ -25,8 +25,16 @@ function invariants(tag: string, t: NutritionTargets | null, weightKg: number, o
   const errPct = Math.abs(mk - t.targetKcal) / t.targetKcal * 100;
   check(`${tag}.fecha4-4-9`, errPct <= 5, `P${t.proteinG}·4 + C${t.carbsG}·4 + G${t.fatG}·9 = ${mk} kcal vs meta ${t.targetKcal} (erro ${errPct.toFixed(1)}%)`);
   check(`${tag}.sem-negativos`, [t.targetKcal, t.proteinG, t.carbsG, t.fatG, t.tdeeKcal, t.tmbKcal].every((x) => x >= 0), 'nenhum valor negativo');
+  // NU-10: a faixa de 1,6-2,2 g/kg vale sobre o peso de REFERENCIA (total, ou
+  // ajustado quando ha BF alto / IMC >= 30). Prescrever 2,2 g/kg sobre o peso
+  // total de quem tem obesidade e prescrever proteina para massa que nao demanda
+  // proteina -- em 150 kg dava 330 g, 53% das calorias.
   const gkg = t.proteinG / weightKg;
-  check(`${tag}.proteina-1.6-2.2`, gkg >= 1.6 - 1e-9 && gkg <= 2.2 + 0.02, `proteína ${t.proteinG} g = ${gkg.toFixed(2)} g/kg de peso total (faixa fonte secundária 1,6–2,2)`);
+  const gkgRef = t.proteinG / t.proteinRefWeightKg;
+  check(`${tag}.proteina-1.6-2.2`, (gkgRef >= 1.6 - 1e-9 && gkgRef <= 2.2 + 0.02) || t.proteinCapped,
+    `proteína ${t.proteinG} g = ${gkgRef.toFixed(2)} g/kg de ${t.proteinRefWeightKg} kg (${t.proteinRefBasis}) · ${gkg.toFixed(2)} g/kg de peso total · teto de % das kcal atingido: ${t.proteinCapped}`);
+  check(`${tag}.proteina-nao-estoura-kcal`, t.proteinG * 4 / t.targetKcal <= 0.46,
+    `proteína ocupa ${(t.proteinG * 4 / t.targetKcal * 100).toFixed(1)}% das calorias da meta (teto 45%)`);
   if (opts.leanKg) info(`${tag}.proteina-por-massa-magra`, `${(t.proteinG / opts.leanKg).toFixed(2)} g/kg de massa magra (${opts.leanKg} kg)`);
   const fatPct = t.fatG * 9 / t.targetKcal * 100, carbPct = t.carbsG * 4 / t.targetKcal * 100, protPct = t.proteinG * 4 / t.targetKcal * 100;
   check(`${tag}.gordura-15-30pct`, fatPct >= 15 && fatPct <= 30.5, `gordura ${fatPct.toFixed(1)}% das kcal (${(t.fatG / weightKg).toFixed(2)} g/kg)`);
@@ -69,7 +77,13 @@ const p4 = computeNutritionTargets({ bio: null, profile: runnerProfile, training
 invariants('P4-corredor40', p4, 70);
 if (p4) {
   const noCardio = computeNutritionTargets({ bio: null, profile: { ...runnerProfile, cardio_frequency: 'none' }, training: { sessionsLast7: 2, cardioKmThisWeek: 0 } })!;
-  const cardioDaily = p4.tdeeKcal - noCardio.tdeeKcal;
+  // NU-13: o gasto de cardio entra em kcal (liquido, do cardio-energy-engine),
+  // nao como bonus percentual no fator de atividade.
+  const semanaDoCorredor = Array.from({ length: 5 }, () => ({ weightKg: 70, age: 30, gender: 'male', distanceKm: 8, durationMin: 44, modality: 'running' as const, intensity: 'moderada' as const }));
+  const net = weeklyCardioNetKcal(semanaDoCorredor, { bmrKcalPerDay: noCardio.tmbKcal });
+  const p4net = computeNutritionTargets({ bio: null, profile: runnerProfile, training: { sessionsLast7: 2, cardioKmThisWeek: 40, cardioNetKcalWeek: net.netKcalWeek } })!;
+  info('P4.cardio-liquido', `${net.note} ⇒ TDEE ${noCardio.tdeeKcal} (sem cardio) → ${p4net.tdeeKcal} kcal`);
+  const cardioDaily = p4net.tdeeKcal - noCardio.tdeeKcal;
   // referência: custo bruto de corrida ≈ 1 kcal/kg/km (aprox. clássica; referência a confirmar) → 40×70 = 2800 kcal/sem = 400/dia
   const refDaily = Math.round(40 * 70 * 1.0 / 7);
   const refNetDaily = Math.round(refDaily - (p4.tmbKcal * 1.0 / 1440) * (40 * 5.5) / 7); // desconta TMB no tempo de corrida (~5,5 min/km)
@@ -82,6 +96,8 @@ if (p4) {
   // semana-calendário: segunda-feira sem corrida ainda → cai para a frequência do perfil
   const monday0 = computeNutritionTargets({ bio: null, profile: runnerProfile, training: { sessionsLast7: 2, cardioKmThisWeek: 0 } })!;
   const monday8 = computeNutritionTargets({ bio: null, profile: runnerProfile, training: { sessionsLast7: 2, cardioKmThisWeek: 8 } })!;
+  // NU-14: registrar cardio nunca pode render MENOS que a frequencia declarada
+  check('P4.registro-nao-pune', monday8.activityFactor >= monday0.activityFactor, `AF com 0 km=${monday0.activityFactor}, com 8 km registrados=${monday8.activityFactor}`);
   const fri32 = computeNutritionTargets({ bio: null, profile: runnerProfile, training: { sessionsLast7: 2, cardioKmThisWeek: 32 } })!;
   info('P4.oscilacao-semana', `meta seg. 0 km=${monday0.targetKcal}; seg. após 8 km=${monday8.targetKcal}; sex. 32 km=${fri32.targetKcal}; dom. 40 km=${p4.targetKcal}`);
   check('P4.meta-monotonica-na-semana', monday8.targetKcal >= monday0.targetKcal, 'correr 8 km não deveria REDUZIR a meta do dia (km semana-calendário × frequência do perfil)');

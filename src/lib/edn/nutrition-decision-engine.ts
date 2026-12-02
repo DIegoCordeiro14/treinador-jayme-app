@@ -114,7 +114,18 @@ export function decideNutrition(i: NutritionDecisionInput): NutritionDecision {
       [], 'recovery', 'review_recovery', false, reasons);
   }
 
-  // 3) Baixa aderência de registro (não dá pra confiar em outros sinais)
+  // 3) NU-09: registra bem, mas NÃO segue a meta. Isto precisa vir antes do
+  // platô: quem come 2.300 kcal numa meta de 2.000 e não emagrece não está num
+  // platô metabólico — está comendo acima da meta. Tratar isso como platô levava
+  // o motor a apertar ainda mais uma meta que nunca foi seguida.
+  if (i.targetAdherence != null && i.targetAdherence < 0.6 && !lowLogging) {
+    reasons.push(`aderência à meta baixa (${Math.round(i.targetAdherence * 100)}% dos dias dentro da meta), com registro em dia`);
+    return build('low_adherence',
+      sig('atencao', 'A meta não está sendo seguida', 'Os registros estão em dia, mas a ingestão fica fora da meta na maioria dos dias. Antes de mexer no número, vale fechar a distância entre o planejado e o comido — mudar a meta agora só troca um alvo não cumprido por outro.'),
+      [], 'adherence', 'improve_adherence', false, reasons);
+  }
+
+  // 3b) Baixa aderência de registro (não dá pra confiar em outros sinais)
   if (lowLogging) {
     reasons.push(`aderência de registro baixa (${Math.round((i.loggingAdherence ?? 0) * 100)}%)`);
     return build('low_adherence',

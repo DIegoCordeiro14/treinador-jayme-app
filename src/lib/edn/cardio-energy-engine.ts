@@ -72,3 +72,67 @@ export function computeCardioEnergy(i: CardioEnergyInput): CardioEnergyResult {
   const kcalPerKm = i.modality === 'walking' ? 50 : i.modality === 'cycling' ? 30 : 65;
   return { kcal: Math.round(km * kcalPerKm), source: 'distance_fallback', sourceLabel: 'Estimativa simples (distância)', estimated: true };
 }
+
+// ── NU-13: gasto LÍQUIDO do cardio, para entrar no TDEE ─────────────────────
+//
+// `computeCardioEnergy` devolve o gasto BRUTO da sessão. Somar o bruto a um TDEE
+// que já inclui a taxa basal das 24 h contaria duas vezes a energia basal do
+// tempo em que a pessoa estava correndo. O que o TDEE precisa é o ADICIONAL:
+// bruto menos a basal do mesmo período.
+//
+// Isto substitui o antigo acréscimo no fator de atividade, que tinha teto de
+// +0,12 e cobria só ~55% do custo real de quem corre 40 km/semana — subalimentar
+// corredor em fase de corte é a receita de perder massa e performance.
+
+export interface CardioSessionEnergyInput extends CardioEnergyInput {
+  /** Minutos da sessão; sem isto a basal do período não é descontável. */
+  durationMin?: number | null;
+}
+
+export interface WeeklyCardioEnergy {
+  /** Gasto líquido semanal (kcal) — o que o TDEE deve somar. */
+  netKcalWeek: number;
+  grossKcalWeek: number;
+  /** Minutos de cardio na semana (medidos ou estimados pelo pace). */
+  minutesWeek: number;
+  sessions: number;
+  /** Alguma sessão teve o gasto estimado (não medido por wearable). */
+  estimated: boolean;
+  note: string;
+}
+
+/** Pace assumido quando a sessão não traz duração (min/km, por modalidade). */
+const ASSUMED_PACE_MIN_PER_KM: Record<string, number> = {
+  running: 5.5, walking: 12, cycling: 2.2, swimming: 25, rowing: 4, hiit: 6, other: 6,
+};
+
+/**
+ * Gasto líquido semanal de cardio. Cada sessão passa pelo motor de energia
+ * (wearable → FC → MET → distância) e tem a basal do próprio período descontada.
+ */
+export function weeklyCardioNetKcal(
+  sessions: CardioSessionEnergyInput[],
+  ctx: { bmrKcalPerDay: number | null },
+): WeeklyCardioEnergy {
+  let gross = 0, minutes = 0, estimated = false, n = 0;
+  for (const s of sessions) {
+    const e = computeCardioEnergy(s);
+    if (e.kcal <= 0) continue;
+    const mins = s.durationMin != null && s.durationMin > 0
+      ? s.durationMin
+      : (s.distanceKm ?? 0) * (ASSUMED_PACE_MIN_PER_KM[s.modality] ?? 6);
+    gross += e.kcal;
+    minutes += Math.max(0, mins);
+    estimated = estimated || e.estimated;
+    n++;
+  }
+  const bmrPerMin = ctx.bmrKcalPerDay != null && ctx.bmrKcalPerDay > 0 ? ctx.bmrKcalPerDay / 1440 : 0;
+  const basal = Math.round(bmrPerMin * minutes);
+  const net = Math.max(0, Math.round(gross - basal));
+  return {
+    netKcalWeek: net, grossKcalWeek: Math.round(gross), minutesWeek: Math.round(minutes), sessions: n, estimated,
+    note: n === 0
+      ? 'Sem cardio registrado na semana.'
+      : `${n} sessão(ões), ${Math.round(minutes)} min: ${Math.round(gross)} kcal brutas − ${basal} kcal de taxa basal do mesmo período = ${net} kcal adicionais na semana${estimated ? ' (estimadas)' : ' (medidas)'}.`,
+  };
+}
