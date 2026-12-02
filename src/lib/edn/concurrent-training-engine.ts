@@ -9,7 +9,7 @@
 
 export interface SessionSlot {
   weekday: number;                 // 0..6
-  kind: 'strength_legs' | 'strength_upper' | 'run_easy' | 'run_interval' | 'run_long' | 'cycling' | 'swimming' | 'rest';
+  kind: 'strength_legs' | 'strength_upper' | 'run_easy' | 'run_interval' | 'run_long' | 'cycling' | 'swimming' | 'hiit' | 'rest';
   intensity?: 'low' | 'moderate' | 'high';
 }
 
@@ -34,10 +34,20 @@ export interface ConcurrentResult {
 const LOAD: Record<SessionSlot['kind'], { s: number; e: number }> = {
   strength_legs: { s: 30, e: 0 }, strength_upper: { s: 20, e: 0 },
   run_easy: { s: 0, e: 12 }, run_interval: { s: 5, e: 28 }, run_long: { s: 8, e: 25 },
-  cycling: { s: 5, e: 18 }, swimming: { s: 0, e: 15 }, rest: { s: 0, e: 0 },
+  cycling: { s: 5, e: 18 }, swimming: { s: 0, e: 15 }, hiit: { s: 5, e: 30 }, rest: { s: 0, e: 0 },
 };
 
 const dayDist = (a: number, b: number) => Math.min(Math.abs(a - b), 7 - Math.abs(a - b));
+
+// CA-18: classifica uma sessão como endurance FORTE para interferência, com peso por
+// modalidade e intensidade (corrida > bike; alta > moderada). Impacto mecânico da
+// corrida é o pior para a perna; bike/natação só pesam quando em alta intensidade.
+function hardEndurance(s: SessionSlot): { hard: boolean; weight: number; label: string } {
+  if (s.kind === 'run_interval' || s.kind === 'run_long') return { hard: true, weight: 1.0, label: 'corrida forte' };
+  if (s.kind === 'hiit') return { hard: true, weight: 0.9, label: 'HIIT' };
+  if ((s.kind === 'cycling' || s.kind === 'swimming') && s.intensity === 'high') return { hard: true, weight: 0.5, label: s.kind === 'cycling' ? 'bike intensa' : 'natação intensa' };
+  return { hard: false, weight: 0, label: '' };
+}
 
 export function analyzeConcurrent(i: ConcurrentInput): ConcurrentResult {
   const sessions = i.sessions ?? [];
@@ -46,19 +56,23 @@ export function analyzeConcurrent(i: ConcurrentInput): ConcurrentResult {
   strengthLoad = Math.min(100, strengthLoad); enduranceLoad = Math.min(100, enduranceLoad);
   const concurrentLoad = Math.min(100, Math.round(strengthLoad * 0.5 + enduranceLoad * 0.5 + Math.min(strengthLoad, enduranceLoad) * 0.2));
 
-  // conflitos: interferência neuromuscular = perna pesada + intervalado/longão a <24h
+  // conflitos: interferência neuromuscular = perna pesada + endurance forte a <24h
+  // (CA-18: corrida, HIIT e bike/natação de alta intensidade; peso por modalidade).
   const conflicts: ConcurrentResult['conflicts'] = [];
   const legs = sessions.filter((s) => s.kind === 'strength_legs');
-  const hardRun = sessions.filter((s) => s.kind === 'run_interval' || s.kind === 'run_long');
-  for (const L of legs) for (const R of hardRun) {
+  const hard = sessions.map((s) => ({ s, h: hardEndurance(s) })).filter((x) => x.h.hard);
+  let heavyConflicts = 0;
+  for (const L of legs) for (const { s: R, h } of hard) {
     if (dayDist(L.weekday, R.weekday) <= 1) {
-      conflicts.push({ dayA: L.weekday, dayB: R.weekday, reason: 'Perna pesada e corrida forte a menos de 24h — alta interferência neuromuscular.' });
+      const strong = h.weight >= 0.9;
+      if (strong) heavyConflicts++;
+      conflicts.push({ dayA: L.weekday, dayB: R.weekday, reason: `Perna pesada e ${h.label} a menos de 24h — ${strong ? 'alta' : 'moderada'} interferência neuromuscular.` });
     }
   }
 
   let interferenceRisk: InterferenceRisk = 'low';
-  if (conflicts.length >= 2 || (conflicts.length && (i.recentLegVolumeHigh || i.doms))) interferenceRisk = 'high';
-  else if (conflicts.length === 1) interferenceRisk = 'moderate';
+  if (heavyConflicts >= 2 || (conflicts.length && (i.recentLegVolumeHigh || i.doms))) interferenceRisk = 'high';
+  else if (conflicts.length >= 1) interferenceRisk = 'moderate';
   else if (concurrentLoad >= 75) interferenceRisk = 'moderate';
 
   const recommendations: string[] = [];
@@ -71,4 +85,54 @@ export function analyzeConcurrent(i: ConcurrentInput): ConcurrentResult {
   if (!recommendations.length) recommendations.push('Distribuição concorrente equilibrada — manter.');
 
   return { concurrentLoad, strengthLoad, enduranceLoad, interferenceRisk, conflicts, recommendations };
+}
+
+// ─── CA-19: propor semana reorganizada ───────────────────────────────────────
+// Move as sessões de endurance forte em conflito para o dia mais LONGE das pernas,
+// preservando o número e o tipo de sessões (mesmo estímulo semanal). Determinístico.
+export interface ScheduleMove { kind: SessionSlot['kind']; from: number; to: number }
+export interface ScheduleProposal {
+  sessions: SessionSlot[];
+  moves: ScheduleMove[];
+  beforeConflicts: number;
+  afterConflicts: number;
+  note: string;
+}
+
+export function proposeConcurrentSchedule(i: ConcurrentInput): ScheduleProposal {
+  const before = analyzeConcurrent(i).conflicts.length;
+  const sessions: SessionSlot[] = i.sessions.map((s) => ({ ...s }));
+  const moves: ScheduleMove[] = [];
+
+  const legsDays = sessions.filter((s) => s.kind === 'strength_legs').map((s) => s.weekday);
+  const minDistToLegs = (day: number) => legsDays.length ? Math.min(...legsDays.map((L) => dayDist(day, L))) : 7;
+  const occupied = new Set(sessions.map((s) => s.weekday));
+
+  // sessões de endurance forte que estão a <=1 dia de alguma perna
+  const conflicting = sessions.filter((s) => hardEndurance(s).hard && legsDays.some((L) => dayDist(s.weekday, L) <= 1));
+  // processa primeiro as de maior peso (corrida > HIIT > bike)
+  conflicting.sort((a, b) => hardEndurance(b).weight - hardEndurance(a).weight);
+
+  for (const sess of conflicting) {
+    // melhor dia livre: maximiza a distância às pernas (>=2); empate → dia mais cedo
+    let best = -1, bestDist = -1;
+    for (let d = 0; d < 7; d++) {
+      if (occupied.has(d) && d !== sess.weekday) continue;      // não empilhar em dia já usado
+      const dist = minDistToLegs(d);
+      if (dist > bestDist) { bestDist = dist; best = d; }
+    }
+    if (best >= 0 && bestDist >= 2 && best !== sess.weekday) {
+      occupied.delete(sess.weekday);
+      moves.push({ kind: sess.kind, from: sess.weekday, to: best });
+      sess.weekday = best;
+      occupied.add(best);
+    }
+  }
+
+  const after = analyzeConcurrent({ ...i, sessions }).conflicts.length;
+  const note = moves.length === 0
+    ? (before === 0 ? 'Semana já está sem conflitos de interferência.' : 'Não há dia livre suficiente para afastar as sessões sem reduzir o estímulo — considere trocar a intensidade de uma sessão.')
+    : `Movi ${moves.length} sessão(ões) para afastar endurance forte das pernas, mantendo o mesmo número de sessões. Conflitos: ${before} → ${after}.`;
+
+  return { sessions, moves, beforeConflicts: before, afterConflicts: after, note };
 }

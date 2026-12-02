@@ -1,5 +1,5 @@
 const { computeActivityImpact } = require('./.tmp/ic/activity-impact-engine.js');
-const { analyzeConcurrent } = require('./.tmp/ic/concurrent-training-engine.js');
+const { analyzeConcurrent, proposeConcurrentSchedule } = require('./.tmp/ic/concurrent-training-engine.js');
 let pass=0, fail=0; const ok=(n,c)=>{c?pass++:(fail++,console.log('  FAIL:',n));};
 
 // IMPACT
@@ -39,6 +39,39 @@ ok('distribuição boa => risco baixo', good.interferenceRisk==='low' && good.co
 const doms=analyzeConcurrent({sessions:[{weekday:1,kind:'strength_legs'},{weekday:1,kind:'run_interval'}], priority:'hypertrophy_first', doms:true});
 ok('DOMS + conflito => alto risco', doms.interferenceRisk==='high');
 ok('hipertrofia => Z2 no dia seguinte', doms.recommendations.some(r=>/Z2|leve/i.test(r)));
+
+// ── CA-18: HIIT e bike de alta intensidade entram na interferência ───────────
+const hiit=analyzeConcurrent({sessions:[
+  {weekday:1,kind:'strength_legs'},
+  {weekday:2,kind:'hiit',intensity:'high'},
+], priority:'balanced'});
+ok('CA-18 HIIT na véspera de perna gera conflito', hiit.conflicts.length>=1 && hiit.interferenceRisk!=='low');
+const bikeHigh=analyzeConcurrent({sessions:[
+  {weekday:3,kind:'strength_legs'},
+  {weekday:3,kind:'cycling',intensity:'high'},
+], priority:'balanced'});
+ok('CA-18 bike intensa no dia da perna gera conflito', bikeHigh.conflicts.length>=1);
+const bikeLow=analyzeConcurrent({sessions:[
+  {weekday:3,kind:'strength_legs'},
+  {weekday:3,kind:'cycling',intensity:'low'},
+], priority:'balanced'});
+ok('CA-18 bike leve não gera conflito neuromuscular', bikeLow.conflicts.length===0);
+
+// ── CA-19: reorganizar a semana mantém o nº de sessões e resolve o conflito ───
+const prop=proposeConcurrentSchedule({sessions:[
+  {weekday:1,kind:'strength_legs'},
+  {weekday:2,kind:'run_interval',intensity:'high'},
+  {weekday:4,kind:'strength_upper'},
+], priority:'balanced'});
+ok('CA-19 propõe mover sessão', prop.moves.length>=1);
+ok('CA-19 mantém o nº de sessões', prop.sessions.length===3);
+ok('CA-19 reduz conflitos', prop.afterConflicts < prop.beforeConflicts && prop.afterConflicts===0);
+ok('CA-19 preserva os tipos (mesmo estímulo)', prop.sessions.filter(s=>s.kind==='run_interval').length===1 && prop.sessions.filter(s=>s.kind==='strength_legs').length===1);
+const propOk=proposeConcurrentSchedule({sessions:[
+  {weekday:1,kind:'strength_legs'},
+  {weekday:5,kind:'run_interval'},
+], priority:'balanced'});
+ok('CA-19 semana já boa => sem movimentos', propOk.moves.length===0 && propOk.beforeConflicts===0);
 
 console.log(`\nimpact + concurrent: ${pass} passaram, ${fail} falharam`);
 if(fail>0) process.exit(1);

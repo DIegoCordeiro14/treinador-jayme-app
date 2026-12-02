@@ -13,7 +13,7 @@ import { forecastPerformance } from '@/lib/edn/performance-forecast-engine';
 import { computeCardioAdherence } from '@/lib/edn/cardio-adherence-engine';
 import { planCardioSafety } from '@/lib/edn/cardio-safety-planner';
 import { learnCardioResponse, toCardioProfileRow } from '@/lib/edn/cardio-response-profile';
-import { analyzeConcurrent, type SessionSlot } from '@/lib/edn/concurrent-training-engine';
+import { analyzeConcurrent, proposeConcurrentSchedule, type SessionSlot } from '@/lib/edn/concurrent-training-engine';
 import { computeActivityImpact } from '@/lib/edn/activity-impact-engine';
 import { computeFatigueState } from '@/lib/edn/fatigue-state-engine';
 
@@ -215,6 +215,8 @@ export async function GET(_req: NextRequest) { try {
   }
   const strengthPri = plan.racePriority;
   const concurrent = slots.length ? analyzeConcurrent({ sessions: slots, priority: strengthPri as any, doms: false }) : null;
+  // CA-19: quando há conflito, propõe uma semana reorganizada (mesmo nº de sessões) para aprovação.
+  const concurrentProposal = concurrent && concurrent.conflicts.length ? proposeConcurrentSchedule({ sessions: slots, priority: strengthPri as any, doms: false }) : null;
 
   // ── Activity impact da atividade mais recente ──
   const lastRun = list.length ? list[list.length - 1] : null;
@@ -241,7 +243,7 @@ export async function GET(_req: NextRequest) { try {
   } catch { /* aditivo */ }
 
   return Response.json({
-    plan, diagnosis, forecast, adherence, safety, concurrent, activityImpact, fatigueState,
+    plan, diagnosis, forecast, adherence, safety, concurrent, concurrentProposal, activityImpact, fatigueState,
     runner, load, zones, performance, evolution, racePhase, adaptive, recovery: { score: recovery?.score ?? null, category: recCat },
     race: raceDate ? { date: (profile as any).target_race_date, weeks: weeksToRace } : null,
     moment,
