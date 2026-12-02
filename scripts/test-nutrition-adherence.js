@@ -1,4 +1,4 @@
-const { analyzeNutritionAdherence, toleranceFor } = require('./.tmp/nad/nutrition-adherence-engine.js');
+const { analyzeNutritionAdherence, toleranceFor, analyzeWeeklyNutritionBalance } = require('./.tmp/nad/nutrition-adherence-engine.js');
 let pass=0, fail=0; const ok=(n,c)=>{c?pass++:(fail++,console.log('  FAIL:',n));};
 
 const targets = { calories:2400, protein:180, carbs:250, fat:70 };
@@ -32,6 +32,21 @@ ok('weakest macro identificado', off.weakestMacro!==null);
 const empty = analyzeNutritionAdherence([], targets, 'hypertrophy', 14);
 ok('sem registros => logging 0', empty.loggingAdherence===0 && empty.loggedDays===0);
 ok('nota de sem registros', /Sem registros/.test(empty.note));
+
+// ─── NU-09: saldo semanal ─────────────────────────────────────────────────
+// 2026-08-03 é segunda; 2026-08-10 é a segunda seguinte. Monto duas semanas.
+const dISO=(iso,o={})=>({dateISO:iso,calories:2400,protein:180,carbs:250,fat:70,...o});
+const semana1=['2026-08-03','2026-08-04','2026-08-05','2026-08-06','2026-08-07'].map(x=>dISO(x,{protein:120})); // proteína baixa
+const semana2=['2026-08-10','2026-08-11','2026-08-12','2026-08-13','2026-08-14'].map(x=>dISO(x)); // no alvo
+const wb = analyzeWeeklyNutritionBalance([...semana1,...semana2], targets, 'weight_loss', 4);
+ok('duas semanas detectadas', wb.weeks.length===2);
+ok('semanas em ordem', wb.weeks[0].weekStartISO==='2026-08-03' && wb.weeks[1].weekStartISO==='2026-08-10');
+ok('cada semana agrupa 5 dias', wb.weeks[0].result.loggedDays===5 && wb.weeks[1].result.loggedDays===5);
+ok('tendência de aderência positiva (sem1 ruim -> sem2 boa)', wb.trendTargetAdherence>0);
+const wbProt = analyzeWeeklyNutritionBalance([...semana1, ...['2026-08-10','2026-08-11','2026-08-12','2026-08-13','2026-08-14'].map(x=>dISO(x,{protein:120}))], targets, 'weight_loss', 4);
+ok('ponto fraco recorrente = proteína', wbProt.persistentWeakMacro==='protein');
+const wbEmpty = analyzeWeeklyNutritionBalance([], targets, 'hypertrophy', 4);
+ok('saldo semanal sem registros', wbEmpty.weeks.length===0 && /Sem registros/.test(wbEmpty.note));
 
 console.log(`\nnutrition-adherence: ${pass} passaram, ${fail} falharam`);
 if(fail>0) process.exit(1);

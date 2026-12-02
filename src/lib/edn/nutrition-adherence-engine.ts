@@ -101,3 +101,70 @@ export function analyzeNutritionAdherence(
 
   return { loggingAdherence: Math.round(loggingAdherence * 100) / 100, loggedDays, periodDays, perMacro, targetAdherence, weakestMacro, note };
 }
+
+// ─── NU-09: saldo SEMANAL de nutrição ────────────────────────────────────────
+// Avalia a aderência por semana (segunda a domingo), em vez de um bloco único, e
+// expõe a tendência entre semanas e o macro fraco RECORRENTE. Assim um atleta que
+// estoura carbo no começo da semana e corta no fim é visto no agregado semanal, e
+// um ponto fraco persistente (ex.: proteína sempre baixa) aparece. Puro.
+
+/** Segunda-feira (UTC) da semana de uma data ISO. */
+function mondayOf(dateISO: string): string {
+  const d = new Date(dateISO.slice(0, 10) + 'T00:00:00Z');
+  if (Number.isNaN(d.getTime())) return dateISO.slice(0, 10);
+  const dow = (d.getUTCDay() + 6) % 7;     // 0 = segunda
+  d.setUTCDate(d.getUTCDate() - dow);
+  return d.toISOString().slice(0, 10);
+}
+
+export interface WeeklyBalance { weekStartISO: string; result: AdherenceResult; }
+export interface WeeklyNutritionBalance {
+  weeks: WeeklyBalance[];
+  trendTargetAdherence: number | null;   // última − primeira semana logada (−1..1)
+  persistentWeakMacro: MacroKey | null;   // macro mais fraco na MAIORIA das semanas logadas
+  note: string;
+}
+
+export function analyzeWeeklyNutritionBalance(
+  intake: DailyIntake[],
+  targets: MacroTargets,
+  goal: CanonicalGoal,
+  maxWeeks = 4,
+): WeeklyNutritionBalance {
+  const byWeek = new Map<string, DailyIntake[]>();
+  for (const d of intake) {
+    if (!d.dateISO) continue;
+    const wk = mondayOf(d.dateISO);
+    if (!byWeek.has(wk)) byWeek.set(wk, []);
+    byWeek.get(wk)!.push(d);
+  }
+  const weekKeys = [...byWeek.keys()].sort().slice(-maxWeeks);
+  const weeks: WeeklyBalance[] = weekKeys.map((wk) => ({
+    weekStartISO: wk,
+    result: analyzeNutritionAdherence(byWeek.get(wk)!, targets, goal, 7),
+  }));
+
+  const withLog = weeks.filter((w) => w.result.loggedDays > 0);
+  const trendTargetAdherence = withLog.length >= 2
+    ? Math.round((withLog[withLog.length - 1].result.targetAdherence - withLog[0].result.targetAdherence) * 100) / 100
+    : null;
+
+  const weakCounts = {} as Record<MacroKey, number>;
+  for (const w of withLog) {
+    const wk = w.result.weakestMacro;
+    if (wk) weakCounts[wk] = (weakCounts[wk] ?? 0) + 1;
+  }
+  let persistentWeakMacro: MacroKey | null = null;
+  let bestCount = 0;
+  for (const k of Object.keys(weakCounts) as MacroKey[]) {
+    if (weakCounts[k] > bestCount) { bestCount = weakCounts[k]; persistentWeakMacro = k; }
+  }
+  // só é "recorrente" se aparece na maioria das semanas logadas
+  if (persistentWeakMacro && bestCount < Math.ceil(withLog.length / 2)) persistentWeakMacro = null;
+
+  const note = withLog.length === 0
+    ? 'Sem registros nas últimas semanas.'
+    : `${withLog.length} semana(s) com registro · tendência de aderência ${trendTargetAdherence != null ? `${trendTargetAdherence >= 0 ? '+' : ''}${Math.round(trendTargetAdherence * 100)}pp` : 'n/d'}${persistentWeakMacro ? ` · ponto fraco recorrente: ${persistentWeakMacro}` : ''}.`;
+
+  return { weeks, trendTargetAdherence, persistentWeakMacro, note };
+}

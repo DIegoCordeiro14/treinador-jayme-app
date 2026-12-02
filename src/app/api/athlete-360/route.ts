@@ -25,6 +25,8 @@ import { buildCurrentAthleteSnapshot } from '@/lib/athlete-data/current-athlete-
 import { computeDataQuality } from '@/lib/athlete-data/data-quality-engine';
 import { detectMesocyclePhase } from '@/lib/edn/training-periodization-engine';
 import { canonicalGoal } from '@/lib/edn/goal';
+import { analyzeWeeklyNutritionBalance } from '@/lib/edn/nutrition-adherence-engine';
+import { normalizeGoal } from '@/lib/edn/nutrition-goal-map';
 import { computeStrengthTrend } from '@/lib/edn/strength-trend';
 
 export const runtime = 'nodejs';
@@ -212,6 +214,33 @@ async function computeAthlete360(persist: boolean) {
       fat: Math.round(rows.reduce((a, r) => a + (r.fat_g ?? 0), 0)),
     };
   } catch { /* food_logs pode faltar */ }
+  // ── NU-09: saldo SEMANAL de nutrição (aderência por semana + macro fraco recorrente) ──
+  let nutritionWeekly: ReturnType<typeof analyzeWeeklyNutritionBalance> | null = null;
+  try {
+    if (targets) {
+      const since = new Date(now - 28 * 86400000).toISOString().slice(0, 10);
+      const { data: fw } = await supabase.from('food_logs')
+        .select('log_date, calories_kcal, protein_g, carbs_g, fat_g')
+        .eq('user_id', user.id).gte('log_date', since);
+      // soma por dia → DailyIntake
+      const perDay = new Map<string, { calories: number; protein: number; carbs: number; fat: number }>();
+      for (const r of ((fw ?? []) as any[])) {
+        const k = String(r.log_date).slice(0, 10);
+        const acc = perDay.get(k) ?? { calories: 0, protein: 0, carbs: 0, fat: 0 };
+        acc.calories += r.calories_kcal ?? 0; acc.protein += r.protein_g ?? 0; acc.carbs += r.carbs_g ?? 0; acc.fat += r.fat_g ?? 0;
+        perDay.set(k, acc);
+      }
+      const intake = [...perDay.entries()].map(([dateISO, v]) => ({ dateISO, calories: Math.round(v.calories), protein: Math.round(v.protein), carbs: Math.round(v.carbs), fat: Math.round(v.fat) }));
+      if (intake.length) {
+        nutritionWeekly = analyzeWeeklyNutritionBalance(
+          intake,
+          { calories: targets.targetKcal, protein: targets.proteinG, carbs: targets.carbsG, fat: targets.fatG },
+          normalizeGoal(profile?.main_goal ?? null),
+          4,
+        );
+      }
+    }
+  } catch { /* best-effort */ }
   const conditionSnaps = pcRows.map((c) => ({ id: c.id, region: c.body_region, side: c.side, status: c.status, restricted: c.restricted_movements ?? [], confirmed: c.user_confirmed === true }));
   const discomfortSignals = detectRecurringDiscomfort(dlRows.map((x) => ({ bodyRegion: x.body_region, severity: x.severity, createdAt: x.created_at })));
   const physicalRestricted = conditionSnaps.some((c) => c.confirmed && (c.status === 'recovering' || c.status === 'rehab' || (c.restricted?.length ?? 0) > 0));
@@ -367,7 +396,7 @@ async function computeAthlete360(persist: boolean) {
   // athleteState e state permanecem apenas como variáveis internas (alimentam
   // edn360 e a composição do stateV2); não são mais expostos para evitar três
   // contratos concorrentes no cliente.
-  return Response.json({ edn360, weakPoint, stateV2, alertsUnified, alerts, aos, notifications, session, league: s.league, usedWearable: recovery?.usedWearable ?? false, aosFactsReal: realFacts, dataHealth, nextBestAction, currentSnapshot, dataQuality });
+  return Response.json({ edn360, weakPoint, stateV2, alertsUnified, alerts, aos, notifications, session, league: s.league, usedWearable: recovery?.usedWearable ?? false, aosFactsReal: realFacts, dataHealth, nextBestAction, currentSnapshot, dataQuality, nutritionWeekly });
 }
 
 // GET é somente leitura — NUNCA persiste snapshot como efeito colateral (§22).
