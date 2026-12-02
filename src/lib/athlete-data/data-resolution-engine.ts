@@ -89,6 +89,10 @@ export function resolveMetric(key: MetricKey, all: MetricMeasurement[], nowMs = 
   const sourceCount = new Set(mine.map((m) => m.source)).size;
   const ageDays = best.t ? Math.max(0, Math.floor((nowMs - best.t) / MS_DAY)) : null;
   const status: MeasurementStatus = best.suspect ? 'suspect' : 'valid';
+  // PR-05b: um valor que vem SÓ do perfil (número estático da anamnese, sem data de
+  // medição) não é uma medição fresca — é uma estimativa. Marca como velho e com
+  // confiança baixa para que o dataQuality/UI não o trate como pesagem recente.
+  const profileOnlyStatic = (best.m.source === 'profile' || best.m.source === 'estimated') && best.m.measuredAt == null;
 
   // ── Conflito (§18): duas fontes DISTINTAS, ambas recentes (dentro da janela do
   //    melhor), que divergem além do limiar. Só sinaliza — não altera o valor.
@@ -114,8 +118,10 @@ export function resolveMetric(key: MetricKey, all: MetricMeasurement[], nowMs = 
 
   return {
     metric: key, value: Math.round((best.m.value as number) * 100) / 100, unit: def.unit,
-    source: best.m.source, measuredAt: best.m.measuredAt, confidence: confOf(key, best.m),
-    status, ageDays, isStale: ageDays != null && ageDays > def.freshnessDays,
+    source: best.m.source, measuredAt: best.m.measuredAt,
+    confidence: profileOnlyStatic ? 'low' : confOf(key, best.m),
+    status, ageDays,
+    isStale: profileOnlyStatic ? true : (ageDays != null && ageDays > def.freshnessDays),
     sourceCount, suspectCount, conflict,
   };
 }

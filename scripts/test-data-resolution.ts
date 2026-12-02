@@ -59,6 +59,26 @@ const iso=(d:number,h=0)=>new Date(Date.now()-d*86400000-h*3600000).toISOString(
   ok('FC 300 → suspect', r.status==='suspect');
 }
 
+// PR-05b: peso só-de-perfil (estático, sem data) → velho + confiança baixa
+{
+  const r=resolveMetric('weight',[{metric:'weight',value:82,source:'profile',measuredAt:null}])!;
+  ok('peso só-de-perfil → isStale', r.isStale===true, JSON.stringify(r));
+  ok('peso só-de-perfil → confiança baixa', r.confidence==='low');
+}
+// mas peso de perfil COM data recente não é marcado velho (tem data de medição)
+{
+  const r=resolveMetric('weight',[{metric:'weight',value:82,source:'profile',measuredAt:iso(1)}])!;
+  ok('peso de perfil com data recente não vira stale', r.isStale===false, JSON.stringify(r));
+}
+// e um registro real recente vence o número estático do perfil
+{
+  const r=resolveMetric('weight',[
+    {metric:'weight',value:82,source:'profile',measuredAt:null},
+    {metric:'weight',value:79.4,source:'wearable',measuredAt:iso(0)},
+  ])!;
+  ok('medição real vence perfil estático', r.value===79.4 && r.source==='wearable' && !r.isStale);
+}
+
 // Sem dados
 ok('sem medições → null', resolveMetric('weight',[])===null);
 
