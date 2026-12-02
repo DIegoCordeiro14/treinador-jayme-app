@@ -10,11 +10,45 @@ import { resolveMeasurement } from '@/lib/athlete-data';
 import { collectBodyMeasurements } from '@/lib/athlete-data/athlete-measurements-repo';
 import type { NutritionAutopilotInput } from './nutrition-autopilot';
 
+/**
+ * NU-03 — parte PURA da entrada única: dado o contexto já lido do banco, monta a
+ * entrada de `computeNutritionTargets`. Fica separada do I/O para que a
+ * auditoria metodológica possa medir exatamente o que as rotas usam, sem
+ * replicar o mapeamento (era aí que as 4 rotas divergiam: janela de cardio,
+ * peso canônico presente ou não, treino real ou frequência do perfil).
+ */
+export interface NutritionInputContext {
+  profile: NutritionAutopilotInput['profile'];
+  bio: NutritionAutopilotInput['bio'];
+  canonicalWeightKg: number | null;
+  weightIsAssumed: boolean;
+  /** Treinos de força nos últimos 7 dias (janela móvel, nunca semana-calendário). */
+  sessionsLast7: number | null;
+  /** Volume semanal médio (kg) dos últimos 14 dias. */
+  weeklyVolumeKg: number | null;
+  /** Km de cardio nos últimos 7 dias (janela móvel — NU-14). */
+  cardioKm7: number | null;
+}
+
+export function buildNutritionAutopilotInput(ctx: NutritionInputContext): NutritionAutopilotInput {
+  return {
+    canonicalWeightKg: ctx.canonicalWeightKg,
+    weightIsAssumed: ctx.weightIsAssumed,
+    bio: ctx.bio,
+    training: {
+      sessionsLast7: ctx.sessionsLast7,
+      weeklyVolumeKg: ctx.weeklyVolumeKg,
+      cardioKmThisWeek: ctx.cardioKm7,
+    },
+    profile: ctx.profile,
+  };
+}
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export async function buildNutritionInput(supabase: any, userId: string): Promise<NutritionAutopilotInput | null> {
-  const weekStart = new Date();
-  weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7)); // segunda-feira
-  weekStart.setHours(0, 0, 0, 0);
+  // NU-14: janela MÓVEL de 7 dias para o cardio. Na semana-calendário, a meta
+  // caía toda segunda-feira (o km zerava) e subia depois de correr — oscilação
+  // que vinha do calendário, não do atleta.
   const d7 = new Date(Date.now() - 7 * 86400000);
 
   const bodyMeasP = collectBodyMeasurements(supabase, userId);
@@ -28,7 +62,7 @@ export async function buildNutritionInput(supabase: any, userId: string): Promis
     supabase.from('workout_sessions')
       .select('id, started_at').eq('user_id', userId).gte('started_at', d7.toISOString()),
     supabase.from('cardio_sessions')
-      .select('distance_km').eq('user_id', userId).is('deleted_at', null).gte('created_at', weekStart.toISOString()),
+      .select('distance_km').eq('user_id', userId).is('deleted_at', null).gte('created_at', d7.toISOString()),
     supabase.from('workout_sessions')
       .select('total_volume_kg').eq('user_id', userId).gte('started_at', new Date(Date.now() - 14 * 86400000).toISOString()),
   ]);
@@ -42,15 +76,13 @@ export async function buildNutritionInput(supabase: any, userId: string): Promis
   if ((profile as any)?.weight_kg != null) bodyMeas.push({ metric: 'weight', value: (profile as any).weight_kg, source: 'profile', measuredAt: null });
   const canonicalWeight = resolveMeasurement('weight', bodyMeas, Date.now());
 
-  return {
+  return buildNutritionAutopilotInput({
     canonicalWeightKg: canonicalWeight?.value ?? null,
     weightIsAssumed: canonicalWeight?.source === 'profile',
     bio: bio ?? null,
-    training: {
-      sessionsLast7: sessions7?.length ?? null,
-      weeklyVolumeKg,
-      cardioKmThisWeek: cardioKmWeek,
-    },
+    sessionsLast7: sessions7?.length ?? null,
+    weeklyVolumeKg,
+    cardioKm7: cardioKmWeek,
     profile: {
       weight_kg: (profile as any)?.weight_kg ?? null,
       height_cm: (profile as any)?.height_cm ?? null,
@@ -62,5 +94,5 @@ export async function buildNutritionInput(supabase: any, userId: string): Promis
       cardio_frequency: (profile as any)?.cardio_frequency ?? null,
       meals_per_day: (profile as any)?.meals_per_day ?? null,
     },
-  };
+  });
 }

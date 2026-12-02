@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getCachedAthleteContext } from '@/lib/edn/athlete-context';
 import { computeEdn360FromState, detectWeakPoint, type MuscleVolume, type AthleteState } from '@/lib/edn/athlete-intelligence-engine';
 import { computeNutritionTargets, computeNutritionScore } from '@/lib/edn/nutrition-autopilot';
+import { buildNutritionAutopilotInput } from '@/lib/edn/nutrition-input';
 import { computeRecoveryState } from '@/lib/edn/recovery-engine';
 import { recommendSessionAdaptation } from '@/lib/edn/adaptive-session-engine';
 import { buildAthleteStateV2 } from '@/lib/athlete-os/athlete-state-2';
@@ -105,13 +106,16 @@ async function computeAthlete360(persist: boolean) {
   };
 
   // ── Nutrição fresca ───────────────────────────────────────────────────────
-  const targets = computeNutritionTargets({
+  // NU-03: entrada montada pela função única, igual às outras quatro rotas.
+  const targets = computeNutritionTargets(buildNutritionAutopilotInput({
     canonicalWeightKg: canonicalWeight?.value ?? null,
     weightIsAssumed: canonicalWeight?.source === 'profile',
     bio: bio ?? null,
-    training: { sessionsLast7: sess14.filter((w: any) => new Date(w.started_at).getTime() >= now - 7 * 86400000).length, weeklyVolumeKg: sess14.reduce((a: number, w: any) => a + (w.total_volume_kg ?? 0), 0) / 2, cardioKmThisWeek: cardio28.filter((c: any) => new Date(c.created_at).getTime() >= now - 7 * 86400000).reduce((a: number, c: any) => a + (c.distance_km ?? 0), 0) },
+    sessionsLast7: sess14.filter((w: any) => new Date(w.started_at).getTime() >= now - 7 * 86400000).length,
+    weeklyVolumeKg: sess14.reduce((a: number, w: any) => a + (w.total_volume_kg ?? 0), 0) / 2,
+    cardioKm7: cardio28.filter((c: any) => new Date(c.created_at).getTime() >= now - 7 * 86400000).reduce((a: number, c: any) => a + (c.distance_km ?? 0), 0),
     profile: { weight_kg: profile?.weight_kg ?? null, height_cm: profile?.height_cm ?? null, age: profile?.age ?? null, gender: profile?.gender ?? null, main_goal: profile?.main_goal ?? null, weekly_frequency: profile?.weekly_frequency ?? null, work_type: profile?.work_type ?? null, cardio_frequency: profile?.cardio_frequency ?? null, meals_per_day: profile?.meals_per_day ?? null },
-  });
+  }));
   const weightTrendKg = wl.length >= 2 ? Math.round((wl[wl.length - 1].weight_kg - wl[0].weight_kg) * 10) / 10 : null;
   const loggedDays = new Set(food.map((r: any) => r.logged_at.slice(0, 10))).size;
   const nutritionScore = targets ? computeNutritionScore({

@@ -2,6 +2,8 @@ import { NextRequest } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@/lib/supabase/server';
 import { computeNutritionTargets } from '@/lib/edn/nutrition-autopilot';
+import { buildNutritionInput } from '@/lib/edn/nutrition-input';
+import { robustWeightTrend } from '@/lib/edn/weight-trend';
 import { deriveSportProfile } from '@/lib/edn/nutrition-intelligence';
 
 export const runtime = 'nodejs';
@@ -40,22 +42,13 @@ export async function POST(_req: NextRequest) {
     const _sessions7 = _sessions.filter(w => new Date(w.started_at).getTime() >= Date.now() - 7 * 86400000).length;
     const sport = deriveSportProfile((profile as any)?.athlete_sport ?? null);
 
-    // ── FONTE ÚNICA: Nutrition Autopilot ──────────────────────────────────────
-    const targets = computeNutritionTargets({
-      bio: bio ?? null,
-      training: { sessionsLast7: _sessions7, weeklyVolumeKg: _volume / 2, cardioKmThisWeek: _cardioKm },
-      profile: {
-        weight_kg: profile?.weight_kg ?? null,
-        height_cm: profile?.height_cm ?? null,
-        age: profile?.age ?? null,
-        gender: profile?.gender ?? null,
-        main_goal: (profile as any)?.main_goal ?? null,
-        weekly_frequency: profile?.weekly_frequency ?? null,
-        work_type: (profile as any)?.work_type ?? null,
-        cardio_frequency: (profile as any)?.cardio_frequency ?? null,
-        meals_per_day: profile?.meals_per_day ?? null,
-      },
-    });
+    // ── FONTE ÚNICA: Nutrition Autopilot (NU-03) ─────────────────────────────
+    // A entrada vem da MESMA função das outras rotas. Antes, esta rota somava o
+    // cardio de 14 dias no campo "km da semana" (80 km viravam a semana de quem
+    // correu 40) e não usava o peso canônico — o Nutricionista IA mostrava um
+    // TDEE diferente do card Autopilot para o mesmo atleta, no mesmo instante.
+    const nutritionInput = await buildNutritionInput(supabase, user.id);
+    const targets = nutritionInput ? computeNutritionTargets(nutritionInput) : null;
     if (!targets) return Response.json({ error: 'Sem peso registrado — complete o perfil ou importe uma bioimpedância.' }, { status: 422 });
 
     const goalMap: Record<string, string> = { hypertrophy: 'Hipertrofia', weight_loss: 'Emagrecimento', fat_loss: 'Emagrecimento', definition: 'Definição', strength: 'Força', recomposition: 'Recomposição', performance: 'Performance' };
@@ -65,9 +58,12 @@ export async function POST(_req: NextRequest) {
     const weekWorkouts = workoutSessions?.length ?? 0;
     const weekCardioKm = (cardioSessions ?? []).reduce((s, c) => s + (c.distance_km ?? 0), 0);
     const weekVolume = (workoutSessions ?? []).reduce((s, w) => s + (w.total_volume_kg ?? 0), 0);
-    const weightTrend = weightLogs && weightLogs.length >= 2
-      ? parseFloat((weightLogs[0].weight_kg - weightLogs[weightLogs.length - 1].weight_kg).toFixed(1))
-      : null;
+    // NU-06: tendência robusta, não "primeira menos última" de 14 pesagens.
+    const weightTrend = robustWeightTrend(
+      (weightLogs ?? []).filter((w: any) => w.weight_kg != null)
+        .map((w: any) => ({ t: new Date(`${w.log_date}T12:00:00Z`).getTime(), kg: Number(w.weight_kg) })),
+      { windowDays: 28 },
+    ).trendKg;
 
     const { tdeeKcal: tdee, targetKcal: targetCal, goalAdjustmentKcal: calorieAdj, proteinG, carbsG, fatG } = targets;
     const smartMacros = { tdee, target_calories: targetCal, protein_g: proteinG, carbs_g: carbsG, fat_g: fatG };

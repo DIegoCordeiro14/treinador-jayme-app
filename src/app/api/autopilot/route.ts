@@ -3,6 +3,9 @@ import { createClient } from '@/lib/supabase/server';
 import { computeNutritionTargets, detectNutritionAdjustments, computeNutritionScore, withConfirmedTarget } from '@/lib/edn/nutrition-autopilot';
 import { deriveAthleteCycle, computeTrainingDemand, recoveryNutritionAdvice, enduranceMode, simulateAdjustments, buildMoment, deriveSportProfile, type RecoveryCategory } from '@/lib/edn/nutrition-intelligence';
 import { decideNutrition } from '@/lib/edn/nutrition-decision-engine';
+import { buildNutritionAutopilotInput } from '@/lib/edn/nutrition-input';
+import { robustWeightTrend } from '@/lib/edn/weight-trend';
+import { proposeTarget } from '@/lib/edn/nutrition-target-stability';
 import { normalizeGoal } from '@/lib/edn/nutrition-goal-map';
 import { computeNutritionConfidence, dv } from '@/lib/edn/nutrition-confidence-system';
 import { buildNutritionState } from '@/lib/athlete-os/nutrition-state';
@@ -42,19 +45,21 @@ async function handleAutopilot(applyConfirmed: boolean) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const weekStart = new Date();
-  weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7)); // segunda-feira
-  weekStart.setHours(0, 0, 0, 0);
+  // NU-14: cardio em janela MOVEL de 7 dias. Na semana-calendario a meta caia
+  // toda segunda (o km zerava) e subia depois de correr -- oscilacao do
+  // calendario, nao do atleta.
   const d7 = new Date(Date.now() - 7 * 86400000);
 
-  const d30 = new Date(Date.now() - 30 * 86400000);
+  // NU-06/07: a tendencia robusta e a calibracao podem alargar a janela ate 90
+  // dias quando a balanca do atleta e ruidosa, entao a serie vem completa.
+  const d90 = new Date(Date.now() - 90 * 86400000);
   // APEX V14 · M-19: consultas independentes disparadas em paralelo (antes eram sequenciais)
   const bodyMeasP = collectBodyMeasurements(supabase, user.id);
   const setRowsP = supabase.from('session_sets')
     .select('exercise_id, weight_kg, reps_done, completed, set_type, session:workout_sessions!inner(started_at, user_id)')
     .eq('session.user_id', user.id).gte('session.started_at', new Date(Date.now() - 60 * 86400000).toISOString());
   const pcRowsP = supabase.from('physical_conditions').select('status, active, body_region').eq('user_id', user.id).eq('active', true);
-  const [{ data: profile }, { data: bio }, { data: plan }, { data: sessions7 }, { data: cardioWeek }, { data: weightLogs30 }, { data: bios2 }, { data: sessions14v }, { data: foodDays }, { data: wearable }] = await Promise.all([
+  const [{ data: profile }, { data: bio }, { data: plan }, { data: sessions7 }, { data: cardioWeek }, { data: weightLogs90 }, { data: bios2 }, { data: sessions14v }, { data: foodDays }, { data: wearable }] = await Promise.all([
     supabase
       .from('profiles')
       .select('weight_kg, height_cm, age, gender, main_goal, weekly_frequency, work_type, cardio_frequency, meals_per_day, sleep_hours, sleep_quality, stress_level, calorie_target, water_target_ml, profile_completion_pct, experience_level, target_race_date, target_race_name, athlete_sport')
@@ -84,12 +89,12 @@ async function handleAutopilot(applyConfirmed: boolean) {
       .select('distance_km')
       .eq('user_id', user.id)
       .is('deleted_at', null)
-      .gte('created_at', weekStart.toISOString()),
+      .gte('created_at', d7.toISOString()),
     supabase
       .from('body_weight_logs')
       .select('log_date, weight_kg, body_fat_pct')
       .eq('user_id', user.id)
-      .gte('log_date', d30.toISOString().slice(0, 10))
+      .gte('log_date', d90.toISOString().slice(0, 10))
       .order('log_date', { ascending: true }),
     supabase
       .from('bioimpedance_data')
@@ -137,49 +142,45 @@ async function handleAutopilot(applyConfirmed: boolean) {
   const canonicalWeight = resolveMeasurement('weight', bodyMeas, Date.now());
 
   // ── Pilar 6: Nutrição autônoma ──────────────────────────────────────────
-  const calculated = computeNutritionTargets({
-    canonicalWeightKg: canonicalWeight?.value ?? null,
-    weightIsAssumed: canonicalWeight?.source === 'profile',
-    bio: bio ?? null,
-    training: {
-      sessionsLast7: sessions7?.length ?? null,
-      weeklyVolumeKg,
-      cardioKmThisWeek: cardioKmWeek,
-    },
-    profile: {
-      weight_kg: profile?.weight_kg ?? null,
-      height_cm: profile?.height_cm ?? null,
-      age: profile?.age ?? null,
-      gender: profile?.gender ?? null,
-      main_goal: (profile as any)?.main_goal ?? null,
-      weekly_frequency: profile?.weekly_frequency ?? null,
-      work_type: (profile as any)?.work_type ?? null,
-      cardio_frequency: (profile as any)?.cardio_frequency ?? null,
-      meals_per_day: profile?.meals_per_day ?? null,
-    },
-  });
+  // NU-03: a entrada é montada pela função única (`buildNutritionAutopilotInput`),
+  // a mesma usada por /nutrition-coach, /generate-nutrition, /calibration e
+  // /athlete-360 — antes cada rota montava a sua e o mesmo atleta via metas
+  // diferentes em telas diferentes.
+  const nutritionProfile = {
+    weight_kg: profile?.weight_kg ?? null,
+    height_cm: profile?.height_cm ?? null,
+    age: profile?.age ?? null,
+    gender: profile?.gender ?? null,
+    main_goal: (profile as any)?.main_goal ?? null,
+    weekly_frequency: profile?.weekly_frequency ?? null,
+    work_type: (profile as any)?.work_type ?? null,
+    cardio_frequency: (profile as any)?.cardio_frequency ?? null,
+    meals_per_day: profile?.meals_per_day ?? null,
+  };
+  // NU-05/06: o peso que entra na prescrição é o de TENDÊNCIA (reta robusta de
+  // Theil–Sen sobre a série de pesagens), não a última pesagem. Com a última
+  // pesagem, ±0,4 kg de ruído normal mexia na TMB e a meta mudava todo dia —
+  // cada mudança virando um "pendente de confirmação" que o atleta aprende a
+  // ignorar. Sem série suficiente, cai no peso canônico do Data Hub.
+  const weighIns = (weightLogs90 ?? [])
+    .filter((w: any) => w.weight_kg != null)
+    .map((w: any) => ({ t: new Date(`${w.log_date}T12:00:00Z`).getTime(), kg: Number(w.weight_kg) }));
+  const weightTrend = robustWeightTrend(weighIns, { nowMs: Date.now(), windowDays: 28 });
 
-  // Metas no perfil: primeira meta é gravada; mudança de meta existente só com confirmação (V9 P1-02).
-  let persisted = false;
-  let pendingTargets: { calorieTarget: { from: number | null; to: number }; waterMl: { from: number | null; to: number } } | null = null;
-  const changed = !!calculated && (profile?.calorie_target !== calculated.targetKcal || profile?.water_target_ml !== calculated.waterMl);
-  if (calculated && changed) {
-    const firstTarget = profile?.calorie_target == null;
-    if (firstTarget || applyConfirmed) {
-      const { error } = await supabase
-        .from('profiles')
-        .update({ calorie_target: calculated.targetKcal, water_target_ml: calculated.waterMl })
-        .eq('id', user.id);
-      persisted = !error;
-    } else {
-      pendingTargets = {
-        calorieTarget: { from: profile?.calorie_target ?? null, to: calculated.targetKcal },
-        waterMl: { from: profile?.water_target_ml ?? null, to: calculated.waterMl },
-      };
-    }
-  }
-  // Tudo daqui em diante (telas, comparação de refeições, decisão) usa a meta VIGENTE.
-  const nutrition = calculated && pendingTargets && profile?.calorie_target != null
+  const calculated = computeNutritionTargets(buildNutritionAutopilotInput({
+    canonicalWeightKg: weightTrend.smoothedKg ?? canonicalWeight?.value ?? null,
+    weightIsAssumed: weightTrend.smoothedKg == null && canonicalWeight?.source === 'profile',
+    bio: bio ?? null,
+    sessionsLast7: sessions7?.length ?? null,
+    weeklyVolumeKg,
+    cardioKm7: cardioKmWeek,
+    profile: nutritionProfile,
+  }));
+
+  // Tudo daqui em diante (telas, comparação de refeições, decisão) usa a meta
+  // VIGENTE. A proposta de mudança é decidida mais abaixo, depois do
+  // diagnóstico — é ele que diz se há motivo para mexer no número.
+  const nutrition = calculated && profile?.calorie_target != null
     ? withConfirmedTarget(calculated, profile.calorie_target, profile?.water_target_ml ?? null)
     : calculated;
 
@@ -226,8 +227,12 @@ async function handleAutopilot(applyConfirmed: boolean) {
   });
 
   // ── Módulo 7 + 11: tendências, sinais e Nutrition Score ──────────────────
-  const wl = weightLogs30 ?? [];
-  const weightTrendKg = wl.length >= 2 ? Math.round((wl[wl.length - 1].weight_kg - wl[0].weight_kg) * 10) / 10 : null;
+  // NU-06/08: tendência robusta e período REAL coberto pelas pesagens. Era
+  // "última − primeira" com periodDays fixo em 30: uma pesagem fora da curva
+  // (jantar salgado, retenção) virava diagnóstico, e 9 dias de dados eram
+  // apresentados como 30.
+  const weightTrendKg = weightTrend.trendKg;
+  const weightPeriodDays = weightTrend.spanDays > 0 ? weightTrend.spanDays : 30;
   const bfTrendPct = (bios2 && bios2.length >= 2 && bios2[0].body_fat_pct != null && bios2[1].body_fat_pct != null)
     ? Math.round((bios2[0].body_fat_pct - bios2[1].body_fat_pct) * 10) / 10
     : null;
@@ -253,7 +258,7 @@ async function handleAutopilot(applyConfirmed: boolean) {
 
   const nutritionSignals = nutrition ? detectNutritionAdjustments({
     phase: nutrition.phase,
-    weightTrendKg, bfTrendPct, strengthTrendPct, periodDays: 30,
+    weightTrendKg, bfTrendPct, strengthTrendPct, periodDays: weightPeriodDays,
   }) : [];
   const nutritionScore = nutrition ? computeNutritionScore({
     phase: nutrition.phase,
@@ -290,7 +295,7 @@ async function handleAutopilot(applyConfirmed: boolean) {
     activity: (sessions7?.length ?? 0) > 0 ? dv(sessions7!.length, 'measured') : dv(3, 'estimated'),
   }});
   const decision = nutrition ? decideNutrition({
-    goal: canonicalGoal, periodDays: 30,
+    goal: canonicalGoal, periodDays: weightPeriodDays,
     weightTrendKg, bodyFatTrendPct: bfTrendPct, leanMassTrendKg: null,
     strengthTrendPct, volumeTrendPct,
     cardioLoad: cardioKmWeek ?? null,
@@ -304,6 +309,46 @@ async function handleAutopilot(applyConfirmed: boolean) {
     loggingAdherence, targetAdherence: null, metabolicConfidence: null, decision,
   }) : null;
   if (decision && decision.adjustmentAllowed) { await logNutritionTelemetry(supabase, user.id, 'decision', { state: decision.state, action: decision.recommendedAction, confidence: decision.confidence, dataConfidence: nutritionConfidence.score, estimated: nutritionConfidence.estimatedFields.length }); }
+
+  // ── NU-04/NU-05: proposta de meta estável, e que fecha o ciclo ───────────
+  // Antes: qualquer diferença entre o recálculo e o perfil virava proposta
+  // (inclusive de 7 kcal, vindas só do ruído da balança) e, ao mesmo tempo, um
+  // "platô — recalcular as metas" podia durar meses sem mudar um único kcal.
+  // Agora a meta vigente é mantida por padrão; a proposta só nasce quando passa
+  // a banda morta, e o diagnóstico vira um passo gradual de 100–150 kcal com o
+  // piso de segurança (NU-01) como limite. Gravar continua exigindo confirmação.
+  //
+  // NOTA: o intervalo mínimo de 14 dias entre propostas precisa de uma data da
+  // meta vigente (coluna `calorie_target_set_at` em `profiles`). Sem ela,
+  // `standingSinceMs` é nulo e só a banda morta atua.
+  let persisted = false;
+  let pendingTargets: { calorieTarget: { from: number | null; to: number }; waterMl: { from: number | null; to: number }; reason: string } | null = null;
+  const proposal = calculated ? proposeTarget({
+    standingKcal: profile?.calorie_target ?? null,
+    standingSinceMs: null,
+    computedKcal: calculated.targetKcal,
+    action: decision?.recommendedAction ?? null,
+    adjustmentAllowed: decision?.adjustmentAllowed ?? false,
+    predictedTdee: calculated.tdeeKcal,
+    floorKcal: Math.max(calculated.tmbKcal, profile?.gender === 'female' ? 1200 : 1500),
+  }) : null;
+  const waterChanged = !!calculated && profile?.water_target_ml !== calculated.waterMl;
+  if (calculated && proposal && (proposal.propose || waterChanged)) {
+    const firstTarget = profile?.calorie_target == null;
+    if (firstTarget || applyConfirmed) {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ calorie_target: proposal.kcal, water_target_ml: calculated.waterMl })
+        .eq('id', user.id);
+      persisted = !error;
+    } else if (proposal.propose) {
+      pendingTargets = {
+        calorieTarget: { from: profile?.calorie_target ?? null, to: proposal.kcal },
+        waterMl: { from: profile?.water_target_ml ?? null, to: calculated.waterMl },
+        reason: proposal.reason,
+      };
+    }
+  }
 
   // ── V7.2: Nutrition Intelligence (decisão esportiva) ─────────────────────
   const raceDate = (profile as any)?.target_race_date ? new Date((profile as any).target_race_date) : null;
@@ -334,7 +379,7 @@ async function handleAutopilot(applyConfirmed: boolean) {
     const recoveryAdvice = recoveryNutritionAdvice({ recoveryCategory: recCat, recoveryScore: recovery?.score ?? 60, sessionsLast7: sessions7?.length ?? 0, phase: nutrition.phase });
     const sportProfile = deriveSportProfile((profile as any)?.athlete_sport ?? null);
     const endurance = enduranceMode({ cardioKmThisWeek: cardioKmWeek, upcomingRaceWeeks, enduranceBias: sportProfile.enduranceBias });
-    const trendPerWeek = weightTrendKg != null ? Math.round((weightTrendKg / (30 / 7)) * 100) / 100 : null;
+    const trendPerWeek = weightTrend.weeklyRateKg;
     const simulations = simulateAdjustments({ phase: nutrition.phase, tdeeKcal: nutrition.tdeeKcal, weightTrendKgPerWeek: trendPerWeek });
     const moment = buildMoment({
       phaseLabel: nutrition.phaseLabel, cycleLabel: cycle.label,
