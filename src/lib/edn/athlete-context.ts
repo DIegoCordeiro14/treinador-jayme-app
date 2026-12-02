@@ -18,6 +18,7 @@ import { subDays, differenceInDays, parseISO, startOfWeek, format } from 'date-f
 import { canonicalGoal, goalLabel, goalCalorieAdjustment } from './goal';
 import { collectBodyMeasurements } from '@/lib/athlete-data/athlete-measurements-repo';
 import { resolveMeasurement } from '@/lib/athlete-data';
+import { computeRecoveryState, type RecoveryCategory, type RecoveryConfidence } from './recovery-engine';
 
 export interface BodyComposition {
   weightKg: number | null;
@@ -84,6 +85,9 @@ export interface RecoveryState {
   daysSinceLastWorkout: number;
   avgRir: number | null;
   sleepSignal: 'ok' | 'low' | 'unknown';
+  /** IN-04e — categoria e confiança vêm do motor único de recuperação. */
+  category?: RecoveryCategory;
+  confidence?: RecoveryConfidence;
   deloadRecommended: boolean;
 }
 
@@ -217,7 +221,7 @@ export async function buildAthleteContext(userId: string): Promise<AthleteContex
     lastSessionResult,
   ] = await Promise.allSettled([
     supabase.from('profiles')
-      .select('name, age, gender, goal, experience_level, weekly_frequency, target_weight_kg, calorie_target, aesthetic_goal, main_goal, weak_point')
+      .select('name, age, gender, goal, experience_level, weekly_frequency, target_weight_kg, calorie_target, aesthetic_goal, main_goal, weak_point, sleep_hours, sleep_quality, stress_level, work_type')
       .eq('id', userId).single(),
 
     supabase.from('bioimpedance_data')
@@ -432,13 +436,24 @@ export async function buildAthleteContext(userId: string): Promise<AthleteContex
     : km7d < km14d / 2 - 2 ? 'decreasing'
     : 'stable';
 
-  // ── Recovery ──────────────────────────────────────────────────────────────
-  let recoveryScore = 80;
-  if (daysSinceLast === 0) recoveryScore = 60;
-  else if (daysSinceLast === 1) recoveryScore = 90;
-  else if (daysSinceLast >= 100) recoveryScore = 85;
-  else if (daysSinceLast >= 4) recoveryScore = Math.max(40, 90 - (daysSinceLast - 1) * 8);
-  if (avgRir !== null && avgRir < 1) recoveryScore = Math.max(40, recoveryScore - 15);
+  // ── Recovery (IN-04e) ─────────────────────────────────────────────────────
+  // Aqui existia uma SEGUNDA fórmula de recuperação, só com dias desde o último
+  // treino e RIR: o Coach IA recebia 90/100 para o mesmo atleta que a tela de
+  // pré-treino via com 52/100. Dois números para a mesma pergunta, e o Coach
+  // falava em cima do seu. Agora é o mesmo motor de todas as telas, e o texto
+  // leva a confiança junto — quando não há evidência, o Coach sabe que não há.
+  const sessionsLast7 = allSessions.filter((x: any) => new Date(x.started_at).getTime() >= Date.now() - 7 * 86400000).length;
+  const recoveryState = computeRecoveryState({
+    sleepHours: (profile as any)?.sleep_hours ?? null,
+    sleepQuality: (profile as any)?.sleep_quality ?? null,
+    stressLevel: (profile as any)?.stress_level ?? null,
+    workType: (profile as any)?.work_type ?? null,
+    daysSinceLastWorkout: daysSinceLast,
+    avgRir,
+    sessionsLast7,
+    plannedPerWeek: daysPerWeekPlan,
+  });
+  const recoveryScore = recoveryState.score;
   const deloadRec = (!!deloads) || (allSessions.length > 12 && !hasPrLast4Weeks);
 
   // ── Scores ────────────────────────────────────────────────────────────────
@@ -519,7 +534,11 @@ export async function buildAthleteContext(userId: string): Promise<AthleteContex
       score: recoveryScore,
       daysSinceLastWorkout: daysSinceLast,
       avgRir,
-      sleepSignal: avgRir !== null && avgRir < 1 ? 'low' : 'unknown',
+      // o sinal de sono vinha do RIR (!) — agora vem da anamnese, via motor
+      sleepSignal: recoveryState.confidence === 'none' ? 'unknown'
+        : (recoveryState.category === 'low' || recoveryState.category === 'critical') ? 'low' : 'ok',
+      category: recoveryState.category,
+      confidence: recoveryState.confidence,
       deloadRecommended: deloadRec,
     },
     goals: {

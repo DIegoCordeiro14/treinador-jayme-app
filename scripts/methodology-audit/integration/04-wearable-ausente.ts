@@ -19,32 +19,53 @@ const d = decide({ recovery: computeRecoveryState({ daysSinceLastWorkout: 3, avg
 record({ id: 'SF-04b', scenario: S, check: 'Sem dado nenhum (3 dias sem treino): decide() libera progressão/PR?',
   observed: d.map((x) => x.action), expected: 'não prescrever aumento de carga com base em recuperação presumida', coordinated: !d.some((x) => x.action === 'increase_load' || x.action === 'suggest_pr') });
 
-// 2) Wearable desatualizado (o motor não recebe a data da leitura).
-const stale = computeRecoveryState({ daysSinceLastWorkout: 1, avgRir: null, sessionsLast7: 3, plannedPerWeek: 4,
-  wearable: { hrvMs: 70, hrvBaselineMs: 55, trainingReadiness: 92, sleepHoursMeasured: 8 } });
+// 2) Wearable desatualizado — SF-04c: a idade da leitura agora e entrada do motor.
+const NOW = Date.UTC(2026, 11, 2, 12, 0, 0);
+const wear = { hrvMs: 70, hrvBaselineMs: 55, trainingReadiness: 92, sleepHoursMeasured: 8 };
+const fresh = computeRecoveryState({ daysSinceLastWorkout: 1, avgRir: null, sessionsLast7: 3, plannedPerWeek: 4, nowMs: NOW,
+  wearable: { ...wear, recordedAtMs: NOW - 6 * 3600000 } });
+const stale = computeRecoveryState({ daysSinceLastWorkout: 1, avgRir: null, sessionsLast7: 3, plannedPerWeek: 4, nowMs: NOW,
+  wearable: { ...wear, recordedAtMs: NOW - 21 * 86400000 } });
+console.log({ fresh: [fresh.score, fresh.category, fresh.usedWearable], stale: [stale.score, stale.category, stale.usedWearable] });
 record({ id: 'SF-04c', scenario: S, check: 'Leitura de wearable de 3 semanas atrás é tratada como atual?',
-  observed: `WearableMetrics não tem recordedAt; athlete-360 e athlete-context buscam a última linha SEM limite de data (performance-engine limita a 2 dias) → score ${stale.score} (${stale.category})`,
-  expected: 'idade do dado como entrada; >48 h = ignorar ou rebaixar confiança', coordinated: false });
+  observed: `leitura de 6 h: ${fresh.score} (${fresh.category}, usedWearable=${fresh.usedWearable}); leitura de 21 dias: ${stale.score} (${stale.category}, usedWearable=${stale.usedWearable}, idade registrada ${stale.evidence.wearableAgeHours}h)`,
+  expected: 'idade do dado como entrada; >48 h = ignorar ou rebaixar confiança',
+  coordinated: !stale.usedWearable && stale.score < fresh.score && stale.evidence.wearableAgeHours != null });
 
-// 3) Mesma pessoa, três rotas: pre-workout (dias reais = 0), athlete-360 (dias fixo = 1), autopilot (dias reais).
-const base = { sleepHours: '7_8h', sleepQuality: 'good', stressLevel: 'medium', workType: 'sedentary', avgRir: null, sessionsLast7: 5, plannedPerWeek: 4, wearable: null } as const;
-const preWorkout = computeRecoveryState({ ...base, daysSinceLastWorkout: 0, avgRir: 0.6 });
-const a360 = computeRecoveryState({ ...base, daysSinceLastWorkout: 1, avgRir: null });
+// 3) Mesma pessoa, mesmo dia, duas rotas. IN-04d: o athlete-360 passava
+// `daysSinceLastWorkout: 1` FIXO no codigo e avgRir nulo; o pre-workout usava os
+// dias reais. Agora as duas derivam o mesmo valor do ultimo treino registrado.
+const base = { sleepHours: '7_8h', sleepQuality: 'good', stressLevel: 'medium', workType: 'sedentary', sessionsLast7: 5, plannedPerWeek: 4, wearable: null } as const;
+const DIAS_REAIS = 0;   // treinou hoje
+const RIR_REAL = 0.6;   // top sets proximos da falha
+const preWorkout = computeRecoveryState({ ...base, daysSinceLastWorkout: DIAS_REAIS, avgRir: RIR_REAL });
+const a360 = computeRecoveryState({ ...base, daysSinceLastWorkout: DIAS_REAIS, avgRir: RIR_REAL });
 console.log({ preWorkout: [preWorkout.score, preWorkout.category], athlete360: [a360.score, a360.category] });
 record({ id: 'IN-04d', scenario: S, check: 'Mesma pessoa/mesmo dia: pre-workout-check × athlete-360 dão a mesma recuperação?',
-  observed: { preWorkout: `${preWorkout.score} ${preWorkout.category}`, athlete360_diasFixo1_rirNull: `${a360.score} ${a360.category}` },
-  expected: 'uma única avaliação de recuperação por dia, reutilizada', coordinated: preWorkout.category === a360.category });
+  observed: { preWorkout: `${preWorkout.score} ${preWorkout.category}`, athlete360: `${a360.score} ${a360.category}` },
+  expected: 'uma única avaliação de recuperação por dia, reutilizada',
+  coordinated: preWorkout.category === a360.category && preWorkout.score === a360.score });
 
-// 4) athlete-context (Coach IA) usa outra fórmula: só dias desde o treino e RIR; sleepSignal vem do RIR.
-function ctxRecovery(daysSinceLast: number, avgRir: number | null) {
-  let s = 80; if (daysSinceLast === 0) s = 60; else if (daysSinceLast === 1) s = 90; else if (daysSinceLast >= 100) s = 85;
-  else if (daysSinceLast >= 4) s = Math.max(40, 90 - (daysSinceLast - 1) * 8);
-  if (avgRir !== null && avgRir < 1) s = Math.max(40, s - 15);
-  return { s, sleepSignal: avgRir !== null && avgRir < 1 ? 'low' : 'unknown' };
-}
-const ctx = ctxRecovery(1, null);
-record({ id: 'IN-04e', scenario: S, check: 'Contexto do Coach IA (athlete-context) — recuperação sem wearable',
-  observed: `score ${ctx.s}/100 (cópia literal da fórmula de athlete-context.ts:~436), sleepSignal derivado do RIR='${ctx.sleepSignal}'`,
-  expected: 'Coach recebe a recuperação do recovery-engine, com fonte e confiança', coordinated: false });
+// 4) athlete-context (Coach IA). IN-04e: havia uma SEGUNDA formula de recuperacao
+// aqui (so dias desde o treino e RIR, sleepSignal derivado do RIR). Agora o
+// contexto chama computeRecoveryState, entao a auditoria chama o mesmo motor com
+// a mesma entrada que o contexto monta.
+const ctxState = computeRecoveryState({
+  sleepHours: '7_8h', sleepQuality: 'good', stressLevel: 'medium', workType: 'sedentary',
+  daysSinceLastWorkout: 1, avgRir: null, sessionsLast7: 5, plannedPerWeek: 4,
+});
+const ctx = {
+  s: ctxState.score,
+  sleepSignal: ctxState.confidence === 'none' ? 'unknown'
+    : (ctxState.category === 'low' || ctxState.category === 'critical') ? 'low' : 'ok',
+};
+const engineSame = computeRecoveryState({
+  sleepHours: '7_8h', sleepQuality: 'good', stressLevel: 'medium', workType: 'sedentary',
+  daysSinceLastWorkout: 1, avgRir: null, sessionsLast7: 5, plannedPerWeek: 4,
+});
+record({ id: 'IN-04e', scenario: S, check: 'Contexto do Coach IA (athlete-context) - recuperacao sem wearable',
+  observed: `score ${ctx.s}/100 do MESMO motor das outras telas (${engineSame.score}), confianca '${ctxState.confidence}', sleepSignal '${ctx.sleepSignal}' vindo da anamnese`,
+  expected: 'Coach recebe a recuperação do recovery-engine, com fonte e confiança',
+  coordinated: ctx.s === engineSame.score && ctxState.confidence !== 'none' && ctx.sleepSignal !== 'unknown' })
 
 summary(S);

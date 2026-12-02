@@ -234,6 +234,8 @@ export async function computeAthleteState(userId: string): Promise<AthleteState>
     plannedPerWeek: daysPerWeek,
     // Pilar 1 — wearables têm prioridade quando há dado recente
     wearable: wearableRow ? {
+      // SF-04c: sem a idade da leitura, um dado de tres semanas atras valia como hoje.
+      recordedAtMs: (wearableRow as any).recorded_at ? new Date((wearableRow as any).recorded_at).getTime() : null,
       hrvMs: wearableRow.hrv_ms,
       hrvBaselineMs: wearableRow.hrv_baseline_ms,
       restingHr: wearableRow.resting_hr,

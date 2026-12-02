@@ -129,7 +129,8 @@
     "test:weighttrend": "node scripts/test-weight-trend.js",
     "test:targetstab": "node scripts/test-target-stability.js",
     "test:nutricycle": "node scripts/test-nutrition-cycle.js",
-    "test:restengine": "node scripts/test-rest-engine.js"
+    "test:restengine": "node scripts/test-rest-engine.js",
+    "test:recovintegr": "node scripts/test-recovery-integration.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.27.0",

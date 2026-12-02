@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { computeAthleteState } from '@/lib/edn/performance-engine';
 import { RECOVERY_CATEGORY_LABELS } from '@/lib/edn/recovery-engine';
 import { decide } from '@/lib/edn/decision-engine';
+import { computeDataHealth } from '@/lib/edn/data-health-engine';
 import { recommendSessionAdaptation } from '@/lib/edn/adaptive-session-engine';
 
 export const runtime = 'nodejs';
@@ -29,6 +30,30 @@ export async function GET(req: NextRequest) {
   const state = await computeAthleteState(user.id);
   const rec = state.recovery_state;
   const r = state.raw;
+
+  // ── PR-06e: saúde dos dados entra na decisão do dia ───────────────────────
+  // Antes este número só aparecia na tela. Subir carga com base em peso de 40
+  // dias atrás e zero registro alimentar é decidir no escuro — então agora a
+  // confiança dos dados é entrada do decide(), que bloqueia progressão quando
+  // ela está baixa (a tela continua mostrando tudo).
+  let dataHealthScore: number | null = null;
+  try {
+    const [{ data: prof }, { data: lastW }, { data: lastBio }, { data: wear }] = await Promise.all([
+      supabase.from('profiles').select('profile_completion_pct').eq('id', user.id).maybeSingle(),
+      supabase.from('body_weight_logs').select('log_date').eq('user_id', user.id).order('log_date', { ascending: false }).limit(1).maybeSingle(),
+      supabase.from('bioimpedance_data').select('measured_at').eq('user_id', user.id).order('measured_at', { ascending: false }).limit(1).maybeSingle(),
+      supabase.from('wearable_metrics').select('recorded_at').eq('user_id', user.id).order('recorded_at', { ascending: false }).limit(1).maybeSingle(),
+    ]);
+    const ageDays = (d: string | null | undefined) => d ? Math.floor((Date.now() - new Date(d).getTime()) / 86400000) : 9999;
+    dataHealthScore = computeDataHealth({
+      profileCompletionPct: (prof as any)?.profile_completion_pct ?? 0,
+      weightAgeDays: ageDays((lastW as any)?.log_date),
+      bioAgeDays: ageDays((lastBio as any)?.measured_at),
+      lastWorkoutAgeDays: r.days_since_last_workout,
+      nutritionLoggedDays14: r.nutrition_logged_days,
+      wearableConnected: !!(wear as any)?.recorded_at,
+    }).score;
+  } catch { /* sem saúde de dados: o decide() segue sem o portão */ }
 
   // ── Sinais integrados (V8): carga de endurance (ACWR) + performance recente ──
   let cardioAcwr: number | null = null;
@@ -98,12 +123,16 @@ export async function GET(req: NextRequest) {
     cardioGoalKm: r.cardio_goal_km,
     proteinDaysBelow: r.protein_days_below_target,
     nutritionLogged: r.nutrition_logged_days > 0,
+    dataHealthScore,
   });
 
   // Mapeia categoria de recuperação → ajuste do treino de hoje
   type Adjustment = 'progress' | 'maintain' | 'reduce_10' | 'reduce_25' | 'rest';
   let adjustment: Adjustment =
     r.days_since_last_workout >= 999 ? 'maintain' : // primeiro treino: seguir o plano
+    // IN-06: volta de pausa longa é reintrodução, não progressão — e isto vem
+    // antes da categoria, porque o atleta descansado de 45 dias "parece" ótimo.
+    rec.detraining ? (rec.detraining.severity === 'mild' ? 'reduce_10' : 'reduce_25') :
     rec.category === 'critical' ? 'rest' :
     rec.category === 'low' ? 'reduce_25' :
     rec.category === 'moderate' ? 'reduce_10' :

@@ -61,7 +61,7 @@ async function computeAthlete360(persist: boolean) {
     supabase.from('food_logs').select('logged_at').eq('user_id', user.id).gte('logged_at', new Date(now - 14 * 86400000).toISOString()),
     // 90 dias: a carga crônica (km90) precisa da janela inteira (V9 P1-03)
     supabase.from('cardio_sessions').select('distance_km, created_at, performed_at').eq('user_id', user.id).is('deleted_at', null).gte('created_at', new Date(now - 90 * 86400000).toISOString()),
-    supabase.from('wearable_metrics').select('hrv_ms, hrv_baseline_ms, resting_hr, sleep_hours, body_battery, training_readiness, recovery_time_hours').eq('user_id', user.id).order('recorded_at', { ascending: false }).limit(1).maybeSingle(),
+    supabase.from('wearable_metrics').select('recorded_at, hrv_ms, hrv_baseline_ms, resting_hr, sleep_hours, body_battery, training_readiness, recovery_time_hours').eq('user_id', user.id).order('recorded_at', { ascending: false }).limit(1).maybeSingle(),
     supabase.from('session_sets').select('exercise_id, weight_kg, reps_done, completed, set_type, session:workout_sessions!inner(started_at, user_id), exercise:exercises(muscle_group)').eq('session.user_id', user.id).gte('session.started_at', d60.toISOString()),
   ]);
 
@@ -128,10 +128,19 @@ async function computeAthlete360(persist: boolean) {
   const recovery = computeRecoveryState({
     sleepHours: profile?.sleep_hours ?? null, sleepQuality: profile?.sleep_quality ?? null,
     stressLevel: profile?.stress_level ?? null, workType: profile?.work_type ?? null,
-    daysSinceLastWorkout: 1, avgRir: null,
+    // IN-04d: isto era `daysSinceLastWorkout: 1` FIXO no código. O painel dizia
+    // "recuperação boa, 79/100" para o mesmo atleta que a tela de pré-treino
+    // mostrava com 52/100 e "baixa" — porque o painel fingia que ele sempre
+    // havia treinado ontem. Agora vem do último treino de verdade.
+    daysSinceLastWorkout: (() => {
+      const last = sess14.map((w: any) => new Date(w.started_at).getTime()).filter((t: number) => Number.isFinite(t)).sort((a: number, b: number) => b - a)[0];
+      return last != null ? Math.floor((now - last) / 86400000) : 999;
+    })(),
+    avgRir: null,
     sessionsLast7: sess14.filter((w: any) => new Date(w.started_at).getTime() >= now - 7 * 86400000).length,
     plannedPerWeek: profile?.weekly_frequency ?? 3,
-    wearable: wm ? { hrvMs: wm.hrv_ms ?? null, hrvBaselineMs: wm.hrv_baseline_ms ?? null, restingHr: wm.resting_hr ?? null, sleepHoursMeasured: wm.sleep_hours ?? null, bodyBattery: wm.body_battery ?? null, trainingReadiness: wm.training_readiness ?? null, recoveryTimeHours: wm.recovery_time_hours ?? null } : null,
+    // SF-04c: idade da leitura entra na conta — acima de 48 h o motor ignora.
+    wearable: wm ? { recordedAtMs: (wm as any).recorded_at ? new Date((wm as any).recorded_at).getTime() : null, hrvMs: wm.hrv_ms ?? null, hrvBaselineMs: wm.hrv_baseline_ms ?? null, restingHr: wm.resting_hr ?? null, sleepHoursMeasured: wm.sleep_hours ?? null, bodyBattery: wm.body_battery ?? null, trainingReadiness: wm.training_readiness ?? null, recoveryTimeHours: wm.recovery_time_hours ?? null } : null,
   });
 
   // ── Cardio fresco ─────────────────────────────────────────────────────────

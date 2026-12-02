@@ -8,7 +8,12 @@
  * Fonte de verdade para o Decision Engine e para o ajuste pré-treino (Pilar 5).
  */
 
-export type RecoveryCategory = 'excellent' | 'good' | 'moderate' | 'low' | 'critical';
+/**
+ * IN-04 / SF-04a — 'unknown' existe porque ausência de dado não é notícia boa.
+ * Sem wearable e sem anamnese, o motor devolvia 75 pontos e categoria 'good':
+ * uma recuperação inventada, que depois liberava progressão de carga.
+ */
+export type RecoveryCategory = 'excellent' | 'good' | 'moderate' | 'low' | 'critical' | 'unknown';
 
 export const RECOVERY_CATEGORY_LABELS: Record<RecoveryCategory, string> = {
   excellent: 'Excelente',
@@ -16,7 +21,40 @@ export const RECOVERY_CATEGORY_LABELS: Record<RecoveryCategory, string> = {
   moderate: 'Moderada',
   low: 'Baixa',
   critical: 'Crítica',
+  unknown: 'Sem dados',
 };
+
+/** Confiança da leitura de recuperação, pela evidência que a sustenta. */
+export type RecoveryConfidence = 'high' | 'medium' | 'low' | 'none';
+
+/**
+ * SF-04c — idade máxima de uma leitura de wearable para valer como "hoje".
+ * HRV, Body Battery e Training Readiness são estados do dia: uma leitura de três
+ * semanas atrás dizia "Training Readiness 92, recuperação excelente" para quem
+ * nem usou o relógio desde então.
+ */
+export const WEARABLE_MAX_AGE_HOURS = 48;
+
+/**
+ * IN-06 — a partir de quantos dias sem treinar a ausência de carga deixa de ser
+ * "recuperação" e passa a ser DESTREINO.
+ *
+ * O motor dava 98 pontos e categoria 'excellent' para quem estava 45 dias
+ * parado — "totalmente recuperado" — e o motor de decisão, lendo isso, mandava
+ * AUMENTAR A CARGA no primeiro treino da volta. Estar descansado e estar apto
+ * são coisas diferentes: força, tolerância a volume e padrão de movimento
+ * regridem, e o primeiro treino depois de uma pausa longa é o de maior risco de
+ * lesão de todo o ciclo.
+ */
+export const DETRAINING_DAYS = 14;
+export const DETRAINING_HIGH_DAYS = 28;
+
+export interface DetrainingSignal {
+  daysOff: number;
+  severity: 'mild' | 'moderate' | 'high';
+  /** Quantas semanas de reintrodução sugeridas antes de voltar a progredir. */
+  reintroductionWeeks: number;
+}
 
 // ── Wearables (Pilar 1 — campos prontos para integração futura) ──────────────
 export interface WearableMetrics {
@@ -27,6 +65,8 @@ export interface WearableMetrics {
   bodyBattery?: number | null;        // Garmin 0-100
   trainingReadiness?: number | null;  // Garmin 0-100
   recoveryTimeHours?: number | null;  // Garmin/Polar
+  /** SF-04c — quando a leitura foi registrada. Sem isto, não há como saber se é de hoje. */
+  recordedAtMs?: number | null;
 }
 
 export interface RecoveryInput {
@@ -47,6 +87,8 @@ export interface RecoveryInput {
   recentPerformanceDeltaPct?: number | null;
   // Wearables (opcional — quando presentes têm prioridade)
   wearable?: WearableMetrics | null;
+  /** Instante de referência para julgar a idade do dado de wearable (default: agora). */
+  nowMs?: number;
 }
 
 export interface RecoveryState {
@@ -54,6 +96,16 @@ export interface RecoveryState {
   category: RecoveryCategory;
   factors: string[];            // Camada 2 — interpretação de cada fator
   usedWearable: boolean;
+  /** SF-04a — o quanto de evidência real sustenta este número. */
+  confidence: RecoveryConfidence;
+  /** De onde veio a evidência, para a tela poder dizer. */
+  evidence: { wearable: boolean; wearableAgeHours: number | null; anamnesis: boolean; trainingLoad: boolean };
+  /**
+   * IN-06 — pausa longa o bastante para o problema ser destreino, não fadiga.
+   * Quando preenchido, nenhum motor deve ler este estado como permissão para
+   * progredir carga.
+   */
+  detraining: DetrainingSignal | null;
 }
 
 function categorize(score: number): RecoveryCategory {
@@ -66,8 +118,21 @@ function categorize(score: number): RecoveryCategory {
 
 export function computeRecoveryState(input: RecoveryInput): RecoveryState {
   const factors: string[] = [];
-  const w = input.wearable;
+  const nowMs = input.nowMs ?? Date.now();
+  const wRaw = input.wearable;
+
+  // ── SF-04c: a leitura precisa ser de HOJE para valer como hoje ────────────
+  const ageHours = wRaw?.recordedAtMs != null && Number.isFinite(wRaw.recordedAtMs)
+    ? Math.max(0, (nowMs - wRaw.recordedAtMs) / 3600000)
+    : null;
+  const wearableStale = ageHours != null && ageHours > WEARABLE_MAX_AGE_HOURS;
+  const w = wearableStale ? null : wRaw;
+  if (wearableStale && ageHours != null) {
+    factors.push(`Última leitura do relógio tem ${Math.round(ageHours / 24)} dia(s) — velha demais para dizer como você está hoje, então não entra na conta.`);
+  }
   const hasWearable = !!(w && (w.hrvMs != null || w.trainingReadiness != null || w.bodyBattery != null));
+  const hasAnamnesis = !!(input.sleepHours || input.sleepQuality || input.stressLevel || input.workType);
+  const hasTrainingLoad = input.daysSinceLastWorkout < 999 || input.avgRir != null || input.sessionsLast7 > 0;
 
   let score = 70; // base neutra
 
@@ -126,6 +191,11 @@ export function computeRecoveryState(input: RecoveryInput): RecoveryState {
   } else if (input.daysSinceLastWorkout === 1) {
     score += 5;
     factors.push('Último treino: ontem — recuperação parcial em andamento');
+  } else if (input.daysSinceLastWorkout >= DETRAINING_DAYS) {
+    // IN-06: nada de bônus de "totalmente recuperado" aqui. Quem está há duas
+    // semanas ou mais sem treinar não está pronto para progredir — está
+    // voltando, e a volta tem regra própria.
+    factors.push(`${input.daysSinceLastWorkout} dias sem treinar — isto não é descanso, é destreino. A volta pede reintrodução de carga, não progressão.`);
   } else if (input.daysSinceLastWorkout >= 3) {
     score += 8;
     factors.push(`${input.daysSinceLastWorkout} dias desde o último treino — totalmente recuperado`);
@@ -157,10 +227,44 @@ export function computeRecoveryState(input: RecoveryInput): RecoveryState {
 
   score = Math.max(0, Math.min(100, Math.round(score)));
 
+  // ── SF-04a: sem evidência de recuperação, o estado é DESCONHECIDO ─────────
+  // Dias desde o último treino e volume semanal dizem sobre a CARGA, não sobre
+  // como o atleta recuperou dela. Sem wearable e sem anamnese, afirmar "boa
+  // recuperação" é inventar — e era com base nisso que o motor de decisão
+  // liberava aumento de carga.
+  // ── IN-06: sinal de destreino ─────────────────────────────────────────────
+  const daysOff = input.daysSinceLastWorkout;
+  const detraining: DetrainingSignal | null = daysOff >= DETRAINING_DAYS && daysOff < 999
+    ? {
+      daysOff,
+      severity: daysOff >= DETRAINING_HIGH_DAYS * 2 ? 'high' : daysOff >= DETRAINING_HIGH_DAYS ? 'moderate' : 'mild',
+      reintroductionWeeks: daysOff >= DETRAINING_HIGH_DAYS * 2 ? 3 : daysOff >= DETRAINING_HIGH_DAYS ? 2 : 1,
+    }
+    : null;
+
+  const confidence: RecoveryConfidence = hasWearable
+    ? (hasAnamnesis ? 'high' : 'medium')
+    : hasAnamnesis ? 'medium' : 'none';
+  const evidence = { wearable: hasWearable, wearableAgeHours: ageHours != null ? Math.round(ageHours) : null, anamnesis: hasAnamnesis, trainingLoad: hasTrainingLoad };
+
+  if (confidence === 'none') {
+    factors.unshift('Sem sono, estresse ou dado de relógio registrados — não há como avaliar a sua recuperação. O que aparece abaixo é só a carga de treino.');
+    return { score, category: 'unknown', factors, usedWearable: false, confidence, evidence, detraining };
+  }
+
+  // IN-06: com destreino, a categoria não sobe a 'excellent'. "Excelente" é o
+  // que libera progressão nos outros motores, e progressão é justamente o que
+  // não se faz no primeiro treino depois de uma pausa longa.
+  let category = categorize(score);
+  if (detraining && (category === 'excellent' || category === 'good')) category = 'moderate';
+
   return {
     score,
-    category: categorize(score),
+    category,
     factors,
     usedWearable: hasWearable,
+    confidence,
+    evidence,
+    detraining,
   };
 }

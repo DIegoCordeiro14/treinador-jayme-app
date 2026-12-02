@@ -200,6 +200,8 @@ async function handleAutopilot(applyConfirmed: boolean) {
     sessionsLast7: sessions7?.length ?? 0,
     plannedPerWeek: plan?.days_per_week ?? profile?.weekly_frequency ?? 3,
     wearable: wearable ? {
+      // SF-04c: leitura velha nao vale como leitura de hoje.
+      recordedAtMs: (wearable as any).recorded_at ? new Date((wearable as any).recorded_at).getTime() : null,
       hrvMs: (wearable as any).hrv_ms ?? null,
       hrvBaselineMs: (wearable as any).hrv_baseline_ms ?? null,
       restingHr: (wearable as any).resting_hr ?? null,

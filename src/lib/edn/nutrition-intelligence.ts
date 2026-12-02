@@ -10,7 +10,10 @@
 
 import type { NutritionPhase } from './nutrition-autopilot';
 
-export type RecoveryCategory = 'excellent' | 'good' | 'moderate' | 'low' | 'critical';
+// Fonte unica do tipo (IN-04): era redeclarado aqui, e um 'unknown' adicionado no
+// motor de recuperacao nao chegava a este arquivo -- tres copias da mesma uniao.
+export type { RecoveryCategory } from './recovery-engine';
+import type { RecoveryCategory } from './recovery-engine';
 
 // ── 1. Ciclo do atleta ──────────────────────────────────────────────────────
 export type AthleteCycle =

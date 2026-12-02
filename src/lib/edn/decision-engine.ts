@@ -38,6 +38,13 @@ export interface DecisionInput {
   sessionsLast28: number;
   plannedSessions28: number;
   daysSinceLastWorkout: number;
+  /**
+   * PR-06e — saúde dos dados (0–100, do data-health-engine). Decisão de
+   * PROGRESSÃO exige dado atual: subir carga com base em peso de 40 dias atrás e
+   * zero registro alimentar é decidir no escuro. Antes este número era só
+   * exibido na tela.
+   */
+  dataHealthScore?: number | null;
   cardioKmWeek: number;
   cardioGoalKm: number;
   proteinDaysBelow: number;
@@ -61,8 +68,24 @@ export function decide(input: DecisionInput): Decision[] {
     }];
   }
 
+  // PR-06e: abaixo de 40 pontos de saúde de dados, nenhuma decisão de progressão.
+  // Não é censura de informação — a tela continua mostrando tudo; é só que
+  // "suba a carga" precisa de base, e aqui não há.
+  const lowDataHealth = input.dataHealthScore != null && input.dataHealthScore < 40;
+
   // ── 1. Recuperação dita o treino de hoje (Pilar 5) ────────────────────────
-  if (rec.category === 'critical') {
+  // IN-06: destreino vem ANTES da categoria. O estado parece ótimo (descansado,
+  // sem fadiga) justamente porque a pessoa não treina há semanas — e era com
+  // base nisso que o motor mandava AUMENTAR A CARGA no primeiro treino da volta.
+  if (rec.detraining) {
+    d.push({
+      action: 'reduce_volume',
+      label: `Volta com reintrodução (${rec.detraining.daysOff} dias parado)`,
+      magnitudePct: rec.detraining.severity === 'high' ? 40 : rec.detraining.severity === 'moderate' ? 30 : 20,
+      reason: `Depois de ${rec.detraining.daysOff} dias sem treinar, ${rec.detraining.reintroductionWeeks} semana(s) de reintrodução: volume e carga abaixo do que você fazia antes, técnica em primeiro lugar. A progressão volta depois disso — o primeiro treino da volta é o de maior risco de lesão do ciclo.`,
+      priority: 1,
+    });
+  } else if (rec.category === 'critical') {
     d.push({
       action: 'schedule_rest_day',
       label: 'Dia de descanso hoje',
@@ -85,7 +108,7 @@ export function decide(input: DecisionInput): Decision[] {
       reason: `Recuperação moderada (${rec.score}/100). Trabalhe com RIR 2-3 e evite técnicas de intensificação hoje.`,
       priority: 2,
     });
-  } else if (rec.category === 'excellent' && input.plateauSeverity !== 'severe') {
+  } else if (rec.category === 'excellent' && input.plateauSeverity !== 'severe' && !lowDataHealth) {
     d.push({
       action: 'increase_load',
       label: 'Aplicar progressão de carga hoje',
@@ -160,7 +183,9 @@ export function decide(input: DecisionInput): Decision[] {
       reason: `${input.cardioKmWeek.toFixed(1)}km esta semana (meta ${input.cardioGoalKm}km) — excesso de cardio compete com a recuperação da musculação.`,
       priority: 3,
     });
-  } else if (isCutting && input.cardioKmWeek < input.cardioGoalKm * 0.4 && rec.category !== 'low' && rec.category !== 'critical') {
+  // SF-04a: "não é baixa" não é o mesmo que "está boa". Com recuperação
+  // desconhecida (sem relógio e sem anamnese) o motor não manda aumentar nada.
+  } else if (isCutting && input.cardioKmWeek < input.cardioGoalKm * 0.4 && rec.category !== 'low' && rec.category !== 'critical' && rec.category !== 'unknown') {
     d.push({
       action: 'increase_cardio',
       label: 'Adicionar 1 sessão de cardio Zona 2',
