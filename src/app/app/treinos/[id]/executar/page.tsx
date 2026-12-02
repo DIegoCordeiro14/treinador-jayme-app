@@ -111,6 +111,22 @@ const MUSCLE_PT: Record<string, string> = {
   calves: 'Panturrilha', forearms: 'Antebraco', full_body: 'Corpo Todo',
 };
 const RIR_OPTS = ['0', '1', '2', '3', '4'];
+// RS-03: "não sei" é uma resposta legítima e DIFERENTE de não ter tocado no
+// campo. Sem ela, quem não sabe estimar o RIR ou chuta um número (e o motor
+// aprende errado) ou deixa em branco (e o motor não sabe se foi esquecimento).
+const RIR_UNKNOWN = 'ns';
+/** RIR RELATADO como número (vazio e "não sei" não são número). */
+const reportedRir = (v: string | null | undefined): number | null => {
+  if (v == null || v === '' || v === RIR_UNKNOWN) return null;
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) ? n : null;
+};
+/** true = confirmou; false = marcou "não sei"; null = não tocou no campo. */
+const rirConfirmedOf = (v: string | null | undefined): boolean | null => {
+  if (v === RIR_UNKNOWN) return false;
+  if (v == null || v === '') return null;
+  return Number.isFinite(parseInt(v, 10)) ? true : null;
+};
 
 export default function ExecutarPage() {
   const supabase = createClient();
@@ -333,7 +349,7 @@ export default function ExecutarPage() {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const cfgByEx: Record<string, any[]> = {};
       try {
-        const { data: cfg } = await supabase.from('workout_exercise_sets').select('workout_exercise_id, position, set_type, reps_min, reps_max, target_rir').in('workout_exercise_id', exs.map(e => e.id)).eq('is_active', true).order('position', { ascending: true });
+        const { data: cfg } = await supabase.from('workout_exercise_sets').select('workout_exercise_id, position, set_type, reps_min, reps_max, target_rir, technique').in('workout_exercise_id', exs.map(e => e.id)).eq('is_active', true).order('position', { ascending: true });
         for (const c of (cfg ?? []) as any[]) (cfgByEx[c.workout_exercise_id] ?? (cfgByEx[c.workout_exercise_id] = [])).push(c);
       } catch { /* tabela pode faltar */ }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -346,9 +362,12 @@ export default function ExecutarPage() {
           experience: athleteLevel,
           prescribed: (cfgByEx[ex.id] ?? []).map((c: any) => ({ setType: c.set_type, targetRir: c.target_rir })),
         };
-        return defaultSets(ex.sets, ctx).map((d) => ({
+        const cfg = cfgByEx[ex.id] ?? [];
+        return defaultSets(ex.sets, ctx).map((d, i) => ({
           weight: '', reps: '', rir: d.rir, plannedRir: d.plannedRir, completed: false,
-          setType: d.setType, source: (cfgByEx[ex.id] ?? []).length ? 'plan' : undefined,
+          setType: d.setType, source: cfg.length ? 'plan' : undefined,
+          // RS-08: técnica PRESCRITA pelo plano, quando houver.
+          technique: cfg[i]?.technique ?? undefined,
         }));
       };
       if (sessions?.length) {
@@ -493,7 +512,7 @@ export default function ExecutarPage() {
     const isoEx = !!(ex.exercise as any)?.is_isometric;
     let nextSuggestion: { weightKg: number; reps: number } | null = null;
     if (!isoEx) {
-      const cand = done.map(s => ({ weightKg: parseFloat(s.weight) || 0, reps: parseInt(s.reps) || 0, rir: s.rir !== '' ? parseInt(s.rir) : null }))
+      const cand = done.map(s => ({ weightKg: parseFloat(s.weight) || 0, reps: parseInt(s.reps) || 0, rir: reportedRir(s.rir) }))
         .filter(x => x.weightKg > 0).sort((a, b) => b.weightKg - a.weightKg)[0];
       if (cand) {
         const pr = suggestProgression({ weightKg: cand.weightKg, reps: cand.reps, rir: cand.rir, repsMin: ex.reps_min, repsMax: ex.reps_max });
@@ -503,7 +522,7 @@ export default function ExecutarPage() {
     try {
       const res = await fetch('/api/workout-coach', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'feedback', exercise: { name: ex.exercise.name, reps_min: ex.reps_min, reps_max: ex.reps_max }, sets_data: done.map(s => ({ weight_kg: parseFloat(s.weight) || 0, reps_done: parseInt(s.reps) || 0, rir: s.rir !== '' ? parseInt(s.rir) : null })), target_rir: plannedRirOf(idx), isometric: isoEx, avg_hr: liveHr, next_suggestion: nextSuggestion }),
+        body: JSON.stringify({ mode: 'feedback', exercise: { name: ex.exercise.name, reps_min: ex.reps_min, reps_max: ex.reps_max }, sets_data: done.map(s => ({ weight_kg: parseFloat(s.weight) || 0, reps_done: parseInt(s.reps) || 0, rir: reportedRir(s.rir) })), target_rir: plannedRirOf(idx), isometric: isoEx, avg_hr: liveHr, next_suggestion: nextSuggestion }),
       });
       const { message } = await res.json();
       setExStates(p => { const n = [...p]; n[idx] = { ...n[idx], feedback: message ?? null, feedbackLoading: false }; return n; });
@@ -733,16 +752,18 @@ export default function ExecutarPage() {
         const endMs = s.completedAt ?? finishedAt.getTime();
         const startMs = setWindowPrevMs; setWindowPrevMs = endMs;
         setWindows.push({ endedAt: s.completedAt ?? null, startMs, endMs });
-        allSets.push({ exercise_id: ex.exercise_id, workout_exercise_id: ex.id, set_number: si + 1, weight_kg: w, reps_done: r, rir: s.rir !== '' ? parseInt(s.rir) : null, completed: true, set_type: s.setType, source: s.source ?? 'plan', added_during_session: !!s.addedDuringSession, addition_reason: s.additionReason ?? null,
+        allSets.push({ exercise_id: ex.exercise_id, workout_exercise_id: ex.id, set_number: si + 1, weight_kg: w, reps_done: r, rir: reportedRir(s.rir), completed: true, set_type: s.setType, source: s.source ?? 'plan', added_during_session: !!s.addedDuringSession, addition_reason: s.additionReason ?? null,
           // Bloco 49 — prescrição × realização (colunas aditivas/nullable)
           prescribed_load: isoEx ? null : (sugs[si]?.weightKg ?? null),
           prescribed_reps_min: ex.reps_min ?? null, prescribed_reps_max: ex.reps_max ?? null,
           prescribed_rir: s.plannedRir != null && s.plannedRir !== '' ? parseInt(s.plannedRir) : null,
           prescribed_rest_seconds: s.restPrescribedSec ?? null, actual_rest_seconds: s.restActualSec ?? null,
-          rir_source: s.rir !== '' ? 'user_confirmed' : null,
+          rir_source: rirConfirmedOf(s.rir) === true ? 'user_confirmed' : rirConfirmedOf(s.rir) === false ? 'unknown_reported' : null,
+          // RS-03: distingue "confirmou" de "marcou não sei" de "não tocou".
+          rir_confirmed: rirConfirmedOf(s.rir),
+          technique: s.technique ?? null,
           methodology_version: s.restPrescribedSec != null ? REST_RULE_VERSION : null,
           prescription_reason_codes: s.restReasons?.length ? s.restReasons : null });
-        // RS-08: a técnica vai por fora do insert (coluna aditiva), na mesma ordem.
         techniques.push(s.technique ?? null);
       });
     });
@@ -789,14 +810,17 @@ export default function ExecutarPage() {
     }
     // RS-08: técnica da série em UPDATE separado — a coluna é aditiva e não pode
     // derrubar o insert da sessão num banco anterior à migração.
-    if (result !== 'queued' && techniques.some(Boolean)) {
+    // RS-08: a técnica da série vai no próprio insert (a coluna existe desde a
+    // migração 20261202). Mantido o UPDATE só para o caminho offline, em que as
+    // linhas foram enfileiradas antes.
+    if (result === 'queued' && techniques.some(Boolean)) {
       try {
         for (let k = 0; k < setRows.length; k++) {
           const t = techniques[k];
           if (!t) continue;
           await supabase.from('session_sets').update({ technique: t }).eq('id', (setRows[k] as { id: string }).id);
         }
-      } catch { /* coluna ainda não existe */ }
+      } catch { /* fila offline: a técnica entra quando a sessão subir */ }
     }
 
     // TR-29: o recorde é derivado da sessão e gravado COM user_id. O motor de PR
@@ -1256,6 +1280,12 @@ export default function ExecutarPage() {
                       </button>
                     ))}
                   </div>
+                  <button type="button" role="radio" aria-checked={s.rir === RIR_UNKNOWN}
+                    onClick={() => updateSet(currentIdx, ni, 'rir', s.rir === RIR_UNKNOWN ? '' : RIR_UNKNOWN)}
+                    className={cn('mt-2 w-full h-10 rounded-xl text-sm font-semibold border transition-colors',
+                      s.rir === RIR_UNKNOWN ? 'bg-zinc-700 text-zinc-100 border-zinc-500' : 'bg-zinc-900 text-zinc-400 border-zinc-700 hover:border-zinc-500')}>
+                    Não sei estimar
+                  </button>
                   {s.plannedRir ? <p className="mt-1 text-[11px] text-zinc-500">Planejado: RIR {s.plannedRir}</p> : null}
                 </div>
                 <div className="flex gap-2">
@@ -1332,7 +1362,9 @@ export default function ExecutarPage() {
                   {/* RIR só com o número (o "RIR 4" não cabia e aparecia cortado) */}
                   <select value={s.rir} onChange={e => updateSet(currentIdx, si, 'rir', e.target.value)} disabled={s.completed} aria-label={`RIR da série ${n}`}
                     className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-1 py-2 text-sm text-zinc-100 text-center focus:outline-none focus:ring-1 focus:ring-edn-primary disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+                    <option value="">—</option>
                     {RIR_OPTS.map(r => <option key={r} value={r}>{r}</option>)}
+                    <option value={RIR_UNKNOWN}>?</option>
                   </select>
                   <button onClick={() => toggleComplete(currentIdx, si)} aria-pressed={s.completed}
                     aria-label={s.completed ? `Série ${n} concluída — toque para desfazer` : `Concluir a série ${n}`}

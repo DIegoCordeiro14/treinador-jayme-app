@@ -10,7 +10,7 @@ export const ALL_ACTION_TYPES: readonly WorkoutActionType[] = [
   'upgrade_training_level', 'create_race_preparation', 'adjust_running_goal', 'set_cardio_recommendation',
   'remove_cardio_recommendation', 'soft_delete_cardio_session', 'restore_cardio_session', 'permanently_delete_cardio_session',
   'add_physical_condition', 'update_physical_condition', 'remove_physical_condition', 'set_training_restriction',
-  'remove_training_restriction',
+  'remove_training_restriction', 'start_training_block',
 ] as const;
 
 // AI-08b: "limitação" anotada na memória é informação de SAÚDE, não preferência.
@@ -118,6 +118,11 @@ export function describeAction(a: WorkoutAction, names: Record<string, string> =
     case 'add_physical_condition': return d('saúde', `Registrar condição: ${a.conditionTitle ?? REGION_PT[a.bodyRegion ?? ''] ?? 'nova condição'}`, [REGION_PT[a.bodyRegion ?? ''], SIDE_PT[a.side ?? ''], a.restrictedMovements?.length ? `evitar: ${a.restrictedMovements.join(', ')}` : ''].filter(Boolean).join(' · ') + '. O gerador de treino passa a respeitar.');
     case 'update_physical_condition': return d('saúde', 'Atualizar uma condição física', a.conditionStatus ? `Novo status: ${a.conditionStatus}.` : '');
     case 'remove_physical_condition': return d('saúde', 'Remover uma condição física', 'As restrições dela deixam de valer no treino.');
+    case 'start_training_block': {
+      const PH: Record<string, string> = { base: 'Base', volume: 'Acúmulo de volume', intensificacao: 'Intensificação', deload: 'Deload' };
+      return d('treino', `Iniciar bloco de ${PH[a.blockPhase ?? 'volume'] ?? a.blockPhase}`,
+        `${a.blockWeeks ?? 4} semana(s)${a.blockFocusMuscles?.length ? `, foco em ${a.blockFocusMuscles.join(', ')}` : ''}. Muda o alvo de volume e o RIR mínimo das próximas gerações e prescrições.`);
+    }
     case 'set_training_restriction': return d('saúde', 'Adicionar restrição de treino', a.restrictedMovements?.join(', ') ?? '');
     case 'remove_training_restriction': return d('saúde', 'Remover restrição de treino', a.restrictedMovements?.join(', ') ?? '');
     default: return d('treino', 'Ação do Coach');

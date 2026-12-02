@@ -8,6 +8,7 @@ import { canonicalWeight } from "@/lib/athlete-data/canonical-weight";
 import { isEffectiveSetType } from "@/lib/edn/set-types";
 import { classifyPattern } from "@/lib/edn/exercise-rotation-engine";
 import { checkSessionDuration, trimToDuration } from "@/lib/edn/session-duration";
+import { currentBlock, blockModulation, applyBlockToVolumeTargets, NEUTRAL_MODULATION } from "@/lib/edn/training-block-engine";
 import { evaluateExerciseSafety } from "@/lib/edn/physical-condition-engine";
 import { buildGenerationIntelligence } from "@/lib/edn/generation-intelligence";
 import { orchestrateGenerationV3 } from "@/lib/edn/workout-generation-orchestrator-v3";
@@ -567,6 +568,25 @@ CONDIÇÕES FÍSICAS (adaptar treino): ${conditions.map((c) => `${c.bodyRegion}/
         const volumeTargets: Record<string, number> = {};
         const minFloor: Record<string, number> = {};
         for (const v of vol) { volumeTargets[v.muscle_group] = v.target_weekly_sets; minFloor[v.muscle_group] = v.landmarks?.mev ?? 8; }
+        // TR-27: o BLOCO de periodização modula o alvo de volume e o piso de RIR.
+        // A fase era deduzida do calendário e só exibida — mudar de fase não
+        // mudava nada do que o atleta recebia.
+        let blockMod = NEUTRAL_MODULATION;
+        try {
+          const { data: blocks } = await supabase
+            .from('training_blocks')
+            .select('id, phase, started_on, weeks, focus_muscles, volume_factor, target_rir_min')
+            .eq('user_id', user.id)
+            .order('started_on', { ascending: false })
+            .limit(6);
+          const mapped = ((blocks ?? []) as any[]).map((b) => ({
+            id: b.id, phase: b.phase, startedOn: String(b.started_on).slice(0, 10), weeks: b.weeks ?? 4,
+            focusMuscles: b.focus_muscles ?? null, volumeFactor: b.volume_factor ?? null, targetRirMin: b.target_rir_min ?? null,
+          }));
+          blockMod = blockModulation(currentBlock(mapped, Date.now()), Date.now());
+        } catch { /* sem bloco: segue o padrão do nível */ }
+        const volumeTargetsBlock = applyBlockToVolumeTargets(volumeTargets, blockMod, minFloor);
+        for (const k of Object.keys(volumeTargets)) volumeTargets[k] = volumeTargetsBlock[k] ?? volumeTargets[k];
         const declaredPriorities: string[] = [profileData?.priority_muscle_1, profileData?.priority_muscle_2].filter((x): x is string => !!x);
         const prioritySet = new Set<string>([...declaredPriorities, ...(weakMuscle ? [weakMuscle] : [])]);
         const exp = (effectiveLevelKey ?? 'beginner') as 'beginner' | 'intermediate' | 'advanced';
@@ -605,6 +625,11 @@ CONDIÇÕES FÍSICAS (adaptar treino): ${conditions.map((c) => `${c.bodyRegion}/
           restrictedIds: [],
         });
         genV3Block = genV3.promptBlock;
+        // TR-27: a fase entra no prompt com o que ela MUDA, não como rótulo.
+        if (!blockMod.expired) {
+          genV3Block += `
+• Bloco de periodização: ${blockMod.note} RIR alvo nunca abaixo de ${blockMod.targetRirMin}${blockMod.focusMuscles.length ? `; foco em ${blockMod.focusMuscles.join(', ')}` : ''}.`;
+        }
       }
     } catch { /* aditivo: fallback silencioso */ }
 

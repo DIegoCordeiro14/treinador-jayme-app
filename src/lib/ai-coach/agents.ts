@@ -87,6 +87,7 @@ Formatos:
 - Volume por músculo (plano ativo): {"type":"increase_muscle_volume","muscleGroup":"abs","setsDelta":-1}
 - Deload: {"type":"create_deload","reason":"fadiga/estagnação"}  — SEM dayId aplica ao PLANO ATIVO inteiro (ou passe "dayId" para um dia só). O motor lê TODO o histórico (carga/reps/RIR) e reduz volume (~40% séries) agora e carga (~12% do top recente) por 7 dias. NÃO peça números ao atleta — o app já tem o histórico.
 - Subir nível: {"type":"upgrade_training_level"}
+- Iniciar bloco de periodização: {"type":"start_training_block","blockPhase":"base|volume|intensificacao|deload","blockWeeks":4,"blockFocusMuscles":["chest"],"reason":"..."} — o bloco MUDA o alvo de volume da próxima geração e o RIR mínimo da prescrição (não é rótulo). Proponha quando o atleta pedir periodização, ao fim de um bloco, ou quando a recuperação pedir deload.
 - Reprogramar calendário: {"type":"reschedule_workouts","pattern":[1,3,5,6]}
 - Criar plano inteiro: {"type":"create_workout_plan","planName":"...","goal":"hypertrophy","daysPerWeek":5,"setActive":true,"days":[{"name":"Treino A — ...","exercises":[{"exerciseId":"<id>","sets":4,"repsMin":8,"repsMax":12,"restSeconds":90}]}]}
 Pode incluir VÁRIAS ações no array (ex.: adicionar Top Set em vários dias, reduzir séries de abdominais, etc.). O app aplica e confirma com "✅ Aplicado no app". Só emita após confirmação; nunca invente IDs (se faltar, peça); não cite a diretiva/JSON na parte visível.`;

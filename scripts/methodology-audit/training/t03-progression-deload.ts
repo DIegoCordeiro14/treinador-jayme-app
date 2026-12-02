@@ -16,6 +16,7 @@ import { buildAthleteTrainingSnapshot, type SnapshotSetRow } from '../../../src/
 import { analyzeExerciseHistory } from '../../../src/lib/edn/exercise-history-intelligence';
 import { safeTargetRir } from '../../../src/lib/edn/rir-rpe-engine';
 import { defaultSets } from '../../../src/lib/edn/set-types';
+import { blockModulation, applyBlockToVolumeTargets, applyBlockToRir, NEUTRAL_MODULATION } from '../../../src/lib/edn/training-block-engine';
 
 const out: Record<string, unknown> = {};
 const cases = [
@@ -104,6 +105,24 @@ inv('Iniciante em composto recebe RIR planejado ≥ 3 na execução',
   inv('Um único caminho de deload aplica os números que exibe',
     liComPlano.topSet.weightKg === dBeg.deloadLoadKg,
     `gravado ${dBeg.deloadLoadKg}kg → prescrito ${liComPlano.topSet.weightKg}kg`);
+}
+
+// TR-27: o BLOCO de periodização tem efeito (volume e RIR), não é só rótulo.
+{
+  const hoje = Date.UTC(2026, 11, 2, 12, 0, 0);
+  const diaISO = (d: number) => new Date(hoje - d * 86400000).toISOString().slice(0, 10);
+  const alvo = { chest: 14, back: 14, legs: 16 };
+  const piso = { chest: 10, back: 10, legs: 10 };
+  const semBloco = applyBlockToVolumeTargets(alvo, NEUTRAL_MODULATION, piso);
+  const emDeload = blockModulation({ phase: 'deload', startedOn: diaISO(2), weeks: 1 }, hoje);
+  const alvoDeload = applyBlockToVolumeTargets(alvo, emDeload, piso);
+  const rirDeload = applyBlockToRir(1, emDeload);
+  out.trainingBlock = { semBloco, alvoDeload, rirPrescrito: 1, rirComBloco: rirDeload, nota: emDeload.note };
+  console.log(`
+Bloco de deload: peito ${semBloco.chest} → ${alvoDeload.chest} séries; RIR 1 → ${rirDeload}`);
+  inv('Mudança de fase altera alvo de volume e RIR (bloco persistido, não rótulo)',
+    alvoDeload.chest < semBloco.chest && rirDeload > 1,
+    `peito ${semBloco.chest}→${alvoDeload.chest}, RIR 1→${rirDeload} (${emDeload.phaseLabel}, semana ${emDeload.weekInBlock}/${emDeload.weeksTotal})`);
 }
 
 // Periodização: fase por calendário

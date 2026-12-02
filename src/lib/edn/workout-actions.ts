@@ -22,6 +22,7 @@ import { evaluateExerciseSafety } from '@/lib/edn/physical-condition-engine';
 import { normalizeRegion, type PhysicalCondition, type ConditionStatus } from '@/lib/edn/condition-mapping';
 
 import type { WorkoutAction, WorkoutActionType } from './workout-action-types';
+import { blockModulation } from './training-block-engine';
 export type { WorkoutAction, WorkoutActionType } from './workout-action-types';
 
 export interface WorkoutActionResult {
@@ -634,6 +635,25 @@ async function applyOne(supabase: any, userId: string, a: WorkoutAction): Promis
       if (error) return { ok: false, message: `Remover condição: ${error.message}` };
       await logCoachDecision(supabase, userId, 'treino', 'Condição física removida/inativada', a.reason);
       return { ok: true, message: 'Condição física removida — não afeta mais a prescrição.' };
+    }
+    // TR-27: iniciar um BLOCO de periodização. A fase deixa de ser rótulo: o
+    // bloco gravado modula o alvo de volume da próxima geração e o RIR mínimo
+    // da próxima prescrição.
+    case 'start_training_block': {
+      const phase = a.blockPhase ?? 'volume';
+      const weeks = Math.max(1, Math.min(12, a.blockWeeks ?? 4));
+      const today = new Date().toISOString().slice(0, 10);
+      const planId = await activePlanId(supabase, userId);
+      const { error } = await supabase.from('training_blocks').insert({
+        user_id: userId, plan_id: planId, phase, weeks, started_on: today,
+        focus_muscles: a.blockFocusMuscles?.length ? a.blockFocusMuscles : null,
+        notes: a.reason ?? null,
+      });
+      if (error) return { ok: false, message: `Bloco: ${error.message}` };
+      const mod = blockModulation({ phase, startedOn: today, weeks, focusMuscles: a.blockFocusMuscles ?? null }, Date.now());
+      await logCoachDecision(supabase, userId, 'treino', `Bloco de ${mod.phaseLabel} iniciado (${weeks} semana(s))`, a.reason);
+      await logTimeline(supabase, userId, 'mesocycle', `Bloco de ${mod.phaseLabel}`, `${weeks} semana(s)${a.blockFocusMuscles?.length ? ` · foco ${a.blockFocusMuscles.join(', ')}` : ''}`);
+      return { ok: true, message: `${mod.phaseLabel} começou hoje: ${mod.note}` };
     }
     case 'set_training_restriction': {
       if (!a.conditionId || !a.restrictedMovements?.length) return { ok: false, message: 'Restrição: falta conditionId ou movimentos.' };

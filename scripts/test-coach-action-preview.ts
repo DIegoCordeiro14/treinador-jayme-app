@@ -8,7 +8,9 @@ const t = (name: string, cond: boolean, extra = '') => { if (cond) pass++; else 
 // confirmação
 t('remember não exige confirmação', !needsConfirmation({ type: 'remember' }));
 for (const ty of ALL_ACTION_TYPES.filter((x) => x !== 'remember')) t(`${ty} exige confirmação`, needsConfirmation({ type: ty }));
-t('25 tipos conhecidos', ALL_ACTION_TYPES.length === 25, String(ALL_ACTION_TYPES.length));
+// TR-27: entrou 'start_training_block' (bloco de periodização).
+t('26 tipos conhecidos', ALL_ACTION_TYPES.length === 26, String(ALL_ACTION_TYPES.length));
+t('bloco de periodização passa pelo portão', needsConfirmation({ type: 'start_training_block' }));
 // destrutivas
 t('excluir cardio definitivo é destrutivo', isDestructive({ type: 'permanently_delete_cardio_session' }));
 t('remover condição é destrutivo', isDestructive({ type: 'remove_physical_condition' }));

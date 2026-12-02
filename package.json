@@ -130,7 +130,8 @@
     "test:targetstab": "node scripts/test-target-stability.js",
     "test:nutricycle": "node scripts/test-nutrition-cycle.js",
     "test:restengine": "node scripts/test-rest-engine.js",
-    "test:recovintegr": "node scripts/test-recovery-integration.js"
+    "test:recovintegr": "node scripts/test-recovery-integration.js",
+    "test:trainingblock": "node scripts/test-training-block.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.27.0",

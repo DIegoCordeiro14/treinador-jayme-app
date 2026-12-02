@@ -5,6 +5,7 @@ import { buildSetProfiles, profileFor, type SetHistoryRecord } from '@/lib/edn/s
 import { analyzeFeedbackLoop, type SessionOutcome } from '@/lib/edn/feedback-loop-engine';
 import { isDeloadActive, parseLocalDate } from '@/lib/edn/deload-expiry';
 import { autoSetTypes } from '@/lib/edn/set-types';
+import { currentBlock, blockModulation, applyBlockToRir, NEUTRAL_MODULATION } from '@/lib/edn/training-block-engine';
 import { classifyPattern } from '@/lib/edn/exercise-rotation-engine';
 
 // TR-20/TR-22: padrões multiarticulares — fallback quando is_compound é nulo.
@@ -55,6 +56,23 @@ export async function GET(req: NextRequest) {
   // TR-05: nível do atleta — piso de RIR e existência de Top Set.
   const { data: profRow } = await supabase.from('profiles').select('experience_level').eq('id', user.id).maybeSingle();
   const experience = ((profRow as any)?.experience_level ?? 'intermediate') as 'beginner' | 'intermediate' | 'advanced';
+
+  // TR-27: bloco de periodização vigente — piso de RIR e fase entram na
+  // prescrição do dia (antes a fase era só um rótulo numa tela).
+  let blockMod = NEUTRAL_MODULATION;
+  try {
+    const { data: blocks } = await supabase
+      .from('training_blocks')
+      .select('id, phase, started_on, weeks, focus_muscles, volume_factor, target_rir_min')
+      .eq('user_id', user.id)
+      .order('started_on', { ascending: false })
+      .limit(6);
+    const mapped = ((blocks ?? []) as any[]).map((b) => ({
+      id: b.id, phase: b.phase, startedOn: String(b.started_on).slice(0, 10), weeks: b.weeks ?? 4,
+      focusMuscles: b.focus_muscles ?? null, volumeFactor: b.volume_factor ?? null, targetRirMin: b.target_rir_min ?? null,
+    }));
+    blockMod = blockModulation(currentBlock(mapped, Date.now()), Date.now());
+  } catch { /* sem bloco: prescrição segue o padrão */ }
 
   // TR-19: as LINHAS da sessão (estrutura salva no plano). A prescrição de carga
   // tem de cobrir exatamente estas linhas — nem a mais, nem a menos.
@@ -122,6 +140,19 @@ export async function GET(req: NextRequest) {
     }));
     const profiles = buildSetProfiles(records);
     if (presc) {
+      // TR-27: o piso de RIR da fase vale para toda série efetiva da prescrição.
+      if (!blockMod.expired) {
+        for (const st of (presc.sets as any[])) {
+          if (st.targetRir == null) continue;
+          if (st.kind === 'aquecimento' || st.kind === 'feeder') continue;
+          const floored = applyBlockToRir(st.targetRir, blockMod);
+          if (floored !== st.targetRir) {
+            st.targetRir = floored;
+            st.reason = `${st.reason ?? ''} ${blockMod.phaseLabel}: RIR mínimo ${blockMod.targetRirMin}.`.trim();
+          }
+        }
+        if (presc.topSet?.targetRir != null) presc.topSet.targetRir = applyBlockToRir(presc.topSet.targetRir, blockMod);
+      }
       let wpos = 0;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       for (const st of (presc.sets as any[])) {
@@ -146,5 +177,5 @@ export async function GET(req: NextRequest) {
     out[ex.id] = presc ? { exerciseName: ex.exercise?.name ?? '', ...presc, feedback } : { exerciseName: ex.exercise?.name ?? '', noHistory: true, feedback };
   }
 
-  return Response.json({ recoveryCategory, deloadActive, prescriptions: out });
+  return Response.json({ recoveryCategory, deloadActive, prescriptions: out, block: blockMod.expired ? null : blockMod });
 }

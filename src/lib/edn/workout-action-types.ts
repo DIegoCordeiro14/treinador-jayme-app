@@ -24,7 +24,9 @@ export type WorkoutActionType =
   | 'update_physical_condition'
   | 'remove_physical_condition'
   | 'set_training_restriction'
-  | 'remove_training_restriction';
+  | 'remove_training_restriction'
+  // TR-27: iniciar um bloco de periodização (fase com início, duração e foco).
+  | 'start_training_block';
 
 export interface WorkoutAction {
   type: WorkoutActionType;
@@ -40,6 +42,10 @@ export interface WorkoutAction {
   restSeconds?: number;
   /** montar um dia inteiro: lista completa de exercícios */
   exercises?: Array<{ exerciseId: string; sets?: number; repsMin?: number; repsMax?: number; restSeconds?: number }>;
+  /** TR-27: bloco de periodização a iniciar. */
+  blockPhase?: 'base' | 'volume' | 'intensificacao' | 'deload';
+  blockWeeks?: number;
+  blockFocusMuscles?: string[];
   /** reprogramação de calendário */
   pattern?: number[];                       // dias da semana 1=Seg ... 7=Dom
   dayAssignments?: Record<string, string>;  // weekday -> rótulo (ex: "legs/abs")
