@@ -52,7 +52,7 @@ Esta entrega é **auditoria + proposta**. O que foi validado é o estado atual; 
 |---|---|
 | `Metadata.recordingMethod` + `RECORDING_METHOD_{ACTIVELY_RECORDED,AUTOMATICALLY_RECORDED,MANUAL_ENTRY}` | remover `recordingMethodName`, gravar `recordingMethod = null` |
 | `Device.TYPE_{HEAD_MOUNTED,SCALE,FITNESS_BAND}` | apagar o ramo (o `else → "unknown"` cobre) |
-| `SwimmingStrokesRecord.SWIMMING_TYPE_MIXED` | apagar o ramo |
+| `SwimmingStrokesRecord` | **confirmado ausente em alpha10** (inspeção do `.aar`): braçadas/estilo ficam nulos até subir a versão da lib; os demais símbolos da tabela existem e viraram literais inteiros por segurança |
 
 As seis permissões novas (`android.permission.health.READ_{SPEED,STEPS,…}`) aparecem no prompt do Health Connect; o manifesto gerado pelo workflow deriva do conjunto do plugin, sem edição manual.
 

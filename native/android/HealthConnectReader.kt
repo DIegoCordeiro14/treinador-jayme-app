@@ -14,7 +14,6 @@ import androidx.health.connect.client.records.PowerRecord
 import androidx.health.connect.client.records.SpeedRecord
 import androidx.health.connect.client.records.StepsCadenceRecord
 import androidx.health.connect.client.records.StepsRecord
-import androidx.health.connect.client.records.SwimmingStrokesRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
@@ -84,7 +83,6 @@ class HealthConnectReader(private val context: Context) {
     HealthPermission.getReadPermission(StepsRecord::class),
     HealthPermission.getReadPermission(StepsCadenceRecord::class),
     HealthPermission.getReadPermission(CyclingPedalingCadenceRecord::class),
-    HealthPermission.getReadPermission(SwimmingStrokesRecord::class),
     HealthPermission.getReadPermission(PowerRecord::class),
     backgroundPermission,
   ) + (if (REQUEST_HISTORY) setOf(PERM_HISTORY) else emptySet())
@@ -208,26 +206,9 @@ class HealthConnectReader(private val context: Context) {
     if (samples.isEmpty()) null else samples.map { it.power.inWatts }.average()
   } catch (_: Exception) { null }
 
-  /** Braçadas: total e estilo dominante (por contagem). */
-  private suspend fun swimmingStrokes(start: Instant, end: Instant): Pair<Long?, String?> = try {
-    val recs = client.readRecords(
-      ReadRecordsRequest(SwimmingStrokesRecord::class, TimeRangeFilter.between(start, end))
-    ).records
-    if (recs.isEmpty()) Pair(null, null) else {
-      val total = recs.sumOf { it.count }
-      val dominant = recs.groupBy { it.type }.maxByOrNull { e -> e.value.sumOf { it.count } }?.key
-      Pair(total, dominant?.let { strokeStyleName(it) })
-    }
-  } catch (_: Exception) { Pair(null, null) }
-
-  private fun strokeStyleName(type: Int): String = when (type) {
-    4 -> "freestyle"      // SwimmingStrokesRecord.SWIMMING_TYPE_FREESTYLE
-    1 -> "backstroke"     // SWIMMING_TYPE_BACKSTROKE
-    2 -> "breaststroke"   // SWIMMING_TYPE_BREASTSTROKE
-    3 -> "butterfly"      // SWIMMING_TYPE_BUTTERFLY
-    5 -> "mixed"          // SWIMMING_TYPE_MIXED
-    else -> "other"
-  }
+  // Braçadas: SwimmingStrokesRecord NÃO existe em connect-client 1.1.0-alpha10 (verificado no .aar — 20 §4).
+  // Até subir a versão da lib, strokes/strokeStyle ficam nulos (nunca inventados); SWOLF segue nulo no TS.
+  private fun swimmingStrokes(@Suppress("UNUSED_PARAMETER") start: Instant, @Suppress("UNUSED_PARAMETER") end: Instant): Pair<Long?, String?> = Pair(null, null)
 
   private fun deviceTypeName(type: Int): String = when (type) {
     1 -> "watch"          // Device.TYPE_WATCH
