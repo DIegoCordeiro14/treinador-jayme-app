@@ -32,11 +32,15 @@ Antes/depois dos 38 sinais: `scripts/multisport/fatigue-before-after.ts --in <ex
 Aceitação: cenário 04 (MS-70/71) ✔, cenário 10 parcial (MS-72/73, CA-26) ✔, invariantes 2, 5, 6, 7, 8 (MS-74..78) ✔; flag de desligamento ✔.
 Rollback: `MULTISPORT_FATIGUE=off` → `kind:'running'` como antes; sem migração reversa.
 
-## Fase 3 — Calendário unificado · ~5 dias
+## Fase 3 — Calendário unificado · ~5 dias · **ENTREGUE 2026-12-02 (código); migração aguarda você**
 
-Migração `PROPOSAL_multisport_phase3.sql`. API `/api/activities` (janela), `/api/planned-activities` (CRUD + escopo de edição), reconciliação no import/registro/fechamento do dia; telas M01–M07, M13, M14, M16–M18 (Web e Android); registro manual multiesporte (M04) substitui o formulário de 9 tipos; outbox offline para as tabelas novas; eventos `PlannedActivityChanged`, `RecurrenceChanged`, `ActivityLogged`.
-Aceitação: cenários 01, 05, 06, 07, 08, 12; invariantes 1, 9, 10; Playwright M01–M18; `schedule_config` continua funcionando (Dashboard "Treino de hoje").
-Rollback: feature flag `MULTISPORT_CALENDAR` → calendário J06 atual; tabelas ficam.
+Estado do código: `src/lib/sports/calendar.ts` (puro: `scheduleConfigToOccurrences`, `buildCalendarWindow` — legado + planejadas + séries expandidas + realizadas, reconciliação em UMA atividade lógica, fechamento do dia, carga por semana só com realizadas) e `calendar-io.ts` (leitura com try/catch das tabelas da Fase 3, materialização de ocorrência só quando alguém mexe nela, link/unlink, `reconcileRealized` na importação, `completePlannedManually`, `closePastPlanned`). Rotas: `GET/POST /api/activities` (janela ≤ 93 dias; reconciliar uma realizada) e `GET/POST/PATCH/DELETE /api/planned-activities` (avulsa, série RRULE, escopo só esta/esta e próximas/toda a série via override/`splitSeries`/update, concluir, confirmar/rejeitar associação; `503 MIGRATION_PENDING` sem a migração). Telas na aba Calendário (`components/calendar/activity-sheets.tsx`): M04 Registrar (multiesporte, retroativa, offline pela fila existente, reconcilia ao enviar), M05/M06 Agendar (prioridade com explicação, flexibilidade, recorrência com prévia e "nada é criado em massa"), M07 escopo de edição com consequência escrita, M13 "É a mesma? / São diferentes"; grade mês/semana mostra agendadas tracejadas na cor da família com estado em texto; semana mostra a carga esportiva por família (só realizadas). `health-sync` e a importação da tela chamam `reconcileRealized`. Eventos `ActivityLogged`, `PlannedActivityChanged`, `RecurrenceChanged` no event-bus. `schedule_config` continua sendo a fonte da musculação programada (camada legado).
+
+**Migração (você aplica):** `migrations/PROPOSAL_multisport_phase3.sql`. Sem ela: a janela devolve legado + realizadas (`tablesAvailable=false`), Registrar funciona, Agendar avisa que depende da atualização do banco.
+
+Testes: `npm run test:multisport-unified-calendar` (16 asserções) + os 16 de `03-calendário` (recorrência/reconciliação puras). Auditoria: `06-calendario-unificado.ts` (MS-80..85 → multisport 71/71).
+Aceitação: cenários 01 (expansão 6/3 sem), 06 (auto-link, uma linha, carga 1×), 07 (ambiguidade → confirmação), 08 (15 ocorrências com cancel; "esta e próximas" por `splitSeries`/UNTIL) ✔; invariantes 1, 9, 10 ✔; `schedule_config` continua funcionando ✔. Fora: Playwright M01–M18 (não há suíte Playwright multiesporte ainda); outbox para as tabelas novas (agendar exige rede; registrar realizada usa a fila existente); arrastar para reagendar (Web) — ficou o botão Reagendar.
+Rollback: sem a migração nada muda; com ela, `git revert` deixa as tabelas sem leitores.
 
 ## Fase 4 — Coach IA e Android · ~4 dias
 

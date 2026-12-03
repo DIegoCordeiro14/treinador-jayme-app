@@ -46,3 +46,7 @@ Cache: `getJSON` existente (`fetch-cache`) por janela; invalidação por eventos
 ## 5. Prioridade e flexibilidade (BLOCO 27)
 
 `priority`/`flexibility` entram no motor de reorganização (`proposeConcurrentSchedule`): atividades `fixed` + `mandatory/priority` são âncoras; musculação e cardio complementar se movem em volta. **Nunca** reagendar silenciosamente uma atividade externa fixa — só propor.
+
+## Implementado na Fase 3 (2026-12-02)
+
+`src/lib/sports/calendar.ts` (puro) + `calendar-io.ts`; `GET /api/activities?from&to` devolve `{activities, autoLinks, suggestions, closeDay, weeks, tablesAvailable}`; tela Calendário mostra agendadas/séries/multiesporte com estado em texto, carga semanal por família na visão de semana, Registrar/Agendar no detalhe do dia. Arrastar para reagendar e Playwright ficaram de fora.

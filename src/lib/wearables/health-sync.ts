@@ -15,6 +15,7 @@ import { incrementalWindow, dedupWorkouts, dedupKey, classifyNativeWorkout, toAc
 import { mapSetPhysiology, resolveMaxHr } from './strength-physiology';
 import { applyMultisportColumns, loadModalityPreferences, mergeForInsert, probeMultisportSchema } from '@/lib/sports/persist';
 import { canonicalFingerprint } from '@/lib/sports/dedup';
+import { reconcileRealized } from '@/lib/sports/calendar-io';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SB = any;
 
@@ -76,6 +77,8 @@ export async function runHealthSync(supabase: SB, userId: string): Promise<SyncR
     if (!schemaReady) await applyMultisportColumns(supabase, 'cardio_sessions', sid, built.multisport);
     await recordSource(supabase, userId, sid, built.row.source_provider, built.row.source_transport, w.externalId, canonicalFingerprint({ userId, provider: w.provider, externalId: w.externalId, modalityId: built.multisport.modality_id, startAt: w.startedAt, durationMin: built.row.duration_min, distanceKm: built.row.distance_km, geoStart: details.route?.[0] ? { lat: details.route[0].latitude, lon: details.route[0].longitude } : null }));
     if (built.normalized.needsConfirmation) needsClassification++;
+    // Fase 3 (16 §1): reconcilia com a planejada do horário (auto ≥ 0,80; sugestão 0,55–0,80); sem a migração, no-op
+    try { await reconcileRealized(supabase, userId, { id: sid, table: 'cardio_sessions', modalityId: built.multisport.modality_id, startAt: w.startedAt, durationMin: built.row.duration_min, sourceTitle: built.multisport.source_title }); } catch { /* */ }
     imported++;
   }
 

@@ -42,3 +42,7 @@ Funcional ter/qui 19h, 60 min: `FREQ=WEEKLY;BYDAY=TU,TH`, `dtstart=2026-12-08T19
 ## 6. Testes
 
 Expansão de 8 semanas de ter/qui = 16 ocorrências; com um `cancel` = 15; `paused_from/until` de uma semana = 14; `until` fecha; `count=10` fecha; horário de verão não desloca a hora local; "esta e próximas" não toca em ocorrência concluída.
+
+## Implementado na Fase 3 (2026-12-02)
+
+`activity_recurrences` lida em `calendar-io.loadPlanning`; ocorrência vira linha só em `materializeOccurrence` (editar/concluir/reconciliar); PATCH `/api/planned-activities` com `scope` só esta (override) / esta e próximas (`splitSeries` → UNTIL + série nova) / toda a série (update; realizadas intocadas). Prévia das próximas 6 na folha de agendamento.

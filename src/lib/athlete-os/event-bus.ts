@@ -12,7 +12,9 @@ export type AthleteEvent =
   | 'CardioSessionDeleted' | 'CardioSessionRestored'
   | 'WearableWorkoutMetricsImported' | 'SportActivityImported' | 'SportActivityEnriched'
   | 'WorkoutSetConfigurationChanged' | 'WorkoutPlanStructureChanged'
-  | 'ExerciseProgressUpdated' | 'MuscleGroupProgressUpdated';
+  | 'ExerciseProgressUpdated' | 'MuscleGroupProgressUpdated'
+  // Fase 3 (docs/multisport-intelligence/14): calendário esportivo unificado
+  | 'ActivityLogged' | 'PlannedActivityChanged' | 'RecurrenceChanged';
 
 // Quais motores/recomputações cada evento aciona (Bloco 4 — pipeline).
 export const EVENT_PIPELINE: Record<AthleteEvent, string[]> = {
@@ -40,6 +42,9 @@ export const EVENT_PIPELINE: Record<AthleteEvent, string[]> = {
   WorkoutPlanStructureChanged: ['load-intelligence', 'volume', 'calendar', 'nutrition', 'cardio-intelligence', 'aos'],
   ExerciseProgressUpdated: ['exercise-evolution', 'weak-point', 'aos'],
   MuscleGroupProgressUpdated: ['weak-point', 'volume', 'aos', 'coach-briefing'],
+  ActivityLogged: ['cardio-intelligence', 'recovery', 'nutrition', 'athlete-score', 'calendar', 'aos', 'feed'],
+  PlannedActivityChanged: ['calendar', 'cardio-intelligence', 'nutrition', 'aos'],
+  RecurrenceChanged: ['calendar', 'cardio-intelligence', 'aos'],
 };
 
 type Handler = (payload?: unknown) => void;

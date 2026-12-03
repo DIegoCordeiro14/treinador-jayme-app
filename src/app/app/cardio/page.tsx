@@ -40,6 +40,7 @@ import { fromProviderString } from '@/lib/sports/normalize';
 import { getModality, labelOf } from '@/lib/sports/catalog';
 import { legacySportTypeOf } from '@/lib/sports/legacy-map';
 import { resolveMaxHr } from '@/lib/wearables/strength-physiology';
+import { reconcileRealized } from '@/lib/sports/calendar-io';
 const ActivityEnrichSheet = dynamic(() => import('@/components/cardio/activity-enrich-sheet'), { ssr: false });
 import { getJSON } from '@/lib/ui/fetch-cache';
 import { fmtPaceFromMinPerKm } from '@/lib/edn/run-tracking';
@@ -288,6 +289,8 @@ export default function CardioPage() {
       const sid = (inserted as any).id;
       if (!schemaReady) await applyMultisportColumns(supabase, 'cardio_sessions', sid, built.multisport);
       try { await supabase.from('cardio_session_sources').insert({ user_id: user.id, session_id: sid, provider, transport: 'health_connect', external_id: run.externalId }); } catch { /* ok */ }
+      // Fase 3: reconciliação com a planejada do horário (no-op sem a migração)
+      try { await reconcileRealized(supabase, user.id, { id: sid, table: 'cardio_sessions', modalityId: built.multisport.modality_id, startAt: run.startedAt, durationMin: run.durationMin, sourceTitle: run.title }); } catch { /* */ }
       // Persistência completa em segundo plano (rota + FC + métricas)
       void (async () => {
         try {

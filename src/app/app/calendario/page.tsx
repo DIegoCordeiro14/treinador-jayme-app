@@ -21,6 +21,13 @@ import { cn, formatVolume } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { getJSON } from '@/lib/ui/fetch-cache';
+import dynamic from 'next/dynamic';
+import { Plus, CalendarPlus, Repeat, HelpCircle } from 'lucide-react';
+import { FAMILY_COLOR, STATUS_LABEL, type LogicalActivity } from '@/lib/sports/calendar';
+const LogActivitySheet = dynamic(() => import('@/components/calendar/activity-sheets').then((m) => m.LogActivitySheet), { ssr: false });
+const ScheduleActivitySheet = dynamic(() => import('@/components/calendar/activity-sheets').then((m) => m.ScheduleActivitySheet), { ssr: false });
+const EditScopeSheet = dynamic(() => import('@/components/calendar/activity-sheets').then((m) => m.EditScopeSheet), { ssr: false });
+const ReconcileSheet = dynamic(() => import('@/components/calendar/activity-sheets').then((m) => m.ReconcileSheet), { ssr: false });
 
 interface SessionDay { date: string; session_count: number; total_volume_kg: number; finished: boolean; names: string[]; }
 interface CardioDone { type: string; km: number | null; }
@@ -146,6 +153,13 @@ export default function CalendarioPage() {
   const [recCat, setRecCat] = useState<RecoveryCategory | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [timeline, setTimeline] = useState<{ events: any[]; interference: any[] } | null>(null);
+  // Fase 3 (docs/multisport-intelligence/14): janela do calendário esportivo unificado — planejadas, séries expandidas,
+  // realizadas multiesporte e reconciliação. Sem a migração da Fase 3 vem só legado + realizadas (tablesAvailable=false).
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [win, setWin] = useState<{ activities: LogicalActivity[]; weeks: any[]; tablesAvailable: boolean } | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<{ kind: 'log' | 'schedule' } | { kind: 'scope'; activity: LogicalActivity; action: 'cancel' | 'reschedule' } | { kind: 'reconcile'; activity: LogicalActivity } | null>(null);
+  const [actBusy, setActBusy] = useState<string | null>(null);
 
   const monthStart = startOfMonth(currentMonth);
   const monthEnd = endOfMonth(currentMonth);
@@ -167,6 +181,10 @@ export default function CalendarioPage() {
     setLoading(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
+    setUserId(user.id);
+    // janela unificada (best-effort; a grade legada continua funcionando sem ela)
+    fetch(`/api/activities?from=${encodeURIComponent(addDays(calStart, -1).toISOString())}&to=${encodeURIComponent(addDays(calEnd, 1).toISOString())}`)
+      .then((r) => r.ok ? r.json() : null).then((d) => { if (d && !d.error) setWin({ activities: d.activities ?? [], weeks: d.weeks ?? [], tablesAvailable: !!d.tablesAvailable }); }).catch(() => {});
 
     const [{ data: sessions }, { data: plan }, { data: prof }, { data: cardioSessions }] = await Promise.all([
       supabase.from('workout_sessions').select('started_at, finished_at, total_volume_kg, workout_day:workout_days(name)')
@@ -321,6 +339,25 @@ export default function CalendarioPage() {
   const interference = (timeline?.interference ?? []).slice(0, 2);
   const noPlanSchedule = !loading && !cfg;
 
+  // ── Fase 3: atividades lógicas por dia (só as que a grade legada não mostra: planejadas, séries, multiesporte, a confirmar) ──
+  const actsByDay = new Map<string, LogicalActivity[]>();
+  for (const a of win?.activities ?? []) { if (a.kind === 'legacy') continue; if (a.kind === 'realized' && a.realized?.table === 'workout_sessions') continue; actsByDay.set(a.day, [...(actsByDay.get(a.day) ?? []), a]); }
+  const dayActs = selectedDay ? (actsByDay.get(format(selectedDay, 'yyyy-MM-dd')) ?? []) : [];
+  const weekLoad = (ws: Date) => win?.weeks.find((w) => format(parseISO(w.weekStart), 'yyyy-MM-dd') === format(ws, 'yyyy-MM-dd'))?.load ?? null;
+  async function actOn(a: LogicalActivity, action: 'complete' | 'cancel' | 'reschedule' | 'reconcile') {
+    if (action === 'cancel' || action === 'reschedule') { setSheet({ kind: 'scope', activity: a, action }); return; }
+    if (action === 'reconcile') { setSheet({ kind: 'reconcile', activity: a }); return; }
+    setActBusy(a.key);
+    try {
+      const res = await fetch('/api/planned-activities', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'complete', plannedId: a.planned?.id ?? undefined, recurrenceId: a.planned?.recurrenceId ?? undefined, occurrenceDate: a.planned?.occurrenceDate ?? undefined }) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.ok) { toast.error(j.error ?? 'Não foi possível marcar como feita.'); return; }
+      toast.success('Marcada como feita (sem dados do relógio: confiança baixa). Se o relógio importar depois, vira uma só atividade.');
+      loadData(); if (selectedDay) loadDaySessions(selectedDay);
+    } finally { setActBusy(null); }
+  }
+  const famColor = (a: LogicalActivity) => FAMILY_COLOR[a.family] ?? FAMILY_COLOR.other;
+
   return (
     <div className="space-y-4 animate-in fade-in-0 duration-300">
       {/* Cabeçalho */}
@@ -417,6 +454,7 @@ export default function CalendarioPage() {
                         {hasCardio && <span className="h-1.5 w-1.5 rounded-full bg-edn-cardio" />}
                         {planned && <span className="h-1.5 w-1.5 rounded-full border border-edn-primary" />}
                         {plannedCardio && <span className="h-1.5 w-1.5 rounded-full border border-edn-cardio" />}
+                        {(actsByDay.get(dateStr) ?? []).filter((a) => a.kind !== 'realized').slice(0, 2).map((a) => <span key={a.key} className="h-1.5 w-1.5 rounded-full border border-dashed" style={{ borderColor: famColor(a) }} />)}
                       </span>
                       {/* tablet/desktop: eventos com nome */}
                       {inMonth && (
@@ -425,6 +463,9 @@ export default function CalendarioPage() {
                           {cardio?.slice(0, 1).map((c, i) => <Ev key={'c' + i} kind="car">{c.km ? `${kmFmt(c.km)} km` : c.type}</Ev>)}
                           {planned && <Ev kind="plan">{resolveMuscle(workoutLabel, dayMuscleMap) ?? (shortLabel(workoutLabel) || 'Treino')}</Ev>}
                           {plannedCardio && <Ev kind="plancar">{plannedCardio.duration_min} min</Ev>}
+                          {(actsByDay.get(dateStr) ?? []).filter((a) => a.kind !== 'realized').slice(0, 2).map((a) => (
+                            <span key={a.key} className="block truncate rounded-md px-1 py-px text-[10px] leading-tight font-medium border border-dashed" style={{ borderColor: famColor(a), color: famColor(a) }}>{a.status === 'completed' || a.status === 'partially_completed' ? '✓ ' : a.status === 'awaiting_confirmation' ? '? ' : ''}{a.label}</span>
+                          ))}
                         </span>
                       )}
                     </button>
@@ -437,6 +478,7 @@ export default function CalendarioPage() {
                 <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border border-dashed border-edn-primary" />Musculação planejada</span>
                 <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border border-dashed border-edn-cardio" />Cardio planejado</span>
                 <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded ring-2 ring-edn-primary" />Hoje</span>
+                <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border border-dashed" style={{ borderColor: FAMILY_COLOR.combat }} />Atividade agendada (cor da família)</span>
               </div>
             </div>
           ) : (
@@ -446,6 +488,15 @@ export default function CalendarioPage() {
                 <h2 className="font-semibold text-zinc-100">{format(weekRef, "d 'de' MMM", { locale: ptBR })} – {format(addDays(weekRef, 6), "d 'de' MMM", { locale: ptBR })}</h2>
                 <button onClick={() => moveWeek(1)} aria-label="Próxima semana" className="grid h-11 w-11 place-items-center rounded-lg hover:bg-zinc-800"><ChevronRight className="h-5 w-5 text-zinc-300" /></button>
               </div>
+              {(() => { const wl = weekLoad(weekRef); return wl && wl.counted > 0 ? (
+                <div className="px-3 pt-3 text-xs text-zinc-400">
+                  <p className="font-semibold text-zinc-200">Carga esportiva da semana: {Math.round(wl.internalAu)} au{wl.acwr?.internal != null ? ` · ACWR interno ${Number(wl.acwr.internal).toFixed(2)}` : ''}</p>
+                  <div className="mt-1 flex h-2 w-full overflow-hidden rounded-full bg-zinc-800" aria-hidden="true">
+                    {Object.entries(wl.byFamily as Record<string, number>).map(([f, v]) => <span key={f} style={{ width: `${Math.max(2, (v / Math.max(1, wl.internalAu)) * 100)}%`, background: FAMILY_COLOR[f] ?? FAMILY_COLOR.other }} />)}
+                  </div>
+                  <p className="mt-1">{Object.entries(wl.byFamily as Record<string, number>).map(([f, v]) => `${f} ${Math.round(v)}`).join(' · ')} — só realizadas contam; planejadas nunca.</p>
+                </div>
+              ) : null; })()}
               <ol className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-7">
                 {eachDayOfInterval({ start: weekRef, end: addDays(weekRef, 6) }).map((day) => {
                   const ds = format(day, 'yyyy-MM-dd');
@@ -468,8 +519,13 @@ export default function CalendarioPage() {
                             ? <Ev kind="adapt" block>{eng.label.split(':').slice(1).join(':').trim()} · {eng.adapted}</Ev>
                             : <Ev kind="plan" block>{workoutName(day)}</Ev>)}
                           {pCardio && <Ev kind="plancar" block>{pCardio.type} · {pCardio.duration_min} min</Ev>}
-                          {rest && <Ev kind="rest" block>Descanso</Ev>}
-                          {!session && !cardio.length && !planned && !pCardio && !rest && <span className="block py-1.5 text-xs text-zinc-500">—</span>}
+                          {(actsByDay.get(ds) ?? []).filter((a) => a.kind !== 'realized').map((a) => (
+                            <span key={a.key} className="block rounded-md px-2 py-1.5 text-[13px] leading-snug break-words font-medium border border-dashed" style={{ borderColor: famColor(a), color: famColor(a) }}>
+                              {a.planned?.recurrenceId ? <Repeat className="inline h-3 w-3 mr-1" aria-hidden="true" /> : null}{a.label}{a.durationMin ? ` · ${a.durationMin} min` : ''} · {STATUS_LABEL[a.status] ?? a.status}
+                            </span>
+                          ))}
+                          {rest && !(actsByDay.get(ds) ?? []).length && <Ev kind="rest" block>Descanso</Ev>}
+                          {!session && !cardio.length && !planned && !pCardio && !rest && !(actsByDay.get(ds) ?? []).length && <span className="block py-1.5 text-xs text-zinc-500">—</span>}
                         </span>
                       </button>
                     </li>
@@ -484,7 +540,44 @@ export default function CalendarioPage() {
         <div className="min-w-0 space-y-4">
           {selectedDay && (
             <section aria-label="Detalhe do dia" className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
-              <h2 className="font-semibold text-zinc-100 first-letter:uppercase">{format(selectedDay, "EEEE, d 'de' MMMM", { locale: ptBR })}</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-semibold text-zinc-100 first-letter:uppercase">{format(selectedDay, "EEEE, d 'de' MMMM", { locale: ptBR })}</h2>
+                <div className="flex gap-1.5">
+                  <Button size="sm" variant="outline" className="min-h-[40px] gap-1 border-zinc-700 text-zinc-200" onClick={() => setSheet({ kind: 'log' })}><Plus className="h-4 w-4" aria-hidden="true" />Registrar</Button>
+                  <Button size="sm" className="min-h-[40px] gap-1 bg-edn-primary text-edn-on-primary hover:bg-edn-primary-strong" onClick={() => setSheet({ kind: 'schedule' })}><CalendarPlus className="h-4 w-4" aria-hidden="true" />Agendar</Button>
+                </div>
+              </div>
+              {win && !win.tablesAvailable && <p className="text-[11px] text-zinc-500">Agendar e recorrência ficam disponíveis depois da atualização do banco (migração da Fase 3). Registrar já funciona.</p>}
+              {dayActs.length > 0 && (
+                <ul className="space-y-2" aria-label="Atividades do dia (planejadas e multiesporte)">
+                  {dayActs.map((a) => (
+                    <li key={a.key} className="rounded-lg bg-zinc-950/40 p-2.5 space-y-1.5" style={{ borderLeft: `3px solid ${famColor(a)}` }}>
+                      <div className="flex items-start gap-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-zinc-100">{a.planned?.recurrenceId ? <Repeat className="inline h-3.5 w-3.5 mr-1 text-zinc-400" aria-hidden="true" /> : null}{a.label}</p>
+                          <p className="text-xs text-zinc-400">
+                            {a.kind === 'realized' ? 'Realizada' : `${format(parseISO(a.startAt), 'HH:mm')} · ${STATUS_LABEL[a.status] ?? a.status}`}
+                            {a.planned?.durationMin ? ` · previsto ${a.planned.durationMin} min` : ''}{a.realized?.durationMin != null ? ` · feito ${a.realized.durationMin} min` : a.kind === 'realized' && a.durationMin ? ` · ${a.durationMin} min` : ''}
+                            {a.realized?.load ? ` · ${Math.round(a.realized.load.internal.value)} au (${a.realized.load.internal.confidence})` : ''}
+                            {a.planned?.priority ? ` · ${a.planned.priority}` : ''}
+                          </p>
+                        </div>
+                        {(a.status === 'completed' || a.status === 'partially_completed') && <CheckCircle2 className="h-4 w-4 shrink-0 text-edn-success" aria-label="feita" />}
+                        {a.status === 'awaiting_confirmation' && <HelpCircle className="h-4 w-4 shrink-0 text-amber-300" aria-label="a confirmar" />}
+                      </div>
+                      {(a.kind === 'planned' || a.kind === 'virtual') && a.status !== 'cancelled' && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {a.suggestion && <button type="button" onClick={() => actOn(a, 'reconcile')} className="min-h-[36px] rounded-md border border-amber-400/40 px-2.5 text-[12px] font-semibold text-amber-300">É a mesma? ({Math.round(a.suggestion.score * 100)} %)</button>}
+                          {!a.realized && !a.suggestion && (a.status === 'planned' || a.status === 'not_completed') && <button type="button" disabled={actBusy === a.key} onClick={() => actOn(a, 'complete')} className="min-h-[36px] rounded-md border border-zinc-700 px-2.5 text-[12px] font-semibold text-zinc-200">{actBusy === a.key ? '…' : 'Marcar como feita'}</button>}
+                          {!a.realized && a.status === 'planned' && <button type="button" onClick={() => actOn(a, 'reschedule')} className="min-h-[36px] rounded-md border border-zinc-700 px-2.5 text-[12px] text-zinc-300">Reagendar</button>}
+                          {!a.realized && a.status === 'planned' && <button type="button" onClick={() => actOn(a, 'cancel')} className="min-h-[36px] rounded-md border border-zinc-700 px-2.5 text-[12px] text-zinc-400">Cancelar</button>}
+                          {a.planned?.flexibility === 'fixed' && <span className="self-center text-[11px] text-zinc-500">fixa — o planejador não move</span>}
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
               <ul className="space-y-2">
                 {selectedSessions.map((s: Record<string, unknown>) => (
                   <li key={s.id as string} className="flex items-center gap-3 rounded-lg bg-zinc-950/40 p-2.5">
@@ -646,6 +739,11 @@ export default function CalendarioPage() {
           )}
         </div>
       </div>
+
+      {sheet?.kind === 'log' && userId && <LogActivitySheet supabase={supabase} userId={userId} defaultDate={selectedDay ?? new Date()} onClose={() => setSheet(null)} onSaved={() => { loadData(); if (selectedDay) loadDaySessions(selectedDay); }} />}
+      {sheet?.kind === 'schedule' && <ScheduleActivitySheet defaultDate={selectedDay ?? new Date()} onClose={() => setSheet(null)} onSaved={() => loadData()} />}
+      {sheet?.kind === 'scope' && <EditScopeSheet activity={sheet.activity} action={sheet.action} onClose={() => setSheet(null)} onDone={() => loadData()} />}
+      {sheet?.kind === 'reconcile' && <ReconcileSheet activity={sheet.activity} onClose={() => setSheet(null)} onDone={() => { loadData(); if (selectedDay) loadDaySessions(selectedDay); }} />}
 
       {showScheduleDialog && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Programar treinos">

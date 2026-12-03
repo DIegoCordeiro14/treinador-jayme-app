@@ -41,3 +41,7 @@ Decisão: ≥ 0,80 → **auto-link**; 0,55–0,80 → `awaiting_confirmation` co
 - Planejada sem par após a data → `not_completed`, nunca `completed`.
 - Famílias diferentes nunca se reconciliam automaticamente.
 - Ambiguidade (≥ 2 candidatas acima de 0,55) sempre pede confirmação.
+
+## Implementado na Fase 3 (2026-12-02)
+
+`reconcileRealized` roda após inserir em `health-sync` e na importação da tela (e ao registrar manualmente, via POST `/api/activities`); auto-link grava `planned.status`/`completed_activity_id` e `cardio_sessions.planned_activity_id`; sugestão vira `awaiting_confirmation` com o botão "É a mesma?"; `closePastPlanned` roda ao abrir a janela. `completePlannedManually` cria a realizada mínima e liga (cenário 06, passo 1); a mescla com o relógio que chega depois depende da dedup L2 na importação (Fase 4, Changes API).
