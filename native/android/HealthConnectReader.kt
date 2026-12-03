@@ -221,29 +221,29 @@ class HealthConnectReader(private val context: Context) {
   } catch (_: Exception) { Pair(null, null) }
 
   private fun strokeStyleName(type: Int): String = when (type) {
-    SwimmingStrokesRecord.SWIMMING_TYPE_FREESTYLE -> "freestyle"
-    SwimmingStrokesRecord.SWIMMING_TYPE_BACKSTROKE -> "backstroke"
-    SwimmingStrokesRecord.SWIMMING_TYPE_BREASTSTROKE -> "breaststroke"
-    SwimmingStrokesRecord.SWIMMING_TYPE_BUTTERFLY -> "butterfly"
-    SwimmingStrokesRecord.SWIMMING_TYPE_MIXED -> "mixed"
+    4 -> "freestyle"      // SwimmingStrokesRecord.SWIMMING_TYPE_FREESTYLE
+    1 -> "backstroke"     // SWIMMING_TYPE_BACKSTROKE
+    2 -> "breaststroke"   // SWIMMING_TYPE_BREASTSTROKE
+    3 -> "butterfly"      // SWIMMING_TYPE_BUTTERFLY
+    5 -> "mixed"          // SWIMMING_TYPE_MIXED
     else -> "other"
   }
 
   private fun deviceTypeName(type: Int): String = when (type) {
-    Device.TYPE_WATCH -> "watch"
-    Device.TYPE_PHONE -> "phone"
-    Device.TYPE_RING -> "ring"
-    Device.TYPE_CHEST_STRAP -> "chest_strap"
-    Device.TYPE_HEAD_MOUNTED -> "head_mounted"
-    Device.TYPE_SCALE -> "scale"
-    Device.TYPE_FITNESS_BAND -> "fitness_band"
+    1 -> "watch"          // Device.TYPE_WATCH
+    2 -> "phone"          // Device.TYPE_PHONE
+    4 -> "ring"           // Device.TYPE_RING
+    7 -> "chest_strap"    // Device.TYPE_CHEST_STRAP
+    5 -> "head_mounted"   // Device.TYPE_HEAD_MOUNTED
+    3 -> "scale"          // Device.TYPE_SCALE
+    6 -> "fitness_band"   // Device.TYPE_FITNESS_BAND
     else -> "unknown"
   }
 
   private fun recordingMethodName(method: Int): String = when (method) {
-    Metadata.RECORDING_METHOD_ACTIVELY_RECORDED -> "active"
-    Metadata.RECORDING_METHOD_AUTOMATICALLY_RECORDED -> "automatic"
-    Metadata.RECORDING_METHOD_MANUAL_ENTRY -> "manual"
+    1 -> "active"         // Metadata.RECORDING_METHOD_ACTIVELY_RECORDED
+    2 -> "automatic"      // RECORDING_METHOD_AUTOMATICALLY_RECORDED
+    3 -> "manual"         // RECORDING_METHOD_MANUAL_ENTRY
     else -> "unknown"
   }
 
@@ -316,7 +316,7 @@ class HealthConnectReader(private val context: Context) {
       notes = try { s.notes } catch (_: Exception) { null },
       device = deviceOf(s),
       dataOrigin = origin,
-      recordingMethod = try { recordingMethodName(s.metadata.recordingMethod) } catch (_: Exception) { null },
+      recordingMethod = try { (Metadata::class.java.getMethod("getRecordingMethod").invoke(s.metadata) as? Int)?.let { recordingMethodName(it) } } catch (_: Throwable) { null },
       lastModifiedAt = try { s.metadata.lastModifiedTime.toString() } catch (_: Exception) { null },
       segments = segmentsOf(s).ifEmpty { null },
       laps = lapsOf(s).ifEmpty { null },
