@@ -60,7 +60,15 @@ export interface VolumeIntelligenceInput {
   recovery?: RecoveryCategory;
   cardioInterferenceMuscles?: string[];        // grupos afetados por cardio
   individualLandmarks?: Record<string, VolumeLandmarks>; // override do training-response-profile
+  /**
+   * Fase 2 (docs/multisport-intelligence/10 §2, BLOCO 15): demanda EXTERNA semanal por grupo (0–1) vinda
+   * das atividades fora da musculação (luta → costas/bíceps/antebraço, funcional → pernas/ombros…).
+   * O alvo cai até 20 % no grupo com demanda alta, SE ele não for prioridade declarada; nunca vira séries.
+   */
+  externalDemand?: Record<string, number> | null;
 }
+
+export const EXTERNAL_DEMAND_MAX_CUT = 0.2;
 
 // Landmarks base (intermediário) em séries/semana.
 // TR-08/11 — FIEL AO CURSO EDN ("Volume de treino"): a faixa recomendada é 10 a 20
@@ -191,6 +199,15 @@ export function planMuscleVolume(input: VolumeIntelligenceInput): MuscleVolumePl
     if (cardioAffected) {
       target = Math.max(lm.mev, target - 1);
       reasons.push('Cardio interfere neste grupo — leve redução de volume.');
+    }
+
+    // Fase 2: demanda externa (luta, funcional, natação…) reduz o alvo até 20 % — nunca em prioridade declarada
+    const ext = Math.max(0, Math.min(1, input.externalDemand?.[m.muscle_group] ?? 0));
+    if (ext >= 0.5 && !isPriority && status !== 'below_mev') {
+      const cut = Math.round(target * EXTERNAL_DEMAND_MAX_CUT * ext);
+      if (cut > 0) { target = Math.max(lm.mev, target - cut); reasons.push(`Demanda externa alta neste grupo (${Math.round(ext * 100)} %) — alvo reduzido em ${cut} série(s); a atividade não vira série, só modera o volume.`); }
+    } else if (ext >= 0.5 && isPriority) {
+      reasons.push(`Demanda externa alta (${Math.round(ext * 100)} %), mas o grupo é prioridade declarada — alvo mantido; atenção à recuperação local.`);
     }
 
     target = Math.max(0, Math.round(target));

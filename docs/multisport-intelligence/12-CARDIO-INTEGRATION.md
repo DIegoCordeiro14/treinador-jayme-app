@@ -24,3 +24,7 @@
 - Σ km da semana ignora modalidades sem distância.
 - Atleta com objetivo de corrida e 3 lutas/semana: sessão-chave de corrida permanece prescrita; cardio Z2 genérico reduz.
 - Atleta sem objetivo de corrida: nenhuma meta em km aparece na UI/Coach.
+
+## Implementado na Fase 2 (2026-12-02)
+
+athlete-360.cardioState.stimulus (au por família, ACWR interno); planActivitySafety para o catálogo inteiro; meta em km no contexto do Coach só para objetivo de corrida (F16). Metas por tipo (minutes_zone2/sessions) ficam para a Fase 3 com o calendário.

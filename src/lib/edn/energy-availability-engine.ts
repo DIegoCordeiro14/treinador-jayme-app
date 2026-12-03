@@ -27,6 +27,10 @@ export interface EnergyLoadInput {
   cardioAcwr?: number | null;
   cardioKmWeek?: number | null;
   cardioGoalKm?: number | null;
+  /** Fase 2 (docs/multisport-intelligence/11 §3): ACWR da carga interna de TODAS as atividades e carga planejada da semana (au). */
+  acwrInternal?: number | null;
+  plannedLoadWeekAu?: number | null;
+  externalLoadWeekAu?: number | null;
   /** Horas de sono medidas/declaradas. */
   sleepHours?: number | null;
   recoveryScore?: number | null;
@@ -76,6 +80,9 @@ export function assessEnergyLoad(i: EnergyLoadInput): EnergyLoadAssessment {
   const cardioHigh = (i.cardioAcwr != null && i.cardioAcwr >= 1.3)
     || (i.cardioKmWeek != null && i.cardioGoalKm != null && i.cardioGoalKm > 0 && i.cardioKmWeek > i.cardioGoalKm * 1.2);
   if (cardioHigh) drivers.push('carga de cardio acima da meta');
+  // Fase 2: carga de atividades (luta, funcional, natação…) sem km também conta — uma vez só
+  else if (i.acwrInternal != null && i.acwrInternal >= 1.3) drivers.push(`carga de atividades subindo (ACWR interno ${i.acwrInternal.toFixed(2)})`);
+  if (i.plannedLoadWeekAu != null && i.externalLoadWeekAu != null && i.externalLoadWeekAu > 0 && i.plannedLoadWeekAu > i.externalLoadWeekAu * 1.3) drivers.push('semana planejada com carga de atividades acima do habitual');
   if (i.sleepHours != null && i.sleepHours < LOW_SLEEP_HOURS) drivers.push(`sono curto (${i.sleepHours} h)`);
   if (i.strengthTrendPct != null && i.strengthTrendPct <= -3) drivers.push(`força caindo (${i.strengthTrendPct}%)`);
   if (i.recoveryScore != null && i.recoveryScore < 50) drivers.push(`recuperação baixa (${i.recoveryScore}/100)`);

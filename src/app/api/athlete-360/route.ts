@@ -10,6 +10,8 @@ import { buildAthleteStateV2 } from '@/lib/athlete-os/athlete-state-2';
 import { computeAlerts } from '@/lib/edn/alert-severity';
 import { detectRecurringDiscomfort } from '@/lib/edn/physical-condition-engine';
 import { computeCardioLoad, computeCardioScore } from '@/lib/cardio/endurance-engine';
+import { loadMultisportColumns } from '@/lib/sports/persist';
+import { weeklyLoadFromRows } from '@/lib/sports/activity-load';
 import { buildCoachAlerts } from '@/lib/edn/coach-alert-engine';
 import { orchestrate, type AOSFacts } from '@/lib/athlete-os';
 import { buildNotifications } from '@/lib/athlete-os/notifications';
@@ -63,7 +65,7 @@ async function computeAthlete360(persist: boolean) {
     supabase.from('workout_sessions').select('started_at, total_volume_kg').eq('user_id', user.id).gte('started_at', new Date(now - 14 * 86400000).toISOString()),
     supabase.from('food_logs').select('logged_at').eq('user_id', user.id).gte('logged_at', new Date(now - 14 * 86400000).toISOString()),
     // 90 dias: a carga crônica (km90) precisa da janela inteira (V9 P1-03)
-    supabase.from('cardio_sessions').select('distance_km, created_at, performed_at').eq('user_id', user.id).is('deleted_at', null).gte('created_at', new Date(now - 90 * 86400000).toISOString()),
+    supabase.from('cardio_sessions').select('id, distance_km, duration_min, avg_hr, avg_heart_rate, perceived_effort, type, created_at, performed_at').eq('user_id', user.id).is('deleted_at', null).gte('created_at', new Date(now - 90 * 86400000).toISOString()),
     supabase.from('wearable_metrics').select('recorded_at, hrv_ms, hrv_baseline_ms, resting_hr, sleep_hours, body_battery, training_readiness, recovery_time_hours').eq('user_id', user.id).order('recorded_at', { ascending: false }).limit(1).maybeSingle(),
     supabase.from('session_sets').select('exercise_id, weight_kg, reps_done, completed, set_type, session:workout_sessions!inner(started_at, user_id), exercise:exercises(muscle_group)').eq('session.user_id', user.id).gte('session.started_at', d60.toISOString()),
   ]);
@@ -72,6 +74,14 @@ async function computeAthlete360(persist: boolean) {
   const profile: any = pr.data; const bio: any = bioR.data; const wm: any = wmR.data;
   const wl = wlR.data ?? []; const sess14 = sess14R.data ?? []; const food = foodR.data ?? [];
   const cardio28 = cardio28R.data ?? [];
+  // Fase 2 (12 §2.4): estímulo cardiovascular de QUALQUER modalidade (au) + ACWR interno — boxe não vira km
+  let stimulus: { cardiovascularAu7: number; internalAu7: number; acwrInternal: number | null; byFamily: Record<string, number>; counted: number } | null = null;
+  try {
+    const ms = await loadMultisportColumns(supabase, user.id, new Date(now - 90 * 86400000).toISOString());
+    const msById: Record<string, any> = {}; for (const r of ms.rows) msById[r.id] = r;
+    const w = weeklyLoadFromRows(cardio28 as any[], msById, new Date(now).toISOString());
+    stimulus = { cardiovascularAu7: w.byDim.cardiovascular, internalAu7: w.internalAu, acwrInternal: w.acwr.internal, byFamily: w.byFamily, counted: w.counted };
+  } catch { stimulus = null; }
 
   // ── Peso canônico (Athlete Data Hub, §11/§30) ─────────────────────────────
   // Coleta unificada: tabelas legadas + athlete_measurements → resolver.
@@ -153,6 +163,9 @@ async function computeAthlete360(persist: boolean) {
     avgRir: null,
     sessionsLast7: sess14.filter((w: any) => new Date(w.started_at).getTime() >= now - 7 * 86400000).length,
     plannedPerWeek: profile?.weekly_frequency ?? 3,
+    // Fase 2 (13): carga interna de todas as atividades entra na recuperação sistêmica (sem km)
+    acwrInternal: stimulus?.acwrInternal ?? null,
+    externalLoad7dAu: stimulus?.internalAu7 ?? null,
     // SF-04c: idade da leitura entra na conta — acima de 48 h o motor ignora.
     wearable: wm ? { recordedAtMs: (wm as any).recorded_at ? new Date((wm as any).recorded_at).getTime() : null, hrvMs: wm.hrv_ms ?? null, hrvBaselineMs: wm.hrv_baseline_ms ?? null, restingHr: wm.resting_hr ?? null, sleepHoursMeasured: wm.sleep_hours ?? null, bodyBattery: wm.body_battery ?? null, trainingReadiness: wm.training_readiness ?? null, recoveryTimeHours: wm.recovery_time_hours ?? null } : null,
   });
@@ -162,13 +175,14 @@ async function computeAthlete360(persist: boolean) {
   const load = computeCardioLoad({ km7: kmIn(7), km28: kmIn(28), km90: kmIn(90), sessions7: cardio28.filter((c: any) => new Date(c.performed_at || c.created_at).getTime() >= now - 7 * 86400000).length });
   const cardioScore = computeCardioScore({ cardioSessions7: cardio28.filter((c: any) => new Date(c.performed_at || c.created_at).getTime() >= now - 7 * 86400000).length, loadRisk: load.risk });
 
+
   // ── Estado consolidado do atleta (motor central) ─────────────────────────
   const sessions7 = sess14.filter((w: any) => new Date(w.started_at).getTime() >= now - 7 * 86400000).length;
   const athleteState: AthleteState = {
     profile: { sex: profile?.gender ?? null, age: profile?.age ?? null, heightCm: profile?.height_cm ?? null, experience: (profile as any)?.experience_level ?? null, mainGoal: profile?.main_goal ?? null, aestheticGoal: (profile as any)?.aesthetic_goal ?? null, sport: (profile as any)?.athlete_sport ?? null },
     bodyComposition: { weightKg: canonicalWeight?.value ?? bio?.weight_kg ?? profile?.weight_kg ?? null, bodyFatPct: rBodyFat?.value ?? bio?.body_fat_pct ?? null, leanMassKg: rLean?.value ?? bio?.lean_mass_kg ?? null, tmbKcal: targets?.tmbKcal ?? null },
     trainingState: { score: Math.round((s.consistency + s.progression) / 2), sessionsLast7: sessions7, weeklyVolumeKg: Math.round(sess14.reduce((a: number, w: any) => a + (w.total_volume_kg ?? 0), 0) / 2), consistency: s.consistency, progression: s.progression },
-    cardioState: { score: cardioScore, km7: Math.round(kmIn(7) * 10) / 10, km28: Math.round(kmIn(28) * 10) / 10, loadRisk: load.risk },
+    cardioState: { score: cardioScore, km7: Math.round(kmIn(7) * 10) / 10, km28: Math.round(kmIn(28) * 10) / 10, loadRisk: load.risk, ...(stimulus ? { stimulus } : {}) } as any,
     nutritionState: { score: nutritionScore, phase: targets?.phaseLabel ?? null, targetKcal: targets?.targetKcal ?? null, adherencePct: Math.round(Math.min(100, (loggedDays / 14) * 100)) },
     recoveryState: { score: recovery?.score ?? s.recovery, category: (recovery?.category ?? 'moderate'), usedWearable: recovery?.usedWearable ?? false },
     wearableState: wm ? { hrvMs: wm.hrv_ms ?? null, sleepHours: wm.sleep_hours ?? null, restingHr: wm.resting_hr ?? null, bodyBattery: wm.body_battery ?? null, trainingReadiness: wm.training_readiness ?? null } : null,

@@ -30,7 +30,20 @@ export interface SuitabilityContext {
   retained_ids?: string[];        // exercícios que devem ser mantidos (Bloco 3)
   recent_ids?: string[];          // usados recentemente (penaliza p/ variar)
   caution_ids?: string[];         // flag de cautela física
+  /**
+   * Fase 2 (docs/multisport-intelligence/10 §2): fadiga localizada por atividade externa (0–100, só com
+   * intensidade conhecida). Rebaixa a prioridade de exercícios que exigem a região fatigada e explica —
+   * NUNCA remove.
+   */
+  grip_fatigue?: number | null;
+  lower_fatigue?: number | null;
+  upper_fatigue?: number | null;
 }
+
+/** Exercícios cuja pegada livre sofre com antebraço/pegada fatigados (puxadas livres, terra, rosca, remadas). */
+export const GRIP_DEMANDING_RE = /(barra\s*fixa|pull.?up|chin.?up|puxad|pulley|pulldown|remad|row\b|terra|deadlift|rosca|curl|farmer|shrug|encolhimento|levantamento|clean|snatch)/i;
+/** Variantes com apoio que aliviam a pegada (máquina, straps, apoio no peito). */
+export const GRIP_SUPPORTED_RE = /(m[aá]quina|machine|straps|apoiad|chest\s*support|smith|hammer|articulad|cabo\s*com\s*straps)/i;
 
 export interface SuitabilityScore {
   id: string;
@@ -95,6 +108,18 @@ export function scoreExercise(ex: SuitabilityExercise, ctx: SuitabilityContext):
   // cautela física
   if (ctx.caution_ids?.includes(ex.id)) { f.caution = -18; reasons.push('Cautela física neste movimento.'); }
   else f.caution = 0;
+
+  // Fase 2: fadiga localizada por atividade externa — rebaixa, não remove
+  f.external_fatigue = 0;
+  const grip = ctx.grip_fatigue ?? 0, lower = ctx.lower_fatigue ?? 0, upper = ctx.upper_fatigue ?? 0;
+  if (grip >= 55 && GRIP_DEMANDING_RE.test(ex.name) && !GRIP_SUPPORTED_RE.test(ex.name)) {
+    f.external_fatigue -= grip >= 75 ? 14 : 9;
+    reasons.push(`Pegada fatigada por atividade recente (${Math.round(grip)}/100) — preferir variante com apoio/straps hoje.`);
+  }
+  const isLower = /leg|quad|hamstring|glute|calf|perna|coxa|gl[uú]teo|panturr/i.test(ex.muscle_group);
+  const isUpper = /chest|back|shoulder|bicep|tricep|peito|costas|ombro|br[aá]ço|arm/i.test(ex.muscle_group);
+  if (lower >= 55 && isLower && !ex.is_compound) { f.external_fatigue -= 6; reasons.push(`Pernas fatigadas por atividade recente (${Math.round(lower)}/100) — isolado de perna com menor prioridade hoje.`); }
+  if (upper >= 55 && isUpper && !ex.is_compound) { f.external_fatigue -= 6; reasons.push(`Superiores fatigados por atividade recente (${Math.round(upper)}/100) — isolado com menor prioridade hoje.`); }
 
   const raw = Object.values(f).reduce((a, b) => a + b, 0);
   const score = Math.max(0, Math.min(100, Math.round(raw)));

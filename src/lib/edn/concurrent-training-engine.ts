@@ -11,6 +11,14 @@ export interface SessionSlot {
   weekday: number;                 // 0..6
   kind: 'strength_legs' | 'strength_upper' | 'run_easy' | 'run_interval' | 'run_long' | 'cycling' | 'swimming' | 'hiit' | 'rest';
   intensity?: 'low' | 'moderate' | 'high';
+  /**
+   * Fase 2 (docs/multisport-intelligence/10 §4): modalidade canônica e demanda por região (0–100) do
+   * perfil sp-1 × intensidade real. Quando presente, decide a interferência no lugar da tabela por `kind`
+   * (boxe/Jiu-Jitsu deixam de entrar como "corrida leve" — F12) e habilita o conflito de superiores/pegada.
+   */
+  modalityId?: string | null;
+  demand?: { lower: number; upper: number; grip: number; systemic: number; known?: boolean } | null;
+  label?: string | null;
 }
 
 export interface ConcurrentInput {
@@ -46,6 +54,13 @@ const dayDist = (a: number, b: number) => Math.min(Math.abs(a - b), 7 - Math.abs
 // modalidade e intensidade (corrida > bike; alta > moderada). Impacto mecânico da
 // corrida é o pior para a perna; bike/natação só pesam quando em alta intensidade.
 function hardEndurance(s: SessionSlot): { hard: boolean; weight: number; label: string } {
+  // Fase 2: demanda real da modalidade manda quando existe (perna ≥ 55 e intensidade conhecida)
+  if (s.demand && s.kind !== 'strength_legs' && s.kind !== 'strength_upper' && s.kind !== 'rest') {
+    const name = s.label ?? s.modalityId ?? s.kind;
+    if (s.demand.known === false) return { hard: false, weight: 0, label: `${name} (sem intensidade)` };
+    if (s.demand.lower >= 55) return { hard: true, weight: Math.min(1, s.demand.lower / 80), label: `${name} (pernas ${s.demand.lower})` };
+    return { hard: false, weight: 0, label: '' };
+  }
   if (s.kind === 'run_interval' || s.kind === 'run_long') return { hard: true, weight: 1.0, label: 'corrida forte' };
   if (s.kind === 'hiit') return { hard: true, weight: 0.9, label: 'HIIT' };
   // uma rodagem executada em alta intensidade (FC medida) é endurance forte, qualquer que seja o rótulo
@@ -57,7 +72,14 @@ function hardEndurance(s: SessionSlot): { hard: boolean; weight: number; label: 
 export function analyzeConcurrent(i: ConcurrentInput): ConcurrentResult {
   const sessions = i.sessions ?? [];
   let strengthLoad = 0, enduranceLoad = 0;
-  for (const s of sessions) { const l = LOAD[s.kind] ?? { s: 0, e: 0 }; strengthLoad += l.s; enduranceLoad += l.e; }
+  for (const s of sessions) {
+    if (s.demand && s.kind !== 'strength_legs' && s.kind !== 'strength_upper' && s.kind !== 'rest') {
+      // Fase 2: carga do slot pela demanda sistêmica real (0–100 → 0–30, mesma escala da tabela)
+      enduranceLoad += Math.round(s.demand.systemic * 0.3);
+      continue;
+    }
+    const l = LOAD[s.kind] ?? { s: 0, e: 0 }; strengthLoad += l.s; enduranceLoad += l.e;
+  }
   strengthLoad = Math.min(100, strengthLoad); enduranceLoad = Math.min(100, enduranceLoad);
   const concurrentLoad = Math.min(100, Math.round(strengthLoad * 0.5 + enduranceLoad * 0.5 + Math.min(strengthLoad, enduranceLoad) * 0.2));
 
@@ -74,6 +96,17 @@ export function analyzeConcurrent(i: ConcurrentInput): ConcurrentResult {
       conflicts.push({ dayA: L.weekday, dayB: R.weekday, reason: `Perna pesada e ${h.label} a menos de 24h — ${strong ? 'alta' : 'moderada'} interferência neuromuscular.` });
     }
   }
+  // Fase 2 (10 §4): conflito de superiores/pegada — luta, natação, escalada, remo com demanda alta
+  // a <24 h de um treino de superiores. Só com intensidade conhecida (BLOCO 15).
+  const uppers = sessions.filter((s) => s.kind === 'strength_upper');
+  const upperHard = sessions.filter((s) => s.demand && s.demand.known !== false && s.kind !== 'strength_legs' && s.kind !== 'strength_upper' && (s.demand.upper >= 55 || s.demand.grip >= 55));
+  for (const U of uppers) for (const R of upperHard) {
+    if (dayDist(U.weekday, R.weekday) <= 1) {
+      const d = R.demand!;
+      const what = d.grip >= 55 && d.grip >= d.upper ? `pegada ${d.grip}` : `superiores ${d.upper}`;
+      conflicts.push({ dayA: U.weekday, dayB: R.weekday, reason: `Superiores e ${R.label ?? R.modalityId ?? 'atividade'} (${what}) a menos de 24h — fadiga localizada de ${d.grip >= 55 ? 'pegada/antebraço' : 'membros superiores'}; RIR +1 em puxadas.` });
+    }
+  }
 
   const recoveryPoor = i.recoveryCategory === 'low' || i.recoveryCategory === 'critical';
   let interferenceRisk: InterferenceRisk = 'low';
@@ -84,8 +117,11 @@ export function analyzeConcurrent(i: ConcurrentInput): ConcurrentResult {
   else if (recoveryPoor && concurrentLoad >= 55) interferenceRisk = 'moderate';
 
   const recommendations: string[] = [];
-  if (conflicts.length) {
-    recommendations.push('Afastar a sessão de corrida forte pelo menos 24h do treino de pernas pesado.');
+  const legConflicts = conflicts.filter((c) => /Perna pesada/.test(c.reason)).length;
+  const upperConflicts = conflicts.length - legConflicts;
+  if (upperConflicts) recommendations.push('Afastar a atividade de superiores/pegada forte pelo menos 24h do treino de superiores, ou trocar puxadas livres por variantes com apoio nesse dia.');
+  if (legConflicts) {
+    recommendations.push(hard.some((x) => x.s.demand) ? 'Afastar a atividade de pernas forte pelo menos 24h do treino de pernas pesado.' : 'Afastar a sessão de corrida forte pelo menos 24h do treino de pernas pesado.');
     if (i.priority === 'hypertrophy_first') recommendations.push('Hipertrofia é prioridade: no dia seguinte à perna, corrida leve Z2 (não intervalado).');
     if (i.priority === 'race_first') recommendations.push('Prova é prioridade: reduzir volume de pernas na semana da sessão-chave de corrida.');
   }

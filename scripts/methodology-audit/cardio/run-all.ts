@@ -5,6 +5,7 @@ import './01-prescricao';
 import './02-zonas-fc';
 import './03-interferencia';
 import './04-restricao-progressao-matematica';
+import './05-multisport';
 
 const v = results.filter((r) => !r.ok);
 console.log(`\n#### CARDIO TOTAL: ${results.length} checks · ${results.length - v.length} OK · ${v.length} VIOLADO`);

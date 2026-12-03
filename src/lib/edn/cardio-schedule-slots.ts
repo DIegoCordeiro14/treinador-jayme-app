@@ -41,6 +41,9 @@ export interface PerformedCardio {
   type?: string | null;
   intensity?: string | null;    // rótulo, quando houver
   avgHrPctMax?: number | null;  // 0..1 — prevalece sobre o rótulo
+  /** Fase 2: modalidade canônica e demanda por região (perfil sp-1 × intensidade) — vão para o slot. */
+  modalityId?: string | null;
+  demand?: { lower: number; upper: number; grip: number; systemic: number; known?: boolean } | null;
 }
 
 export interface BuildSlotsInput {
@@ -129,8 +132,9 @@ export function buildConcurrentSlots(i: BuildSlotsInput): SessionSlot[] {
     const weekday = ((Math.trunc(p.weekday) % 7) + 7) % 7;
     slots.push({
       weekday,
-      kind: cardioKindFromType(p.type, intervalPhase),
+      kind: cardioKindFromType(p.type, intervalPhase, p.modalityId ?? null),
       intensity: cardioIntensity(p.type, p.intensity, p.avgHrPctMax),
+      modalityId: p.modalityId ?? null, demand: p.demand ?? null, label: p.type ?? null,
     });
     performedDays.add(weekday);
   }

@@ -14,6 +14,8 @@
 
 import { evaluateCardioSafety } from './physical-condition-engine';
 import { normalizeRegion, type PhysicalCondition, type ConditionStatus } from './condition-mapping';
+import { getProfile } from '../sports/profiles';
+import { getModality, labelOf } from '../sports/catalog';
 
 export type SafetyLevel = 'restricted' | 'caution' | 'compatible';
 
@@ -80,4 +82,36 @@ export function planCardioSafety(conditions: PhysicalConditionLite[]): CardioSaf
     modalities, safestAlternatives, hasRestriction,
     disclaimer: 'Sugestão de adaptação, não orientação clínica. Consulte um profissional de saúde antes de retomar.',
   };
+}
+
+// ─── Fase 2 (docs/multisport-intelligence/12 §2.6) — segurança para QUALQUER modalidade do catálogo ──────
+// Usa as dimensões do perfil sp-1 (impacto articular, pegada, superiores) × região da condição confirmada.
+// Nunca prescreve conduta clínica: classifica e explica. O planCardioSafety das 8 modalidades continua igual.
+
+export interface ActivitySafety { modalityId: string; label: string; level: SafetyLevel; reason: string }
+
+const IMPACT_REGIONS = new Set(['knee', 'ankle', 'foot', 'hip']);
+const GRIP_REGIONS = new Set(['wrist', 'elbow']);
+const UPPER_REGIONS = new Set(['shoulder', 'elbow']);
+const SPINE = 'spine';
+
+export function planActivitySafety(conditions: PhysicalConditionLite[], modalityIds: string[]): ActivitySafety[] {
+  const active = (conditions ?? []).filter((c) => c.active && (c.userConfirmed ?? true)).map(toCanonical);
+  const out: ActivitySafety[] = [];
+  for (const mid of [...new Set(modalityIds)]) {
+    if (!getModality(mid)) continue;
+    const p = getProfile(mid);
+    if (!p) { out.push({ modalityId: mid, label: labelOf(mid), level: 'compatible', reason: 'Sem perfil fisiológico — nada a avaliar.' }); continue; }
+    let level: SafetyLevel = 'compatible'; const reasons: string[] = [];
+    const bump = (to: SafetyLevel, why: string) => { if (to === 'restricted' || (to === 'caution' && level === 'compatible')) level = to; reasons.push(why); };
+    for (const c of active) {
+      const restrictive = c.status === 'rehab' || c.status === 'recovering';
+      if (IMPACT_REGIONS.has(c.bodyRegion) && p.jointImpact >= 40) bump(restrictive && p.jointImpact >= 60 ? 'restricted' : 'caution', `impacto articular ${p.jointImpact}/100 com condição em ${c.bodyRegion} (${c.status})`);
+      if (GRIP_REGIONS.has(c.bodyRegion) && p.muscular.grip >= 60) bump(restrictive && p.muscular.grip >= 85 ? 'restricted' : 'caution', `pegada ${p.muscular.grip}/100 com condição em ${c.bodyRegion} (${c.status})`);
+      if (UPPER_REGIONS.has(c.bodyRegion) && p.muscular.upper >= 60) bump('caution', `demanda de superiores ${p.muscular.upper}/100 com condição em ${c.bodyRegion}`);
+      if (c.bodyRegion === SPINE && (p.eccentric >= 55 || p.jointImpact >= 60)) bump(restrictive ? 'caution' : 'compatible', `carga excêntrica/impacto com condição de coluna (${c.status})`);
+    }
+    out.push({ modalityId: mid, label: labelOf(mid), level, reason: reasons[0] ?? 'Sem conflito com as condições ativas.' });
+  }
+  return out;
 }

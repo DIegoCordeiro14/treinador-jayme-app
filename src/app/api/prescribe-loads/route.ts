@@ -7,6 +7,7 @@ import { isDeloadActive, parseLocalDate } from '@/lib/edn/deload-expiry';
 import { autoSetTypes } from '@/lib/edn/set-types';
 import { currentBlock, blockModulation, applyBlockToRir, NEUTRAL_MODULATION } from '@/lib/edn/training-block-engine';
 import { classifyPattern } from '@/lib/edn/exercise-rotation-engine';
+import { readFatigueSignal, regionFatigueFor } from '@/lib/sports/fatigue-signal';
 
 // TR-20/TR-22: padrões multiarticulares — fallback quando is_compound é nulo.
 const COMPOUND_PATTERNS = ['squat', 'hinge', 'lunge', 'horizontal_push', 'vertical_push', 'horizontal_pull', 'vertical_pull', 'carry'];
@@ -89,6 +90,8 @@ export async function GET(req: NextRequest) {
     }
   } catch { /* tabela pode faltar: cai no padrão de autoSetTypes */ }
 
+  // Fase 2 (10 §2): fadiga localizada por atividade externa → RIR +1 na região do exercício
+  const fatigueSig = await readFatigueSignal(supabase, user.id);
   for (const ex of exercises) {
     const exId = ex.exercise_id;
     // últimas ~40 séries completas desse exercício
@@ -131,6 +134,9 @@ export async function GET(req: NextRequest) {
       deloadActive,
       // TR-16: a carga de deload exibida no plano é a que vale na série.
       deloadLoadKg: ex.deload_active === true ? (ex.deload_load_kg ?? null) : null,
+      // Fase 2: fadiga da região deste exercício (lower/upper/grip), vinda de atividades externas
+      regionFatigue: regionFatigueFor(fatigueSig, ex.exercise?.muscle_group, ex.exercise?.name).value,
+      regionFatigueSource: regionFatigueFor(fatigueSig, ex.exercise?.muscle_group, ex.exercise?.name).source,
     });
     // Histórico por POSIÇÃO de série (working) — cada working usa a resposta real da sua posição
     const typeMap: Record<string, any> = { aquecimento: 'aquecimento', warmup: 'aquecimento', feeder: 'feeder', top: 'top', top_set: 'top', working: 'working', backoff: 'backoff', corrective: 'corrective' };

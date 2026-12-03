@@ -665,8 +665,17 @@ CONDIÇÕES FÍSICAS (adaptar treino): ${conditions.map((c) => `${c.bodyRegion}/
       const f = fat as any;
       if (f) {
         const notes: string[] = [];
-        if ((f.lower_body_fatigue ?? 0) >= 55) notes.push('FADIGA de membros inferiores ALTA por cardio recente — reduzir volume de pernas/glúteos/posterior hoje e evitar agachamento/leg press pesados; priorizar superiores ou trabalho leve de pernas.');
+        if ((f.lower_body_fatigue ?? 0) >= 55) notes.push('FADIGA de membros inferiores ALTA por atividade recente — reduzir volume de pernas/glúteos/posterior hoje e evitar agachamento/leg press pesados; priorizar superiores ou trabalho leve de pernas.');
+        // Fase 2 (10 §2): superiores e pegada também entram (luta, natação, escalada) — compostos mantidos
+        if ((f.upper_body_fatigue ?? 0) >= 55) notes.push('Fadiga de membros superiores ALTA por atividade recente — RIR +1 em puxadas/desenvolvimento e volume de superiores −15 %; manter os compostos.');
         if ((f.central_fatigue ?? 0) >= 60) notes.push('Fadiga central alta — conter intensidade geral (RIR mais alto).');
+        try {
+          const { data: ext } = await supabase.from('activity_fatigue_signals').select(`${['grip_fatigue', 'confidence'].join(', ')}`).eq('user_id', user.id).eq('as_of_date', f.as_of_date).maybeSingle();
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const e = ext as any;
+          if (e?.confidence === 'low') notes.length = 0; // BLOCO 15: sem intensidade conhecida, não reduzir treino pelo nome
+          else if ((e?.grip_fatigue ?? 0) >= 55) notes.push('Pegada fatigada por atividade recente — preferir remada/puxada em máquina ou com straps hoje.');
+        } catch { /* migração da Fase 2 pendente */ }
         if (notes.length) fatigueHint = `\nSINAL DE FADIGA (cardio→treino): ${notes.join(' ')}`;
       }
     } catch { /* aditivo */ }

@@ -1,5 +1,5 @@
-const { computeActivityImpact } = require('./.tmp/ic/activity-impact-engine.js');
-const { analyzeConcurrent, proposeConcurrentSchedule } = require('./.tmp/ic/concurrent-training-engine.js');
+const { computeActivityImpact } = require('./.tmp/ic/edn/activity-impact-engine.js');
+const { analyzeConcurrent, proposeConcurrentSchedule } = require('./.tmp/ic/edn/concurrent-training-engine.js');
 let pass=0, fail=0; const ok=(n,c)=>{c?pass++:(fail++,console.log('  FAIL:',n));};
 
 // IMPACT

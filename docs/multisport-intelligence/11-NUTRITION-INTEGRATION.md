@@ -33,3 +33,7 @@ Regra de escolha por dia: se há `wearable_metrics.calories_kcal` do dia com `en
 - Atividade planejada nunca altera `tdeeKcal` realizado.
 - Kcal estimada por MET sempre com `energyKind='estimated_met'` e nota.
 - Dedup de fontes (`08`) acontece **antes** do cálculo energético.
+
+## Implementado na Fase 2 (2026-12-02)
+
+normalizeModality(type, modality_id); metFromProfile; kcal total do relógio desconta a basal; pickWeeklyEnergySources (dia = relógio OU sessões; energySources na entrada do autopilot). Gasto planejado depende de planned_activities (Fase 3).

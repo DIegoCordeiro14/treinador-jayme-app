@@ -19,6 +19,13 @@ import { buildConcurrentSlots, type PerformedCardio } from '@/lib/edn/cardio-sch
 import { computeLegVolumeSignal } from '@/lib/edn/leg-volume-signal';
 import { computeActivityImpact } from '@/lib/edn/activity-impact-engine';
 import { computeFatigueState } from '@/lib/edn/fatigue-state-engine';
+import { loadMultisportColumns } from '@/lib/sports/persist';
+import { demandOfRow, hrPctOf, modalityOfRow, toFatigueActivity, weeklyLoadFromRows } from '@/lib/sports/activity-load';
+import { planActivitySafety } from '@/lib/edn/cardio-safety-planner';
+import { getProfile } from '@/lib/sports/profiles';
+
+/** Fase 2: flag para voltar ao comportamento anterior (toda atividade = corrida) por uma semana, se preciso. */
+const MULTISPORT_FATIGUE = process.env.MULTISPORT_FATIGUE !== 'off';
 
 export const runtime = 'nodejs';
 export const maxDuration = 15;
@@ -38,7 +45,7 @@ export async function GET(_req: NextRequest) { try {
 
   const [{ data: profile }, { data: runs }, { data: wearable }, { data: sessions7 }, { data: pcRows }, { data: activePlan }] = await Promise.all([
     supabase.from('profiles').select('age, gender, main_goal, aesthetic_goal, athlete_sport, target_race_date, sleep_hours, sleep_quality, stress_level, work_type, weekly_frequency').eq('id', user.id).maybeSingle(),
-    supabase.from('cardio_sessions').select('performed_at, created_at, distance_km, duration_min, avg_hr, avg_heart_rate, type').eq('user_id', user.id).is('deleted_at', null).gte('created_at', d90.toISOString()).order('created_at', { ascending: true }),
+    supabase.from('cardio_sessions').select('id, performed_at, created_at, distance_km, duration_min, avg_hr, avg_heart_rate, max_hr, perceived_effort, elevation_gain_m, type, intensity').eq('user_id', user.id).is('deleted_at', null).gte('created_at', d90.toISOString()).order('created_at', { ascending: true }),
     supabase.from('wearable_metrics').select('hrv_ms, hrv_baseline_ms, resting_hr, sleep_hours, body_battery, training_readiness, recovery_time_hours').eq('user_id', user.id).order('recorded_at', { ascending: false }).limit(1).maybeSingle(),
     // CA-12: 28 dias com volume e nome do dia — o cardio precisa saber o que a força
     // está fazendo com as pernas para não progredirem os dois no mesmo bloco.
@@ -50,6 +57,11 @@ export async function GET(_req: NextRequest) { try {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const list = (runs ?? []) as any[];
   const dateMs = (r: any) => new Date(r.performed_at || r.created_at).getTime();
+  // Fase 2: colunas da Fase 1 (modality_id, session_type, load) em consulta separada — vazio sem a migração (regra 1)
+  const msCols = await loadMultisportColumns(supabase, user.id, d90.toISOString());
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const msById: Record<string, any> = {};
+  for (const r of msCols.rows) msById[r.id] = r;
   const km = (since: number) => list.filter((r) => dateMs(r) >= now - since * 86400000).reduce((a, r) => a + (r.distance_km ?? 0), 0);
   const km7 = km(7), km28 = km(28), km90 = km(90);
 
@@ -63,8 +75,18 @@ export async function GET(_req: NextRequest) { try {
   const runner = classifyRunner({ weeklyKmAvg, sessionsPerWeek, weeksConsistent: weeksWithRun, longestKm });
   const load = computeCardioLoad({ km7, km28, km90, sessions7: list.filter((r) => dateMs(r) >= now - 7 * 86400000).length });
 
+  // Fase 2: carga interna de TODAS as atividades (au) — lutas/funcional/natação sem km passam a contar
+  const maxHrRefEarly = list.reduce((m, r) => Math.max(m, (r as any).max_hr ?? (r as any).max_heart_rate ?? 0), 0) || null;
+  const multisportWeekly = MULTISPORT_FATIGUE ? weeklyLoadFromRows(list, msById, new Date(now).toISOString(), { maxHrRef: maxHrRefEarly }) : null;
+  const externalLoadConfidence: 'high' | 'medium' | 'low' | null = multisportWeekly
+    ? (list.filter((r) => dateMs(r) >= now - 7 * 86400000).every((r) => !(r.avg_hr ?? r.avg_heart_rate) && r.perceived_effort == null) ? 'low' : 'medium')
+    : null;
+
   // Recovery (wearable tem prioridade)
   const recovery = computeRecoveryState({
+    acwrInternal: multisportWeekly?.acwr.internal ?? null,
+    externalLoad7dAu: multisportWeekly?.internalAu ?? null,
+    externalLoadConfidence,
     sleepHours: (profile as any)?.sleep_hours ?? null,
     sleepQuality: (profile as any)?.sleep_quality ?? null,
     stressLevel: (profile as any)?.stress_level ?? null,
@@ -219,11 +241,15 @@ export async function GET(_req: NextRequest) { try {
     .filter((r) => dateMs(r) >= now - 7 * 86400000)
     .map((r) => {
       const hr = r.avg_hr ?? r.avg_heart_rate;
+      const ms = r.id ? msById[r.id] : null;
       return {
         weekday: new Date(dateMs(r)).getDay(),
         type: r.type ?? null,
         intensity: null,
         avgHrPctMax: hr && zones?.maxHr ? Math.min(1, hr / zones.maxHr) : null,
+        // Fase 2: modalidade canônica + demanda por região (perfil sp-1) para o motor concorrente
+        modalityId: MULTISPORT_FATIGUE ? modalityOfRow(r, ms) : null,
+        demand: MULTISPORT_FATIGUE ? demandOfRow(r, ms, zones?.maxHr ?? null) : null,
       };
     });
   const slots: SessionSlot[] = buildConcurrentSlots({
@@ -246,30 +272,50 @@ export async function GET(_req: NextRequest) { try {
 
   // ── Activity impact da atividade mais recente ──
   const lastRun = list.length ? list[list.length - 1] : null;
+  // Fase 2 (F4): a modalidade REAL da sessão alimenta o impacto e a fadiga (não mais 'running' fixo)
+  const lastMs = lastRun?.id ? msById[lastRun.id] : null;
   const activityImpact = lastRun ? computeActivityImpact({
-    kind: 'running', durationMin: lastRun.duration_min ?? 0, distanceKm: lastRun.distance_km ?? null,
-    avgHrPctMax: (lastRun.avg_hr ?? lastRun.avg_heart_rate) && zones ? Math.min(1, (lastRun.avg_hr ?? lastRun.avg_heart_rate) / (zones.maxHr || 190)) : null,
+    kind: MULTISPORT_FATIGUE ? undefined : 'running',
+    modalityId: MULTISPORT_FATIGUE ? modalityOfRow(lastRun, lastMs) : null,
+    sessionType: lastMs?.session_type ?? null, rpe: lastRun.perceived_effort ?? null,
+    durationMin: lastRun.duration_min ?? 0, distanceKm: lastRun.distance_km ?? null,
+    avgHrPctMax: hrPctOf(lastRun, zones?.maxHr ?? 190), maxHrRef: zones?.maxHr ?? null,
   }) : null;
 
   // ── Estado de fadiga por região (decaimento) + persistência do sinal ──
-  const fatigueActivities = list.filter((r) => dateMs(r) >= now - 5 * 86400000).map((r) => ({
-    dateMs: dateMs(r),
-    kind: 'running' as const,
-    durationMin: r.duration_min ?? 0,
-    distanceKm: r.distance_km ?? null,
-    avgHrPctMax: (r.avg_hr ?? r.avg_heart_rate) && zones ? Math.min(1, (r.avg_hr ?? r.avg_heart_rate) / (zones.maxHr || 190)) : null,
-  }));
+  const fatigueActivities = list.filter((r) => dateMs(r) >= now - 5 * 86400000).map((r) => {
+    const f = toFatigueActivity(r, r.id ? msById[r.id] : null, zones?.maxHr ?? 190);
+    return MULTISPORT_FATIGUE
+      ? { dateMs: f.dateMs, modalityId: f.modalityId, label: f.label, sessionType: f.sessionType, rpe: f.rpe, durationMin: f.durationMin, distanceKm: f.distanceKm, avgHrPctMax: f.avgHrPctMax, elevationGainM: f.elevationGainM, maxHrRef: zones?.maxHr ?? null }
+      : { dateMs: f.dateMs, kind: 'running' as const, durationMin: f.durationMin, distanceKm: f.distanceKm, avgHrPctMax: f.avgHrPctMax };
+  });
   const fatigueState = computeFatigueState(fatigueActivities, now);
   try {
+    const asOf = new Date(now).toISOString().slice(0, 10);
     await supabase.from('activity_fatigue_signals').upsert({
-      user_id: user.id, as_of_date: new Date(now).toISOString().slice(0, 10),
+      user_id: user.id, as_of_date: asOf,
       lower_body_fatigue: fatigueState.lowerBodyFatigue, upper_body_fatigue: fatigueState.upperBodyFatigue,
-      central_fatigue: fatigueState.centralFatigue, dominant_region: fatigueState.dominantRegion, source: 'cardio_activity',
+      central_fatigue: fatigueState.centralFatigue, dominant_region: fatigueState.dominantRegion, source: MULTISPORT_FATIGUE ? 'multisport_activity' : 'cardio_activity',
     }, { onConflict: 'user_id,as_of_date' });
+    // colunas da Fase 2 (PROPOSAL_multisport_phase2.sql) em update separado com try/catch — regra 1
+    try {
+      await supabase.from('activity_fatigue_signals').update({
+        core_fatigue: fatigueState.coreFatigue, grip_fatigue: fatigueState.gripFatigue, top_contributors: fatigueState.topContributors,
+        engine_version: MULTISPORT_FATIGUE ? 'sp-1/msl-1' : 'legacy', confidence: fatigueState.confidence,
+      }).eq('user_id', user.id).eq('as_of_date', asOf);
+    } catch { /* migração da Fase 2 pendente */ }
   } catch { /* aditivo */ }
 
+  // Fase 2 (12 §2.6): segurança para as modalidades que o atleta realmente pratica (28 dias)
+  const practiced = [...new Set(list.filter((r) => dateMs(r) >= now - 28 * 86400000).map((r) => modalityOfRow(r, r.id ? msById[r.id] : null)))];
+  const activitySafety = planActivitySafety(((pcRows ?? []) as any[]).filter((c) => c.user_confirmed === true).map((c) => ({ bodyRegion: c.body_region, status: c.status, active: c.active !== false, userConfirmed: true })), practiced);
+  const multisport = multisportWeekly ? {
+    weekly: multisportWeekly, practiced: practiced.map((m) => ({ modalityId: m, hasProfile: !!getProfile(m) })), safety: activitySafety,
+    fatigueByRegion: fatigueState.byRegion, confidence: fatigueState.confidence, engine: 'sp-1/msl-1', columnsAvailable: msCols.ok,
+  } : null;
+
   return Response.json({
-    plan, diagnosis, forecast, adherence, safety, concurrent, concurrentProposal, activityImpact, fatigueState, legVolumeSignal: legSignal,
+    plan, diagnosis, forecast, adherence, safety, concurrent, concurrentProposal, activityImpact, fatigueState, legVolumeSignal: legSignal, multisport,
     runner, load, zones, performance, evolution, racePhase, adaptive, recovery: { score: recovery?.score ?? null, category: recCat },
     race: raceDate ? { date: (profile as any).target_race_date, weeks: weeksToRace } : null,
     moment,

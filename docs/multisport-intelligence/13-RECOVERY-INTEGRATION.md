@@ -18,3 +18,7 @@
 - Natação não cria `fatigueByRegion.lower` dominante.
 - Atividade sem intensidade: contribui com `confidence: low`; `factors` diz "carga externa estimada por duração".
 - Score de recuperação não cai por `grip` alto; o pré-treino avisa a região.
+
+## Implementado na Fase 2 (2026-12-02)
+
+RecoveryInput.acwrInternal/externalLoad7dAu/externalLoadConfidence/fatigueByRegion; pré-treino expõe fatigueByRegion + regionAdvice + todayRegionFatigue. recoveryHalfLifeByFamily individual fica para depois (precisa de histórico).

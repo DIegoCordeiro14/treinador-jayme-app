@@ -5,6 +5,7 @@ import './01-normalizacao';
 import './02-carga';
 import './03-calendario';
 import './04-importacao';
+import './05-integracao';
 
 const v = results.filter((r) => !r.ok);
 console.log(`\n#### MULTISPORT TOTAL: ${results.length} checks · ${results.length - v.length} OK · ${v.length} VIOLADO`);

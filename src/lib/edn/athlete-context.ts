@@ -9,6 +9,10 @@
  */
 
 import { createClient } from '@/lib/supabase/server';
+import { loadMultisportColumns } from '@/lib/sports/persist';
+import { weeklyLoadFromRows, loadForRow, modalityOfRow } from '@/lib/sports/activity-load';
+import { readFatigueSignal } from '@/lib/sports/fatigue-signal';
+import { labelOf } from '@/lib/sports/catalog';
 import { subDays, differenceInDays, parseISO, startOfWeek, format } from 'date-fns';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -168,6 +172,12 @@ export interface AthleteContext {
   training: TrainingState;
   nutrition: NutritionState;
   cardio: CardioState;
+  /** Fase 2 (17 §1): bloco [ATIVIDADES] — carga interna e fadiga por região dos motores multiesporte. */
+  activities: {
+    internalAu7: number; acwrInternal: number | null; byFamily: Record<string, number>;
+    items: { at: string | null; label: string; modalityId: string; durationMin: number | null; rpe: number | null; avgHr: number | null; loadAu: number; loadConfidence: string; sessionType: string | null; grip: number; lower: number; upper: number }[];
+    fatigue: { lower: number; upper: number; core: number | null; grip: number | null; central: number; confidence: string | null } | null;
+  } | null;
   recovery: RecoveryState;
   goals: GoalState;
   scores: ScoreState;
@@ -253,7 +263,7 @@ export async function buildAthleteContext(userId: string): Promise<AthleteContex
       .eq('user_id', userId).gte('logged_at', format(d14, 'yyyy-MM-dd')),
 
     supabase.from('cardio_sessions')
-      .select('distance_km, duration_min, intensity, performed_at, created_at')
+      .select('id, distance_km, duration_min, intensity, type, avg_hr, avg_heart_rate, perceived_effort, performed_at, created_at')
       .eq('user_id', userId).gte('created_at', d14.toISOString())
       .order('created_at', { ascending: false }),
 
@@ -429,8 +439,24 @@ export async function buildAthleteContext(userId: string): Promise<AthleteContex
   const cardio7d = cardioSessions.filter((s: any) => new Date(s.created_at) >= d7);
   const km7d = parseFloat(cardio7d.reduce((s: number, c: any) => s + (c.distance_km ?? 0), 0).toFixed(1));
   const km14d = parseFloat(cardioSessions.reduce((s: number, c: any) => s + (c.distance_km ?? 0), 0).toFixed(1));
-  const cardioGoalKm = 20;
-  const cardioAdherence = Math.min(100, Math.round((km7d / cardioGoalKm) * 100));
+  // Fase 2 (12 §1/F16): meta em km só para quem tem objetivo de corrida/endurance; para os demais a meta é
+  // estímulo cardiovascular (sessões), e o Coach não fala em km.
+  const runningGoal = /endur|corr|run|race|prova|maratona|5k|10k|21k/i.test(String((profile as any)?.athlete_sport ?? '') + ' ' + String((profile as any)?.main_goal ?? '')) || !!(profile as any)?.target_race_date;
+  const cardioGoalKm = runningGoal ? 20 : 0;
+  const cardioAdherence = runningGoal ? Math.min(100, Math.round((km7d / 20) * 100)) : Math.min(100, Math.round((cardio7d.length / 3) * 100));
+  // Fase 2 (17 §1): bloco [ATIVIDADES] — carga interna por família e fadiga por região, dos motores (nunca da IA)
+  let activities: AthleteContext['activities'] = null;
+  try {
+    const msCols = await loadMultisportColumns(supabase, userId, d14.toISOString());
+    const msById: Record<string, any> = {}; for (const r of msCols.rows) msById[r.id] = r;
+    const weekly = weeklyLoadFromRows(cardioSessions as any[], msById, new Date().toISOString());
+    const sig = await readFatigueSignal(supabase, userId);
+    const items = (cardioSessions as any[]).slice(0, 8).map((c) => {
+      const ms = c.id ? msById[c.id] : null; const mid = modalityOfRow(c, ms); const load = loadForRow(c, ms);
+      return { at: c.performed_at ?? c.created_at, label: labelOf(mid), modalityId: mid, durationMin: c.duration_min ?? null, rpe: c.perceived_effort ?? null, avgHr: c.avg_hr ?? c.avg_heart_rate ?? null, loadAu: load.internal.value, loadConfidence: load.internal.confidence, sessionType: ms?.session_type ?? null, grip: load.dims.muscular.grip, lower: load.dims.muscular.lower, upper: load.dims.muscular.upper };
+    });
+    activities = { internalAu7: weekly.internalAu, acwrInternal: weekly.acwr.internal, byFamily: weekly.byFamily, items, fatigue: sig ? { lower: sig.lower, upper: sig.upper, core: sig.core, grip: sig.grip, central: sig.central, confidence: sig.confidence } : null };
+  } catch { activities = null; }
   const avgDurMin = cardioSessions.length > 0
     ? Math.round(cardioSessions.reduce((s: number, c: any) => s + (c.duration_min ?? 30), 0) / cardioSessions.length)
     : null;
@@ -537,6 +563,7 @@ export async function buildAthleteContext(userId: string): Promise<AthleteContex
       weightChangePer14d: weightTrend14d,
       plateauCaloric: plateauWeight && (avgCal ?? 0) > (tdeeEst ?? 9999),
     },
+    activities,
     cardio: {
       sessionsLast14: cardioSessions.length,
       kmLast7d: km7d,
@@ -637,8 +664,15 @@ export function serializeAthleteContext(ctx: AthleteContext, options: SerializeO
     ``,
     `[CÁRDIO]`,
     `Sessões 14d: ${c.sessionsLast14} | km 7d: ${c.kmLast7d} | km 14d: ${c.kmLast14d}`,
-    `Meta semanal: ${c.goalKmWeekly}km (${c.adherencePct}%) | Tendência: ${c.trend}`,
+    c.goalKmWeekly > 0 ? `Meta semanal: ${c.goalKmWeekly}km (${c.adherencePct}%) | Tendência: ${c.trend}` : `Sem meta em km (objetivo não é corrida) — meta de estímulo: 3 sessões/sem (${c.adherencePct}%) | Tendência: ${c.trend}`,
     ``,
+    ...(ctx.activities ? [
+      `[ATIVIDADES] (14d) · carga interna 7d ${Math.round(ctx.activities.internalAu7)} au${ctx.activities.acwrInternal != null ? ` (ACWR interno ${ctx.activities.acwrInternal.toFixed(2)})` : ''} · por família: ${Object.entries(ctx.activities.byFamily).map(([k, v]) => `${k} ${Math.round(v as number)}`).join(' · ') || 'nenhuma'}`,
+      ...ctx.activities.items.map((a) => `- ${a.at ? new Date(a.at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '?'} · ${a.label}${a.sessionType ? ` (${a.sessionType})` : ''} · ${a.durationMin ?? '?'} min${a.rpe ? ` · RPE ${a.rpe}` : ''}${a.avgHr ? ` · FC méd ${a.avgHr}` : ''} · carga ${a.loadAu} au (${a.loadConfidence})${a.grip >= 55 ? ` · pegada ${a.grip}` : ''}`),
+      ctx.activities.fatigue ? `FADIGA HOJE: pernas ${ctx.activities.fatigue.lower} · superiores ${ctx.activities.fatigue.upper} · pegada ${ctx.activities.fatigue.grip ?? '?'} · core ${ctx.activities.fatigue.core ?? '?'} · central ${ctx.activities.fatigue.central} (decaimento sp-1${ctx.activities.fatigue.confidence ? `, confiança ${ctx.activities.fatigue.confidence}` : ''})` : 'FADIGA HOJE: sem sinal calculado',
+      `REGRAS: números só daqui; atividade externa nunca vira km nem séries; "não sei" quando faltar dado.`,
+      ``,
+    ] : []),
     `[RECUPERAÇÃO]`,
     `Score: ${r.score}/100 | Deload recomendado: ${r.deloadRecommended ? 'SIM' : 'não'}`,
     ``,

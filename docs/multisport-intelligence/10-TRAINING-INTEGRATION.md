@@ -39,3 +39,7 @@ Em todos: **sem redução automática baseada só no nome** (BLOCO 15). A reduç
 - Atividade sem intensidade e sem RPE nunca reduz volume automaticamente.
 - Natação nunca gera fadiga de perna acima da de braço.
 - Jiu-Jitsu rola → `grip_fatigue` > 55 → prescrição marca puxadas com RIR +1 e a nota cita a fonte.
+
+## Implementado na Fase 2 (2026-12-02)
+
+activity-impact/fatigue-state por perfil sp-1 (core, pegada, meia-vida, BLOCO 15); prescribeLoads.regionFatigue; exercise-suitability (grip/lower/upper); planMuscleVolume.externalDemand; concurrent com demand e conflito de superiores. Fase 3 ligará os slots a planned_activities.

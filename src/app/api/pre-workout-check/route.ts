@@ -5,6 +5,9 @@ import { RECOVERY_CATEGORY_LABELS } from '@/lib/edn/recovery-engine';
 import { decide } from '@/lib/edn/decision-engine';
 import { computeDataHealth } from '@/lib/edn/data-health-engine';
 import { recommendSessionAdaptation } from '@/lib/edn/adaptive-session-engine';
+import { readFatigueSignal, regionAdvice, regionFatigueFor } from '@/lib/sports/fatigue-signal';
+import { loadMultisportColumns } from '@/lib/sports/persist';
+import { weeklyLoadFromRows } from '@/lib/sports/activity-load';
 
 export const runtime = 'nodejs';
 export const maxDuration = 15;
@@ -57,10 +60,17 @@ export async function GET(req: NextRequest) {
 
   // ── Sinais integrados (V8): carga de endurance (ACWR) + performance recente ──
   let cardioAcwr: number | null = null;
+  // Fase 2 (13): ACWR da carga INTERNA de todas as atividades (sem km) + fadiga por região
+  let acwrInternal: number | null = null;
   try {
     const since = new Date(Date.now() - 28 * 86400000).toISOString();
-    const { data: cs } = await supabase.from('cardio_sessions').select('distance_km, performed_at, created_at').eq('user_id', user.id).is('deleted_at', null).gte('performed_at', since);
+    const { data: cs } = await supabase.from('cardio_sessions').select('id, distance_km, duration_min, avg_hr, avg_heart_rate, perceived_effort, type, performed_at, created_at').eq('user_id', user.id).is('deleted_at', null).gte('performed_at', since);
     if (cs && cs.length) {
+      try {
+        const ms = await loadMultisportColumns(supabase, user.id, since);
+        const msById: Record<string, any> = {}; for (const r of ms.rows) msById[r.id] = r;
+        acwrInternal = weeklyLoadFromRows(cs as any[], msById, new Date().toISOString()).acwr.internal;
+      } catch { /* sem carga interna */ }
       const now = Date.now();
       let acute = 0, chronic = 0;
       for (const c of cs as any[]) {
@@ -164,10 +174,13 @@ export async function GET(req: NextRequest) {
     rest:      `Recuperação crítica (${rec.score}/100). O Coach recomenda descanso hoje — treinar agora aumenta o risco de regressão e lesão.`,
   };
 
+  const fatigueSig = await readFatigueSignal(supabase, user.id);
+  const regionNotes = regionAdvice(fatigueSig);
+  const todayRegion = regionFatigueFor(fatigueSig, primaryMuscleToday);
   const session = recommendSessionAdaptation({
     recoveryScore: rec.score,
     recoveryCategory: rec.category,
-    cardioAcwr,
+    cardioAcwr: cardioAcwr ?? acwrInternal,
     recentPerformanceDeltaPct,
     todayIsHeavyCompound,
     primaryMuscleToday,
@@ -181,7 +194,11 @@ export async function GET(req: NextRequest) {
       : messages[adjustment],
     safetyHold,
     session, // V8: adaptação integrada (recuperação + ACWR + performance + demanda do dia)
-    signals: { cardioAcwr, recentPerformanceDeltaPct, primaryMuscleToday, todayIsHeavyCompound },
+    signals: { cardioAcwr, acwrInternal, recentPerformanceDeltaPct, primaryMuscleToday, todayIsHeavyCompound },
+    // Fase 2: fadiga localizada por atividade externa e o que ela muda hoje (só com intensidade conhecida)
+    fatigueByRegion: fatigueSig ? { lower: fatigueSig.lower, upper: fatigueSig.upper, core: fatigueSig.core, grip: fatigueSig.grip, central: fatigueSig.central, confidence: fatigueSig.confidence, asOfDate: fatigueSig.asOfDate } : null,
+    regionAdvice: regionNotes,
+    todayRegionFatigue: todayRegion.value >= 55 && fatigueSig?.confidence !== 'low' ? { region: todayRegion.region, value: todayRegion.value, source: todayRegion.source, rirBump: 1, volumeCutPct: 15 } : null,
     recovery: rec,
     decisions,
     raw: {

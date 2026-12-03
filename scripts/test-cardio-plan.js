@@ -1,4 +1,4 @@
-const { buildCardioPlan } = require('./.tmp/cp/cardio-plan-engine.js');
+const { buildCardioPlan } = require('./.tmp/cp/edn/cardio-plan-engine.js');
 let pass=0, fail=0; const ok=(n,c)=>{c?pass++:(fail++,console.log('  FAIL:',n));};
 const NOW=Date.now();
 const run=(d,km,min,hr)=>({dateMs:NOW-d*86400000,km,durationMin:min,avgHr:hr});

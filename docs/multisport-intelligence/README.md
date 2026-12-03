@@ -22,6 +22,7 @@ Auditoria e proposta do **Multisport Intelligence Engine** do Coach EDN (2026-12
 | `19-TEST-SCENARIOS.md` | 12 cenários + 12 invariantes |
 | `20-VALIDATION-REPORT.md` | o que foi validado agora e o que exige aparelho |
 | `21-IMPLEMENTATION-ROADMAP.md` | fases 0–5, aceitação, rollback, riscos |
+| `24-FASE2-FADIGA-ANTES-DEPOIS.md` | formato do relatório antes × depois dos sinais de fadiga (gerado por `scripts/multisport/fatigue-before-after.ts`) |
 | `22-IMPLEMENTATION-PROMPT.md` | prompt para executar a fase aprovada |
 | `migrations/PROPOSAL_*.sql` | migrações propostas (não aplicadas) |
 | `migrations/BACKFILL_modality_phase1.sql` | back-fill de `modality_id` gerado do catálogo (`npm run multisport:backfill-sql`) |
@@ -29,4 +30,4 @@ Auditoria e proposta do **Multisport Intelligence Engine** do Coach EDN (2026-12
 
 Abrir o protótipo: `docs/multisport-intelligence/prototype/index.html` no navegador.
 
-**Estado da implementação:** Fase 0 e Fase 1 (código) entregues em 2026-12-02 (`src/lib/sports/`, importação, telas M08/M15, Kotlin; `npm run test:multisport`, `npm run audit:multisport` = 56 checks). A migração da Fase 1 (`migrations/PROPOSAL_multisport_phase1.sql` + `BACKFILL_modality_phase1.sql`) aguarda aplicação pelo usuário. Fases 2–5: ver `21`.
+**Estado da implementação:** Fases 0, 1 e 2 (código) entregues em 2026-12-02 (`src/lib/sports/`, importação, telas M08/M15, Kotlin; `npm run test:multisport`, `npm run audit:multisport` = 56 checks). As migrações das Fases 1 e 2 (`migrations/PROPOSAL_multisport_phase1.sql` + `BACKFILL_modality_phase1.sql`; `PROPOSAL_multisport_phase2.sql`) aguardam aplicação pelo usuário. Fases 2–5: ver `21`.

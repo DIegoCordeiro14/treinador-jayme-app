@@ -1,4 +1,4 @@
-const { computeFatigueState } = require('./.tmp/fs/fatigue-state-engine.js');
+const { computeFatigueState } = require('./.tmp/fs/edn/fatigue-state-engine.js');
 let pass=0, fail=0; const ok=(n,c)=>{c?pass++:(fail++,console.log('  FAIL:',n));};
 const NOW=Date.now(); const h=(x)=>NOW-x*3600000;
 

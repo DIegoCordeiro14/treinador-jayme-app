@@ -85,6 +85,19 @@ export interface RecoveryInput {
   // Carga de endurance / cardio (opcional): razão agudo:crônico (ACWR). >1.5 = pico de carga.
   cardioAcwr?: number | null;
   /**
+   * Fase 2 (docs/multisport-intelligence/13): carga INTERNA de todas as atividades (au, Multisport Load
+   * Engine). `acwrInternal` = au7 / (au28/4). Quando há `cardioAcwr` em km (corredor), o ACWR interno não
+   * soma de novo: entra só em `factors`. Lutas/funcional/natação sem distância passam a afetar a
+   * recuperação sistêmica por aqui.
+   */
+  acwrInternal?: number | null;
+  externalLoad7dAu?: number | null;
+  externalLoad28dAu?: number | null;
+  /** Confiança da carga externa (low = estimada só por duração). */
+  externalLoadConfidence?: 'high' | 'medium' | 'low' | null;
+  /** Fadiga localizada após decaimento (fatigue-state-engine). NÃO baixa o score global — vai para factors. */
+  fatigueByRegion?: { lower?: number; upper?: number; core?: number; grip?: number; central?: number } | null;
+  /**
    * IN-01a — energia disponível. O motor media sono, sessões, ACWR e performance
    * e nunca soube se o atleta estava num déficit de 15% ou de 30%: dois corpos
    * diferentes recebiam o mesmo "recuperação boa". Recuperar custa energia.
@@ -226,6 +239,22 @@ export function computeRecoveryState(input: RecoveryInput): RecoveryState {
     if (input.cardioAcwr >= 1.5) { score -= 10; factors.push(`Carga de cardio elevada (ACWR ${input.cardioAcwr.toFixed(2)}) — pico de volume de endurance nesta semana`); }
     else if (input.cardioAcwr >= 1.3) { score -= 5; factors.push(`Carga de cardio subindo (ACWR ${input.cardioAcwr.toFixed(2)})`); }
     else if (input.cardioAcwr < 0.8) { score += 3; factors.push(`Carga de cardio baixa (ACWR ${input.cardioAcwr.toFixed(2)}) — endurance leve`); }
+    if (input.acwrInternal != null && input.acwrInternal > 0) factors.push(`Carga interna de todas as atividades: ACWR ${input.acwrInternal.toFixed(2)} (informativo; o ACWR em km já pesou)`);
+  } else if (input.acwrInternal != null && input.acwrInternal > 0) {
+    // Fase 2: sem km (lutador, nadador, funcional) a carga interna faz o papel do ACWR — mesmos pesos.
+    const low = input.externalLoadConfidence === 'low';
+    const tag = low ? ' — carga externa estimada por duração, confiança baixa' : '';
+    if (input.acwrInternal >= 1.5) { score -= low ? 5 : 10; factors.push(`Carga de atividades elevada (ACWR interno ${input.acwrInternal.toFixed(2)}) — pico de carga nesta semana${tag}`); }
+    else if (input.acwrInternal >= 1.3) { score -= low ? 3 : 5; factors.push(`Carga de atividades subindo (ACWR interno ${input.acwrInternal.toFixed(2)})${tag}`); }
+    else if (input.acwrInternal < 0.8) { score += 3; factors.push(`Carga de atividades baixa (ACWR interno ${input.acwrInternal.toFixed(2)})${tag}`); }
+    else factors.push(`Carga de atividades estável (ACWR interno ${input.acwrInternal.toFixed(2)})${tag}`);
+  }
+  // Fase 2 (13 §2): fadiga localizada NÃO rebaixa a recuperação geral — só informa a região para o pré-treino.
+  if (input.fatigueByRegion) {
+    const f = input.fatigueByRegion;
+    const hot = (Object.entries({ pernas: f.lower, superiores: f.upper, core: f.core, pegada: f.grip }) as [string, number | undefined][])
+      .filter(([, v]) => (v ?? 0) >= 55).map(([k, v]) => `${k} ${Math.round(v as number)}`);
+    if (hot.length) factors.push(`Fadiga localizada por atividade: ${hot.join(', ')} — não altera o score geral; o pré-treino ajusta a região`);
   }
 
   // ── 5. Tendência de performance recente ───────────────────────────────────

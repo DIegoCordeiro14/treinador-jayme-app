@@ -11,6 +11,8 @@ import { collectBodyMeasurements } from '@/lib/athlete-data/athlete-measurements
 import type { NutritionAutopilotInput } from './nutrition-autopilot';
 import { weeklyCardioNetKcal } from './cardio-energy-engine';
 import { energyModalityOf, modalityFromText, type EnergyModality } from '../sports/legacy-map';
+import { loadMultisportColumns } from '../sports/persist';
+import { pickDailyEnergySource } from '../sports/dedup';
 
 /**
  * Tipos de cardio do banco → modalidade do motor de energia.
@@ -44,6 +46,36 @@ export interface NutritionInputContext {
   cardioKm7: number | null;
   /** Gasto LÍQUIDO de cardio nos últimos 7 dias (kcal) — NU-13. */
   cardioNetKcalWeek?: number | null;
+  /** Fase 2 (11 §2): fonte de energia escolhida por dia (auditoria do invariante 7). */
+  energySources?: { day: string; source: 'wearable_total' | 'sessions'; kcal: number }[] | null;
+}
+
+/**
+ * Fase 2 (11 §2): por dia, usa o total ATIVO do relógio (total diário − basal) quando ele existe; senão a soma
+ * líquida das sessões. Nunca os dois. Devolve `override` (kcal líquidas da semana) só quando algum dia veio do relógio.
+ */
+export function pickWeeklyEnergySources(
+  sessions: { performed_at?: string | null; created_at?: string | null; calories_burned?: number | null; duration_min?: number | null }[],
+  wearableDaily: { day: string; kcal: number }[],
+  bmrKcalPerDay: number | null,
+): { days: { day: string; source: 'wearable_total' | 'sessions'; kcal: number }[]; override: number | null } {
+  const byDay = new Map<string, number>();
+  for (const s of sessions) {
+    const day = String(s.performed_at ?? s.created_at ?? '').slice(0, 10); if (!day) continue;
+    const gross = s.calories_burned ?? 0;
+    const basal = bmrKcalPerDay && s.duration_min ? (bmrKcalPerDay / 1440) * s.duration_min : 0;
+    byDay.set(day, (byDay.get(day) ?? 0) + Math.max(0, gross - basal));
+  }
+  const wearByDay = new Map(wearableDaily.map((w) => [w.day, w.kcal]));
+  const days = new Set([...byDay.keys(), ...wearByDay.keys()]);
+  const out: { day: string; source: 'wearable_total' | 'sessions'; kcal: number }[] = [];
+  let usedWearable = false;
+  for (const day of [...days].sort()) {
+    const wTotal = wearByDay.get(day);
+    if (wTotal != null && bmrKcalPerDay && wTotal >= bmrKcalPerDay) { usedWearable = true; const pick = pickDailyEnergySource(Math.round(wTotal - bmrKcalPerDay), byDay.get(day) ?? 0); out.push({ day, ...pick }); }
+    else out.push({ day, source: 'sessions', kcal: Math.round(byDay.get(day) ?? 0) });
+  }
+  return { days: out, override: usedWearable ? out.reduce((a, d) => a + d.kcal, 0) : null };
 }
 
 export function buildNutritionAutopilotInput(ctx: NutritionInputContext): NutritionAutopilotInput {
@@ -56,6 +88,7 @@ export function buildNutritionAutopilotInput(ctx: NutritionInputContext): Nutrit
       weeklyVolumeKg: ctx.weeklyVolumeKg,
       cardioKmThisWeek: ctx.cardioKm7,
       cardioNetKcalWeek: ctx.cardioNetKcalWeek ?? null,
+      energySources: ctx.energySources ?? null,
     },
     profile: ctx.profile,
   };
@@ -80,13 +113,23 @@ export async function buildNutritionInput(supabase: any, userId: string): Promis
       .select('id, started_at').eq('user_id', userId).gte('started_at', d7.toISOString()),
     supabase.from('cardio_sessions')
       // NU-13: duração/FC/modalidade entram para o gasto LÍQUIDO (não só km)
-      .select('distance_km, duration_min, avg_heart_rate, avg_hr, calories_burned, type, intensity')
+      .select('id, distance_km, duration_min, avg_heart_rate, avg_hr, calories_burned, type, intensity, performed_at, created_at')
       .eq('user_id', userId).is('deleted_at', null).gte('created_at', d7.toISOString()),
     supabase.from('workout_sessions')
       .select('total_volume_kg').eq('user_id', userId).gte('started_at', new Date(Date.now() - 14 * 86400000).toISOString()),
   ]);
 
   if (!profile) return null;
+
+  // Fase 2 (11 §2): modalidade canônica, tipo de energia (ativa × total) e fonte diária — dedup de fontes antes do cálculo.
+  // Colunas da Fase 1 em consulta separada (vazio sem a migração); total diário do relógio em wearable_metrics.
+  const ms = await loadMultisportColumns(supabase, userId, d7.toISOString());
+  const msById: Record<string, any> = {}; for (const r of ms.rows) msById[r.id] = r;
+  let wearableDaily: { day: string; kcal: number }[] = [];
+  try {
+    const { data: wmRows } = await supabase.from('wearable_metrics').select('recorded_at, calories_kcal').eq('user_id', userId).gte('recorded_at', d7.toISOString());
+    wearableDaily = (wmRows ?? []).filter((w: any) => w.calories_kcal != null && w.calories_kcal > 0).map((w: any) => ({ day: String(w.recorded_at).slice(0, 10), kcal: Number(w.calories_kcal) }));
+  } catch { wearableDaily = []; }
 
   const cardioKmWeek = (cardioWeek ?? []).reduce((s: number, c: any) => s + (c.distance_km ?? 0), 0);
   const weeklyVolumeKg = (sessions14v ?? []).reduce((s: number, w: any) => s + (w.total_volume_kg ?? 0), 0) / 2;
@@ -115,11 +158,16 @@ export async function buildNutritionInput(supabase: any, userId: string): Promis
       durationMin: c.duration_min ?? null,
       distanceKm: c.distance_km ?? null,
       avgHr: c.avg_heart_rate ?? c.avg_hr ?? null,
-      modality: normalizeModality(c.type),
+      modality: normalizeModality(c.type, c.id ? msById[c.id]?.modality_id ?? null : null),
+      modalityId: c.id ? msById[c.id]?.modality_id ?? null : null,
+      energyKind: c.id ? msById[c.id]?.energy_kind ?? null : null,
       intensity: c.intensity ?? null,
     })),
     { bmrKcalPerDay: bmrForEnergy },
   );
+  // Fonte do dia (invariante 7): total do relógio OU sessões, nunca os dois. Só substitui quando o relógio
+  // cobriu o dia inteiro (total diário) e esse total é ≥ basal; a decisão fica registrada para auditoria.
+  const energyDays = pickWeeklyEnergySources((cardioWeek ?? []) as any[], wearableDaily, bmrForEnergy);
 
   return buildNutritionAutopilotInput({
     canonicalWeightKg: canonicalWeight?.value ?? null,
@@ -128,7 +176,8 @@ export async function buildNutritionInput(supabase: any, userId: string): Promis
     sessionsLast7: sessions7?.length ?? null,
     weeklyVolumeKg,
     cardioKm7: cardioKmWeek,
-    cardioNetKcalWeek: cardioNet.netKcalWeek,
+    cardioNetKcalWeek: energyDays.override != null ? energyDays.override : cardioNet.netKcalWeek,
+    energySources: energyDays.days,
     profile: {
       weight_kg: (profile as any)?.weight_kg ?? null,
       height_cm: (profile as any)?.height_cm ?? null,

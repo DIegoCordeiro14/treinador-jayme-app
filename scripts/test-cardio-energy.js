@@ -1,4 +1,4 @@
-const { computeCardioEnergy } = require('./.tmp/ce2/cardio-energy-engine.js');
+const { computeCardioEnergy } = require('./.tmp/ce2/edn/cardio-energy-engine.js');
 let pass=0, fail=0; const ok=(n,c)=>{c?pass++:(fail++,console.log('  FAIL:',n));};
 const base=(o={})=>({modality:'running',...o});
 

@@ -41,6 +41,13 @@ export interface LoadInput {
    * prometido ao avançado nunca recebia carga nenhuma.
    */
   setPlan?: string[];
+  /**
+   * Fase 2 (docs/multisport-intelligence/10 §2): fadiga localizada (0–100, após decaimento) da região
+   * que ESTE exercício trabalha, vinda de atividades externas com intensidade conhecida. ≥ 55 → RIR alvo
+   * sobe 1 nas séries efetivas (mesma regra do pré-treino). Nunca remove o exercício.
+   */
+  regionFatigue?: number | null;
+  regionFatigueSource?: string | null;
 }
 
 export interface PrescribedSet {
@@ -181,8 +188,12 @@ export function prescribeLoads(i: LoadInput): LoadPrescription | null {
   // O top set é sempre a ÂNCORA do cálculo (os demais saem de uma % dele), mas
   // só entra nas linhas quando a sessão o prescreve (TR-05: isolado/iniciante
   // treina em working, sem série pesada).
-  const topRir = safeTargetRir((i.experience as 'beginner' | 'intermediate' | 'advanced') ?? 'intermediate', i.isCompound, 2);
-  const topSet: PrescribedSet = { kind: 'top', weightKg: topW, reps: clampReps(topReps), targetRir: topRir, pctOfTop: 100, reason, confidence: overallConf };
+  // Fase 2 (10 §2): fadiga localizada ≥ 55 por atividade externa → RIR +1 nas séries efetivas (nunca remove)
+  const regionFatigued = (i.regionFatigue ?? 0) >= 55;
+  const rirBump = regionFatigued ? 1 : 0;
+  const fatigueNote = regionFatigued ? ` Fadiga localizada ${Math.round(i.regionFatigue as number)}/100${i.regionFatigueSource ? ` (${i.regionFatigueSource})` : ''} — RIR +1 hoje.` : '';
+  const topRir = safeTargetRir((i.experience as 'beginner' | 'intermediate' | 'advanced') ?? 'intermediate', i.isCompound, 2) + rirBump;
+  const topSet: PrescribedSet = { kind: 'top', weightKg: topW, reps: clampReps(topReps), targetRir: topRir, pctOfTop: 100, reason: reason + fatigueNote, confidence: overallConf };
   if (hasTop) sets.push(topSet);
 
   // ── Working / Back-off: 88–92% do top, degrau leve a cada série (fadiga) ───
@@ -192,8 +203,8 @@ export function prescribeLoads(i: LoadInput): LoadPrescription | null {
   for (let k = 0; k < nWork; k++) {
     const pct = Math.max(0.75, startPct - k * 0.03 - recDrop);
     const w = round(topW * pct);
-    sets.push({ kind: 'working', weightKg: w, reps: clampReps(workReps + (k === nWork - 1 ? 1 : 0)), targetRir: k === nWork - 1 ? 1 : 2, pctOfTop: Math.round(pct * 100),
-      reason: k === nWork - 1 ? 'Última série — manter esforço com técnica; base para progredir.' : 'Working Set — estímulo principal derivado do Top Set e da queda média de performance.',
+    sets.push({ kind: 'working', weightKg: w, reps: clampReps(workReps + (k === nWork - 1 ? 1 : 0)), targetRir: (k === nWork - 1 ? 1 : 2) + rirBump, pctOfTop: Math.round(pct * 100),
+      reason: (k === nWork - 1 ? 'Última série — manter esforço com técnica; base para progredir.' : 'Working Set — estímulo principal derivado do Top Set e da queda média de performance.') + fatigueNote,
       confidence: overallConf - 3 });
   }
 

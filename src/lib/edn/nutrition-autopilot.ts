@@ -96,6 +96,8 @@ export interface NutritionAutopilotInput {
      * embutir cardio. Ausente, vale o fator (comportamento antigo).
      */
     cardioNetKcalWeek?: number | null;
+    /** Fase 2 (11 §2): fonte de energia escolhida por dia (relógio OU sessões) — auditoria do invariante 7. */
+    energySources?: { day: string; source: 'wearable_total' | 'sessions'; kcal: number }[] | null;
   } | null;
 }
 
