@@ -13,6 +13,7 @@ import { loadMultisportColumns } from '@/lib/sports/persist';
 import { weeklyLoadFromRows, loadForRow, modalityOfRow } from '@/lib/sports/activity-load';
 import { readFatigueSignal } from '@/lib/sports/fatigue-signal';
 import { labelOf } from '@/lib/sports/catalog';
+import { formatActivitiesBlock, type ActivitiesContext } from '@/lib/sports/coach-context';
 import { subDays, differenceInDays, parseISO, startOfWeek, format } from 'date-fns';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -173,11 +174,7 @@ export interface AthleteContext {
   nutrition: NutritionState;
   cardio: CardioState;
   /** Fase 2 (17 §1): bloco [ATIVIDADES] — carga interna e fadiga por região dos motores multiesporte. */
-  activities: {
-    internalAu7: number; acwrInternal: number | null; byFamily: Record<string, number>;
-    items: { at: string | null; label: string; modalityId: string; durationMin: number | null; rpe: number | null; avgHr: number | null; loadAu: number; loadConfidence: string; sessionType: string | null; grip: number; lower: number; upper: number }[];
-    fatigue: { lower: number; upper: number; core: number | null; grip: number | null; central: number; confidence: string | null } | null;
-  } | null;
+  activities: ActivitiesContext | null;
   recovery: RecoveryState;
   goals: GoalState;
   scores: ScoreState;
@@ -666,13 +663,7 @@ export function serializeAthleteContext(ctx: AthleteContext, options: SerializeO
     `Sessões 14d: ${c.sessionsLast14} | km 7d: ${c.kmLast7d} | km 14d: ${c.kmLast14d}`,
     c.goalKmWeekly > 0 ? `Meta semanal: ${c.goalKmWeekly}km (${c.adherencePct}%) | Tendência: ${c.trend}` : `Sem meta em km (objetivo não é corrida) — meta de estímulo: 3 sessões/sem (${c.adherencePct}%) | Tendência: ${c.trend}`,
     ``,
-    ...(ctx.activities ? [
-      `[ATIVIDADES] (14d) · carga interna 7d ${Math.round(ctx.activities.internalAu7)} au${ctx.activities.acwrInternal != null ? ` (ACWR interno ${ctx.activities.acwrInternal.toFixed(2)})` : ''} · por família: ${Object.entries(ctx.activities.byFamily).map(([k, v]) => `${k} ${Math.round(v as number)}`).join(' · ') || 'nenhuma'}`,
-      ...ctx.activities.items.map((a) => `- ${a.at ? new Date(a.at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '?'} · ${a.label}${a.sessionType ? ` (${a.sessionType})` : ''} · ${a.durationMin ?? '?'} min${a.rpe ? ` · RPE ${a.rpe}` : ''}${a.avgHr ? ` · FC méd ${a.avgHr}` : ''} · carga ${a.loadAu} au (${a.loadConfidence})${a.grip >= 55 ? ` · pegada ${a.grip}` : ''}`),
-      ctx.activities.fatigue ? `FADIGA HOJE: pernas ${ctx.activities.fatigue.lower} · superiores ${ctx.activities.fatigue.upper} · pegada ${ctx.activities.fatigue.grip ?? '?'} · core ${ctx.activities.fatigue.core ?? '?'} · central ${ctx.activities.fatigue.central} (decaimento sp-1${ctx.activities.fatigue.confidence ? `, confiança ${ctx.activities.fatigue.confidence}` : ''})` : 'FADIGA HOJE: sem sinal calculado',
-      `REGRAS: números só daqui; atividade externa nunca vira km nem séries; "não sei" quando faltar dado.`,
-      ``,
-    ] : []),
+    ...(ctx.activities ? [...formatActivitiesBlock(ctx.activities), ``] : []),
     `[RECUPERAÇÃO]`,
     `Score: ${r.score}/100 | Deload recomendado: ${r.deloadRecommended ? 'SIM' : 'não'}`,
     ``,

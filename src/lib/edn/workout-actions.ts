@@ -13,6 +13,10 @@
  *  - reschedule_workouts : reprograma o calendário (schedule_config) do plano ativo
  */
 import { invalidateAthleteContext } from '@/lib/edn/athlete-context';
+import { getModality, labelOf, metricsFamilyOf } from '../sports/catalog';
+import { legacySportTypeOf } from '../sports/legacy-map';
+import { probeMultisportSchema } from '../sports/persist';
+import { reconcileRealized, createPlannedOrSeries, cancelPlannedScoped, reclassifyActivity, linkPlannedToRealized, unlinkPlanned, T_PLANNED, T_RECURRENCES, T_OVERRIDES } from '../sports/calendar-io';
 import { logTimeline } from '@/lib/athlete-os/timeline';
 import { logDecision } from '@/lib/edn/decision-log';
 import { computeExerciseDeload, deloadSignal, type DeloadSetRecord } from '@/lib/edn/deload-engine';
@@ -655,6 +659,76 @@ async function applyOne(supabase: any, userId: string, a: WorkoutAction): Promis
       await logTimeline(supabase, userId, 'mesocycle', `Bloco de ${mod.phaseLabel}`, `${weeks} semana(s)${a.blockFocusMuscles?.length ? ` · foco ${a.blockFocusMuscles.join(', ')}` : ''}`);
       return { ok: true, message: `${mod.phaseLabel} começou hoje: ${mod.note}` };
     }
+    // ── Fase 4 (docs/multisport-intelligence/17 §4): calendário esportivo unificado ───────────────
+    // Determinístico decide; a IA só propõe. Nenhuma destas ações converte atividade em km ou séries,
+    // nem mexe em metas de nutrição ("registrei o boxe; não alterei sua meta de calorias").
+    case 'log_activity': {
+      if (!a.modalityId || !getModality(a.modalityId)) return { ok: false, message: 'Registro: modalidade inválida ou ausente.' };
+      const startAt = a.startAt && !Number.isNaN(new Date(a.startAt).getTime()) ? new Date(a.startAt).toISOString() : new Date().toISOString();
+      const dur = clampInt(a.durationMin, 1, 600, 0);
+      if (!dur) return { ok: false, message: 'Registro: falta a duração em minutos.' };
+      const rpe = a.rpe != null ? clampInt(a.rpe, 1, 10, 0) || null : null;
+      const schemaReady = await probeMultisportSchema(supabase);
+      const base: Record<string, unknown> = { user_id: userId, performed_at: startAt, type: labelOf(a.modalityId), sport_type: legacySportTypeOf(a.modalityId), duration_min: dur, intensity: rpe ? (rpe >= 8 ? 'alta' : rpe >= 5 ? 'moderada' : 'leve') : 'moderada', perceived_effort: rpe, notes: a.notes ?? 'Registrada pelo Coach (confirmada por você)', source_provider: 'manual', source_transport: 'manual' };
+      const extra = schemaReady ? { modality_id: a.modalityId, modality_confirmed: true, status: 'completed', session_type: a.sessionType ?? null, rpe_source: rpe ? 'athlete' : null, confidence: 'low', started_at: startAt, ended_at: new Date(new Date(startAt).getTime() + dur * 60000).toISOString(), specific_metrics: a.specificMetrics ? { family: metricsFamilyOf(a.modalityId), ...a.specificMetrics } : null, data_quality: { completeness: rpe ? 0.4 : 0.2, hrCoveragePct: null, hasDistance: false, hasRpe: !!rpe, hasSpecificMetrics: !!a.specificMetrics, flags: rpe ? [] : ['duration_only', 'intensity_estimated'] }, provenance: { provider: 'manual', transport: 'manual', dataOrigin: 'coach_action', device: null, recordingMethod: 'manual', lastModifiedAtSource: null, importedAt: new Date().toISOString(), sourceTypeRaw: null, sourceTitle: labelOf(a.modalityId), editedByAthlete: [], normalization: { confidence: 'exact', reason: 'ação do Coach confirmada pelo atleta', preferenceKey: `manual|${a.modalityId}|` } } } : {};
+      const { data: ins, error } = await supabase.from('cardio_sessions').insert({ ...base, ...extra }).select('id').single();
+      if (error || !ins) return { ok: false, message: `Registro: falha ao gravar — ${error?.message ?? 'sem id'}` };
+      let rec = '';
+      try { const r = await reconcileRealized(supabase, userId, { id: ins.id, table: 'cardio_sessions', modalityId: a.modalityId, startAt, durationMin: dur, sourceTitle: a.customName ?? null }); rec = r.decision === 'auto_link' ? ' Associada à atividade que você tinha agendado para esse horário.' : r.decision === 'suggest' ? ' Parece ser a atividade agendada para esse horário — confirme no calendário.' : ''; } catch { /* */ }
+      await logCoachDecision(supabase, userId, 'calendário', `Atividade registrada: ${labelOf(a.modalityId)} ${dur} min${rpe ? ` RPE ${rpe}` : ''}`, a.reason);
+      return { ok: true, message: `Registrei ${labelOf(a.modalityId)} de ${dur} min${rpe ? ` (RPE ${rpe})` : ' — sem RPE, a carga fica estimada só pela duração'}.${rec} Não alterei sua meta de calorias nem o plano de treino; a fadiga por região e a carga da semana já consideram essa atividade.` };
+    }
+    case 'schedule_activity': {
+      if (!a.modalityId || !a.startAt) return { ok: false, message: 'Agendar: falta modalidade ou data/hora.' };
+      const r = await createPlannedOrSeries(supabase, userId, { modalityId: a.modalityId, customName: a.customName ?? null, startAt: a.startAt, plannedDurationMin: a.plannedDurationMin ?? null, plannedIntensity: a.plannedIntensity ?? null, priority: a.priority, flexibility: a.flexibility, notes: a.notes ?? null, recurrence: a.recurrence ?? null, createdBy: 'coach_action' });
+      if (!r.ok) return { ok: false, message: r.migrationPending ? 'Agendar ainda não está ativo neste banco (migração da Fase 3 pendente).' : `Agendar: ${r.error}` };
+      await logCoachDecision(supabase, userId, 'calendário', `${r.kind === 'recurrence' ? 'Série' : 'Atividade'} agendada: ${labelOf(a.modalityId)} ${a.startAt}`, a.reason);
+      return { ok: true, message: r.kind === 'recurrence' ? `Série de ${labelOf(a.modalityId)} criada (${a.recurrence?.rrule}). Nada foi criado em massa: as ocorrências aparecem no calendário conforme você navega.` : `${labelOf(a.modalityId)} agendada. Planejada nunca conta como realizada — a reconciliação acontece quando ela acontecer.` };
+    }
+    case 'update_planned_activity': {
+      if (!a.plannedId && !a.recurrenceId) return { ok: false, message: 'Alterar: falta plannedId ou recurrenceId.' };
+      const scope = a.scope ?? 'this';
+      const patch = (a.patch ?? {}) as Record<string, unknown>;
+      const allowed: Record<string, string> = { customName: 'custom_name', startAt: 'start_at', plannedDurationMin: 'planned_duration_min', plannedIntensity: 'planned_intensity', notes: 'notes', priority: 'priority', flexibility: 'flexibility', modalityId: 'modality_id' };
+      const dbPatch: Record<string, unknown> = {}; for (const [k, col] of Object.entries(allowed)) if (patch[k] !== undefined) dbPatch[col] = patch[k];
+      if (!Object.keys(dbPatch).length) return { ok: false, message: 'Alterar: nada para mudar.' };
+      try {
+        if (a.plannedId) {
+          const { data: p } = await supabase.from(T_PLANNED).select('id, completed_activity_id, recurrence_id, occurrence_date').eq('id', a.plannedId).eq('user_id', userId).maybeSingle();
+          if (!p) return { ok: false, message: 'Alterar: planejada não encontrada.' };
+          if (p.completed_activity_id) return { ok: false, message: 'Essa ocorrência já foi realizada — o histórico não muda.' };
+          if (!p.recurrence_id || scope === 'this') { const { error } = await supabase.from(T_PLANNED).update({ ...dbPatch, updated_at: new Date().toISOString() }).eq('id', p.id); if (error) throw error; return { ok: true, message: 'Alterada só esta.' }; }
+          a = { ...a, recurrenceId: p.recurrence_id, occurrenceDate: p.occurrence_date };
+        }
+        if (scope === 'this') { if (!a.occurrenceDate) return { ok: false, message: 'Alterar: falta occurrenceDate.' }; const { error } = await supabase.from(T_OVERRIDES).upsert({ recurrence_id: a.recurrenceId, user_id: userId, original_date: a.occurrenceDate, action: dbPatch.start_at ? 'reschedule' : 'edit', new_start_at: dbPatch.start_at ?? null, patch: dbPatch }, { onConflict: 'recurrence_id,original_date' }); if (error) throw error; return { ok: true, message: 'Alterada só esta ocorrência; a série continua.' }; }
+        if (scope === 'following') return { ok: false, message: 'Para "esta e as próximas" use o calendário (a série é dividida em duas e você escolhe o novo horário).' };
+        const recPatch = { ...dbPatch, updated_at: new Date().toISOString() }; delete (recPatch as Record<string, unknown>).start_at;
+        const { error } = await supabase.from(T_RECURRENCES).update(recPatch).eq('id', a.recurrenceId).eq('user_id', userId); if (error) throw error;
+        return { ok: true, message: 'Série alterada; ocorrências já realizadas não mudam.' };
+      } catch (e) { return { ok: false, message: `Alterar: ${e instanceof Error ? e.message : String(e)}` }; }
+    }
+    case 'cancel_planned_activity': {
+      const r = await cancelPlannedScoped(supabase, userId, { plannedId: a.plannedId ?? null, recurrenceId: a.recurrenceId ?? null, occurrenceDate: a.occurrenceDate ?? null, scope: a.scope ?? 'this' });
+      if (r.ok) await logCoachDecision(supabase, userId, 'calendário', `Planejada cancelada (${a.scope ?? 'this'})`, a.reason);
+      return r;
+    }
+    case 'reclassify_activity': {
+      if (!a.activityId || !a.modalityId) return { ok: false, message: 'Reclassificar: falta activityId ou modalidade.' };
+      const r = await reclassifyActivity(supabase, userId, a.activityId, a.modalityId, a.sessionType ?? null);
+      if (r.ok) await logCoachDecision(supabase, userId, 'cardio', `Atividade reclassificada: ${labelOf(a.modalityId)}`, a.reason);
+      return r;
+    }
+    case 'link_activities': {
+      if (!a.plannedId || !(a.activityId ?? a.otherId)) return { ok: false, message: 'Associar: falta plannedId e activityId.' };
+      const ok = await linkPlannedToRealized(supabase, userId, a.plannedId, (a.activityId ?? a.otherId) as string, a.activityTable ?? 'cardio_sessions', { status: 'completed' });
+      return ok ? { ok: true, message: 'Associadas: uma só atividade, contada uma vez.' } : { ok: false, message: 'Associar: a planejada já tem outra realizada ou não foi encontrada.' };
+    }
+    case 'unlink_activities': {
+      if (!a.plannedId) return { ok: false, message: 'Separar: falta plannedId.' };
+      const ok = await unlinkPlanned(supabase, userId, a.plannedId);
+      return ok ? { ok: true, message: 'Separadas: a planejada volta a aguardar e a realizada fica no histórico.' } : { ok: false, message: 'Separar: planejada não encontrada.' };
+    }
+
     case 'set_training_restriction': {
       if (!a.conditionId || !a.restrictedMovements?.length) return { ok: false, message: 'Restrição: falta conditionId ou movimentos.' };
       const { data: cur } = await supabase.from('physical_conditions').select('restricted_movements').eq('id', a.conditionId).eq('user_id', userId).maybeSingle();

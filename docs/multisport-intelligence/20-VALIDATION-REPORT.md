@@ -56,3 +56,9 @@ Esta entrega é **auditoria + proposta**. O que foi validado é o estado atual; 
 
 As seis permissões novas (`android.permission.health.READ_{SPEED,STEPS,…}`) aparecem no prompt do Health Connect; o manifesto gerado pelo workflow deriva do conjunto do plugin, sem edição manual.
 
+## 5. Fase 4 — símbolos do Health Connect a confirmar no build do CI
+
+`HealthConnectReader.kt` passou a usar `ChangesTokenRequest(recordTypes = setOf(ExerciseSessionRecord::class))`, `client.getChangesToken(...)`, `client.getChanges(token)` (`changes`, `nextChangesToken`, `hasMore`, `changesTokenExpired`), `UpsertionChange.record`, `DeletionChange.recordId` e `permissionController.getGrantedPermissions()`. A permissão de leitura em background entra como string literal (`android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND`) para não depender de uma constante que pode faltar em alpha10. Dúvida só de runtime: se `getChanges` exige a permissão de background com o app fechado — o worker captura e faz `retry()`.
+
+Roteiro no aparelho (Xiaomi Watch S4 + Mi Fitness): 1) instalar o APK do CI; 2) conceder as permissões (deve aparecer "ler em segundo plano"); 3) fazer uma atividade no relógio com um modo estendido (ex.: "Jujutsu") e sincronizar o Mi Fitness; 4) abrir `/app/debug/health` → Sincronizar: conferir `(Changes API)`, `a classificar`, apps de origem vistos; 5) apagar a atividade no Mi Fitness, sincronizar de novo: deve aparecer `removidas na origem=1` e a atividade ir para a lixeira; 6) fechar o app por > 3 h e reabrir: `lotes pendentes` > 0 antes do sync e 0 depois.
+

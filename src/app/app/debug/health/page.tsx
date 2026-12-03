@@ -70,7 +70,17 @@ export default function HealthDebugPage() {
     if (!user) { add('sem usuário'); setBusy(false); return; }
     try {
       const r = await runHealthSync(supabase, user.id);
-      add(`SYNC: estado=${r.state} importadas=${r.imported} enriquecidas=${r.enriched} ignoradas=${r.skipped}`);
+      add(`SYNC: estado=${r.state} importadas=${r.imported} enriquecidas=${r.enriched} ignoradas=${r.skipped}${r.removedAtSource ? ` removidas na origem=${r.removedAtSource}` : ''}${r.usedChangesApi ? ' (Changes API)' : ' (janela completa)'}${r.needsClassification ? ` a classificar=${r.needsClassification}` : ''}`);
+      // Fase 4 (M18 sync): o que o Health Connect entrega e o que falta
+      try {
+        if (typeof CoachEdnHealth.getSyncDiagnostics === 'function') {
+          const d = await CoachEdnHealth.getSyncDiagnostics();
+          add(`HC: worker=${d.lastWorkerRunAt ?? 'nunca'} lotes pendentes=${d.pendingBatches} leitura em background=${d.backgroundReadGranted ? 'sim' : 'não'} token de mudanças=${d.changesTokenPresent ? 'sim' : 'não'}`);
+          add(`HC permissões faltando: ${d.missingPermissions.length ? d.missingPermissions.join(', ') : 'nenhuma'}`);
+          add(`HC apps de origem vistos: ${d.dataOriginsSeen.length ? d.dataOriginsSeen.join(', ') : 'nenhum ainda'}`);
+          add('HC não entrega: rota GPS pelo plugin nativo (routeOf vazio — vem pelo caminho legado), potência/braçadas quando o app de origem não grava.');
+        } else add('HC: plugin nativo sem diagnóstico (APK antigo ou adaptador legado capacitor-health).');
+      } catch (e) { add(`HC diag: ${e instanceof Error ? e.message : String(e)}`); }
       const q = await processEnrichmentQueue(supabase, user.id);
       add(`FILA: processadas=${q.processed} enriquecidas=${q.enriched} reagendadas=${q.retried} desistidas=${q.gaveUp}`);
     } catch (e) { add(`ERRO sync: ${e instanceof Error ? e.message : String(e)}`); }

@@ -3,6 +3,7 @@
 // O Coach PROPÕE ações; nada muda no app até o atleta tocar em "Aplicar".
 // Aqui ficam só regras puras: quais ações exigem confirmação e como descrevê-las em PT-BR.
 import type { WorkoutAction, WorkoutActionType } from './workout-action-types';
+import { labelOf } from '../sports/catalog';
 
 export const ALL_ACTION_TYPES: readonly WorkoutActionType[] = [
   'substitute_exercise', 'add_exercise', 'remove_exercise', 'set_day_exercises', 'reschedule_workouts', 'set_goal',
@@ -11,6 +12,8 @@ export const ALL_ACTION_TYPES: readonly WorkoutActionType[] = [
   'remove_cardio_recommendation', 'soft_delete_cardio_session', 'restore_cardio_session', 'permanently_delete_cardio_session',
   'add_physical_condition', 'update_physical_condition', 'remove_physical_condition', 'set_training_restriction',
   'remove_training_restriction', 'start_training_block',
+  // Fase 4 (17 §4): 6 ações do calendário esportivo unificado — todas exigem confirmação (invariante 11)
+  'log_activity', 'schedule_activity', 'update_planned_activity', 'cancel_planned_activity', 'reclassify_activity', 'link_activities', 'unlink_activities',
 ] as const;
 
 // AI-08b: "limitação" anotada na memória é informação de SAÚDE, não preferência.
@@ -68,7 +71,7 @@ export function limitationToConditionProposal(a: Pick<WorkoutAction, 'type' | 'm
 
 /** Ações que apagam ou removem algo — pedem confirmação extra na tela. */
 export function isDestructive(a: Pick<WorkoutAction, 'type'>): boolean {
-  return ['remove_exercise', 'permanently_delete_cardio_session', 'soft_delete_cardio_session', 'remove_physical_condition', 'remove_training_restriction', 'remove_cardio_recommendation', 'replace_workout_day', 'set_day_exercises'].includes(a.type);
+  return ['remove_exercise', 'permanently_delete_cardio_session', 'soft_delete_cardio_session', 'remove_physical_condition', 'remove_training_restriction', 'remove_cardio_recommendation', 'replace_workout_day', 'set_day_exercises', 'cancel_planned_activity', 'unlink_activities'].includes(a.type);
 }
 
 export type ActionDomain = 'treino' | 'cardio' | 'nutrição' | 'saúde' | 'calendário' | 'memória';
@@ -87,6 +90,9 @@ const GOAL_PT: Record<string, string> = {
 const REGION_PT: Record<string, string> = { shoulder: 'ombro', elbow: 'cotovelo', wrist: 'punho', spine: 'coluna', hip: 'quadril', knee: 'joelho', ankle: 'tornozelo', foot: 'pé', other: 'outra região' };
 const SIDE_PT: Record<string, string> = { right: 'direito', left: 'esquerdo', bilateral: 'dos dois lados', na: '' };
 const WD = ['', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+const PRIORITY_PT: Record<string, string> = { mandatory: 'obrigatória', priority: 'prioritária', flexible: 'flexível', optional: 'opcional', competitive: 'competição', recreational: 'lazer' };
+const SCOPE_PT: Record<string, string> = { this: 'só esta ocorrência', following: 'esta e as próximas', all: 'toda a série' };
+const fmtWhen = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const reps = (a: WorkoutAction) => (a.sets ? `${a.sets} séries` : '') + (a.repsMin ? ` de ${a.repsMin}${a.repsMax && a.repsMax !== a.repsMin ? `–${a.repsMax}` : ''} reps` : '');
 const why = (a: WorkoutAction) => (a.reason ? ` Motivo: ${a.reason}` : '');
 
@@ -123,6 +129,14 @@ export function describeAction(a: WorkoutAction, names: Record<string, string> =
       return d('treino', `Iniciar bloco de ${PH[a.blockPhase ?? 'volume'] ?? a.blockPhase}`,
         `${a.blockWeeks ?? 4} semana(s)${a.blockFocusMuscles?.length ? `, foco em ${a.blockFocusMuscles.join(', ')}` : ''}. Muda o alvo de volume e o RIR mínimo das próximas gerações e prescrições.`);
     }
+    // Fase 4 — calendário esportivo unificado (rótulos do catálogo; nunca km nem séries)
+    case 'log_activity': return d('calendário', `Registrar ${labelOf(a.modalityId) || 'atividade'} realizada`, [a.startAt ? `em ${fmtWhen(a.startAt)}` : '', a.durationMin ? `${a.durationMin} min` : '', a.rpe ? `RPE ${a.rpe}` : 'sem RPE (carga estimada só pela duração)', a.sessionType ?? ''].filter(Boolean).join(' · ') + '. Entra em carga, fadiga e energia; não altera metas nem séries.');
+    case 'schedule_activity': return d('calendário', `Agendar ${a.customName ?? labelOf(a.modalityId) ?? 'atividade'}`, [a.startAt ? fmtWhen(a.startAt) : '', a.plannedDurationMin ? `${a.plannedDurationMin} min` : '', a.priority ? PRIORITY_PT[a.priority] ?? a.priority : '', a.recurrence?.rrule ? `repete (${a.recurrence.rrule})` : ''].filter(Boolean).join(' · ') + '. Planejada nunca conta como realizada.');
+    case 'update_planned_activity': return d('calendário', 'Alterar uma atividade agendada', `${SCOPE_PT[a.scope ?? 'this']}${a.patch ? ` · ${Object.keys(a.patch).join(', ')}` : ''}. Ocorrências já realizadas não mudam.`);
+    case 'cancel_planned_activity': return d('calendário', 'Cancelar uma atividade agendada', `${SCOPE_PT[a.scope ?? 'this']}. Fica no histórico como cancelada; nunca conta como realizada.`);
+    case 'reclassify_activity': return d('cardio', `Reclassificar atividade como ${labelOf(a.modalityId) || '—'}`, (a.sessionType ? `tipo de sessão ${a.sessionType}. ` : '') + 'Confirma a modalidade e grava a preferência para este relógio.');
+    case 'link_activities': return d('calendário', 'Associar planejado e realizado', 'Vira uma só atividade, contada uma vez.');
+    case 'unlink_activities': return d('calendário', 'Separar planejado e realizado', 'A planejada volta a aguardar; a realizada continua no histórico.');
     case 'set_training_restriction': return d('saúde', 'Adicionar restrição de treino', a.restrictedMovements?.join(', ') ?? '');
     case 'remove_training_restriction': return d('saúde', 'Remover restrição de treino', a.restrictedMovements?.join(', ') ?? '');
     default: return d('treino', 'Ação do Coach');

@@ -114,8 +114,22 @@ export interface HealthPermissionStatus {
 // Compat mínimo com o tipo de handle do Capacitor sem depender do pacote em build web.
 export interface PluginListenerHandle { remove: () => Promise<void> }
 
+/** Fase 4 (docs/multisport-intelligence/21): Changes API, lotes do worker em background e diagnóstico. */
+export interface ChangesPage { nextToken: string; upserted: NativeWorkout[]; deletedIds: string[]; tokenExpired: boolean }
+export interface PendingBatch { capturedAt: string; workouts: NativeWorkout[]; deletedIds: string[] }
+export interface SyncDiagnostics {
+  lastWorkerRunAt: string | null; pendingBatches: number; grantedPermissions: string[]; missingPermissions: string[];
+  backgroundReadGranted: boolean; changesTokenPresent: boolean; dataOriginsSeen: string[];
+}
+
 export interface CoachEdnHealthPlugin {
   isAvailable(): Promise<{ available: boolean; platform: string }>;
+  // Fase 4 — opcionais: o adaptador legado (capacitor-health) não os tem; health-sync testa a presença.
+  getChangesToken?(): Promise<{ token: string }>;
+  getChanges?(options: { token: string }): Promise<ChangesPage>;
+  drainPendingBatches?(): Promise<{ batches: PendingBatch[] }>;
+  getSyncDiagnostics?(): Promise<SyncDiagnostics>;
+  scheduleBackgroundSync?(options?: { runNow?: boolean }): Promise<{ scheduled: boolean }>;
   getHealthPermissionsStatus(): Promise<HealthPermissionStatus>;
   requestHealthPermissions(): Promise<HealthPermissionStatus>;
 

@@ -8,8 +8,11 @@ const t = (name: string, cond: boolean, extra = '') => { if (cond) pass++; else 
 // confirmação
 t('remember não exige confirmação', !needsConfirmation({ type: 'remember' }));
 for (const ty of ALL_ACTION_TYPES.filter((x) => x !== 'remember')) t(`${ty} exige confirmação`, needsConfirmation({ type: ty }));
-// TR-27: entrou 'start_training_block' (bloco de periodização).
-t('26 tipos conhecidos', ALL_ACTION_TYPES.length === 26, String(ALL_ACTION_TYPES.length));
+// TR-27: entrou 'start_training_block'. Fase 4 (multisport 17 §4): 6 ações do calendário esportivo unificado → 32... mais unlink separado = 33.
+t('33 tipos conhecidos', ALL_ACTION_TYPES.length === 33, String(ALL_ACTION_TYPES.length));
+for (const ty of ['log_activity', 'schedule_activity', 'update_planned_activity', 'cancel_planned_activity', 'reclassify_activity', 'link_activities', 'unlink_activities'] as const) t(`${ty} passa pelo portão (invariante 11)`, needsConfirmation({ type: ty }));
+t('registrar atividade descreve modalidade pelo catálogo e avisa que não altera metas', (() => { const d = describeAction({ type: 'log_activity', modalityId: 'combat.boxing', durationMin: 60, rpe: 8 } as WorkoutAction); return d.domain === 'calendário' && d.title.includes('Boxe') && d.detail.includes('não altera metas'); })());
+t('cancelar agendada é destrutivo e nunca vira realizada', isDestructive({ type: 'cancel_planned_activity' }) && describeAction({ type: 'cancel_planned_activity', scope: 'following' } as WorkoutAction).detail.includes('esta e as próximas'));
 t('bloco de periodização passa pelo portão', needsConfirmation({ type: 'start_training_block' }));
 // destrutivas
 t('excluir cardio definitivo é destrutivo', isDestructive({ type: 'permanently_delete_cardio_session' }));

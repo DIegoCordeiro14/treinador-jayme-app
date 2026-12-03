@@ -26,7 +26,9 @@ export type WorkoutActionType =
   | 'set_training_restriction'
   | 'remove_training_restriction'
   // TR-27: iniciar um bloco de periodização (fase com início, duração e foco).
-  | 'start_training_block';
+  | 'start_training_block'
+  // Fase 4 (docs/multisport-intelligence/17 §4): calendário esportivo unificado — todas pelo portão de confirmação.
+  | 'log_activity' | 'schedule_activity' | 'update_planned_activity' | 'cancel_planned_activity' | 'reclassify_activity' | 'link_activities' | 'unlink_activities';
 
 export interface WorkoutAction {
   type: WorkoutActionType;
@@ -88,4 +90,26 @@ export interface WorkoutAction {
   cardioRestDurationMin?: number;
   cardioRestIntensity?: string;
   removeCardio?: boolean;           // true = remove toda recomendação de cardio
+  /** Fase 4 — atividades multiesporte (ids do catálogo src/lib/sports/catalog.ts) */
+  modalityId?: string;              // ex.: combat.bjj
+  activityId?: string;              // cardio_sessions.id (reclassify/link)
+  activityTable?: 'cardio_sessions' | 'workout_sessions';
+  otherId?: string;                 // link/unlink: planejada ↔ realizada
+  plannedId?: string;
+  recurrenceId?: string;
+  occurrenceDate?: string;          // 'YYYY-MM-DD' (ocorrência de série)
+  scope?: 'this' | 'following' | 'all';
+  startAt?: string;                 // ISO
+  durationMin?: number;
+  plannedDurationMin?: number;
+  plannedIntensity?: 'low' | 'moderate' | 'high';
+  priority?: 'mandatory' | 'priority' | 'flexible' | 'optional' | 'competitive' | 'recreational';
+  flexibility?: 'fixed' | 'movable_same_day' | 'movable_week';
+  rpe?: number;                     // 1–10
+  sessionType?: string;
+  specificMetrics?: Record<string, number | string>;
+  notes?: string;
+  customName?: string;
+  recurrence?: { rrule: string; until?: string | null; count?: number | null };
+  patch?: Record<string, unknown>;
 }

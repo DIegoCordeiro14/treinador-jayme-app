@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.time.Instant
 
 /**
  * Ponte Capacitor "CoachEdnHealth". Histórico via Health Connect; FC ao vivo via
@@ -23,6 +24,12 @@ class CoachEdnHealthPlugin : Plugin() {
 
   private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
   private val reader by lazy { HealthConnectReader(context) }
+
+  /** Fase 4: agenda o worker periódico ao carregar o plugin (idempotente — KEEP). */
+  override fun load() {
+    super.load()
+    try { HealthBackgroundSyncWorker.schedulePeriodic(context) } catch (_: Exception) { }
+  }
 
   @PluginMethod
   fun isAvailable(call: PluginCall) {
@@ -113,6 +120,74 @@ class CoachEdnHealthPlugin : Plugin() {
         call.resolve(JSObject().put("route", jsArray(route.map { it.toJs() })))
       } catch (e: Exception) { call.reject("HEALTH_QUERY_ROUTE", e) }
     }
+  }
+
+  // ── Fase 4 — Changes API (D4) ──
+  /** → { token } */
+  @PluginMethod
+  fun getChangesToken(call: PluginCall) {
+    scope.launch {
+      try {
+        val token = reader.changesToken()
+        try { HealthPrefs.of(context).edit().putString(HealthPrefs.KEY_CHANGES_TOKEN, token).apply() } catch (_: Exception) { }
+        call.resolve(JSObject().put("token", token))
+      } catch (e: Exception) { call.reject("HEALTH_CHANGES_TOKEN", e) }
+    }
+  }
+
+  /** { token } → { nextToken, upserted: NativeWorkout[], deletedIds: string[], tokenExpired } */
+  @PluginMethod
+  fun getChanges(call: PluginCall) {
+    val token = call.getString("token") ?: return call.reject("token obrigatório")
+    scope.launch {
+      try {
+        val page = reader.changes(token)
+        if (!page.tokenExpired) { try { HealthPrefs.of(context).edit().putString(HealthPrefs.KEY_CHANGES_TOKEN, page.nextToken).apply() } catch (_: Exception) { } }
+        call.resolve(page.toJs())
+      } catch (e: Exception) { call.reject("HEALTH_CHANGES", e) }
+    }
+  }
+
+  // ── Fase 4 — worker em background: lotes persistidos e diagnóstico ──
+  /** → { batches: [{ capturedAt, workouts: NativeWorkout[], deletedIds: string[] }] } (apaga os arquivos lidos) */
+  @PluginMethod
+  fun drainPendingBatches(call: PluginCall) {
+    scope.launch {
+      try { call.resolve(JSObject().put("batches", PendingBatches.drain(context))) }
+      catch (e: Exception) { call.reject("HEALTH_DRAIN", e) }
+    }
+  }
+
+  /** → { lastWorkerRunAt, pendingBatches, grantedPermissions, missingPermissions, backgroundReadGranted, changesTokenPresent, dataOriginsSeen } */
+  @PluginMethod
+  fun getSyncDiagnostics(call: PluginCall) {
+    scope.launch {
+      try {
+        val prefs = HealthPrefs.of(context)
+        val granted = reader.grantedPermissions()
+        val missing = reader.permissions.filter { it !in granted }
+        val origins = (prefs.getStringSet(HealthPrefs.KEY_DATA_ORIGINS, emptySet()) ?: emptySet()).toList().sorted()
+        val js = JSObject()
+          .put("lastWorkerRunAt", prefs.getString(HealthPrefs.KEY_LAST_WORKER_RUN, null))
+          .put("pendingBatches", PendingBatches.count(context))
+          .put("grantedPermissions", jsStrArray(granted.toList().sorted()))
+          .put("missingPermissions", jsStrArray(missing))
+          .put("backgroundReadGranted", granted.any { it.endsWith("READ_HEALTH_DATA_IN_BACKGROUND") })
+          .put("changesTokenPresent", prefs.getString(HealthPrefs.KEY_CHANGES_TOKEN, null) != null)
+          .put("dataOriginsSeen", jsStrArray(origins))
+        call.resolve(js)
+      } catch (e: Exception) { call.reject("HEALTH_DIAGNOSTICS", e) }
+    }
+  }
+
+  /** → { scheduled: true } */
+  @PluginMethod
+  fun scheduleBackgroundSync(call: PluginCall) {
+    try {
+      HealthBackgroundSyncWorker.schedulePeriodic(context)
+      if (call.getBoolean("runNow") == true) HealthBackgroundSyncWorker.runNow(context)
+      call.resolve(JSObject().put("scheduled", true))
+    } catch (e: Exception) { call.reject("HEALTH_SCHEDULE", e) }
   }
 
   // FC ao vivo (Health Services) exige minSdk 30 — desativado neste build (minSdk 26).

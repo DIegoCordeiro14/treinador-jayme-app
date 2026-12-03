@@ -50,3 +50,8 @@ Mensagens de resultado em PT-BR direto, dizendo o que mudou e o que **não** mud
 ## 5. O que a IA nunca faz
 
 Calcular carga, fadiga, kcal ou recuperação; decidir reconciliação ambígua; reagendar atividade fixa; aplicar sem confirmação (exceto `remember` não-físico). Tudo isso já é regra do portão existente — só se estende às ações novas (teste `test:coach-actions` passa a contar 32 tipos).
+
+## Implementado na Fase 4 (2026-12-02)
+
+`src/lib/sports/coach-context.ts:formatActivitiesBlock` monta o bloco (números só dos motores; `blockNumbersTraceable` é o teste de string da invariante 12). Ações em `workout-action-types.ts`/`coach-action-preview.ts`/`workout-actions.ts` (33 tipos: as 6 da tabela acima mais `unlink_activities` separado). Agente `performance` = Coach de atividades e condicionamento (`src/lib/ai-coach/agents.ts`). O bloco ainda não lista ocorrências planejadas futuras ("próxima ocorrência") nem CONFLITOS do motor concorrente — o campo existe em `ActivitiesContext.conflicts` e fica para quando o contexto do Coach ler a janela do calendário.
+

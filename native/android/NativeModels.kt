@@ -146,3 +146,10 @@ data class PermStatus(val available: Boolean, val granted: Boolean, val missing:
     .put("granted", granted)
     .put("missing", jsStrArray(missing))
 }
+
+/** Página da Changes API para o JS: { nextToken, upserted: NativeWorkout[], deletedIds: string[], tokenExpired }. */
+fun ChangesPage.toJs(): JSObject = JSObject()
+  .put("nextToken", nextToken)
+  .put("upserted", jsArray(upserted.map { it.toJs() }))
+  .put("deletedIds", jsStrArray(deletedIds))
+  .put("tokenExpired", tokenExpired)

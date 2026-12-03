@@ -30,4 +30,4 @@ Auditoria e proposta do **Multisport Intelligence Engine** do Coach EDN (2026-12
 
 Abrir o protótipo: `docs/multisport-intelligence/prototype/index.html` no navegador.
 
-**Estado da implementação:** Fases 0, 1, 2 e 3 (código) entregues em 2026-12-02 (`src/lib/sports/`, importação, telas M08/M15, Kotlin; `npm run test:multisport`, `npm run audit:multisport` = 56 checks). As migrações das Fases 1, 2 e 3 (`PROPOSAL_multisport_phase1.sql` + `BACKFILL_modality_phase1.sql`; `PROPOSAL_multisport_phase2.sql`; `PROPOSAL_multisport_phase3.sql`) aguardam aplicação pelo usuário, nessa ordem. Fases 2–5: ver `21`.
+**Estado da implementação:** Fases 0 a 4 (código) entregues em 2026-12-02 (`src/lib/sports/`, importação, telas M08/M15, Kotlin; `npm run test:multisport`, `npm run audit:multisport` = 56 checks). As migrações das Fases 1, 2 e 3 (`PROPOSAL_multisport_phase1.sql` + `BACKFILL_modality_phase1.sql`; `PROPOSAL_multisport_phase2.sql`; `PROPOSAL_multisport_phase3.sql`) aguardam aplicação pelo usuário, nessa ordem. Fases 2–5: ver `21`.

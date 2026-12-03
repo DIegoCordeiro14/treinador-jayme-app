@@ -19,7 +19,14 @@ import { reconcileRealized } from '@/lib/sports/calendar-io';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SB = any;
 
-export interface SyncResult { state: SyncState; imported: number; enriched: number; skipped: number; lastSyncAt: string; error?: string; needsClassification?: number }
+export interface SyncResult { state: SyncState; imported: number; enriched: number; skipped: number; lastSyncAt: string; error?: string; needsClassification?: number; removedAtSource?: number; usedChangesApi?: boolean }
+
+// tabela da Fase 1 (health_sync_cursors) por constante: o check-selects confere o schema real e ela só existe após a migração
+const T_CURSORS = 'health_sync_cursors';
+
+async function saveCursor(supabase: SB, userId: string, deviceId: string, token: string, nowIso: string): Promise<void> {
+  try { await supabase.from(T_CURSORS).upsert({ user_id: userId, device_id: deviceId, provider: 'health_connect', changes_token: token, last_sync_at: nowIso }, { onConflict: 'user_id,device_id,provider' }); } catch { /* tabela da Fase 1 pendente */ }
+}
 
 export async function runHealthSync(supabase: SB, userId: string): Promise<SyncResult> {
   const now = new Date().toISOString();
@@ -41,8 +48,45 @@ export async function runHealthSync(supabase: SB, userId: string): Promise<SyncR
 
   let workouts: NativeWorkout[] = [];
   let withErrors = false;
-  try { workouts = (await CoachEdnHealth.queryWorkouts({ startTime: win.startTime, endTime: win.endTime })).workouts; }
-  catch { withErrors = true; }
+  // Fase 4 (D4): Changes API quando o plugin nativo a oferece — exclusões na origem propagam; o cursor fica em
+  // health_sync_cursors (tabela da Fase 1; leitura/gravação guardadas). Sem suporte ou token expirado: janela completa.
+  const deletedIds = new Set<string>();
+  let usedChanges = false;
+  const deviceId = 'health_connect';
+  if (typeof CoachEdnHealth.getChanges === 'function' && typeof CoachEdnHealth.getChangesToken === 'function') {
+    try {
+      let token: string | null = null;
+      try { const { data } = await supabase.from(T_CURSORS).select('changes_token').eq('user_id', userId).eq('device_id', deviceId).eq('provider', 'health_connect').maybeSingle(); token = data?.changes_token ?? null; } catch { token = null; }
+      if (token) {
+        const page = await CoachEdnHealth.getChanges({ token });
+        if (!page.tokenExpired) {
+          workouts = page.upserted; for (const id of page.deletedIds) deletedIds.add(id); usedChanges = true;
+          await saveCursor(supabase, userId, deviceId, page.nextToken, now);
+        }
+      }
+      if (!usedChanges) { const t = await CoachEdnHealth.getChangesToken(); await saveCursor(supabase, userId, deviceId, t.token, now); }
+    } catch { /* cai na janela */ }
+  }
+  // lotes capturados pelo worker em background (Fase 4): entram na mesma dedup
+  if (typeof CoachEdnHealth.drainPendingBatches === 'function') {
+    try { const { batches } = await CoachEdnHealth.drainPendingBatches(); for (const b of batches ?? []) { workouts.push(...(b.workouts ?? [])); for (const id of b.deletedIds ?? []) deletedIds.add(id); } } catch { /* */ }
+  }
+  if (!usedChanges) {
+    try { workouts.push(...(await CoachEdnHealth.queryWorkouts({ startTime: win.startTime, endTime: win.endTime })).workouts); }
+    catch { withErrors = true; }
+  }
+  // exclusões na origem (D4): a sessão apagada no relógio sai do app (lixeira, restaurável) e vira tombstone
+  let removed = 0;
+  if (deletedIds.size) {
+    try {
+      const { data: gone } = await supabase.from('cardio_sessions').select('id, external_id').eq('user_id', userId).in('external_id', [...deletedIds]).is('deleted_at', null);
+      for (const g of (gone ?? [])) {
+        await supabase.from('cardio_sessions').update({ deleted_at: now, deleted_by: userId, deletion_reason: 'removida na origem (Health Connect)' }).eq('id', g.id);
+        try { await supabase.from('cardio_import_tombstones').insert({ user_id: userId, external_id: g.external_id, activity_fingerprint: `hc-deleted|${g.external_id}`, reason: 'deleted_at_source' }); } catch { /* */ }
+        removed++;
+      }
+    } catch { /* */ }
+  }
 
   // dedup por já-importados
   const seen = new Set<string>();
@@ -85,7 +129,7 @@ export async function runHealthSync(supabase: SB, userId: string): Promise<SyncR
   await supabase.from('profiles').update({ last_health_sync_at: now }).eq('id', userId);
   const partial = fresh.some(w => w.hasRoute === false && (w.distanceMeters ?? 0) > 0);
   const state = computeSyncState({ available: true, granted: true, syncing: false, found: fresh.length, withErrors, partial });
-  return { state, imported, enriched, skipped, lastSyncAt: now, error: withErrors ? 'Alguns registros falharam ao ler' : undefined, needsClassification };
+  return { state, imported, enriched, skipped, lastSyncAt: now, error: withErrors ? 'Alguns registros falharam ao ler' : undefined, needsClassification, removedAtSource: removed, usedChangesApi: usedChanges };
 }
 
 function preferenceKeyOf(w: NativeWorkout): string {

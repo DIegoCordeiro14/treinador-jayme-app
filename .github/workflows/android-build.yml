@@ -30,6 +30,7 @@ jobs:
       - name: Install dependencies + Capacitor 8 + Health
         run: |
           npm install --no-audit --no-fund
+          # TODO Fase 4b: remover capacitor-health quando o CoachEdnHealth cobrir a rota (routeOf)
           npm install --no-audit --no-fund \
             @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/app@8 \
             @capacitor/geolocation@8 @capacitor-community/background-geolocation capacitor-health@8 @capacitor/filesystem@8 @capacitor-community/file-opener cordova-plugin-request-location-accuracy \
@@ -156,6 +157,9 @@ jobs:
           '''
           if 'ACCESS_FINE_LOCATION' not in s:
               s = s.replace('</manifest>', perms + '</manifest>')
+          # Fase 4 (D3): leitura do Health Connect em background (worker periodico persiste lotes)
+          if 'READ_HEALTH_DATA_IN_BACKGROUND' not in s:
+              s = s.replace('</manifest>', '    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />\n</manifest>')
 
           # Activity-alias para o Health Connect mostrar a tela de justificativa/uso
           alias = '''        <activity-alias

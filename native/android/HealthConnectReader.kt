@@ -18,9 +18,32 @@ import androidx.health.connect.client.records.SwimmingStrokesRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
+import androidx.health.connect.client.request.ChangesTokenRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
+import androidx.health.connect.client.changes.DeletionChange
+import androidx.health.connect.client.changes.UpsertionChange
 import androidx.health.connect.client.time.TimeRangeFilter
+import android.content.SharedPreferences
 import java.time.Instant
+
+/** Preferências compartilhadas do plugin (token da Changes API, diagnóstico do worker). */
+object HealthPrefs {
+  const val NAME = "coachedn_health"
+  const val KEY_CHANGES_TOKEN = "changes_token"
+  const val KEY_LAST_WORKER_RUN = "last_worker_run_at"
+  const val KEY_DATA_ORIGINS = "data_origins_seen"
+  fun of(ctx: Context): SharedPreferences = ctx.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+  fun rememberOrigin(ctx: Context, pkg: String?) {
+    if (pkg.isNullOrBlank()) return
+    try {
+      val p = of(ctx); val set = HashSet(p.getStringSet(KEY_DATA_ORIGINS, emptySet()) ?: emptySet())
+      if (set.add(pkg)) p.edit().putStringSet(KEY_DATA_ORIGINS, set).apply()
+    } catch (_: Exception) { }
+  }
+}
+
+/** Página da Changes API (D4): registros novos/alterados já normalizados e ids apagados na origem. */
+data class ChangesPage(val nextToken: String, val upserted: List<NativeWorkout>, val deletedIds: List<String>, val tokenExpired: Boolean)
 
 /**
  * Leitura de histórico via Health Connect. Correlaciona a sessão de exercício com
@@ -37,6 +60,19 @@ class HealthConnectReader(private val context: Context) {
 
   private val client: HealthConnectClient get() = HealthConnectClient.getOrCreate(context)
 
+  companion object {
+    // D3 (docs/multisport-intelligence/00): leitura em background SIM (o worker lia e descartava — era no-op);
+    // histórico > 30 dias só se o usuário aceitar o custo de revisão na loja. Mantido desligado.
+    const val REQUEST_HISTORY = false
+    const val PERM_BACKGROUND = "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
+    const val PERM_HISTORY = "android.permission.health.READ_HEALTH_DATA_HISTORY"
+  }
+
+  // Permissão de leitura em background pelo literal do manifesto: a constante
+  // HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND pode não existir em alpha10 e um símbolo
+  // ausente quebraria a compilação (try/catch não cobre erro de compilação). O valor é o mesmo string.
+  private val backgroundPermission: String = PERM_BACKGROUND
+
   val permissions: Set<String> = setOf(
     HealthPermission.getReadPermission(ExerciseSessionRecord::class),
     HealthPermission.getReadPermission(HeartRateRecord::class),
@@ -50,7 +86,40 @@ class HealthConnectReader(private val context: Context) {
     HealthPermission.getReadPermission(CyclingPedalingCadenceRecord::class),
     HealthPermission.getReadPermission(SwimmingStrokesRecord::class),
     HealthPermission.getReadPermission(PowerRecord::class),
-  )
+    backgroundPermission,
+  ) + (if (REQUEST_HISTORY) setOf(PERM_HISTORY) else emptySet())
+
+  /** Permissões concedidas (vazio sem Health Connect). */
+  suspend fun grantedPermissions(): Set<String> = try {
+    if (!isAvailable()) emptySet() else client.permissionController.getGrantedPermissions()
+  } catch (_: Exception) { emptySet() }
+
+  // ── Changes API (D4, docs/multisport-intelligence/08 §4): exclusões e alterações na origem propagam ──
+  suspend fun changesToken(): String =
+    client.getChangesToken(ChangesTokenRequest(recordTypes = setOf(ExerciseSessionRecord::class)))
+
+  suspend fun changes(token: String): ChangesPage {
+    val upserted = ArrayList<NativeWorkout>()
+    val deleted = ArrayList<String>()
+    var next = token
+    var guard = 0
+    do {
+      val resp = client.getChanges(next)
+      if (resp.changesTokenExpired) return ChangesPage(next, upserted, deleted, true)
+      for (c in resp.changes) {
+        try {
+          when (c) {
+            is UpsertionChange -> { val r = c.record; if (r is ExerciseSessionRecord) upserted.add(mapSession(r)) }
+            is DeletionChange -> deleted.add(c.recordId)
+            else -> { }
+          }
+        } catch (_: Exception) { }
+      }
+      next = resp.nextChangesToken
+      guard++
+    } while (resp.hasMore && guard < 50)
+    return ChangesPage(next, upserted, deleted, false)
+  }
 
   fun isAvailable(): Boolean =
     HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
@@ -223,6 +292,7 @@ class HealthConnectReader(private val context: Context) {
     val bpms = hr.map { it.bpm }
     val hasRoute = false
     val origin = try { s.metadata.dataOrigin.packageName } catch (_: Exception) { null }
+    HealthPrefs.rememberOrigin(context, origin)
     return NativeWorkout(
       externalId = s.metadata.id,
       provider = "health_connect",
