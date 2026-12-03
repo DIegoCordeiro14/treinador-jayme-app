@@ -1,6 +1,7 @@
 package com.coachedn.health
 
 import android.content.Context
+import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
@@ -137,29 +138,29 @@ class HealthConnectReader(private val context: Context) {
     return PermStatus(true, missing.isEmpty(), missing)
   }
 
-  private suspend fun heartRateWindow(start: Instant, end: Instant): List<HrSample> {
+  // Cada leitura auxiliar é isolada: permissão ausente (SecurityException) ou tipo indisponível
+  // devolve vazio/null e NUNCA derruba a lista de sessões (bug apk-v2038: "HEALTH_QUERY_WORKOUTS").
+  private suspend fun heartRateWindow(start: Instant, end: Instant): List<HrSample> = try {
     val recs = client.readRecords(
       ReadRecordsRequest(HeartRateRecord::class, TimeRangeFilter.between(start, end))
     ).records
-    return recs.flatMap { r -> r.samples.map { HrSample(it.time.toString(), it.beatsPerMinute.toInt()) } }
+    recs.flatMap { r -> r.samples.map { HrSample(it.time.toString(), it.beatsPerMinute.toInt()) } }
       .sortedBy { it.timestamp }
-  }
+  } catch (_: Exception) { emptyList() }
 
-  private suspend fun sumDistanceMeters(start: Instant, end: Instant): Double? {
+  private suspend fun sumDistanceMeters(start: Instant, end: Instant): Double? = try {
     val recs = client.readRecords(
       ReadRecordsRequest(DistanceRecord::class, TimeRangeFilter.between(start, end))
     ).records
-    if (recs.isEmpty()) return null
-    return recs.sumOf { it.distance.inMeters }
-  }
+    if (recs.isEmpty()) null else recs.sumOf { it.distance.inMeters }
+  } catch (_: Exception) { null }
 
-  private suspend fun sumActiveCalories(start: Instant, end: Instant): Double? {
+  private suspend fun sumActiveCalories(start: Instant, end: Instant): Double? = try {
     val recs = client.readRecords(
       ReadRecordsRequest(ActiveCaloriesBurnedRecord::class, TimeRangeFilter.between(start, end))
     ).records
-    if (recs.isEmpty()) return null
-    return recs.sumOf { it.energy.inKilocalories }
-  }
+    if (recs.isEmpty()) null else recs.sumOf { it.energy.inKilocalories }
+  } catch (_: Exception) { null }
 
   private suspend fun sumTotalCalories(start: Instant, end: Instant): Double? = try {
     val recs = client.readRecords(
@@ -349,13 +350,20 @@ class HealthConnectReader(private val context: Context) {
     val all = ArrayList<ExerciseSessionRecord>()
     var pageToken: String? = null
     do {
-      val resp = client.readRecords(
-        ReadRecordsRequest(ExerciseSessionRecord::class, timeRangeFilter = range, pageSize = 1000, pageToken = pageToken)
-      )
+      val resp = try {
+        client.readRecords(
+          ReadRecordsRequest(ExerciseSessionRecord::class, timeRangeFilter = range, pageSize = 1000, pageToken = pageToken)
+        )
+      } catch (e: SecurityException) {
+        // Causa real exposta ao app (antes chegava só o código): a leitura das sessões exige READ_EXERCISE.
+        val missing = try { permissionStatus().missing.joinToString(", ") } catch (_: Exception) { "?" }
+        throw SecurityException("Sem permissão no Health Connect para ler sessões de exercício. Faltando: $missing", e)
+      }
       all.addAll(resp.records)
       pageToken = resp.pageToken
     } while (pageToken != null)
-    return all.map { mapSession(it) }
+    // Uma sessão malformada não derruba as demais (nada é inventado: ela só fica de fora).
+    return all.mapNotNull { s -> try { mapSession(s) } catch (e: Exception) { Log.w("CoachEdnHealth", "sessão ignorada: ${e.message}"); null } }
   }
 
   suspend fun queryWorkoutDetails(externalId: String, startIso: String, endIso: String): NativeWorkoutDetails {

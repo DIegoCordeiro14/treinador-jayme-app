@@ -42,6 +42,18 @@ class CoachEdnHealthPlugin : Plugin() {
     call.resolve(JSObject().put("available", reader.isAvailable()).put("platform", "android"))
   }
 
+  /**
+   * Rejeita com mensagem legível + código + exceção. `reject(code, e)` mandava só o código ao JS
+   * (a tela mostrava "HEALTH_QUERY_WORKOUTS" sem causa). SecurityException = permissão do Health Connect.
+   */
+  private fun fail(call: PluginCall, code: String, e: Exception) {
+    val cause = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+    val msg = if (e is SecurityException || (e.cause is SecurityException))
+      "Permissão do Health Connect negada ou incompleta: $cause"
+    else "$code: ${e.javaClass.simpleName}: $cause"
+    call.reject(msg, code, e)
+  }
+
   // Aceita os dois nomes de parâmetro (startTime/startDate, endTime/endDate).
   private fun startOf(call: PluginCall): String? = call.getString("startTime") ?: call.getString("startDate")
   private fun endOf(call: PluginCall): String? = call.getString("endTime") ?: call.getString("endDate")
@@ -50,7 +62,7 @@ class CoachEdnHealthPlugin : Plugin() {
   fun getHealthPermissionsStatus(call: PluginCall) {
     scope.launch {
       try { call.resolve(reader.permissionStatus().toJs()) }
-      catch (e: Exception) { call.reject("HEALTH_PERMISSIONS", e) }
+      catch (e: Exception) { fail(call, "HEALTH_PERMISSIONS", e) }
     }
   }
 
@@ -61,7 +73,7 @@ class CoachEdnHealthPlugin : Plugin() {
       val intent = contract.createIntent(context, reader.permissions)
       startActivityForResult(call, intent, "healthPermsResult")
     } catch (e: Exception) {
-      call.reject("HEALTH_PERMISSIONS_REQUEST", e)
+      fail(call, "HEALTH_PERMISSIONS_REQUEST", e)
     }
   }
 
@@ -70,7 +82,7 @@ class CoachEdnHealthPlugin : Plugin() {
     if (call == null) return
     scope.launch {
       try { call.resolve(reader.permissionStatus().toJs()) }
-      catch (e: Exception) { call.reject("HEALTH_PERMISSIONS", e) }
+      catch (e: Exception) { fail(call, "HEALTH_PERMISSIONS", e) }
     }
   }
 
@@ -82,7 +94,7 @@ class CoachEdnHealthPlugin : Plugin() {
       try {
         val list = reader.queryWorkouts(start, end)
         call.resolve(JSObject().put("workouts", jsArray(list.map { it.toJs() })))
-      } catch (e: Exception) { call.reject("HEALTH_QUERY_WORKOUTS", e) }
+      } catch (e: Exception) { fail(call, "HEALTH_QUERY_WORKOUTS", e) }
     }
   }
 
@@ -93,7 +105,7 @@ class CoachEdnHealthPlugin : Plugin() {
     val end = endOf(call) ?: return call.reject("endTime/endDate obrigatório")
     scope.launch {
       try { call.resolve(reader.queryWorkoutDetails(id, start, end).toJs()) }
-      catch (e: Exception) { call.reject("HEALTH_QUERY_DETAILS", e) }
+      catch (e: Exception) { fail(call, "HEALTH_QUERY_DETAILS", e) }
     }
   }
 
@@ -105,7 +117,7 @@ class CoachEdnHealthPlugin : Plugin() {
       try {
         val samples = reader.readHeartRate(start, end)
         call.resolve(JSObject().put("samples", jsArray(samples.map { it.toJs() })))
-      } catch (e: Exception) { call.reject("HEALTH_QUERY_HR", e) }
+      } catch (e: Exception) { fail(call, "HEALTH_QUERY_HR", e) }
     }
   }
 
@@ -118,7 +130,7 @@ class CoachEdnHealthPlugin : Plugin() {
       try {
         val route = reader.readRoute(id, start, end)
         call.resolve(JSObject().put("route", jsArray(route.map { it.toJs() })))
-      } catch (e: Exception) { call.reject("HEALTH_QUERY_ROUTE", e) }
+      } catch (e: Exception) { fail(call, "HEALTH_QUERY_ROUTE", e) }
     }
   }
 
@@ -132,7 +144,7 @@ class CoachEdnHealthPlugin : Plugin() {
       try {
         val vals = reader.aggregated(type, start, end)
         call.resolve(JSObject().put("aggregatedData", jsArray(vals.map { JSObject().put("value", it) })))
-      } catch (e: Exception) { call.reject("HEALTH_QUERY_AGGREGATED", e) }
+      } catch (e: Exception) { fail(call, "HEALTH_QUERY_AGGREGATED", e) }
     }
   }
 
@@ -145,7 +157,7 @@ class CoachEdnHealthPlugin : Plugin() {
         val token = reader.changesToken()
         try { HealthPrefs.of(context).edit().putString(HealthPrefs.KEY_CHANGES_TOKEN, token).apply() } catch (_: Exception) { }
         call.resolve(JSObject().put("token", token))
-      } catch (e: Exception) { call.reject("HEALTH_CHANGES_TOKEN", e) }
+      } catch (e: Exception) { fail(call, "HEALTH_CHANGES_TOKEN", e) }
     }
   }
 
@@ -158,7 +170,7 @@ class CoachEdnHealthPlugin : Plugin() {
         val page = reader.changes(token)
         if (!page.tokenExpired) { try { HealthPrefs.of(context).edit().putString(HealthPrefs.KEY_CHANGES_TOKEN, page.nextToken).apply() } catch (_: Exception) { } }
         call.resolve(page.toJs())
-      } catch (e: Exception) { call.reject("HEALTH_CHANGES", e) }
+      } catch (e: Exception) { fail(call, "HEALTH_CHANGES", e) }
     }
   }
 
@@ -168,7 +180,7 @@ class CoachEdnHealthPlugin : Plugin() {
   fun drainPendingBatches(call: PluginCall) {
     scope.launch {
       try { call.resolve(JSObject().put("batches", PendingBatches.drain(context))) }
-      catch (e: Exception) { call.reject("HEALTH_DRAIN", e) }
+      catch (e: Exception) { fail(call, "HEALTH_DRAIN", e) }
     }
   }
 
@@ -190,7 +202,7 @@ class CoachEdnHealthPlugin : Plugin() {
           .put("changesTokenPresent", prefs.getString(HealthPrefs.KEY_CHANGES_TOKEN, null) != null)
           .put("dataOriginsSeen", jsStrArray(origins))
         call.resolve(js)
-      } catch (e: Exception) { call.reject("HEALTH_DIAGNOSTICS", e) }
+      } catch (e: Exception) { fail(call, "HEALTH_DIAGNOSTICS", e) }
     }
   }
 
@@ -201,7 +213,7 @@ class CoachEdnHealthPlugin : Plugin() {
       HealthBackgroundSyncWorker.schedulePeriodic(context)
       if (call.getBoolean("runNow") == true) HealthBackgroundSyncWorker.runNow(context)
       call.resolve(JSObject().put("scheduled", true))
-    } catch (e: Exception) { call.reject("HEALTH_SCHEDULE", e) }
+    } catch (e: Exception) { fail(call, "HEALTH_SCHEDULE", e) }
   }
 
   // FC ao vivo (Health Services) exige minSdk 30 — desativado neste build (minSdk 26).

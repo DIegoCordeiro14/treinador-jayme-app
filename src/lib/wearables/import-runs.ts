@@ -150,11 +150,18 @@ export async function fetchWatchRuns(daysBack = 90): Promise<FetchWatchResult> {
         return { ok: false, runs: [], error: 'Google Health Connect não está instalado/configurado neste aparelho.' };
       }
     } catch { /* segue tentando */ }
+    let perms: { granted?: boolean; missing?: string[] } | null = null;
     try {
-      await hc.requestHealthPermissions?.({
+      perms = await hc.requestHealthPermissions?.({
         permissions: ['READ_WORKOUTS', 'READ_HEART_RATE', 'READ_DISTANCE', 'READ_TOTAL_CALORIES', 'READ_ACTIVE_CALORIES', 'READ_EXERCISE_ROUTE'],
-      });
+      }) ?? null;
     } catch { /* permissão pode ter sido negada — segue e o query trata */ }
+    // Sem a permissão das sessões de exercício a leitura falha com SecurityException; avisa com a lista do que falta
+    // em vez de mostrar só o código (apk-v2038 exibia "HEALTH_QUERY_WORKOUTS"). Demais permissões ausentes só
+    // reduzem o detalhe (FC, distância…): a importação segue.
+    if (perms && perms.granted === false && Array.isArray(perms.missing) && perms.missing.some((m) => /READ_EXERCISE$/.test(m))) {
+      return { ok: false, runs: [], error: permissionHint(perms.missing) };
+    }
 
     const end = new Date();
     const startD = new Date(end.getTime() - daysBack * 86400000);
@@ -187,8 +194,35 @@ export async function fetchWatchRuns(daysBack = 90): Promise<FetchWatchResult> {
     runs.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
     return { ok: true, runs: runs.slice(0, 80), rawCount: raw.length, skippedStrength: 0, strengthCount, skippedNoSignal, rangeStartISO: startD.toISOString() };
   } catch (e) {
-    return { ok: false, runs: [], error: e instanceof Error ? e.message : 'Erro ao ler o relógio' };
+    return { ok: false, runs: [], error: describeHealthError(e) };
   }
+}
+
+const PERM_LABEL: Record<string, string> = {
+  READ_EXERCISE: 'sessões de exercício', READ_HEART_RATE: 'frequência cardíaca', READ_DISTANCE: 'distância',
+  READ_ACTIVE_CALORIES_BURNED: 'calorias ativas', READ_TOTAL_CALORIES_BURNED: 'calorias totais', READ_ELEVATION_GAINED: 'elevação',
+  READ_SPEED: 'velocidade', READ_STEPS: 'passos', READ_STEPS_CADENCE: 'cadência', READ_CYCLING_PEDALING_CADENCE: 'cadência de pedal',
+  READ_POWER: 'potência', READ_RESTING_HEART_RATE: 'FC de repouso', READ_EXERCISE_ROUTE: 'rota GPS',
+  READ_HEALTH_DATA_IN_BACKGROUND: 'leitura em segundo plano',
+};
+
+/** Lista legível do que falta conceder no Health Connect (nomes vêm como android.permission.health.READ_X). */
+export function permissionHint(missing: string[]): string {
+  const names = missing.map((m) => PERM_LABEL[m.replace(/^.*\./, '')] ?? m.replace(/^.*\./, '')).filter(Boolean);
+  return `Permissões do Health Connect incompletas. Abra Health Connect › Permissões de apps › Coach EDN e ative tudo. Faltando: ${names.join(', ')}.`;
+}
+
+/** Mensagem PT-BR para erro do plugin nativo (códigos HEALTH_*, SecurityException, APK antigo). */
+export function describeHealthError(e: unknown): string {
+  const msg = e instanceof Error ? e.message : typeof e === 'string' ? e : (e as { message?: string })?.message ?? '';
+  if (/SecurityException|Permissão do Health Connect|Sem permissão/i.test(msg)) {
+    return 'Permissão do Health Connect negada ou incompleta. Abra Health Connect › Permissões de apps › Coach EDN e ative todas as leituras, depois tente de novo.';
+  }
+  if (/^HEALTH_QUERY_WORKOUTS$/.test(msg.trim())) {
+    return 'O Health Connect recusou a leitura (geralmente permissão incompleta). Atualize o app para a versão mais nova e confira as permissões em Health Connect › Permissões de apps › Coach EDN.';
+  }
+  if (/^HEALTH_[A-Z_]+/.test(msg)) return `Falha no Health Connect: ${msg}`;
+  return msg || 'Erro ao ler o relógio';
 }
 
 /** Intensidade por velocidade — só faz sentido para corrida/caminhada (compat). */

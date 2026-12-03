@@ -5,7 +5,7 @@ import { legacySportTypeOf, energyModalityOf, activityKindOf, sportKeyOf } from 
 import { planBackfill, backfillSql, syntheticRows } from '../src/lib/sports/backfill';
 import { mergeForInsert, isMissingColumn } from '../src/lib/sports/persist';
 import { classifyNativeWorkout, isStrengthWorkout, toCardioRow } from '../src/lib/wearables/native-normalize';
-import { toWatchRun } from '../src/lib/wearables/import-runs';
+import { toWatchRun, describeHealthError, permissionHint } from '../src/lib/wearables/import-runs';
 import { normalizeSportType } from '../src/lib/cardio/sport-types';
 import { normalizeModality } from '../src/lib/edn/nutrition-input';
 import { getSportProfile } from '../src/lib/edn/sport-intelligence-profiles';
@@ -145,6 +145,15 @@ ok(isMissingColumn({ code: '42703' }) && isMissingColumn({ code: 'PGRST204', mes
   const swim = buildActivity({ externalId: 's', provider: 'health_connect', sportType: 'swimming', sourceSportType: 'EXERCISE_TYPE_74', exerciseType: HC.SWIMMING_POOL, startedAt: ISO(0), endedAt: ISO(48), durationSeconds: 2880, distanceMeters: 1500, hasRoute: false, hasHeartRateSamples: false, route: [], heartRateSamples: [], laps: Array.from({ length: 60 }, (_, i) => ({ startedAt: ISO(0, i * 48), endedAt: ISO(0, i * 48 + 48), lengthMeters: 25 })) });
   const e2 = applyAthleteEdits({ id: 's', type: swim.row.type, duration_min: 48, ms: swim.multisport }, { specific: { poolLengthM: '50' } });
   ok((e2.multisportPatch.specific_metrics as Record<string, unknown>).poolLengthM === 50 && ((e2.multisportPatch.provenance as unknown as { original: Record<string, unknown> }).original).poolLengthM === 25, 'M08: valor medido original preservado em provenance.original');
+}
+
+// ── erros do Health Connect legíveis (bug apk-v2038: tela mostrava só "HEALTH_QUERY_WORKOUTS") ──
+{
+  ok(/Atualize o app|permissão/i.test(describeHealthError(new Error('HEALTH_QUERY_WORKOUTS'))) && !/^HEALTH_QUERY_WORKOUTS$/.test(describeHealthError(new Error('HEALTH_QUERY_WORKOUTS'))), 'código cru do APK antigo vira orientação em PT-BR');
+  ok(/Permissão do Health Connect/.test(describeHealthError(new Error('Permissão do Health Connect negada ou incompleta: java.lang.SecurityException'))), 'SecurityException vira pedido de permissão');
+  ok(describeHealthError(new Error('HEALTH_QUERY_DETAILS: IllegalStateException: x')).startsWith('Falha no Health Connect'), 'outros códigos HEALTH_* mantêm a causa');
+  const hint = permissionHint(['android.permission.health.READ_EXERCISE', 'android.permission.health.READ_HEART_RATE']);
+  ok(/sessões de exercício, frequência cardíaca/.test(hint) && /Permissões de apps/.test(hint), `lista legível do que falta (${hint.slice(-60)})`);
 }
 
 if (fail) { console.error(`${fail} testes falharam`); process.exit(1); } else console.log('TODOS OS TESTES PASSARAM');

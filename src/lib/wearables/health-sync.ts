@@ -37,7 +37,10 @@ export async function runHealthSync(supabase: SB, userId: string): Promise<SyncR
   if (!perms.granted) {
     try { perms = await CoachEdnHealth.requestHealthPermissions(); } catch { /* usuário pode recusar */ }
   }
-  if (!perms.granted) return { state: 'permission_required', imported: 0, enriched: 0, skipped: 0, lastSyncAt: now };
+  // Só a permissão das sessões (READ_EXERCISE) é bloqueante; as demais (FC, rota, segundo plano…) apenas reduzem
+  // o detalhe. Antes, qualquer uma faltando travava o sync inteiro em permission_required.
+  const exerciseMissing = !perms.granted && (perms.missing ?? []).some((m) => /READ_EXERCISE$/.test(m));
+  if (exerciseMissing || (!perms.granted && !Array.isArray(perms.missing))) return { state: 'permission_required', imported: 0, enriched: 0, skipped: 0, lastSyncAt: now };
 
   // cursor
   const prof = (await supabase.from('profiles').select('last_health_sync_at, age, gender').eq('id', userId).maybeSingle()).data ?? {};
