@@ -7,6 +7,9 @@
 // tratamento multiesporte (hoje centrado em corrida). Puro/determinístico.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { getModality } from '../sports/catalog';
+import { modalityFromText, sportKeyOf } from '../sports/legacy-map';
+
 export type SportKey = 'running' | 'walking' | 'cycling' | 'swimming' | 'hiit' | 'rowing' | 'trail' | 'other';
 
 export interface SportProfile {
@@ -31,15 +34,25 @@ const PROFILES: Record<SportKey, SportProfile> = {
   other: { sport: 'other', label: 'Outro', primaryMetrics: ['duration', 'hr'], loadDriver: 'duration', progressionUnit: 'minutes_per_week', fatigueFocus: 'mixed', usesGps: false, safetyNotes: [] },
 };
 
+/**
+ * Fase 1: deriva do catálogo único (texto → modalityId → SportKey). Aceita também um `modalityId`
+ * canônico direto (`cardio.trail`, `swim.pool`…). O fallback por regex só entra quando o catálogo não
+ * reconhece o texto (ex.: `athlete_sport` antigo como "corrida_recreativa").
+ */
 export function getSportProfile(sport: string | null | undefined): SportProfile {
-  const s = String(sport ?? '').toLowerCase();
-  if (/trail|trilha/.test(s)) return PROFILES.trail;
-  if (/run|corr/.test(s)) return PROFILES.running;
-  if (/walk|caminh/.test(s)) return PROFILES.walking;
-  if (/cycl|bike|bicicl|ciclis|mtb/.test(s)) return PROFILES.cycling;
-  if (/swim|nata|nado/.test(s)) return PROFILES.swimming;
-  if (/hiit|interval/.test(s)) return PROFILES.hiit;
-  if (/row|remo/.test(s)) return PROFILES.rowing;
+  const s = String(sport ?? '').trim();
+  if (!s) return PROFILES.other;
+  if (getModality(s)) return PROFILES[sportKeyOf(s)];
+  const mid = modalityFromText(s);
+  if (mid !== 'other.unknown') return PROFILES[sportKeyOf(mid)];
+  const l = s.toLowerCase();
+  if (/trail|trilha/.test(l)) return PROFILES.trail;
+  if (/run|corr/.test(l)) return PROFILES.running;
+  if (/walk|caminh/.test(l)) return PROFILES.walking;
+  if (/cycl|bike|bicicl|ciclis|mtb/.test(l)) return PROFILES.cycling;
+  if (/swim|nata|nado/.test(l)) return PROFILES.swimming;
+  if (/hiit|interval/.test(l)) return PROFILES.hiit;
+  if (/row|remo/.test(l)) return PROFILES.rowing;
   return PROFILES.other;
 }
 

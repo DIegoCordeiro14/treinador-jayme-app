@@ -1,27 +1,49 @@
 /**
- * Importa corridas do relógio (com rota de GPS) via Health Connect (Android).
- * Usa o plugin capacitor-health (HealthPlugin.queryWorkouts) com includeRoute=true.
- * Funciona apenas no app instalado e quando o relógio sincronizou o treino COM rota
- * para o Health Connect. (iOS/HealthKit: rota ainda não exposta pelo plugin atual.)
+ * Importa atividades do relógio (com rota de GPS quando houver) via Health Connect (Android).
+ * Usa o plugin nativo (CoachEdnHealth) ou o legado (capacitor-health HealthPlugin) com includeRoute=true.
+ * Funciona apenas no app instalado e quando o relógio sincronizou o treino para o Health Connect.
+ *
+ * Fase 1 (docs/multisport-intelligence/07): a modalidade vem do catálogo único (`modalityId`, confiança,
+ * candidatas) e a musculação feita fora do app deixa de ser descartada (F7) — ela é marcada `isStrength` para
+ * que a tela exclua só as que casam com uma sessão do Coach.
  */
 import { normalizeSportType, sportUsesGps, SPORT_LABEL, type SportActivityType } from '@/lib/cardio/sport-types';
+import { normalizeNative } from '@/lib/sports/to-activity';
+import { getModality, labelOf, familyOf, type ModalityId } from '@/lib/sports/catalog';
+import type { Normalized } from '@/lib/sports/normalize';
+import type { NativeWorkout } from '@/native/health/definitions';
 
 export interface WatchRun {
   externalId: string;
-  type: string;                 // rótulo legível (compat)
-  sportType: SportActivityType; // categoria normalizada (26 esportes)
+  type: string;                 // rótulo legível (compat) — agora o rótulo PT do catálogo
+  sportType: SportActivityType; // categoria legada (26 esportes), derivada do catálogo
   sportLabel: string;           // rótulo do esporte
   usesGps: boolean;             // se o esporte tipicamente usa GPS/rota
+  /** Fase 1 — modalidade canônica e como foi inferida. */
+  modalityId: ModalityId;
+  confidence: Normalized['confidence'];
+  needsConfirmation: boolean;
+  candidates: ModalityId[];
+  sourceTypeRaw: string | null;
+  title: string | null;
+  isStrength: boolean;
   startedAt: string;            // ISO
+  endedAt: string;              // ISO
   durationMin: number;
   distanceKm: number;
   calories: number | null;
+  caloriesActive: number | null;
+  caloriesTotal: number | null;
   avgHr: number | null;
   maxHr: number | null;
   distanceMeters: number | null;
+  elevationGainM: number | null;
+  cadence: number | null;
   coordinates: { lat: number; lng: number }[];
   gpsPoints: { lat: number; lng: number; t: string | null; altitude: number | null }[];
   heartRateSamples: { t: string | null; bpm: number }[];
+  /** Transporte puro da origem (segmentos/voltas/dispositivo), quando o plugin nativo trouxer. */
+  native: Partial<NativeWorkout>;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -38,7 +60,75 @@ function extractRoute(wk: any): { lat: number; lng: number; t: string | null; al
   return out;
 }
 
-export interface FetchWatchResult { ok: boolean; runs: WatchRun[]; error?: string; rawCount?: number; skippedStrength?: number; skippedNoSignal?: number; rangeStartISO?: string }
+export interface FetchWatchResult { ok: boolean; runs: WatchRun[]; error?: string; rawCount?: number; skippedStrength?: number; skippedNoSignal?: number; rangeStartISO?: string; strengthCount?: number }
+
+/**
+ * Converte um registro cru do plugin (qualquer dos dois contratos) em WatchRun. PURO (exportado para teste).
+ * Devolve null quando não há sinal de atividade.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function toWatchRun(wk: any): WatchRun | null {
+  const gpts = extractRoute(wk);
+  const coords = gpts.map(p => ({ lat: p.lat, lng: p.lng }));
+  const distM = num(wk?.distance) ?? num(wk?.distanceMeters) ?? 0;
+  const distanceKm = distM > 0 ? Math.round((distM / 1000) * 1000) / 1000 : 0;
+  const startISO: string | null = wk?.startDate ?? wk?.startTime ?? wk?.startedAt ?? null;
+  const endISO: string | null = wk?.endDate ?? wk?.endTime ?? wk?.endedAt ?? null;
+  const durationSec = num(wk?.duration) ?? num(wk?.durationSeconds) ?? (startISO && endISO ? (new Date(endISO).getTime() - new Date(startISO).getTime()) / 1000 : 0);
+  const durationMin = Math.max(1, Math.round((durationSec || 0) / 60));
+  const calActive = num(wk?.activeCalories) ?? num(wk?.caloriesActive);
+  const calTotal = num(wk?.totalCalories) ?? num(wk?.caloriesTotal) ?? num(wk?.calories);
+  const cal = calActive ?? calTotal;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const hrRaw = (wk?.heartRate ?? wk?.heartRateSamples ?? []) as any[];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const hrSamples = hrRaw.map((h: any) => ({ t: h?.time ?? h?.timestamp ?? h?.recordedAt ?? null, bpm: num(h?.bpm) ?? num(h?.value) })).filter((x: any) => x.bpm != null) as { t: string | null; bpm: number }[];
+  const bpms = hrSamples.map(h => h.bpm);
+  const avgHr = bpms.length ? Math.round(bpms.reduce((a, b) => a + b, 0) / bpms.length) : (num(wk?.avgHeartRate) ?? num(wk?.avg_hr));
+  const maxHr = bpms.length ? Math.max(...bpms) : (num(wk?.maxHeartRate) ?? num(wk?.max_hr));
+  const wtypeRaw = String(wk?.sourceSportType ?? wk?.workoutType ?? wk?.type ?? wk?.exerciseType ?? wk?.sportType ?? '');
+  const title: string | null = wk?.title ?? wk?.name ?? wk?.workoutName ?? wk?.notes ?? null;
+  const started = startISO ?? new Date().toISOString();
+  const ended = endISO ?? new Date(new Date(started).getTime() + durationMin * 60000).toISOString();
+
+  const native: NativeWorkout = {
+    externalId: (wk?.externalId ?? wk?.id) ? String(wk.externalId ?? wk.id) : `${started}|${wtypeRaw}|${distanceKm}`,
+    provider: String(wk?.provider ?? 'health_connect'),
+    sportType: String(wk?.sportType ?? normalizeSportType(wtypeRaw)),
+    sourceSportType: wtypeRaw || null,
+    exerciseType: num(wk?.exerciseTypeInt ?? wk?.exerciseTypeId) ?? (typeof wk?.exerciseType === 'number' ? wk.exerciseType : null),
+    title, notes: wk?.notes ?? null,
+    dataOrigin: wk?.dataOrigin ?? wk?.deviceName ?? wk?.sourceName ?? null,
+    device: wk?.device ?? null, recordingMethod: wk?.recordingMethod ?? null, lastModifiedAt: wk?.lastModifiedAt ?? null,
+    segments: wk?.segments ?? null, laps: wk?.laps ?? null, steps: num(wk?.steps), powerAvgW: num(wk?.powerAvgW), strokes: num(wk?.strokes), strokeStyle: wk?.strokeStyle ?? null,
+    startedAt: started, endedAt: ended, durationSeconds: Math.round(durationSec || durationMin * 60),
+    distanceMeters: distM > 0 ? distM : null, caloriesActive: calActive, caloriesTotal: calTotal,
+    avgHeartRate: avgHr, maxHeartRate: maxHr, cadence: num(wk?.cadence), elevationGainMeters: num(wk?.elevationGain ?? wk?.elevationGainMeters),
+    hasRoute: coords.length > 1, hasHeartRateSamples: bpms.length > 0,
+  };
+  const n = normalizeNative(native);
+  const modalityId = n.preferred ?? n.modalityId;
+  const def = getModality(modalityId);
+  const sportType = normalizeSportType(wtypeRaw || title || '');
+  const usesGps = def ? def.usesGps : sportUsesGps(sportType);
+  const sportLabel = def ? labelOf(modalityId) : SPORT_LABEL[sportType];
+  const hasSignal = coords.length >= 2 || distanceKm > 0 || (cal != null && cal > 0) || bpms.length > 0 || (durationSec || 0) >= 60;
+  if (!hasSignal) return null;
+  return {
+    externalId: native.externalId,
+    type: sportLabel, sportType, sportLabel, usesGps,
+    modalityId, confidence: n.confidence, needsConfirmation: n.needsConfirmation, candidates: n.candidates, sourceTypeRaw: wtypeRaw || null, title,
+    isStrength: familyOf(modalityId) === 'strength',
+    startedAt: started, endedAt: ended,
+    durationMin, distanceKm,
+    calories: cal != null ? Math.round(cal) : null, caloriesActive: calActive, caloriesTotal: calTotal,
+    avgHr, maxHr,
+    distanceMeters: distM > 0 ? distM : null,
+    elevationGainM: native.elevationGainMeters ?? null, cadence: native.cadence ?? null,
+    coordinates: coords, gpsPoints: gpts, heartRateSamples: hrSamples,
+    native,
+  };
+}
 
 export async function fetchWatchRuns(daysBack = 90): Promise<FetchWatchResult> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -76,53 +166,21 @@ export async function fetchWatchRuns(daysBack = 90): Promise<FetchWatchResult> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const raw = (r?.workouts ?? []) as any[];
     const runs: WatchRun[] = [];
-    let skippedStrength = 0; let skippedNoSignal = 0;
+    let skippedNoSignal = 0; let strengthCount = 0;
     for (const wk of raw) {
-      const gpts = extractRoute(wk);
-      const coords = gpts.map(p => ({ lat: p.lat, lng: p.lng }));
-      const distM = num(wk?.distance) ?? num(wk?.distanceMeters) ?? 0;
-      const distanceKm = distM > 0 ? Math.round((distM / 1000) * 1000) / 1000 : 0;
-      const startISO: string | null = wk?.startDate ?? wk?.startTime ?? wk?.startedAt ?? null;
-      const endISO: string | null = wk?.endDate ?? wk?.endTime ?? wk?.endedAt ?? null;
-      const durationSec = num(wk?.duration) ?? num(wk?.durationSeconds) ?? (startISO && endISO ? (new Date(endISO).getTime() - new Date(startISO).getTime()) / 1000 : 0);
-      const durationMin = Math.max(1, Math.round((durationSec || 0) / 60));
-      const cal = num(wk?.calories) ?? num(wk?.totalCalories) ?? num(wk?.activeCalories) ?? num(wk?.caloriesActive) ?? num(wk?.caloriesTotal);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const hrRaw = (wk?.heartRate ?? []) as any[];
-      const hrSamples = hrRaw.map((h: any) => ({ t: h?.time ?? h?.timestamp ?? h?.recordedAt ?? null, bpm: num(h?.bpm) ?? num(h?.value) })).filter((x: any) => x.bpm != null) as { t: string | null; bpm: number }[];
-      const bpms = hrSamples.map(h => h.bpm);
-      const avgHr = bpms.length ? Math.round(bpms.reduce((a, b) => a + b, 0) / bpms.length) : (num(wk?.avgHeartRate) ?? num(wk?.avg_hr));
-      const maxHr = bpms.length ? Math.max(...bpms) : (num(wk?.maxHeartRate) ?? num(wk?.max_hr));
-      const wtypeRaw = String(wk?.workoutType ?? wk?.type ?? wk?.exerciseType ?? wk?.sportType ?? wk?.sourceSportType ?? '');
-      const sportType = normalizeSportType(wtypeRaw);
-      const usesGps = sportUsesGps(sportType);
-      const sportLabel = SPORT_LABEL[sportType];
-      // Multiesporte: mantém toda atividade com duração/distância/FC ou rota — não só corrida/caminhada.
-      // Dedup vs força: musculação é registrada em workout_sessions, não como cardio.
-      if (sportType === 'musculacao') { skippedStrength++; continue; }
-      const hasSignal = coords.length >= 2 || distanceKm > 0 || (cal != null && cal > 0) || bpms.length > 0 || durationMin >= 1;
-      if (!hasSignal) { skippedNoSignal++; continue; }
-      runs.push({
-        externalId: (wk?.externalId ?? wk?.id) ? String(wk.externalId ?? wk.id) : `${startISO ?? ''}|${sportType}|${distanceKm}`,
-        type: sportLabel,
-        sportType, sportLabel, usesGps,
-        startedAt: startISO ?? new Date().toISOString(),
-        durationMin, distanceKm,
-        calories: cal != null ? Math.round(cal) : null,
-        avgHr, maxHr,
-        distanceMeters: distM > 0 ? distM : null,
-        coordinates: coords,
-        gpsPoints: gpts,
-        heartRateSamples: hrSamples,
-      });
+      const run = toWatchRun(wk);
+      if (!run) { skippedNoSignal++; continue; }
+      if (run.isStrength) strengthCount++;
+      runs.push(run);
     }
     runs.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
-    return { ok: true, runs: runs.slice(0, 80), rawCount: raw.length, skippedStrength, skippedNoSignal, rangeStartISO: startD.toISOString() };
+    return { ok: true, runs: runs.slice(0, 80), rawCount: raw.length, skippedStrength: 0, strengthCount, skippedNoSignal, rangeStartISO: startD.toISOString() };
   } catch (e) {
     return { ok: false, runs: [], error: e instanceof Error ? e.message : 'Erro ao ler o relógio' };
   }
 }
 
+/** Intensidade por velocidade — só faz sentido para corrida/caminhada (compat). */
 export function runIntensity(distanceKm: number, durationMin: number): string {
   const speed = durationMin > 0 ? distanceKm / (durationMin / 60) : 0;
   return speed > 12 ? 'muito alta' : speed > 8 ? 'alta' : speed > 5 ? 'moderada' : 'leve';

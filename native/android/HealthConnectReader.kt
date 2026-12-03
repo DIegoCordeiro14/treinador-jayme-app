@@ -5,19 +5,33 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+import androidx.health.connect.client.records.CyclingPedalingCadenceRecord
 import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ElevationGainedRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.PowerRecord
+import androidx.health.connect.client.records.SpeedRecord
+import androidx.health.connect.client.records.StepsCadenceRecord
+import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.records.SwimmingStrokesRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
+import androidx.health.connect.client.records.metadata.Device
+import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import java.time.Instant
 
 /**
  * Leitura de histórico via Health Connect. Correlaciona a sessão de exercício com
- * FC/distância/calorias/elevação e a Exercise Route pela janela temporal.
- * Preserva timestamps individuais de FC. Não sintetiza dados ausentes.
+ * FC/distância/calorias/elevação/velocidade/cadência/braçadas/potência e a Exercise
+ * Route pela janela temporal. Preserva timestamps individuais de FC. Não sintetiza
+ * dados ausentes: cada leitura auxiliar devolve null quando não há registro ou quando
+ * o tipo não está disponível no aparelho (try/catch por leitura).
+ *
+ * Fase 1 (docs/multisport-intelligence/07 §4): transporta título, notas, dispositivo,
+ * método de registro, última modificação, segmentos e voltas. A modalidade canônica
+ * é resolvida no TS (src/lib/sports/catalog.ts) a partir de exerciseType + title.
  */
 class HealthConnectReader(private val context: Context) {
 
@@ -30,6 +44,12 @@ class HealthConnectReader(private val context: Context) {
     HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
     HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class),
     HealthPermission.getReadPermission(ElevationGainedRecord::class),
+    HealthPermission.getReadPermission(SpeedRecord::class),
+    HealthPermission.getReadPermission(StepsRecord::class),
+    HealthPermission.getReadPermission(StepsCadenceRecord::class),
+    HealthPermission.getReadPermission(CyclingPedalingCadenceRecord::class),
+    HealthPermission.getReadPermission(SwimmingStrokesRecord::class),
+    HealthPermission.getReadPermission(PowerRecord::class),
   )
 
   fun isAvailable(): Boolean =
@@ -68,6 +88,13 @@ class HealthConnectReader(private val context: Context) {
     return recs.sumOf { it.energy.inKilocalories }
   }
 
+  private suspend fun sumTotalCalories(start: Instant, end: Instant): Double? = try {
+    val recs = client.readRecords(
+      ReadRecordsRequest(TotalCaloriesBurnedRecord::class, TimeRangeFilter.between(start, end))
+    ).records
+    if (recs.isEmpty()) null else recs.sumOf { it.energy.inKilocalories }
+  } catch (_: Exception) { null }
+
   private suspend fun sumElevationMeters(start: Instant, end: Instant): Double? {
     return try {
       val recs = client.readRecords(
@@ -76,6 +103,101 @@ class HealthConnectReader(private val context: Context) {
       if (recs.isEmpty()) null else recs.sumOf { it.elevation.inMeters }
     } catch (_: Exception) { null }
   }
+
+  private suspend fun avgSpeedMps(start: Instant, end: Instant): Double? = try {
+    val samples = client.readRecords(
+      ReadRecordsRequest(SpeedRecord::class, TimeRangeFilter.between(start, end))
+    ).records.flatMap { it.samples }
+    if (samples.isEmpty()) null else samples.map { it.speed.inMetersPerSecond }.average()
+  } catch (_: Exception) { null }
+
+  private suspend fun sumSteps(start: Instant, end: Instant): Long? = try {
+    val recs = client.readRecords(
+      ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(start, end))
+    ).records
+    if (recs.isEmpty()) null else recs.sumOf { it.count }
+  } catch (_: Exception) { null }
+
+  private suspend fun avgStepsCadence(start: Instant, end: Instant): Double? = try {
+    val samples = client.readRecords(
+      ReadRecordsRequest(StepsCadenceRecord::class, TimeRangeFilter.between(start, end))
+    ).records.flatMap { it.samples }
+    if (samples.isEmpty()) null else samples.map { it.rate }.average()
+  } catch (_: Exception) { null }
+
+  private suspend fun avgCyclingCadence(start: Instant, end: Instant): Double? = try {
+    val samples = client.readRecords(
+      ReadRecordsRequest(CyclingPedalingCadenceRecord::class, TimeRangeFilter.between(start, end))
+    ).records.flatMap { it.samples }
+    if (samples.isEmpty()) null else samples.map { it.revolutionsPerMinute }.average()
+  } catch (_: Exception) { null }
+
+  private suspend fun avgPowerWatts(start: Instant, end: Instant): Double? = try {
+    val samples = client.readRecords(
+      ReadRecordsRequest(PowerRecord::class, TimeRangeFilter.between(start, end))
+    ).records.flatMap { it.samples }
+    if (samples.isEmpty()) null else samples.map { it.power.inWatts }.average()
+  } catch (_: Exception) { null }
+
+  /** Braçadas: total e estilo dominante (por contagem). */
+  private suspend fun swimmingStrokes(start: Instant, end: Instant): Pair<Long?, String?> = try {
+    val recs = client.readRecords(
+      ReadRecordsRequest(SwimmingStrokesRecord::class, TimeRangeFilter.between(start, end))
+    ).records
+    if (recs.isEmpty()) Pair(null, null) else {
+      val total = recs.sumOf { it.count }
+      val dominant = recs.groupBy { it.type }.maxByOrNull { e -> e.value.sumOf { it.count } }?.key
+      Pair(total, dominant?.let { strokeStyleName(it) })
+    }
+  } catch (_: Exception) { Pair(null, null) }
+
+  private fun strokeStyleName(type: Int): String = when (type) {
+    SwimmingStrokesRecord.SWIMMING_TYPE_FREESTYLE -> "freestyle"
+    SwimmingStrokesRecord.SWIMMING_TYPE_BACKSTROKE -> "backstroke"
+    SwimmingStrokesRecord.SWIMMING_TYPE_BREASTSTROKE -> "breaststroke"
+    SwimmingStrokesRecord.SWIMMING_TYPE_BUTTERFLY -> "butterfly"
+    SwimmingStrokesRecord.SWIMMING_TYPE_MIXED -> "mixed"
+    else -> "other"
+  }
+
+  private fun deviceTypeName(type: Int): String = when (type) {
+    Device.TYPE_WATCH -> "watch"
+    Device.TYPE_PHONE -> "phone"
+    Device.TYPE_RING -> "ring"
+    Device.TYPE_CHEST_STRAP -> "chest_strap"
+    Device.TYPE_HEAD_MOUNTED -> "head_mounted"
+    Device.TYPE_SCALE -> "scale"
+    Device.TYPE_FITNESS_BAND -> "fitness_band"
+    else -> "unknown"
+  }
+
+  private fun recordingMethodName(method: Int): String = when (method) {
+    Metadata.RECORDING_METHOD_ACTIVELY_RECORDED -> "active"
+    Metadata.RECORDING_METHOD_AUTOMATICALLY_RECORDED -> "automatic"
+    Metadata.RECORDING_METHOD_MANUAL_ENTRY -> "manual"
+    else -> "unknown"
+  }
+
+  private fun deviceOf(s: ExerciseSessionRecord): NativeDevice? = try {
+    val d = s.metadata.device ?: return null
+    NativeDevice(d.manufacturer, d.model, deviceTypeName(d.type))
+  } catch (_: Exception) { null }
+
+  private fun segmentsOf(s: ExerciseSessionRecord): List<NativeSegment> = try {
+    s.segments.map { NativeSegment("SEGMENT_TYPE_${it.segmentType}", it.startTime.toString(), it.endTime.toString(), it.repetitions) }
+  } catch (_: Exception) { emptyList() }
+
+  private fun lapsOf(s: ExerciseSessionRecord): List<NativeLap> = try {
+    s.laps.map { NativeLap(it.startTime.toString(), it.endTime.toString(), it.length?.inMeters) }
+  } catch (_: Exception) { emptyList() }
+
+  // Tipos em que a cadência faz sentido como passos/min (demais: pedaladas/min).
+  private fun isStepCadenceType(t: Int): Boolean = t == ExerciseSessionRecord.EXERCISE_TYPE_RUNNING ||
+    t == ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL || t == ExerciseSessionRecord.EXERCISE_TYPE_WALKING ||
+    t == ExerciseSessionRecord.EXERCISE_TYPE_HIKING
+
+  private fun isCyclingType(t: Int): Boolean = t == ExerciseSessionRecord.EXERCISE_TYPE_BIKING ||
+    t == ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY
 
   // Rota via Exercise Route: a API varia por versao do Health Connect
   // (exerciseRouteResult). Para garantir compilacao estavel, a rota das corridas
@@ -87,13 +209,24 @@ class HealthConnectReader(private val context: Context) {
     val hr = heartRateWindow(s.startTime, s.endTime)
     val dist = sumDistanceMeters(s.startTime, s.endTime)
     val cal = sumActiveCalories(s.startTime, s.endTime)
+    val calTotal = sumTotalCalories(s.startTime, s.endTime)
     val elev = sumElevationMeters(s.startTime, s.endTime)
+    val speed = avgSpeedMps(s.startTime, s.endTime)
+    val steps = sumSteps(s.startTime, s.endTime)
+    val cadence = when {
+      isStepCadenceType(s.exerciseType) -> avgStepsCadence(s.startTime, s.endTime)
+      isCyclingType(s.exerciseType) -> avgCyclingCadence(s.startTime, s.endTime)
+      else -> avgStepsCadence(s.startTime, s.endTime) ?: avgCyclingCadence(s.startTime, s.endTime)
+    }
+    val power = avgPowerWatts(s.startTime, s.endTime)
+    val (strokes, strokeStyle) = swimmingStrokes(s.startTime, s.endTime)
     val bpms = hr.map { it.bpm }
     val hasRoute = false
+    val origin = try { s.metadata.dataOrigin.packageName } catch (_: Exception) { null }
     return NativeWorkout(
       externalId = s.metadata.id,
       provider = "health_connect",
-      deviceName = s.metadata.dataOrigin.packageName,
+      deviceName = origin,
       sportType = SportMap.keyword(s.exerciseType),
       sourceSportType = SportMap.rawName(s.exerciseType),
       startedAt = s.startTime.toString(),
@@ -101,13 +234,27 @@ class HealthConnectReader(private val context: Context) {
       durationSeconds = (s.endTime.epochSecond - s.startTime.epochSecond),
       distanceMeters = dist,
       caloriesActive = cal,
-      caloriesTotal = null,
+      caloriesTotal = calTotal,
       avgHeartRate = if (bpms.isNotEmpty()) bpms.average().toInt() else null,
       maxHeartRate = bpms.maxOrNull(),
-      cadence = null,
+      cadence = cadence,
       elevationGainMeters = elev,
       hasRoute = hasRoute,
       hasHeartRateSamples = hr.isNotEmpty(),
+      exerciseType = s.exerciseType,
+      title = try { s.title } catch (_: Exception) { null },
+      notes = try { s.notes } catch (_: Exception) { null },
+      device = deviceOf(s),
+      dataOrigin = origin,
+      recordingMethod = try { recordingMethodName(s.metadata.recordingMethod) } catch (_: Exception) { null },
+      lastModifiedAt = try { s.metadata.lastModifiedTime.toString() } catch (_: Exception) { null },
+      segments = segmentsOf(s).ifEmpty { null },
+      laps = lapsOf(s).ifEmpty { null },
+      avgSpeedMps = speed,
+      steps = steps,
+      powerAvgW = power,
+      strokes = strokes,
+      strokeStyle = strokeStyle,
     )
   }
 
@@ -132,7 +279,11 @@ class HealthConnectReader(private val context: Context) {
     val sessions = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, range)).records
     val s = sessions.firstOrNull { it.metadata.id == externalId } ?: sessions.firstOrNull()
       ?: return NativeWorkoutDetails(
-        NativeWorkout(externalId, "health_connect", null, "other", null, startIso, endIso, 0, null, null, null, null, null, null, null, false, false),
+        NativeWorkout(
+          externalId = externalId, provider = "health_connect", deviceName = null, sportType = "other", sourceSportType = null,
+          startedAt = startIso, endedAt = endIso, durationSeconds = 0, distanceMeters = null, caloriesActive = null, caloriesTotal = null,
+          avgHeartRate = null, maxHeartRate = null, cadence = null, elevationGainMeters = null, hasRoute = false, hasHeartRateSamples = false,
+        ),
         emptyList(), emptyList()
       )
     val workout = mapSession(s)

@@ -43,3 +43,16 @@ Esta entrega é **auditoria + proposta**. O que foi validado é o estado atual; 
 | Fadiga por perfil em vez de `'running'` | médio (muda números do pré-treino) | comparar antes/depois nos 38 sinais existentes; fase com flag `MULTISPORT_FATIGUE=off` por 1 semana |
 | Calendário unificado | baixo-médio (UI) | camada `legacy` lê `schedule_config` igual a hoje; novas tabelas vazias não mudam nada |
 | Changes API | médio (nativo) | fallback por janela quando token expira; rollback = manter leitura por tempo |
+
+## 4. Fase 1 — o que exige o build do CI (Kotlin não compila local; projeto Android é gerado no workflow)
+
+`HealthConnectReader.kt` passou a ler `TotalCaloriesBurnedRecord`, `SpeedRecord`, `StepsRecord`, `StepsCadenceRecord`, `CyclingPedalingCadenceRecord`, `PowerRecord`, `SwimmingStrokesRecord` e a transportar `title/notes/segments/laps/metadata.device/recordingMethod/lastModifiedTime`. Cada leitura nova está em `try/catch → null`, então um tipo de registro ausente em runtime não quebra a sessão. Só um **símbolo** ausente quebraria a compilação — confirmar no primeiro build com `connect-client:1.1.0-alpha10`:
+
+| Símbolo | Se faltar |
+|---|---|
+| `Metadata.recordingMethod` + `RECORDING_METHOD_{ACTIVELY_RECORDED,AUTOMATICALLY_RECORDED,MANUAL_ENTRY}` | remover `recordingMethodName`, gravar `recordingMethod = null` |
+| `Device.TYPE_{HEAD_MOUNTED,SCALE,FITNESS_BAND}` | apagar o ramo (o `else → "unknown"` cobre) |
+| `SwimmingStrokesRecord.SWIMMING_TYPE_MIXED` | apagar o ramo |
+
+As seis permissões novas (`android.permission.health.READ_{SPEED,STEPS,…}`) aparecem no prompt do Health Connect; o manifesto gerado pelo workflow deriva do conjunto do plugin, sem edição manual.
+

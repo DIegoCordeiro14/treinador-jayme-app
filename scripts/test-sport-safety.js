@@ -1,5 +1,5 @@
-const { getSportProfile, listSportProfiles } = require('./.tmp/ss/sport-intelligence-profiles.js');
-const { planCardioSafety } = require('./.tmp/ss/cardio-safety-planner.js');
+const { getSportProfile, listSportProfiles } = require('./.tmp/ss/edn/sport-intelligence-profiles.js');
+const { planCardioSafety } = require('./.tmp/ss/edn/cardio-safety-planner.js');
 let pass=0, fail=0; const ok=(n,c)=>{c?pass++:(fail++,console.log('  FAIL:',n));};
 
 // SPORT PROFILES

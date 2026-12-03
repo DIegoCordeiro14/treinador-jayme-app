@@ -5,8 +5,14 @@ import androidx.health.connect.client.records.ExerciseSessionRecord as ESR
 /**
  * Mapeia exerciseType (Int) do Health Connect para palavra-chave que o
  * normalizeSportType() do TS reconhece. Usa apenas constantes de longa data
- * (garantidas na lib); o restante cai em "other" (a classificação fina do
- * caminho legado cobre os demais). Mantém o Int original em sourceSportType.
+ * (garantidas na lib); o restante cai em "other". Mantém o Int original em
+ * sourceSportType ("EXERCISE_TYPE_<n>").
+ *
+ * Fase 1 (docs/multisport-intelligence/07): a MODALIDADE CANÔNICA não é decidida
+ * aqui. O TS resolve `modality_id` a partir de `exerciseType` (Int, agora
+ * transportado em NativeWorkout.exerciseType) + `title` via
+ * src/lib/sports/catalog.ts (61 tipos do HC, 159 modos do Xiaomi Watch S4).
+ * Esta palavra-chave é apenas compatibilidade com o caminho legado.
  */
 object SportMap {
   fun keyword(exerciseType: Int): String = when (exerciseType) {

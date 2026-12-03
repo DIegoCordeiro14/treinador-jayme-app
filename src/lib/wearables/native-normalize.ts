@@ -1,10 +1,15 @@
 /**
  * Normalização determinística da camada nativa (transporte -> motores existentes).
  * Funções puras e testáveis: janela incremental, dedup, matching força↔wearable,
- * classificação de destino (enriquecer força / importar cardio / ignorar).
+ * classificação de destino (enriquecer força / importar atividade), linha de atividade.
+ *
+ * Fase 1 (docs/multisport-intelligence/07): a modalidade vem do catálogo único (`buildActivity`), força
+ * externa sem sessão do Coach deixa de ser descartada (F7) e vira atividade `strength.*` em cardio_sessions —
+ * participa de fadiga/recuperação/energia, sem gerar séries nem volume por músculo.
  */
 import type { NativeWorkout, NativeWorkoutDetails, SyncState } from '../../native/health/definitions';
-import { SPORT_LABEL, sportUsesGps, normalizeSportType, type SportActivityType } from '../cardio/sport-types';
+import { familyOf } from '../sports/catalog';
+import { buildActivity, normalizeNative, type ActivityBuild, type BuildOptions } from '../sports/to-activity';
 
 /** Janela incremental com overlap para não perder registros que sincronizam tarde. */
 export function incrementalWindow(lastSyncIso: string | null, nowIso: string, overlapMinutes = 10, maxDaysBack = 30): { startTime: string; endTime: string } {
@@ -27,8 +32,10 @@ export function dedupWorkouts<T extends { provider: string; externalId: string }
   return out;
 }
 
-export function isStrengthWorkout(w: { sportType: string }): boolean {
-  return normalizeSportType(w.sportType) === 'musculacao';
+/** Força (família `strength` do catálogo) — decide o matching com workout_sessions do Coach. */
+export function isStrengthWorkout(w: NativeWorkout | { sportType: string; sourceSportType?: string | null; provider?: string; title?: string | null }): boolean {
+  const n = normalizeNative({ externalId: '', provider: w.provider ?? 'health_connect', startedAt: '', endedAt: '', durationSeconds: 0, hasRoute: false, hasHeartRateSamples: false, ...w } as NativeWorkout);
+  return familyOf(n.preferred ?? n.modalityId) === 'strength';
 }
 
 export interface StrengthSessionRef { id: string; startedAt: string; endedAt: string | null }
@@ -54,42 +61,35 @@ export function matchStrengthWorkout(nativeW: { startedAt: string; endedAt: stri
 
 export type ImportDestination = 'enrich_strength' | 'import_cardio' | 'skip';
 
-/** Decide o destino de uma atividade nativa. */
+/**
+ * Decide o destino de uma atividade nativa.
+ * - força COM sessão do Coach na janela → enriquecer a sessão (FC por série);
+ * - força SEM sessão → importar como atividade `strength.*` (F7: antes era `skip`);
+ * - sem nenhum sinal (duração < 60 s, sem FC/distância/calorias/rota) → skip.
+ */
 export function classifyNativeWorkout(w: NativeWorkout, strengthSessions: StrengthSessionRef[]): { destination: ImportDestination; strengthSessionId?: string; reason: string } {
+  const hasSignal = w.hasRoute || (w.distanceMeters ?? 0) > 0 || (w.caloriesActive ?? w.caloriesTotal ?? 0) > 0 || w.hasHeartRateSamples || w.durationSeconds >= 60;
   if (isStrengthWorkout(w)) {
     const sid = matchStrengthWorkout(w, strengthSessions);
     if (sid) return { destination: 'enrich_strength', strengthSessionId: sid, reason: 'Força correspondente encontrada — enriquecer sessão existente.' };
-    // Força sem sessão do Coach: não cria cardio (evita duplicar musculação).
-    return { destination: 'skip', reason: 'Musculação sem sessão do Coach na janela — ignorada no cardio.' };
+    if (!hasSignal) return { destination: 'skip', reason: 'Sem sinal de atividade.' };
+    return { destination: 'import_cardio', reason: 'Musculação fora do app — importada como atividade (sem séries, só carga/fadiga/energia).' };
   }
-  const hasSignal = w.hasRoute || (w.distanceMeters ?? 0) > 0 || (w.caloriesActive ?? w.caloriesTotal ?? 0) > 0 || w.hasHeartRateSamples || w.durationSeconds >= 60;
   if (!hasSignal) return { destination: 'skip', reason: 'Sem sinal de atividade.' };
   return { destination: 'import_cardio', reason: 'Atividade de cardio/esporte importável.' };
 }
 
-/** Linha de cardio a partir do detalhe nativo (o chamador injeta user_id/session_id). */
-export function toCardioRow(d: NativeWorkoutDetails) {
-  const sport = normalizeSportType(d.sportType) as SportActivityType;
-  const distanceKm = (d.distanceMeters ?? 0) > 0 ? Math.round((d.distanceMeters! / 1000) * 1000) / 1000 : null;
-  const durationMin = Math.max(1, Math.round(d.durationSeconds / 60));
-  const coords = (d.route ?? []).map(p => ({ lat: p.latitude, lng: p.longitude }));
-  return {
-    performed_at: d.startedAt,
-    type: SPORT_LABEL[sport],
-    sport_type: sport,
-    source_sport_type: d.sourceSportType ?? null,
-    duration_min: durationMin,
-    distance_km: distanceKm,
-    calories_burned: d.caloriesActive ?? d.caloriesTotal ?? null,
-    avg_hr: d.avgHeartRate ?? null,
-    max_hr: d.maxHeartRate ?? null,
-    elevation_gain_m: d.elevationGainMeters ?? null,
-    cadence: d.cadence ?? null,
-    gps_track: coords.length > 1 ? { coordinates: coords, max_speed_kmh: 0 } : null,
-    source_provider: d.provider,
-    external_id: d.externalId,
-    uses_gps: sportUsesGps(sport),
-  };
+/**
+ * Linha de cardio a partir do detalhe nativo (o chamador injeta user_id/session_id).
+ * Compatibilidade: devolve só as colunas legadas. Use `toActivity` para ter também as colunas da Fase 1.
+ */
+export function toCardioRow(d: NativeWorkoutDetails, opts: BuildOptions = {}) {
+  return buildActivity(d, opts).row;
+}
+
+/** Linha legada + colunas novas + normalização (Fase 1). */
+export function toActivity(d: NativeWorkoutDetails, opts: BuildOptions = {}): ActivityBuild {
+  return buildActivity(d, opts);
 }
 
 export function computeSyncState(o: { available: boolean; granted: boolean; syncing: boolean; found: number; withErrors: boolean; partial: boolean }): SyncState {

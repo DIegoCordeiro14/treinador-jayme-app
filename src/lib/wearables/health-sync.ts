@@ -3,15 +3,22 @@
  * Usa CoachEdnHealth (bridge nativo) + funções puras de native-normalize + Supabase.
  * Cursor incremental (profiles.last_health_sync_at), dedup por provider+externalId,
  * dedup vs força (enriquece workout_session correspondente), estados de sync.
+ *
+ * Fase 1 (docs/multisport-intelligence/07, 08): grava modalidade canônica, métricas específicas, carga,
+ * qualidade e proveniência (colunas novas em update separado enquanto a migração não existir — regra 1 do 22),
+ * registra a fonte em cardio_session_sources com fingerprint, respeita a preferência lembrada do atleta e
+ * deixa de inventar `intensity: 'moderada'` (F15): a intensidade vem da FC quando há FC.
  */
 import { CoachEdnHealth } from '@/native/health';
 import type { NativeWorkout, SyncState } from '@/native/health/definitions';
-import { incrementalWindow, dedupWorkouts, dedupKey, classifyNativeWorkout, toCardioRow, computeSyncState, type StrengthSessionRef } from './native-normalize';
-import { mapSetPhysiology } from './strength-physiology';
+import { incrementalWindow, dedupWorkouts, dedupKey, classifyNativeWorkout, toActivity, computeSyncState, type StrengthSessionRef } from './native-normalize';
+import { mapSetPhysiology, resolveMaxHr } from './strength-physiology';
+import { applyMultisportColumns, loadModalityPreferences, mergeForInsert, probeMultisportSchema } from '@/lib/sports/persist';
+import { canonicalFingerprint } from '@/lib/sports/dedup';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SB = any;
 
-export interface SyncResult { state: SyncState; imported: number; enriched: number; skipped: number; lastSyncAt: string; error?: string }
+export interface SyncResult { state: SyncState; imported: number; enriched: number; skipped: number; lastSyncAt: string; error?: string; needsClassification?: number }
 
 export async function runHealthSync(supabase: SB, userId: string): Promise<SyncResult> {
   const now = new Date().toISOString();
@@ -25,8 +32,11 @@ export async function runHealthSync(supabase: SB, userId: string): Promise<SyncR
   if (!perms.granted) return { state: 'permission_required', imported: 0, enriched: 0, skipped: 0, lastSyncAt: now };
 
   // cursor
-  const prof = (await supabase.from('profiles').select('last_health_sync_at, age').eq('id', userId).maybeSingle()).data ?? {};
+  const prof = (await supabase.from('profiles').select('last_health_sync_at, age, gender').eq('id', userId).maybeSingle()).data ?? {};
   const win = incrementalWindow(prof.last_health_sync_at ?? null, now);
+  const preferences = await loadModalityPreferences(supabase, userId);
+  const schemaReady = await probeMultisportSchema(supabase);
+  const maxHrRef = resolveMaxHr(null, prof.age ?? null);
 
   let workouts: NativeWorkout[] = [];
   let withErrors = false;
@@ -45,7 +55,7 @@ export async function runHealthSync(supabase: SB, userId: string): Promise<SyncR
   const { data: strengthRows } = await supabase.from('workout_sessions').select('id, started_at, finished_at').eq('user_id', userId).gte('started_at', win.startTime);
   const strengthSessions: StrengthSessionRef[] = (strengthRows ?? []).map((s: { id: string; started_at: string; finished_at: string | null }) => ({ id: s.id, startedAt: s.started_at, endedAt: s.finished_at }));
 
-  let imported = 0, enriched = 0, skipped = 0;
+  let imported = 0, enriched = 0, skipped = 0, needsClassification = 0;
   for (const w of fresh) {
     const decision = classifyNativeWorkout(w, strengthSessions);
     if (decision.destination === 'skip') { skipped++; continue; }
@@ -57,16 +67,34 @@ export async function runHealthSync(supabase: SB, userId: string): Promise<SyncR
       await enrichStrengthSession(supabase, userId, decision.strengthSessionId, details.heartRateSamples, details.caloriesActive ?? details.caloriesTotal, prof.age ?? null);
       enriched++; continue;
     }
-    // cardio
-    const row = toCardioRow(details);
-    await supabase.from('cardio_sessions').insert({ user_id: userId, notes: 'Importado do relógio', intensity: 'moderada', ...row });
+    // atividade (cardio, esporte ou força externa)
+    const built = toActivity({ ...w, ...details }, { nowIso: now, preference: preferences[preferenceKeyOf(w)] ?? null, maxHrRef, sex: prof.gender === 'female' ? 'female' : prof.gender === 'male' ? 'male' : null });
+    const insertRow = mergeForInsert({ user_id: userId, notes: 'Importado do relógio', ...built.row }, built.multisport, schemaReady);
+    const { data: inserted, error } = await supabase.from('cardio_sessions').insert(insertRow).select('id').single();
+    if (error || !inserted) { withErrors = true; continue; }
+    const sid = inserted.id as string;
+    if (!schemaReady) await applyMultisportColumns(supabase, 'cardio_sessions', sid, built.multisport);
+    await recordSource(supabase, userId, sid, built.row.source_provider, built.row.source_transport, w.externalId, canonicalFingerprint({ userId, provider: w.provider, externalId: w.externalId, modalityId: built.multisport.modality_id, startAt: w.startedAt, durationMin: built.row.duration_min, distanceKm: built.row.distance_km, geoStart: details.route?.[0] ? { lat: details.route[0].latitude, lon: details.route[0].longitude } : null }));
+    if (built.normalized.needsConfirmation) needsClassification++;
     imported++;
   }
 
   await supabase.from('profiles').update({ last_health_sync_at: now }).eq('id', userId);
   const partial = fresh.some(w => w.hasRoute === false && (w.distanceMeters ?? 0) > 0);
   const state = computeSyncState({ available: true, granted: true, syncing: false, found: fresh.length, withErrors, partial });
-  return { state, imported, enriched, skipped, lastSyncAt: now, error: withErrors ? 'Alguns registros falharam ao ler' : undefined };
+  return { state, imported, enriched, skipped, lastSyncAt: now, error: withErrors ? 'Alguns registros falharam ao ler' : undefined, needsClassification };
+}
+
+function preferenceKeyOf(w: NativeWorkout): string {
+  return `${w.provider}|${w.sourceSportType ?? w.sportType}|${(w.title ?? w.notes ?? '').trim().toLowerCase()}`;
+}
+
+/** Registra a fonte da atividade (cardio_session_sources); fingerprint em update separado (coluna da Fase 1). */
+async function recordSource(supabase: SB, userId: string, sessionId: string, provider: string, transport: string, externalId: string, fingerprint: string): Promise<void> {
+  try {
+    const { data } = await supabase.from('cardio_session_sources').insert({ user_id: userId, session_id: sessionId, provider, transport, external_id: externalId }).select('id').single();
+    if (data?.id) { try { await supabase.from('cardio_session_sources').update({ fingerprint, match_status: 'auto', match_confidence: 1 }).eq('id', data.id); } catch { /* migração pendente */ } }
+  } catch { /* não-fatal */ }
 }
 
 /** Enriquece uma sessão de força com FC por série (usa timestamps das séries). */

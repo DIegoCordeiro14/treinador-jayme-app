@@ -10,17 +10,18 @@ import { resolveMeasurement } from '@/lib/athlete-data';
 import { collectBodyMeasurements } from '@/lib/athlete-data/athlete-measurements-repo';
 import type { NutritionAutopilotInput } from './nutrition-autopilot';
 import { weeklyCardioNetKcal } from './cardio-energy-engine';
+import { energyModalityOf, modalityFromText, type EnergyModality } from '../sports/legacy-map';
 
-/** Tipos de cardio do banco → modalidade do motor de energia. */
-export function normalizeModality(type: string | null | undefined): 'running' | 'walking' | 'cycling' | 'swimming' | 'hiit' | 'rowing' | 'other' {
-  const t = String(type ?? '').toLowerCase();
-  if (/caminh|walk/.test(t)) return 'walking';
-  if (/bike|bicicl|cycl|spinning|ciclis/.test(t)) return 'cycling';
-  if (/nata|swim/.test(t)) return 'swimming';
-  if (/hiit|interval|tiro/.test(t)) return 'hiit';
-  if (/remo|row/.test(t)) return 'rowing';
-  if (/corr|run|trote|esteira/.test(t)) return 'running';
-  return 'other';
+/**
+ * Tipos de cardio do banco → modalidade do motor de energia.
+ * Fase 1: deriva do catálogo único (texto → modalityId → modalidade de energia). Quando a linha já tem
+ * `modality_id`, passe-o em `modalityId` e o texto livre é ignorado.
+ */
+export function normalizeModality(type: string | null | undefined, modalityId?: string | null): EnergyModality {
+  if (modalityId) return energyModalityOf(modalityId);
+  const t = String(type ?? '').trim();
+  if (!t) return 'other';
+  return energyModalityOf(modalityFromText(t));
 }
 
 /**

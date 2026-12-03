@@ -13,6 +13,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { SessionSlot } from './concurrent-training-engine';
+import { getModality } from '../sports/catalog';
+import { modalityFromText } from '../sports/legacy-map';
 
 export interface CardioDayCfg {
   type?: string | null;
@@ -55,17 +57,29 @@ export function ednDayToWeekday(ednDay: number): number {
   return ednDay === 7 ? 0 : ednDay;
 }
 
-/** Modalidade do cardio a partir do rótulo livre que a IA/usuário escreveu. */
-export function cardioKindFromType(type?: string | null, intervalPhase = false): SessionSlot['kind'] {
+/**
+ * Modalidade do cardio a partir do rótulo livre que a IA/usuário escreveu.
+ * Fase 1: a MODALIDADE vem do catálogo único (texto → modalityId); as palavras de TIPO DE SESSÃO
+ * (tiro, fartlek, longão…) continuam lidas do texto porque não são modalidade. Aceita `modalityId` direto.
+ */
+export function cardioKindFromType(type?: string | null, intervalPhase = false, modalityId?: string | null): SessionSlot['kind'] {
   const t = String(type ?? '').toLowerCase();
-  if (/bike|bicicl|cicl|spinning|ergom/.test(t)) return 'cycling';
-  if (/nata|swim|piscina|crawl/.test(t)) return 'swimming';
-  if (/hiit|tiro|sprint|tabata/.test(t)) return 'hiit';
-  if (/interval|fartlek|limiar|threshold/.test(t)) return 'run_interval';
+  const mid = modalityId && getModality(modalityId) ? modalityId : modalityFromText(t);
+  // sessão: palavras que descrevem o estímulo, não o esporte
+  if (/tiro|sprint|tabata/.test(t)) return 'hiit';
+  const isRun = mid === 'cardio.running' || mid === 'cardio.treadmill' || mid === 'cardio.trail';
+  if (/fartlek|limiar|threshold/.test(t) || (isRun && /interval/.test(t))) return 'run_interval';
   if (/long[aã]o|long run|longo/.test(t)) return 'run_long';
-  if (/corrid|run|trote|rodagem|esteira/.test(t)) return intervalPhase ? 'run_interval' : 'run_easy';
-  // Z2 LISS, caminhada, elíptico, escada: aeróbio contínuo de baixo impacto
-  if (/caminh|walk|z2|liss|elipt|elíp|escada|remo/.test(t)) return 'run_easy';
+  switch (mid) {
+    case 'cardio.cycling': case 'cardio.spinning': case 'cardio.mtb': return 'cycling';
+    case 'swim.pool': case 'swim.open_water': return 'swimming';
+    case 'cardio.hiit': return 'hiit';
+    case 'cardio.running': case 'cardio.treadmill': case 'cardio.trail': return intervalPhase ? 'run_interval' : 'run_easy';
+    // caminhada, elíptico, escada, remo: aeróbio contínuo de baixo impacto
+    case 'cardio.walking': case 'cardio.elliptical': case 'cardio.stairs': case 'cardio.rowing': case 'cardio.rowing_water': return 'run_easy';
+    default: break;
+  }
+  if (/z2|liss/.test(t)) return 'run_easy';
   return intervalPhase ? 'run_interval' : 'run_easy';
 }
 

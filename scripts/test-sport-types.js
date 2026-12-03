@@ -1,11 +1,13 @@
 const { execSync } = require('child_process');
 execSync('node node_modules/typescript/bin/tsc src/lib/cardio/sport-types.ts --outDir scripts/.tmp/st --module commonjs --target es2019 --skipLibCheck', { stdio: 'inherit' });
-const m = require('./.tmp/st/sport-types.js');
+const m = require('./.tmp/st/cardio/sport-types.js');
 let fail = 0; const ok = (c, msg) => { if (!c) { console.error('FAIL:', msg); fail++; } else console.log('ok:', msg); };
 
 // normalização de tipos comuns do Health Connect / relógios
 const cases = [
-  ['RUNNING', 'corrida'], ['Trail Running', 'trilha'], ['WALKING', 'caminhada'], ['Hiking', 'caminhada'],
+  ['RUNNING', 'corrida'], ['Trail Running', 'trilha'], ['WALKING', 'caminhada'],
+  // Fase 1: 'Hiking' passa a ser trilha (catálogo: HIKING → cardio.trail; antes caía em caminhada por regex /hik/)
+  ['Hiking', 'trilha'],
   ['BIKING', 'ciclismo'], ['Mountain Biking', 'mtb'], ['SWIMMING', 'natacao'], ['Rowing', 'remo'],
   ['Elliptical', 'eliptico'], ['Treadmill', 'esteira'], ['HIIT', 'hiit'], ['Interval Training', 'hiit'],
   ['Strength Training', 'musculacao'], ['Weightlifting', 'musculacao'], ['CrossFit', 'crosstraining'],

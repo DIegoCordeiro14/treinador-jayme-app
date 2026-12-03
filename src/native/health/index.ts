@@ -29,6 +29,8 @@ const HC_PERMS = ['READ_EXERCISE', 'READ_HEART_RATE', 'READ_DISTANCE', 'READ_ACT
 function mapWorkout(wk: any, provider: string): NativeWorkout {
   const sourceSportType = String(wk?.workoutType ?? wk?.type ?? wk?.exerciseType ?? '');
   const sportType = normalizeSportType(sourceSportType);
+  const exerciseType = num(wk?.exerciseTypeInt ?? wk?.exerciseTypeId);
+  const title: string | null = wk?.title ?? wk?.name ?? wk?.workoutName ?? null;
   const startedAt = wk?.startDate ?? wk?.startTime ?? new Date().toISOString();
   const endedAt = wk?.endDate ?? wk?.endTime ?? startedAt;
   const durationSeconds = num(wk?.duration) ?? Math.max(0, (new Date(endedAt).getTime() - new Date(startedAt).getTime()) / 1000);
@@ -38,6 +40,7 @@ function mapWorkout(wk: any, provider: string): NativeWorkout {
     externalId: String(wk?.id ?? `${startedAt}|${sportType}`),
     provider, deviceName: wk?.dataOrigin ?? wk?.sourceName ?? null,
     sportType, sourceSportType: sourceSportType || null,
+    exerciseType: exerciseType ?? null, title, dataOrigin: wk?.dataOrigin ?? wk?.sourceName ?? null,
     startedAt, endedAt, durationSeconds: Math.round(durationSeconds),
     distanceMeters: num(wk?.distance),
     caloriesActive: num(wk?.activeCalories), caloriesTotal: num(wk?.totalCalories) ?? num(wk?.calories),

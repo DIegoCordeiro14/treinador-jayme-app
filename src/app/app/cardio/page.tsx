@@ -31,8 +31,16 @@ import { ScreenErrorBoundary } from '@/components/error-boundary';
 const RunningTracker = dynamic(() => import('@/components/cardio/running-tracker'), { ssr: false });
 const RunDetailModal = dynamic(() => import('@/components/cardio/run-detail-modal'), { ssr: false });
 import type { RunDetail } from '@/components/cardio/run-detail-modal';
-import { fetchWatchRuns, runIntensity, type WatchRun } from '@/lib/wearables/import-runs';
+import { fetchWatchRuns, type WatchRun } from '@/lib/wearables/import-runs';
 import { onAppOpenHealthTasks } from '@/lib/wearables/enrichment-queue';
+import { matchStrengthWorkout, type StrengthSessionRef } from '@/lib/wearables/native-normalize';
+import { buildActivity, type MultisportColumns } from '@/lib/sports/to-activity';
+import { applyMultisportColumns, loadModalityPreferences, loadMultisportColumns, mergeForInsert, probeMultisportSchema } from '@/lib/sports/persist';
+import { fromProviderString } from '@/lib/sports/normalize';
+import { getModality, labelOf } from '@/lib/sports/catalog';
+import { legacySportTypeOf } from '@/lib/sports/legacy-map';
+import { resolveMaxHr } from '@/lib/wearables/strength-physiology';
+const ActivityEnrichSheet = dynamic(() => import('@/components/cardio/activity-enrich-sheet'), { ssr: false });
 import { getJSON } from '@/lib/ui/fetch-cache';
 import { fmtPaceFromMinPerKm } from '@/lib/edn/run-tracking';
 
@@ -111,7 +119,9 @@ const INTENSITY_COLORS: Record<string, string> = {
   'muito alta': 'text-red-400 bg-red-400/10 border-red-400/20',
 };
 
-const CARDIO_TYPES = ['Corrida', 'Caminhada', 'HIIT', 'Bicicleta', 'Eliptico', 'Natacao', 'Pular corda', 'Esteira', 'Outro'];
+// Fase 1: rótulos continuam livres, mas cada um resolve para uma modalidade do catálogo ao salvar
+// (fromProviderString). O formulário multiesporte completo (M04) é a Fase 3.
+const CARDIO_TYPES = ['Corrida', 'Caminhada', 'HIIT', 'Bicicleta', 'Eliptico', 'Natacao', 'Pular corda', 'Esteira', 'Funcional', 'Luta', 'Futebol', 'Musculação (fora do app)', 'Outro'];
 const INTENSITIES = ['leve', 'moderada', 'alta', 'muito alta'];
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -160,6 +170,11 @@ export default function CardioPage() {
   const [cardioIntel, setCardioIntel] = useState<any>(null);
   const [autopilotWeeklyKm, setAutopilotWeeklyKm] = useState<number | null>(null);
   const [activityFilter, setActivityFilter] = useState<'todas' | 'corrida' | 'outras'>('todas');
+  // Fase 1: colunas novas (modalidade canônica, qualidade, proveniência) lidas em consulta separada —
+  // vazio enquanto a migração não estiver aplicada (regra 1 do docs/multisport-intelligence/22).
+  const [msById, setMsById] = useState<Record<string, Partial<MultisportColumns>>>({});
+  const [enrichRow, setEnrichRow] = useState<CardioSession | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     type: 'Corrida', duration_min: '30', intensity: 'moderada',
@@ -179,7 +194,10 @@ export default function CardioPage() {
       .order('created_at', { ascending: false })
       .limit(60);
     setSessions((data as CardioSession[]) ?? []);
+    setUserId(user.id);
     setLoading(false);
+    const ms = await loadMultisportColumns(supabase, user.id, new Date(Date.now() - 120 * 86400000).toISOString());
+    if (ms.ok) { const map: Record<string, Partial<MultisportColumns>> = {}; for (const r of ms.rows) map[r.id] = r; setMsById(map); }
   }, [supabase]);
 
   useEffect(() => { load(); }, [load]);
@@ -212,16 +230,28 @@ export default function CardioPage() {
     const r = await fetchWatchRuns();
     setImportLoading(false);
     if (!r.ok) { toast.error(r.error ?? 'Não foi possível ler o relógio'); setShowImport(false); return; }
+    // Fase 1 (F7): musculação que casa com uma sessão do Coach fica fora (já está em Treinos);
+    // musculação feita fora do app entra como atividade externa de força.
+    let runs = r.runs;
+    let matchedStrength = 0;
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user && runs.some(x => x.isStrength)) {
+        const { data: ws } = await supabase.from('workout_sessions').select('id, started_at, finished_at').eq('user_id', user.id).gte('started_at', new Date(Date.now() - 95 * 86400000).toISOString());
+        const refs: StrengthSessionRef[] = (ws ?? []).map((s: any) => ({ id: s.id, startedAt: s.started_at, endedAt: s.finished_at }));
+        runs = runs.filter(x => { if (!x.isStrength) return true; const hit = matchStrengthWorkout({ startedAt: x.startedAt, endedAt: x.endedAt }, refs); if (hit) matchedStrength++; return !hit; });
+      }
+    } catch { /* sem matching: mostra todas */ }
     // diagnóstico: o que o relógio realmente retornou (ajuda a ver se o Health Connect sincronizou)
     const parts: string[] = [];
     if (typeof r.rawCount === 'number') parts.push(`${r.rawCount} atividade(s) lidas do Health Connect`);
-    if (r.skippedStrength) parts.push(`${r.skippedStrength} de musculação (vão p/ Treinos)`);
+    if (matchedStrength) parts.push(`${matchedStrength} de musculação já em Treinos`);
     if (r.skippedNoSignal) parts.push(`${r.skippedNoSignal} sem dados`);
     setImportDiag(parts.length ? parts.join(' · ') : null);
-    if (r.runs.length === 0) {
-      toast(r.rawCount ? 'O relógio retornou atividades, mas nenhuma de cardio para importar.' : 'Nenhuma atividade encontrada no Health Connect (últimos 90 dias).');
+    if (runs.length === 0) {
+      toast(r.rawCount ? 'O relógio retornou atividades, mas nenhuma nova para importar.' : 'Nenhuma atividade encontrada no Health Connect (últimos 90 dias).');
     }
-    setImportRuns(r.runs);
+    setImportRuns(runs);
   }
 
   async function importRun(run: WatchRun) {
@@ -235,24 +265,28 @@ export default function CardioPage() {
     const fp = computeFingerprint({ userId: user.id, performedAt: run.startedAt, durationSeconds: run.durationMin * 60, distanceMeters: run.distanceKm ? run.distanceKm * 1000 : null, activityType: run.type, routeStart: run.coordinates.length ? { latitude: run.coordinates[0].lat, longitude: run.coordinates[0].lng } : null });
     const { data: tomb } = await supabase.from('cardio_import_tombstones').select('id').eq('user_id', user.id).eq('activity_fingerprint', fp).maybeSingle();
     if (tomb) { toast('Essa corrida foi excluída por você — não será reimportada. Use "Importar novamente" nas Atividades excluídas se quiser.'); setImportingId(null); return; }
-    const provider = 'health_connect';
-    const { data: inserted, error } = await supabase.from('cardio_sessions').insert({
-      user_id: user.id,
-      performed_at: run.startedAt,
-      type: run.type,
-      duration_min: run.durationMin,
-      intensity: runIntensity(run.distanceKm, run.durationMin),
-      distance_km: run.distanceKm || null,
-      calories_burned: run.calories,
-      avg_hr: run.avgHr,
-      gps_track: run.coordinates.length > 1 ? { coordinates: run.coordinates, max_speed_kmh: 0 } : null,
-      notes: 'Importado do relógio',
-      source_provider: provider,
-      source_transport: 'health_connect',
-      external_id: run.externalId,
-    }).select('id').single();
+    const provider = run.native.provider ?? 'health_connect';
+    // Fase 1: a linha sai do construtor único (modalidade canônica, métricas específicas, carga, qualidade,
+    // proveniência). Colunas novas só no insert quando a migração já existe; senão em update separado.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const prof = (await supabase.from('profiles').select('age, gender').eq('id', user.id).maybeSingle()).data as any;
+    const prefs = await loadModalityPreferences(supabase, user.id);
+    const schemaReady = await probeMultisportSchema(supabase);
+    const built = buildActivity({
+      ...(run.native as any),
+      externalId: run.externalId, provider, sportType: run.sportType, sourceSportType: run.sourceTypeRaw, title: run.title,
+      startedAt: run.startedAt, endedAt: run.endedAt, durationSeconds: run.durationMin * 60,
+      distanceMeters: run.distanceMeters, caloriesActive: run.caloriesActive, caloriesTotal: run.caloriesTotal,
+      avgHeartRate: run.avgHr, maxHeartRate: run.maxHr, cadence: run.cadence, elevationGainMeters: run.elevationGainM,
+      hasRoute: run.coordinates.length > 1, hasHeartRateSamples: run.heartRateSamples.length > 0,
+      route: (run.gpsPoints ?? []).map(p => ({ timestamp: p.t ?? '', latitude: p.lat, longitude: p.lng, altitude: p.altitude })),
+      heartRateSamples: (run.heartRateSamples ?? []).filter(h => h.t).map(h => ({ timestamp: h.t as string, bpm: h.bpm })),
+    }, { preference: prefs[`${provider}|${run.sourceTypeRaw ?? run.sportType}|${(run.title ?? '').trim().toLowerCase()}`] ?? null, maxHrRef: resolveMaxHr(null, prof?.age ?? null), sex: prof?.gender === 'female' ? 'female' : prof?.gender === 'male' ? 'male' : null });
+    const insertRow = mergeForInsert({ user_id: user.id, notes: 'Importado do relógio', ...built.row }, built.multisport, schemaReady);
+    const { data: inserted, error } = await supabase.from('cardio_sessions').insert(insertRow).select('id').single();
     if (!error && inserted) {
       const sid = (inserted as any).id;
+      if (!schemaReady) await applyMultisportColumns(supabase, 'cardio_sessions', sid, built.multisport);
       try { await supabase.from('cardio_session_sources').insert({ user_id: user.id, session_id: sid, provider, transport: 'health_connect', external_id: run.externalId }); } catch { /* ok */ }
       // Persistência completa em segundo plano (rota + FC + métricas)
       void (async () => {
@@ -277,7 +311,7 @@ export default function CardioPage() {
     }
     setImportingId(null);
     if (error) { toast.error('Erro ao importar'); return; }
-    toast.success('Corrida importada do relógio!');
+    toast.success(built.normalized.needsConfirmation ? `${built.row.type} importada — toque em "Completar" para confirmar a modalidade.` : `${built.row.type} importada do relógio!`);
     setShowImport(false);
     load();
   }
@@ -286,10 +320,21 @@ export default function CardioPage() {
     setSaving(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
+    // Fase 1: o rótulo digitado resolve para a modalidade canônica do catálogo; colunas novas só quando o schema existe
+    const norm = fromProviderString(form.type, 'manual');
+    const modalityId = norm.modalityId;
+    const schemaReady = await probeMultisportSchema(supabase);
+    const rpe = form.perceived_effort ? parseInt(form.perceived_effort) : null;
+    const extra = {
+      modality_id: modalityId, modality_confirmed: !norm.needsConfirmation, source_title: form.type, status: 'completed', rpe_source: rpe ? 'athlete' : null,
+      confidence: 'medium', provenance: { provider: 'manual', transport: 'manual', dataOrigin: null, device: null, recordingMethod: 'manual', lastModifiedAtSource: null, importedAt: new Date().toISOString(), sourceTypeRaw: form.type, sourceTitle: form.type, editedByAthlete: [], normalization: { confidence: norm.confidence, reason: norm.reason, preferenceKey: `manual|${form.type}|` } },
+    };
     const cardioRow = {
       id: newId(),
       user_id: user.id,
-      type: form.type,
+      type: getModality(modalityId) && modalityId !== 'other.unknown' ? labelOf(modalityId) : form.type,
+      sport_type: legacySportTypeOf(modalityId),
+      ...(schemaReady ? extra : {}),
       duration_min: parseInt(form.duration_min) || 0,
       intensity: form.intensity,
       distance_km: form.distance_km ? parseFloat(form.distance_km) : null,
@@ -849,6 +894,20 @@ export default function CardioPage() {
                         {format(dt, "EEEE, dd 'de' MMM", { locale: ptBR })}
                       </p>
                       <p className="text-[10px] text-zinc-600 mt-0.5">{sourceLabel(s.source_provider, s.source_transport)}</p>
+                      {(() => {
+                        const ms = msById[s.id];
+                        if (!ms) return null;
+                        const unconfirmed = ms.modality_confirmed !== true && (ms.data_quality?.flags?.includes('modality_unconfirmed') || ms.modality_id === 'other.unknown');
+                        const durationOnly = ms.data_quality?.flags?.includes('duration_only');
+                        return (
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                            {unconfirmed && <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full border text-amber-300 bg-amber-400/10 border-amber-400/20">modalidade a confirmar</span>}
+                            {durationOnly && <span className="text-[10px] px-2 py-0.5 rounded-full border text-zinc-400 bg-zinc-800 border-zinc-700">só duração</span>}
+                            {ms.modality_confirmed === true && <span className="text-[10px] px-2 py-0.5 rounded-full border text-edn-success bg-edn-success/10 border-edn-success/20">confirmada</span>}
+                            <button onClick={(e) => { e.stopPropagation(); setEnrichRow(s); }} className="text-[11px] font-semibold text-edn-primary underline-offset-2 hover:underline min-h-[32px] px-1">Completar</button>
+                          </div>
+                        );
+                      })()}
                     </div>
                     <button onClick={(e) => { e.stopPropagation(); setConfirmDel({ id: s.id, type: s.type, distance_km: s.distance_km, duration_min: s.duration_min, performed_at: (s as any).performed_at ?? null, created_at: (s as any).created_at, source_provider: s.source_provider ?? null, source_transport: s.source_transport ?? null, external_id: s.external_id ?? null, gps_track: s.gps_track?.coordinates?.length ? { coordinates: [s.gps_track.coordinates[0]] } : null }); }} className="p-2.5 -mr-2 -mt-1 text-zinc-500 hover:text-edn-danger-soft transition-colors" title="Excluir atividade" aria-label="Excluir atividade">
                       <Trash2 className="h-4 w-4" />
@@ -1135,10 +1194,13 @@ export default function CardioPage() {
                   {importRuns.map(run => (
                     <div key={run.externalId} className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 flex items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-sm font-semibold text-zinc-100">{run.sportLabel}</span>
                           {run.coordinates.length > 1 ? <span className="flex items-center gap-1 text-[10px] text-edn-primary"><MapPin className="h-3 w-3" />rota</span> : run.usesGps ? <span className="text-[10px] text-zinc-500">sem rota</span> : null}
+                          {run.needsConfirmation && <span className="text-[10px] text-amber-300">a confirmar</span>}
+                          {run.isStrength && <span className="text-[10px] text-zinc-400">fora do app</span>}
                         </div>
+                        {run.title && run.title !== run.sportLabel && <p className="text-[10px] text-zinc-500">{run.title}</p>}
                         <p className="text-xs text-zinc-500 mt-0.5">{format(parseISO(run.startedAt), "dd 'de' MMM · HH:mm", { locale: ptBR })}</p>
                         <p className="text-xs text-zinc-400 mt-0.5">{run.distanceKm > 0 ? `${run.distanceKm.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km · ` : ''}{run.durationMin} min{run.avgHr ? ` · ${run.avgHr} bpm` : ''}</p>
                       </div>
@@ -1156,6 +1218,16 @@ export default function CardioPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {enrichRow && userId && (
+        <ActivityEnrichSheet
+          supabase={supabase}
+          userId={userId}
+          row={{ id: enrichRow.id, type: enrichRow.type, duration_min: enrichRow.duration_min, distance_km: enrichRow.distance_km, avg_hr: (enrichRow as any).avg_hr ?? null, avg_heart_rate: enrichRow.avg_heart_rate, elevation_gain_m: enrichRow.elevation_gain_m, perceived_effort: enrichRow.perceived_effort, notes: enrichRow.notes, source_provider: enrichRow.source_provider ?? null, source_transport: enrichRow.source_transport ?? null, ms: msById[enrichRow.id] ?? null }}
+          onClose={() => setEnrichRow(null)}
+          onSaved={() => load()}
+        />
       )}
 
       {showLog && (

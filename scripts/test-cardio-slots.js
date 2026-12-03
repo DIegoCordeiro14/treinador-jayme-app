@@ -1,5 +1,5 @@
-const { buildConcurrentSlots, cardioKindFromType, cardioIntensity, ednDayToWeekday } = require('./.tmp/cs/cardio-schedule-slots.js');
-const { analyzeConcurrent } = require('./.tmp/cs/concurrent-training-engine.js');
+const { buildConcurrentSlots, cardioKindFromType, cardioIntensity, ednDayToWeekday } = require('./.tmp/cs/edn/cardio-schedule-slots.js');
+const { analyzeConcurrent } = require('./.tmp/cs/edn/concurrent-training-engine.js');
 let pass = 0, fail = 0; const ok = (n, c) => { c ? pass++ : (fail++, console.log('  FAIL:', n)); };
 
 // ── mapeamento de modalidade a partir do rótulo livre ────────────────────────

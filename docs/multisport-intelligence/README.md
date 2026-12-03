@@ -24,8 +24,9 @@ Auditoria e proposta do **Multisport Intelligence Engine** do Coach EDN (2026-12
 | `21-IMPLEMENTATION-ROADMAP.md` | fases 0–5, aceitação, rollback, riscos |
 | `22-IMPLEMENTATION-PROMPT.md` | prompt para executar a fase aprovada |
 | `migrations/PROPOSAL_*.sql` | migrações propostas (não aplicadas) |
+| `migrations/BACKFILL_modality_phase1.sql` | back-fill de `modality_id` gerado do catálogo (`npm run multisport:backfill-sql`) |
 | `diagrams/integration.md` | fluxos Mermaid |
 
 Abrir o protótipo: `docs/multisport-intelligence/prototype/index.html` no navegador.
 
-**Estado da implementação:** Fase 0 entregue em 2026-12-02 (`src/lib/sports/`, puro; `npm run test:multisport`, `npm run audit:multisport`). Fases 1–5 aguardam aprovação por fase (`21`).
+**Estado da implementação:** Fase 0 e Fase 1 (código) entregues em 2026-12-02 (`src/lib/sports/`, importação, telas M08/M15, Kotlin; `npm run test:multisport`, `npm run audit:multisport` = 56 checks). A migração da Fase 1 (`migrations/PROPOSAL_multisport_phase1.sql` + `BACKFILL_modality_phase1.sql`) aguarda aplicação pelo usuário. Fases 2–5: ver `21`.

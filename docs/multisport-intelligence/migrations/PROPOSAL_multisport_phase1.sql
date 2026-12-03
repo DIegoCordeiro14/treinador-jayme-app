@@ -60,3 +60,10 @@ alter table public.wearable_metrics add constraint wearable_metrics_source_check
 -- update public.cardio_sessions set started_at = performed_at where started_at is null;
 -- update public.cardio_sessions set ended_at = performed_at + (duration_min || ' minutes')::interval where ended_at is null and duration_min is not null;
 -- modality_id: feito pelo script scripts/multisport/backfill-modality.ts (lê type + source_sport_type → catálogo; o que não casar fica other.unknown e entra na fila de classificação).
+
+-- preferência lembrada de classificação (07 §2 regra 4): (provider|tipo original|título) → modality_id
+alter table public.profiles add column if not exists modality_preferences jsonb default '{}'::jsonb;
+comment on column public.profiles.modality_preferences is 'BLOCO 08: preferências de classificação do atleta por origem; pré-selecionam a modalidade nas próximas importações iguais (ainda a confirmar).';
+
+-- Depois desta migração, rode o back-fill gerado: docs/multisport-intelligence/migrations/BACKFILL_modality_phase1.sql
+-- (npm run multisport:backfill-sql regenera a partir do catálogo).

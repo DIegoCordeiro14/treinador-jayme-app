@@ -67,8 +67,16 @@ class HealthKitReader {
   }
 
   private func mapWorkout(_ w: HKWorkout) -> [String: Any] {
+    // Fase 1: título (nome da marca/modo) e dispositivo, só quando existem (nunca sintetizados).
+    var device: [String: Any] = [:]
+    if let m = w.device?.manufacturer { device["manufacturer"] = m }
+    if let m = w.device?.model { device["model"] = m }
     return [
       "externalId": w.uuid.uuidString, "provider": "healthkit",
+      "title": (w.metadata?[HKMetadataKeyWorkoutBrandName] as? String) as Any,
+      "dataOrigin": w.sourceRevision.source.bundleIdentifier,
+      "device": device.isEmpty ? NSNull() : device,
+      "lastModifiedAt": ISO8601DateFormatter().string(from: w.endDate),
       "sourceSportType": String(describing: w.workoutActivityType.rawValue),
       "sportType": SportMap.normalize(w.workoutActivityType),
       "startedAt": ISO8601DateFormatter().string(from: w.startDate),

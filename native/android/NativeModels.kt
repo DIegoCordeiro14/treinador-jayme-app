@@ -10,7 +10,9 @@ fun jsStrArray(items: List<String>): JSArray { val a = JSArray(); for (x in item
 /**
  * Modelo normalizado devolvido pela camada nativa (espelha
  * src/native/health/definitions.ts). A camada nativa NÃO calcula fisiologia —
- * apenas transporta dados reais com timestamps preservados.
+ * apenas transporta dados reais com timestamps preservados. Campo ausente = null
+ * (nunca sintetizado). Fase 1 (docs/multisport-intelligence/07 §4): título, notas,
+ * dispositivo, método de registro, segmentos, voltas e métricas por família.
  */
 data class GpsPoint(
   val timestamp: String,
@@ -33,6 +35,30 @@ data class HrSample(val timestamp: String, val bpm: Int) {
   fun toJs(): JSObject = JSObject().put("timestamp", timestamp).put("bpm", bpm)
 }
 
+/** Segmento da sessão (ExerciseSegment): rounds, séries, intervalos. */
+data class NativeSegment(val type: String, val startedAt: String, val endedAt: String, val repetitions: Int? = null) {
+  fun toJs(): JSObject = JSObject()
+    .put("type", type)
+    .put("startedAt", startedAt)
+    .put("endedAt", endedAt)
+    .apply { repetitions?.let { put("repetitions", it) } }
+}
+
+/** Volta/piscina (ExerciseLap). */
+data class NativeLap(val startedAt: String, val endedAt: String, val lengthMeters: Double? = null) {
+  fun toJs(): JSObject = JSObject()
+    .put("startedAt", startedAt)
+    .put("endedAt", endedAt)
+    .apply { lengthMeters?.let { put("lengthMeters", it) } }
+}
+
+data class NativeDevice(val manufacturer: String?, val model: String?, val type: String?) {
+  fun toJs(): JSObject = JSObject()
+    .apply { manufacturer?.let { put("manufacturer", it) } }
+    .apply { model?.let { put("model", it) } }
+    .apply { type?.let { put("type", it) } }
+}
+
 data class NativeWorkout(
   val externalId: String,
   val provider: String,
@@ -51,6 +77,21 @@ data class NativeWorkout(
   val elevationGainMeters: Double?,
   val hasRoute: Boolean,
   val hasHeartRateSamples: Boolean,
+  // ── Fase 1 — tudo opcional ──
+  val exerciseType: Int? = null,
+  val title: String? = null,
+  val notes: String? = null,
+  val device: NativeDevice? = null,
+  val dataOrigin: String? = null,
+  val recordingMethod: String? = null,   // automatic | active | manual | unknown
+  val lastModifiedAt: String? = null,
+  val segments: List<NativeSegment>? = null,
+  val laps: List<NativeLap>? = null,
+  val avgSpeedMps: Double? = null,
+  val steps: Long? = null,
+  val powerAvgW: Double? = null,
+  val strokes: Long? = null,
+  val strokeStyle: String? = null,
 ) {
   fun toJs(): JSObject = JSObject()
     .put("externalId", externalId)
@@ -70,6 +111,20 @@ data class NativeWorkout(
     .apply { elevationGainMeters?.let { put("elevationGainMeters", it) } }
     .put("hasRoute", hasRoute)
     .put("hasHeartRateSamples", hasHeartRateSamples)
+    .apply { exerciseType?.let { put("exerciseType", it) } }
+    .apply { title?.let { put("title", it) } }
+    .apply { notes?.let { put("notes", it) } }
+    .apply { device?.let { put("device", it.toJs()) } }
+    .apply { dataOrigin?.let { put("dataOrigin", it) } }
+    .apply { recordingMethod?.let { put("recordingMethod", it) } }
+    .apply { lastModifiedAt?.let { put("lastModifiedAt", it) } }
+    .apply { segments?.let { if (it.isNotEmpty()) put("segments", jsArray(it.map { s -> s.toJs() })) } }
+    .apply { laps?.let { if (it.isNotEmpty()) put("laps", jsArray(it.map { l -> l.toJs() })) } }
+    .apply { avgSpeedMps?.let { put("avgSpeedMps", it) } }
+    .apply { steps?.let { put("steps", it) } }
+    .apply { powerAvgW?.let { put("powerAvgW", it) } }
+    .apply { strokes?.let { put("strokes", it) } }
+    .apply { strokeStyle?.let { put("strokeStyle", it) } }
 }
 
 data class NativeWorkoutDetails(

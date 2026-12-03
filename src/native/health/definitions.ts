@@ -24,14 +24,24 @@ export interface NativeHeartRateSample {
   bpm: number;
 }
 
+/** Segmento da sessão (Health Connect `ExerciseSegment`): rounds, séries, intervalos. Transporte puro. */
+export interface NativeSegment { type: string; startedAt: string; endedAt: string; repetitions?: number | null }
+/** Volta/piscina (Health Connect `ExerciseLap`). */
+export interface NativeLap { startedAt: string; endedAt: string; lengthMeters?: number | null }
+export interface NativeDevice { manufacturer?: string | null; model?: string | null; type?: string | null }
+export type NativeRecordingMethod = 'automatic' | 'active' | 'manual' | 'unknown';
+
 /** Resumo de uma atividade (sem amostras pesadas). */
 export interface NativeWorkout {
   externalId: string;
   provider: string;            // 'health_connect' | 'healthkit' | 'strava' | 'wear_os'
+  /** Pacote/app de origem (ex.: com.xiaomi.wearable). Mantido por compatibilidade; `dataOrigin` é o nome novo. */
   deviceName?: string | null;
 
   sportType: string;           // categoria normalizada (normalizeSportType)
-  sourceSportType?: string | null; // exerciseType original (auditoria)
+  sourceSportType?: string | null; // exerciseType original (auditoria), ex.: EXERCISE_TYPE_44
+  /** Int do Health Connect quando a origem é HC (0 = OTHER_WORKOUT). */
+  exerciseType?: number | null;
 
   startedAt: string;           // ISO
   endedAt: string;             // ISO
@@ -49,6 +59,23 @@ export interface NativeWorkout {
 
   hasRoute: boolean;
   hasHeartRateSamples: boolean;
+
+  // ── Fase 1 (docs/multisport-intelligence/07 §4) — tudo opcional; a camada nativa continua sem fisiologia ──
+  /** Título/notas dados pelo app de origem (ex.: nome do modo do relógio). Pista de classificação. */
+  title?: string | null;
+  notes?: string | null;
+  device?: NativeDevice | null;
+  dataOrigin?: string | null;
+  recordingMethod?: NativeRecordingMethod | null;
+  lastModifiedAt?: string | null;
+  segments?: NativeSegment[] | null;
+  laps?: NativeLap[] | null;
+  /** Média de velocidade (m/s) quando a origem traz SpeedRecord. */
+  avgSpeedMps?: number | null;
+  steps?: number | null;
+  powerAvgW?: number | null;
+  strokes?: number | null;
+  strokeStyle?: string | null;
 }
 
 /** Detalhe completo (com rota e FC temporal). */

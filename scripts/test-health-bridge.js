@@ -29,8 +29,8 @@ ok(m.classifyNativeWorkout(running_with_route_hr, []).destination === 'import_ca
 ok(m.classifyNativeWorkout(swimming_distance, []).destination === 'import_cardio', 'natação (só distância) -> import_cardio');
 ok(m.classifyNativeWorkout(empty_workout, []).destination === 'skip', 'empty -> skip');
 
-// força sem sessão -> skip (dedup vs força)
-ok(m.classifyNativeWorkout(strength_with_hr, []).destination === 'skip', 'força sem sessão do Coach -> skip');
+// Fase 1 (F7): força sem sessão do Coach deixa de ser descartada — vira atividade strength.* (sem séries)
+ok(m.classifyNativeWorkout(strength_with_hr, []).destination === 'import_cardio', 'força sem sessão do Coach -> import_cardio (strength.*, F7)');
 
 // força com sessão correspondente -> enrich
 const sessions = [{ id: 'SESS', startedAt: ISO(2), endedAt: ISO(58) }];

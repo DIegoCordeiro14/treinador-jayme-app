@@ -87,3 +87,12 @@ Após importar, a atividade entra em `awaiting_review` **visual** (não bloqueia
 ## 6. Back-fill dos dados existentes
 
 `fromLegacyType(type, source_sport_type)` sobre as 100 linhas: 'Corrida'→`cardio.running` (49), 'Bicicleta'→`cardio.cycling` (33), 'Caminhada'→`cardio.walking` (10), 'Eliptico'→`cardio.elliptical` (4), 'Esteira'→`cardio.treadmill` (1), 'Natação'→`swim.pool` (1, a confirmar piscina/águas abertas), 'Outro'→`other.unknown` (2, fila de classificação). Script `scripts/multisport/backfill-modality.ts` com `--dry-run` e relatório; roda **depois** da migração da Fase 1 e **antes** de qualquer motor ler `modality_id`.
+
+## 7. Implementado na Fase 1 (2026-12-02)
+
+- `src/lib/sports/to-activity.ts:buildActivity` monta a linha (legada + colunas novas) a partir do contrato nativo; `normalizeNative` escolhe a entrada do normalizador por provider (HC int > HK > texto).
+- `src/lib/sports/persist.ts`: sondagem do schema (`probeMultisportSchema`), update separado com try/catch (`applyMultisportColumns`), preferências em `profiles.modality_preferences` (`loadModalityPreferences`/`saveModalityPreference`).
+- `src/lib/sports/legacy-map.ts`: os vocabulários antigos (26 tipos, modalidade de energia, `ActivityKind`, `SportKey`) viram derivações do `modalityId`.
+- `src/lib/sports/enrich.ts:applyAthleteEdits` (§5): reclassificação e enriquecimento com `editedByAthlete`/`original`, carga recalculada (sRPE entra; TRIMP já gravado é preservado como método principal).
+- `src/lib/sports/backfill.ts` + `scripts/multisport/backfill-modality.ts` (§6): plano puro, SQL idempotente, `--dry-run`/`--apply` com service role.
+

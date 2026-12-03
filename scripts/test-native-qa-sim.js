@@ -40,9 +40,9 @@ console.log('\nTESTE 1 — Força (treino 60min com relógio)');
   const sum = sp.summarizeStrengthPhysiology(phys);
   ok(sum.peakHr <= 165 && sum.setsWithHr === 4, 'resumo da sessão coerente (4 séries com FC)');
 
-  // enriquecimento retroativo: força sem sessão ainda -> não vira cardio, aguarda
+  // Fase 1 (F7): força sem sessão do Coach vira atividade strength.* (carga/fadiga/energia; sem séries)
   const later = nn.classifyNativeWorkout(watch, []);
-  ok(later.destination === 'skip', 'força sem sessão do Coach na janela não cria cardio (aguarda enriquecimento)');
+  ok(later.destination === 'import_cardio' && /sem s[eé]ries/.test(later.reason), 'força sem sessão do Coach vira atividade externa de força (F7), não é descartada');
 }
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -95,7 +95,8 @@ console.log('TESTE 5 — Natação (só dados disponíveis)');
   const d = { externalId: 'hc-swim-1', provider: 'health_connect', sportType: 'swimming', sourceSportType: 'SWIMMING_POOL', startedAt: iso(T0, 0), endedAt: iso(T0, 1800), durationSeconds: 1800, distanceMeters: 1500, caloriesActive: 380, avgHeartRate: null, maxHeartRate: null, hasRoute: false, hasHeartRateSamples: false, route: [], heartRateSamples: [] };
   ok(nn.classifyNativeWorkout(d, []).destination === 'import_cardio', 'natação -> cardio');
   const row = nn.toCardioRow(d);
-  ok(row.type === 'Natação' && row.distance_km === 1.5, 'modalidade/distância');
+  // Fase 1: rótulo vem do catálogo ('Natação em piscina' para swim.pool)
+  ok(/^Natação/.test(row.type) && row.sport_type === 'natacao' && row.distance_km === 1.5, 'modalidade/distância');
   ok(row.avg_hr === null && row.gps_track === null, 'sem FC/rota: campos nulos (nada inventado)');
 }
 

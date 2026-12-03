@@ -10,12 +10,16 @@ Entregas: `src/lib/sports/catalog.ts` (78 modalidades; `xiaomiS4` como vocabulá
 Aceitação: 100 % dos `EXERCISE_TYPE_*` mapeados; 159/159 modos do Xiaomi Watch S4 mapeados (teste contra `23-XIAOMI-S4-WORKOUT-MAP.csv`), com os 17 do núcleo preservando suas métricas (ritmo, cadência, SPM, SWOLF, elevação); invariantes verdes; nenhum arquivo em `src/app`, `src/lib/edn` ou `native` alterado.
 Rollback: apagar a pasta.
 
-## Fase 1 — Modalidade canônica e proveniência · ~3 dias
+## Fase 1 — Modalidade canônica e proveniência · ~3 dias · **ENTREGUE 2026-12-02 (código); migração aguarda você**
 
-Migração `PROPOSAL_multisport_phase1.sql` (você aplica). Código: `SportMap.kt` + `NativeModels.kt` + `definitions.ts` transportam `title/notes/device/lastModified/recordingMethod/segments/laps`; `HealthConnectReader` lê `TotalCalories`, `Speed`, cadências, `SwimmingStrokes`; `native-normalize.ts`/`import-runs.ts`/`health-sync.ts` gravam `modality_id`, `specific_metrics`, `provenance`, `data_quality`; força externa deixa de ser `skip`; back-fill das 100 linhas; `sport-types.ts`, `normalizeModality`, `ActivityKind`, `SportKey`, `cardioKindFromType` viram derivações do catálogo; `wearable_metrics.source` aceita as fontes faltantes; tela de classificação (M15) e enriquecimento (M08).
-Aceitação: cenários 02/03/09; back-fill com 0 `other.unknown` entre os 98 reconhecíveis; `test:healthbridge` estendido; auditoria de cardio 47/47 mantida; suíte 100 %.
+Estado do código: `src/lib/sports/{to-activity,persist,legacy-map,backfill,enrich}.ts` (puros) + `native-normalize.ts`, `health-sync.ts`, `import-runs.ts`, `native/health/index.ts` evoluídos; `sport-types.ts`, `nutrition-input.ts:normalizeModality`, `sport-intelligence-profiles.ts:getSportProfile`, `cardio-schedule-slots.ts:cardioKindFromType` derivam do catálogo (regra 3); `activity-impact-engine.ts:ActivityKind` ganha `legacy-map.ts:activityKindOf` (troca pelo perfil sp-1 é a Fase 2). Força externa sem sessão do Coach vira atividade `strength.*` (F7). Intensidade medida por FC; sem FC, flag `intensity_estimated` (F15). Tela `components/cardio/activity-enrich-sheet.tsx` (M15 classificação + M08 enriquecimento) na aba Cardio ("Completar"); importação manual mostra "a confirmar"/"fora do app". Kotlin: `NativeModels.kt`/`HealthConnectReader.kt` transportam título, notas, dispositivo, método de registro, segmentos, voltas, velocidade, passos, cadências, potência, braçadas, calorias totais (ver `20 §4` para os símbolos a confirmar no build do CI).
+
+**Migração (você aplica, nesta ordem):** `migrations/PROPOSAL_multisport_phase1.sql` → `migrations/BACKFILL_modality_phase1.sql` (gerado por `npm run multisport:backfill-sql`; 98 de 100 linhas classificadas, 2 "Outro" ficam a confirmar). Até lá o código grava só as colunas legadas e tenta as novas em update separado com try/catch (`persist.ts:probeMultisportSchema`), e a tela não mostra "Completar" (não há colunas para ler).
+
+Testes: `npm run test:multisport-import` (56 asserções) + `test:healthbridge`/`test:qasim`/`test:sporttypes` atualizados (3 asserções antigas codificavam o comportamento antigo: força externa = skip; "Hiking" = caminhada; rótulo "Natação" — explicado nos próprios testes). Auditoria: `scripts/methodology-audit/multisport/04-importacao.ts` (MS-60..MS-69).
+Aceitação: cenários 02/03/09 ponta a ponta (MS-60/62/64) ✔; back-fill com 0 `other.unknown` entre os 98 reconhecíveis (MS-68) ✔; `test:healthbridge` estendido ✔; auditoria de cardio 47/47 ✔; suíte 100 % ✔.
 Rollback: colunas novas ignoradas pelo código antigo (`git revert`); dados permanecem (aditivos).
-Risco: regex de normalização — mitigado por tabela de equivalência testada.
+Risco: regex de normalização — mitigado por tabela de equivalência testada (três regex ampliadas nesta fase: `bik(e|ing)`, `interval`, `weightlift`).
 
 ## Fase 2 — Carga, fadiga, nutrição, recuperação · ~4 dias
 
@@ -52,6 +56,8 @@ Rollback: APK anterior via OTA já existente; ações novas retiradas de `ALL_AC
 `node docs/apex-v14/tools/capture-v14.mjs --src docs/multisport-intelligence/prototype/index.html --out docs/multisport-intelligence/mockups` (parametrizar `--src/--out` no script existente; hoje ele tem o caminho fixo do APEX).
 
 ## Pendências que dependem de você
+- **Aplicar a migração da Fase 1** (`PROPOSAL_multisport_phase1.sql` e depois `BACKFILL_modality_phase1.sql`) e confirmar: só então as telas passam a mostrar modalidade/"Completar" e os motores da Fase 2 leem `modality_id`.
+- Confirmar no primeiro build do CI os símbolos do Health Connect listados em `20 §4`.
 - Validar no seu Xiaomi Watch S4 como o Mi Fitness exporta ao Health Connect os modos marcados `OTHER_WORKOUT` em `23` (coluna *a confirmar*): se o `title` vier com o nome do modo, a classificação é direta; se não, cai na tela M15. Roteiro em `20 §3`.
 - D1–D6 do sumário.
 - Validação dos perfis `EDN_ENGINEERING` com Jayme (podem ir em paralelo à Fase 0; o motor aceita nova versão `sp-2` sem mudança estrutural).
