@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { MODALITIES, candidatesInFamily, labelOf, type Category, type ModalityId } from '@/lib/sports/catalog';
 import { fromProviderString } from '@/lib/sports/normalize';
 import { legacySportTypeOf } from '@/lib/sports/legacy-map';
-import { expand, describeRRule } from '@/lib/sports/recurrence';
+import { expand, describeRRule, parseRRule } from '@/lib/sports/recurrence';
 import { newId, insertOrQueue, flushQueue } from '@/lib/offline-queue';
 import { probeMultisportSchema } from '@/lib/sports/persist';
 import type { LogicalActivity } from '@/lib/sports/calendar';
@@ -143,7 +143,7 @@ export function LogActivitySheet({ supabase, userId, defaultDate, onClose, onSav
 }
 
 // ─── M05 / M06 ──────────────────────────────────────────────────────────────
-export function ScheduleActivitySheet({ defaultDate, onClose, onSaved }: { defaultDate: Date; onClose: () => void; onSaved: () => void }) {
+export function ScheduleActivitySheet({ supabase, userId, defaultDate, onClose, onSaved }: { supabase?: any; userId?: string | null; defaultDate: Date; onClose: () => void; onSaved: () => void }) { // eslint-disable-line @typescript-eslint/no-explicit-any
   const pad = (n: number) => String(n).padStart(2, '0');
   const [modality, setModality] = useState<ModalityId | null>(null);
   const [name, setName] = useState('');
@@ -187,11 +187,24 @@ export function ScheduleActivitySheet({ defaultDate, onClose, onSaved }: { defau
     try {
       const startAt = new Date(`${date}T${time}:00`).toISOString();
       const body = { modalityId: modality, customName: name.trim() || null, startAt, tz: 'America/Sao_Paulo', plannedDurationMin: parseInt(duration) || null, plannedIntensity: intensity || null, priority, flexibility: recurring && flex === 'movable_same_day' ? 'fixed' : flex, location: location || null, goal: goal || null, recurrence: recurring ? { rrule, until: endKind === 'until' && until ? new Date(`${until}T23:59:59`).toISOString() : null, count: endKind === 'count' ? Number(count) : null } : undefined };
-      const res = await fetch('/api/planned-activities', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      const j = await res.json().catch(() => ({}));
-      if (res.status === 503) { toast.error('Agendamento ainda não ativado neste banco (migração da Fase 3 pendente).'); return; }
-      if (!res.ok) { toast.error(j.error ?? 'Não foi possível agendar.'); return; }
-      toast.success(recurring ? `Série criada: ${j.description ?? ''}. Nada foi criado em massa.` : 'Atividade agendada.');
+      // Fase 5 (offline): grava direto pela fila existente (RLS do próprio usuário); sem rede fica na outbox e sobe depois.
+      if (supabase && userId) {
+        if (recurring) { try { parseRRule(rrule); } catch { toast.error('Recorrência inválida.'); return; } }
+        const common = { user_id: userId, modality_id: modality, custom_name: body.customName, tz: body.tz, planned_duration_min: body.plannedDurationMin, planned_intensity: body.plannedIntensity, priority: body.priority, flexibility: body.flexibility };
+        const row = recurring
+          ? { id: newId(), ...common, rrule, dtstart: startAt, until: body.recurrence?.until ?? null, count: body.recurrence?.count ?? null, active: true }
+          : { id: newId(), ...common, start_at: startAt, location: body.location, goal: body.goal, status: 'planned', created_by: 'athlete' };
+        const result = await insertOrQueue(supabase, [{ table: recurring ? 'activity_recurrences' : 'planned_activities', rows: [row] }], recurring ? 'Série' : 'Agendamento');
+        if (result === 'error') { toast.error('Não foi possível agendar (o calendário multiesportivo exige a atualização do banco).'); return; }
+        toast.success(result === 'queued' ? 'Agendamento salvo offline — sobe ao reconectar.' : recurring ? `Série criada: ${(() => { try { return describeRRule(rrule, `${date}T${time}`); } catch { return rrule; } })()}. Nada foi criado em massa.` : 'Atividade agendada.');
+        if (result === 'sent') flushQueue(supabase).catch(() => {});
+      } else {
+        const res = await fetch('/api/planned-activities', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const j = await res.json().catch(() => ({}));
+        if (res.status === 503) { toast.error('Agendamento ainda não ativado neste banco (migração da Fase 3 pendente).'); return; }
+        if (!res.ok) { toast.error(j.error ?? 'Não foi possível agendar.'); return; }
+        toast.success(recurring ? `Série criada: ${j.description ?? ''}. Nada foi criado em massa.` : 'Atividade agendada.');
+      }
       try { window.dispatchEvent(new CustomEvent('athlete-event', { detail: { type: recurring ? 'RecurrenceChanged' : 'PlannedActivityChanged' } })); } catch { /* */ }
       onSaved(); onClose();
     } finally { setSaving(false); }

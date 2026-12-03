@@ -111,6 +111,11 @@ export function normalizeNative(w: NativeWorkout, preference?: ModalityId | null
     const n2 = fromProviderString(w.sportType, w.provider, { preference });
     if (n2.modalityId !== 'other.unknown') return { ...n2, sourceTypeRaw: raw, sourceTitle: title };
   }
+  // tipo genérico do provedor (Strava "Workout") + título com pista ("Treino de boxe") → guess a confirmar (07 §2.2)
+  if (n.modalityId === 'other.unknown' && title) {
+    const g = fromProviderString(title, null, { preference });
+    if (g.modalityId !== 'other.unknown') return { ...g, confidence: 'guess', needsConfirmation: true, sourceTypeRaw: raw || w.sportType, sourceTitle: title, reason: `${n.reason}; título sugere ${g.modalityId}` };
+  }
   return { ...n, sourceTitle: title };
 }
 

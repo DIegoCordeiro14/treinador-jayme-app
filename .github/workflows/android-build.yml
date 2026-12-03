@@ -30,10 +30,10 @@ jobs:
       - name: Install dependencies + Capacitor 8 + Health
         run: |
           npm install --no-audit --no-fund
-          # TODO Fase 4b: remover capacitor-health quando o CoachEdnHealth cobrir a rota (routeOf)
+          # Fase 5: capacitor-health removido — o plugin próprio CoachEdnHealth cobre histórico, FC, rota (ExerciseRouteResult) e Changes API
           npm install --no-audit --no-fund \
             @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/app@8 \
-            @capacitor/geolocation@8 @capacitor-community/background-geolocation capacitor-health@8 @capacitor/filesystem@8 @capacitor-community/file-opener cordova-plugin-request-location-accuracy \
+            @capacitor/geolocation@8 @capacitor-community/background-geolocation @capacitor/filesystem@8 @capacitor-community/file-opener cordova-plugin-request-location-accuracy \
             @capacitor/local-notifications@8
 
       - name: Create Capacitor config (shell remoto -> Vercel)

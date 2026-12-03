@@ -136,7 +136,9 @@ export async function fetchWatchRuns(daysBack = 90): Promise<FetchWatchResult> {
   if (!cap?.isNativePlatform?.()) return { ok: false, runs: [], error: 'Disponível apenas no app instalado.' };
   // o nome do plugin nativo pode variar entre builds (capacitor-health = HealthPlugin;
   // plugin próprio = CoachEdnHealth). Resolve qualquer um dos dois.
-  const hc = cap?.Plugins?.HealthPlugin ?? cap?.Plugins?.CoachEdnHealth ?? cap?.Plugins?.Health;
+  // Fase 5: o plugin próprio é o caminho principal (rota via ExerciseRouteResult + Changes API); o legado só se ainda existir no APK
+  const native = cap?.Plugins?.CoachEdnHealth ?? null;
+  const hc = native ?? cap?.Plugins?.HealthPlugin ?? cap?.Plugins?.Health;
   if (!hc?.queryWorkouts) return { ok: false, runs: [], error: 'Integração de saúde indisponível neste app. Atualize o APK.' };
   try {
     // IMPORTANTE: inicializa o healthConnectClient (senão o queryWorkouts lança
@@ -167,7 +169,16 @@ export async function fetchWatchRuns(daysBack = 90): Promise<FetchWatchResult> {
     const raw = (r?.workouts ?? []) as any[];
     const runs: WatchRun[] = [];
     let skippedNoSignal = 0; let strengthCount = 0;
-    for (const wk of raw) {
+    // plugin nativo: o resumo não traz rota/FC inline — busca o detalhe das sessões recentes que têm sinal
+    const detailed = new Map<string, any>();
+    if (native && typeof native.queryWorkoutDetails === 'function') {
+      const want = raw.filter((w) => w?.hasRoute || w?.hasHeartRateSamples).sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt))).slice(0, 30);
+      for (const w of want) {
+        try { const d = await native.queryWorkoutDetails({ externalId: w.externalId, startTime: w.startedAt, endTime: w.endedAt }); if (d) detailed.set(String(w.externalId), d); } catch { /* segue sem detalhe */ }
+      }
+    }
+    for (const wk0 of raw) {
+      const wk = detailed.get(String(wk0?.externalId ?? wk0?.id)) ?? wk0;
       const run = toWatchRun(wk);
       if (!run) { skippedNoSignal++; continue; }
       if (run.isStrength) strengthCount++;

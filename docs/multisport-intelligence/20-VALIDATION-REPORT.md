@@ -52,7 +52,7 @@ Esta entrega é **auditoria + proposta**. O que foi validado é o estado atual; 
 |---|---|
 | `Metadata.recordingMethod` + `RECORDING_METHOD_{ACTIVELY_RECORDED,AUTOMATICALLY_RECORDED,MANUAL_ENTRY}` | remover `recordingMethodName`, gravar `recordingMethod = null` |
 | `Device.TYPE_{HEAD_MOUNTED,SCALE,FITNESS_BAND}` | apagar o ramo (o `else → "unknown"` cobre) |
-| `SwimmingStrokesRecord` | **confirmado ausente em alpha10** (inspeção do `.aar`): braçadas/estilo ficam nulos até subir a versão da lib; os demais símbolos da tabela existem e viraram literais inteiros por segurança |
+| `SwimmingStrokesRecord` | **confirmado ausente em alpha10, em 1.1.0 estável e em 1.2.0-alpha06** (inspeção dos `.aar`): o Health Connect não expõe braçadas por este SDK; braçadas/estilo/SWOLF só virão de outra fonte (Strava/arquivo do fabricante) e ficam nulos por ora; os demais símbolos da tabela existem e viraram literais inteiros por segurança |
 
 As seis permissões novas (`android.permission.health.READ_{SPEED,STEPS,…}`) aparecem no prompt do Health Connect; o manifesto gerado pelo workflow deriva do conjunto do plugin, sem edição manual.
 
@@ -61,4 +61,11 @@ As seis permissões novas (`android.permission.health.READ_{SPEED,STEPS,…}`) a
 `HealthConnectReader.kt` passou a usar `ChangesTokenRequest(recordTypes = setOf(ExerciseSessionRecord::class))`, `client.getChangesToken(...)`, `client.getChanges(token)` (`changes`, `nextChangesToken`, `hasMore`, `changesTokenExpired`), `UpsertionChange.record`, `DeletionChange.recordId` e `permissionController.getGrantedPermissions()`. A permissão de leitura em background entra como string literal (`android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND`) para não depender de uma constante que pode faltar em alpha10. Dúvida só de runtime: se `getChanges` exige a permissão de background com o app fechado — o worker captura e faz `retry()`.
 
 Roteiro no aparelho (Xiaomi Watch S4 + Mi Fitness): 1) instalar o APK do CI; 2) conceder as permissões (deve aparecer "ler em segundo plano"); 3) fazer uma atividade no relógio com um modo estendido (ex.: "Jujutsu") e sincronizar o Mi Fitness; 4) abrir `/app/debug/health` → Sincronizar: conferir `(Changes API)`, `a classificar`, apps de origem vistos; 5) apagar a atividade no Mi Fitness, sincronizar de novo: deve aparecer `removidas na origem=1` e a atividade ir para a lixeira; 6) fechar o app por > 3 h e reabrir: `lotes pendentes` > 0 antes do sync e 0 depois.
+
+## 6. Strava (Fase 5) — configuração que depende de você
+
+1. Em https://www.strava.com/settings/api crie o app: *Authorization Callback Domain* = o domínio da Vercel (ex.: `treinador-jayme-app.vercel.app`).
+2. Na Vercel, variáveis de ambiente `STRAVA_CLIENT_ID` e `STRAVA_CLIENT_SECRET` (e `NEXT_PUBLIC_APP_URL` com o domínio). Sem elas o botão não aparece e as rotas respondem 503 "não configurado".
+3. Aplicar `migrations/PROPOSAL_multisport_phase5_strava.sql`.
+4. No app: Cardio → Importar do relógio → Strava → Conectar → autorizar → Sincronizar Strava. Primeira importação: 30 dias; depois, incremental. Atividades que já existem pelo relógio (mesma família, ±2 h, score ≥ 0,85) não duplicam: a fonte Strava é anexada à linha existente.
 

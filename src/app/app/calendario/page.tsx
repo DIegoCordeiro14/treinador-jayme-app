@@ -357,6 +357,17 @@ export default function CalendarioPage() {
     } finally { setActBusy(null); }
   }
   const famColor = (a: LogicalActivity) => FAMILY_COLOR[a.family] ?? FAMILY_COLOR.other;
+  // Fase 5 (14 §3): arrastar para reagendar (Web). Só avulsa/ocorrência planejada e não fixa; a hora é mantida.
+  const [dragKey, setDragKey] = useState<string | null>(null);
+  const canDrag = (a: LogicalActivity) => (a.kind === 'planned' || a.kind === 'virtual') && a.status === 'planned' && !a.realized && a.planned?.flexibility !== 'fixed';
+  async function dropOnDay(day: Date) {
+    const a = (win?.activities ?? []).find((x) => x.key === dragKey); setDragKey(null);
+    if (!a || !canDrag(a)) return;
+    const newDate = format(day, 'yyyy-MM-dd'); if (newDate === a.day) return;
+    const hm = format(parseISO(a.startAt), 'HH:mm');
+    const res = await fetch('/api/planned-activities', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'reschedule', scope: 'this', plannedId: a.planned?.id ?? undefined, recurrenceId: a.planned?.recurrenceId ?? undefined, occurrenceDate: a.planned?.occurrenceDate ?? undefined, newStartAt: new Date(`${newDate}T${hm}:00`).toISOString() }) });
+    if (res.ok) { toast.success(`${a.label} movida para ${format(day, 'dd/MM')} (só esta ocorrência).`); loadData(); } else toast.error('Não foi possível mover.');
+  }
 
   return (
     <div className="space-y-4 animate-in fade-in-0 duration-300">
@@ -508,7 +519,7 @@ export default function CalendarioPage() {
                   const pCardio = !cardio.length && future ? plannedCardioForDay(day, cfg) : null;
                   const rest = !session && !cardio.length && !planned && !pCardio && !!cfg && future;
                   return (
-                    <li key={ds}>
+                    <li key={ds} onDragOver={(e) => { if (dragKey) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); dropOnDay(day); }} className={cn(dragKey && 'rounded-lg ring-1 ring-dashed ring-zinc-600')}>
                       <button type="button" onClick={() => loadDaySessions(day)} aria-label={format(day, "EEEE, d 'de' MMMM", { locale: ptBR }) + (isToday(day) ? ', hoje' : '')}
                         className={cn('flex h-full min-h-[44px] w-full flex-row items-start gap-2 rounded-lg border p-2 text-left sm:flex-col', isToday(day) ? 'border-edn-primary' : 'border-zinc-800', selectedDay && isSameDay(day, selectedDay) && 'bg-zinc-800')}>
                         <b className={cn('w-16 shrink-0 text-sm sm:w-auto first-letter:uppercase', isToday(day) ? 'text-edn-primary' : 'text-zinc-400')}>{format(day, 'EEE d', { locale: ptBR }).replace('.', '')}</b>
@@ -520,7 +531,8 @@ export default function CalendarioPage() {
                             : <Ev kind="plan" block>{workoutName(day)}</Ev>)}
                           {pCardio && <Ev kind="plancar" block>{pCardio.type} · {pCardio.duration_min} min</Ev>}
                           {(actsByDay.get(ds) ?? []).filter((a) => a.kind !== 'realized').map((a) => (
-                            <span key={a.key} className="block rounded-md px-2 py-1.5 text-[13px] leading-snug break-words font-medium border border-dashed" style={{ borderColor: famColor(a), color: famColor(a) }}>
+                            <span key={a.key} draggable={canDrag(a)} onDragStart={(e) => { e.stopPropagation(); setDragKey(a.key); }} onDragEnd={() => setDragKey(null)} title={canDrag(a) ? 'Arraste para outro dia (só esta ocorrência)' : a.planned?.flexibility === 'fixed' ? 'Fixa: não se move' : undefined}
+                              className={cn('block rounded-md px-2 py-1.5 text-[13px] leading-snug break-words font-medium border border-dashed', canDrag(a) && 'cursor-grab', dragKey === a.key && 'opacity-50')} style={{ borderColor: famColor(a), color: famColor(a) }}>
                               {a.planned?.recurrenceId ? <Repeat className="inline h-3 w-3 mr-1" aria-hidden="true" /> : null}{a.label}{a.durationMin ? ` · ${a.durationMin} min` : ''} · {STATUS_LABEL[a.status] ?? a.status}
                             </span>
                           ))}
@@ -741,7 +753,7 @@ export default function CalendarioPage() {
       </div>
 
       {sheet?.kind === 'log' && userId && <LogActivitySheet supabase={supabase} userId={userId} defaultDate={selectedDay ?? new Date()} onClose={() => setSheet(null)} onSaved={() => { loadData(); if (selectedDay) loadDaySessions(selectedDay); }} />}
-      {sheet?.kind === 'schedule' && <ScheduleActivitySheet defaultDate={selectedDay ?? new Date()} onClose={() => setSheet(null)} onSaved={() => loadData()} />}
+      {sheet?.kind === 'schedule' && <ScheduleActivitySheet supabase={supabase} userId={userId} defaultDate={selectedDay ?? new Date()} onClose={() => setSheet(null)} onSaved={() => loadData()} />}
       {sheet?.kind === 'scope' && <EditScopeSheet activity={sheet.activity} action={sheet.action} onClose={() => setSheet(null)} onDone={() => loadData()} />}
       {sheet?.kind === 'reconcile' && <ReconcileSheet activity={sheet.activity} onClose={() => setSheet(null)} onDone={() => { loadData(); if (selectedDay) loadDaySessions(selectedDay); }} />}
 

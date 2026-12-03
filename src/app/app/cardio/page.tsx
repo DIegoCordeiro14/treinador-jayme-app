@@ -202,6 +202,26 @@ export default function CardioPage() {
   }, [supabase]);
 
   useEffect(() => { load(); }, [load]);
+  // Fase 5: retorno do OAuth do Strava (?strava=conectado|negado|erro|migracao_pendente|nao_configurado)
+  useEffect(() => {
+    try {
+      const q = new URLSearchParams(window.location.search).get('strava'); if (!q) return;
+      const msg: Record<string, string> = { conectado: 'Strava conectado. Toque em "Sincronizar Strava" para importar.', negado: 'Conexão com o Strava cancelada.', erro: 'Não foi possível conectar ao Strava.', migracao_pendente: 'Strava conectou, mas a tabela de conexão ainda não existe no banco (migração da Fase 5).', nao_configurado: 'Strava não configurado neste ambiente.', estado_invalido: 'Sessão do Strava expirou; tente de novo.' };
+      if (q === 'conectado') toast.success(msg[q]); else toast(msg[q] ?? q);
+      window.history.replaceState({}, '', window.location.pathname);
+    } catch { /* */ }
+  }, []);
+  const [stravaState, setStravaState] = useState<{ configured: boolean; connected: boolean; lastSyncAt?: string | null } | null>(null);
+  const [stravaBusy, setStravaBusy] = useState(false);
+  async function stravaSync() {
+    setStravaBusy(true);
+    try {
+      const r = await fetch('/api/strava/sync', { method: 'POST' }); const j = await r.json().catch(() => ({}));
+      if (!r.ok) { toast.error(j.error ?? 'Falha ao sincronizar o Strava.'); return; }
+      toast.success(`Strava: ${j.imported} importada(s)${j.suggestedDuplicates ? `, ${j.suggestedDuplicates} com possível duplicidade a revisar` : ''}${j.skipped ? `, ${j.skipped} já existentes` : ''}.`);
+      load();
+    } finally { setStravaBusy(false); }
+  }
   useEffect(() => {
     fetch('/api/cardio-intelligence').then(r => r.json()).then(d => { if (d && !d.error) setCardioIntel(d); }).catch(() => {});
     getJSON('/api/autopilot').then(d => { const km = d?.cardio?.weeklyTargetKm; if (typeof km === 'number' && km > 0) setAutopilotWeeklyKm(km); }).catch(() => {});
@@ -228,6 +248,7 @@ export default function CardioPage() {
         setImportedStamps(new Set((ex ?? []).map((e: any) => String(e.performed_at))));
       }
     } catch { /* */ }
+    fetch('/api/strava/sync').then((x) => x.ok ? x.json() : null).then((j) => { if (j) setStravaState(j); }).catch(() => {});
     const r = await fetchWatchRuns();
     setImportLoading(false);
     if (!r.ok) { toast.error(r.error ?? 'Não foi possível ler o relógio'); setShowImport(false); return; }
@@ -1180,6 +1201,14 @@ export default function CardioPage() {
               <button onClick={() => setShowImport(false)} aria-label="Fechar" className="p-2.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800"><X className="h-4 w-4" /></button>
             </div>
             <div className="p-4 overflow-y-auto">
+              {stravaState?.configured && (
+                <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900/60 p-3">
+                  <div className="min-w-0"><p className="text-sm font-semibold text-zinc-100">Strava</p><p className="text-[11px] text-zinc-500">{stravaState.connected ? `Conectado${stravaState.lastSyncAt ? ` · último sync ${format(parseISO(stravaState.lastSyncAt), 'dd/MM HH:mm')}` : ''}` : 'Importa corridas, pedais, natação e treinos registrados no Strava.'}</p></div>
+                  {stravaState.connected
+                    ? <Button size="sm" disabled={stravaBusy} onClick={stravaSync} className="shrink-0 bg-edn-primary text-edn-on-primary hover:bg-edn-primary-strong">{stravaBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Sincronizar Strava'}</Button>
+                    : <a href="/api/strava/connect" className="shrink-0 inline-flex min-h-[36px] items-center rounded-md border border-zinc-700 px-3 text-xs font-semibold text-zinc-200">Conectar</a>}
+                </div>
+              )}
               {importLoading ? (
                 <div className="flex flex-col items-center justify-center py-10 gap-3 text-zinc-500">
                   <Loader2 className="h-6 w-6 animate-spin text-edn-primary" />

@@ -9,8 +9,10 @@ import androidx.health.connect.client.records.CyclingPedalingCadenceRecord
 import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ElevationGainedRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.ExerciseRouteResult
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.PowerRecord
+import androidx.health.connect.client.records.RestingHeartRateRecord
 import androidx.health.connect.client.records.SpeedRecord
 import androidx.health.connect.client.records.StepsCadenceRecord
 import androidx.health.connect.client.records.StepsRecord
@@ -65,6 +67,8 @@ class HealthConnectReader(private val context: Context) {
     const val REQUEST_HISTORY = false
     const val PERM_BACKGROUND = "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
     const val PERM_HISTORY = "android.permission.health.READ_HEALTH_DATA_HISTORY"
+    // Rota de exercício: só PERMISSION_WRITE_EXERCISE_ROUTE é constante em alpha10; a de leitura vai pelo literal.
+    const val PERM_ROUTE = "android.permission.health.READ_EXERCISE_ROUTE"
   }
 
   // Permissão de leitura em background pelo literal do manifesto: a constante
@@ -84,7 +88,9 @@ class HealthConnectReader(private val context: Context) {
     HealthPermission.getReadPermission(StepsCadenceRecord::class),
     HealthPermission.getReadPermission(CyclingPedalingCadenceRecord::class),
     HealthPermission.getReadPermission(PowerRecord::class),
+    HealthPermission.getReadPermission(RestingHeartRateRecord::class),
     backgroundPermission,
+    PERM_ROUTE,
   ) + (if (REQUEST_HISTORY) setOf(PERM_HISTORY) else emptySet())
 
   /** Permissões concedidas (vazio sem Health Connect). */
@@ -249,11 +255,19 @@ class HealthConnectReader(private val context: Context) {
   private fun isCyclingType(t: Int): Boolean = t == ExerciseSessionRecord.EXERCISE_TYPE_BIKING ||
     t == ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY
 
-  // Rota via Exercise Route: a API varia por versao do Health Connect
-  // (exerciseRouteResult). Para garantir compilacao estavel, a rota das corridas
-  // continua sendo importada pelo caminho legado (capacitor-health). Aqui retornamos
-  // vazio; FC/distancia/calorias por sessao seguem completos.
-  private fun routeOf(session: ExerciseSessionRecord): List<GpsPoint> = emptyList()
+  // Rota via ExerciseRouteResult (verificado em connect-client 1.1.0-alpha10): Data → pontos; NoData/ConsentRequired → vazio.
+  // Com READ_EXERCISE_ROUTE concedida a rota vem direto; sem consentimento o resultado é ConsentRequired e a rota
+  // continua vindo pelo caminho legado (tela de importação) ou fica vazia — nunca sintetizada.
+  private fun routeOf(session: ExerciseSessionRecord): List<GpsPoint> = try {
+    when (val r = session.exerciseRouteResult) {
+      is ExerciseRouteResult.Data -> r.exerciseRoute.route.map { l ->
+        GpsPoint(l.time.toString(), l.latitude, l.longitude, l.altitude?.inMeters, l.horizontalAccuracy?.inMeters, l.verticalAccuracy?.inMeters)
+      }
+      else -> emptyList()
+    }
+  } catch (_: Throwable) { emptyList() }
+
+  private fun hasRouteData(session: ExerciseSessionRecord): Boolean = try { session.exerciseRouteResult is ExerciseRouteResult.Data } catch (_: Throwable) { false }
 
   private suspend fun mapSession(s: ExerciseSessionRecord): NativeWorkout {
     val hr = heartRateWindow(s.startTime, s.endTime)
@@ -271,7 +285,7 @@ class HealthConnectReader(private val context: Context) {
     val power = avgPowerWatts(s.startTime, s.endTime)
     val (strokes, strokeStyle) = swimmingStrokes(s.startTime, s.endTime)
     val bpms = hr.map { it.bpm }
-    val hasRoute = false
+    val hasRoute = hasRouteData(s)
     val origin = try { s.metadata.dataOrigin.packageName } catch (_: Exception) { null }
     HealthPrefs.rememberOrigin(context, origin)
     return NativeWorkout(
@@ -307,6 +321,25 @@ class HealthConnectReader(private val context: Context) {
       strokes = strokes,
       strokeStyle = strokeStyle,
     )
+  }
+
+  /**
+   * Agregados do dia para o Wearable Hub (substitui `queryAggregated` do capacitor-health, removido na Fase 5).
+   * dataType: steps | active-calories | total-calories | distance | resting-heart-rate. Devolve uma lista de valores
+   * (um por registro) — a soma/média fica no TS, como antes. Sem registros: lista vazia (nunca zero inventado).
+   */
+  suspend fun aggregated(dataType: String, startIso: String, endIso: String): List<Double> {
+    val range = TimeRangeFilter.between(Instant.parse(startIso), Instant.parse(endIso))
+    return try {
+      when (dataType) {
+        "steps" -> client.readRecords(ReadRecordsRequest(StepsRecord::class, range)).records.map { it.count.toDouble() }
+        "active-calories" -> client.readRecords(ReadRecordsRequest(ActiveCaloriesBurnedRecord::class, range)).records.map { it.energy.inKilocalories }
+        "total-calories" -> client.readRecords(ReadRecordsRequest(TotalCaloriesBurnedRecord::class, range)).records.map { it.energy.inKilocalories }
+        "distance" -> client.readRecords(ReadRecordsRequest(DistanceRecord::class, range)).records.map { it.distance.inMeters }
+        "resting-heart-rate" -> client.readRecords(ReadRecordsRequest(RestingHeartRateRecord::class, range)).records.map { it.beatsPerMinute.toDouble() }
+        else -> emptyList()
+      }
+    } catch (_: Exception) { emptyList() }
   }
 
   suspend fun queryWorkouts(startIso: String, endIso: String): List<NativeWorkout> {

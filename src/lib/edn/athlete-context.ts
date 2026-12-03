@@ -14,6 +14,10 @@ import { weeklyLoadFromRows, loadForRow, modalityOfRow } from '@/lib/sports/acti
 import { readFatigueSignal } from '@/lib/sports/fatigue-signal';
 import { labelOf } from '@/lib/sports/catalog';
 import { formatActivitiesBlock, type ActivitiesContext } from '@/lib/sports/coach-context';
+import { loadWindow } from '@/lib/sports/calendar-io';
+import { getProfile } from '@/lib/sports/profiles';
+import { analyzeConcurrent, type SessionSlot } from '@/lib/edn/concurrent-training-engine';
+import { cardioKindFromType } from '@/lib/edn/cardio-schedule-slots';
 import { subDays, differenceInDays, parseISO, startOfWeek, format } from 'date-fns';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -452,7 +456,28 @@ export async function buildAthleteContext(userId: string): Promise<AthleteContex
       const ms = c.id ? msById[c.id] : null; const mid = modalityOfRow(c, ms); const load = loadForRow(c, ms);
       return { at: c.performed_at ?? c.created_at, label: labelOf(mid), modalityId: mid, durationMin: c.duration_min ?? null, rpe: c.perceived_effort ?? null, avgHr: c.avg_hr ?? c.avg_heart_rate ?? null, loadAu: load.internal.value, loadConfidence: load.internal.confidence, sessionType: ms?.session_type ?? null, grip: load.dims.muscular.grip, lower: load.dims.muscular.lower, upper: load.dims.muscular.upper };
     });
-    activities = { internalAu7: weekly.internalAu, acwrInternal: weekly.acwr.internal, byFamily: weekly.byFamily, items, fatigue: sig ? { lower: sig.lower, upper: sig.upper, core: sig.core, grip: sig.grip, central: sig.central, confidence: sig.confidence } : null };
+    // Fase 5: próximas 7 dias (planejadas + séries) e conflitos da semana pelo motor concorrente (slots com demanda real)
+    let upcoming: NonNullable<ActivitiesContext['upcoming']> = [];
+    let conflicts: { reason: string }[] = [];
+    try {
+      const nowMs = Date.now();
+      const win = await loadWindow(supabase, userId, new Date(nowMs - 7 * 86400000).toISOString(), new Date(nowMs + 7 * 86400000).toISOString(), { scheduleCfg: null });
+      upcoming = win.activities.filter((a) => (a.kind === 'planned' || a.kind === 'virtual') && new Date(a.startAt).getTime() >= nowMs - 3600000 && a.status !== 'cancelled' && !a.realized)
+        .slice(0, 6).map((a) => ({ at: a.startAt, label: a.label, modalityId: a.modalityId, durationMin: a.durationMin, priority: a.planned?.priority ?? null, flexibility: a.planned?.flexibility ?? null, recurring: !!a.planned?.recurrenceId, status: a.status }));
+      const slots: SessionSlot[] = [];
+      for (const a of win.activities) {
+        const t = new Date(a.startAt).getTime(); if (t < nowMs - 3 * 86400000 || t > nowMs + 7 * 86400000 || a.status === 'cancelled') continue;
+        const weekday = new Date(a.startAt).getDay();
+        if (a.realized?.table === 'workout_sessions' || (a.kind === 'legacy' && a.family === 'strength')) { slots.push({ weekday, kind: /perna|leg|quadr|posterior|gl[uú]teo|panturr/i.test(a.label) ? 'strength_legs' : 'strength_upper', intensity: 'high' }); continue; }
+        const prof = getProfile(a.modalityId); if (!prof) continue;
+        const load = a.realized?.load; const known = !!load || !!a.planned?.intensity;
+        const mult = a.planned?.intensity === 'high' ? 1.1 : a.planned?.intensity === 'low' ? 0.7 : 0.9;
+        const demand = load ? { lower: load.dims.muscular.lower, upper: load.dims.muscular.upper, grip: load.dims.muscular.grip, systemic: load.dims.systemic, known } : { lower: Math.round(prof.muscular.lower * mult), upper: Math.round(prof.muscular.upper * mult), grip: Math.round(prof.muscular.grip * mult), systemic: Math.round(Math.max(prof.anaerobic, prof.aerobic * 0.7) * mult), known };
+        slots.push({ weekday, kind: cardioKindFromType(a.label, false, a.modalityId), intensity: (['low', 'moderate', 'high'].includes(String(a.planned?.intensity)) ? a.planned!.intensity : load?.intensity === 'high' ? 'high' : load?.intensity === 'low' ? 'low' : 'moderate') as 'low' | 'moderate' | 'high', modalityId: a.modalityId, demand, label: a.label });
+      }
+      if (slots.length) conflicts = analyzeConcurrent({ sessions: slots, priority: 'balanced' }).conflicts.map((c) => ({ reason: c.reason }));
+    } catch { /* sem janela: bloco segue sem próximas/conflitos */ }
+    activities = { internalAu7: weekly.internalAu, acwrInternal: weekly.acwr.internal, byFamily: weekly.byFamily, items, fatigue: sig ? { lower: sig.lower, upper: sig.upper, core: sig.core, grip: sig.grip, central: sig.central, confidence: sig.confidence } : null, upcoming, conflicts };
   } catch { activities = null; }
   const avgDurMin = cardioSessions.length > 0
     ? Math.round(cardioSessions.reduce((s: number, c: any) => s + (c.duration_min ?? 30), 0) / cardioSessions.length)

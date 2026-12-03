@@ -122,6 +122,20 @@ class CoachEdnHealthPlugin : Plugin() {
     }
   }
 
+  /** Compat com o contrato do capacitor-health (removido): { dataType, startDate|startTime, endDate|endTime } → { aggregatedData: [{ value }] } */
+  @PluginMethod
+  fun queryAggregated(call: PluginCall) {
+    val type = call.getString("dataType") ?: return call.reject("dataType obrigatório")
+    val start = startOf(call) ?: return call.reject("startTime/startDate obrigatório")
+    val end = endOf(call) ?: return call.reject("endTime/endDate obrigatório")
+    scope.launch {
+      try {
+        val vals = reader.aggregated(type, start, end)
+        call.resolve(JSObject().put("aggregatedData", jsArray(vals.map { JSObject().put("value", it) })))
+      } catch (e: Exception) { call.reject("HEALTH_QUERY_AGGREGATED", e) }
+    }
+  }
+
   // ── Fase 4 — Changes API (D4) ──
   /** → { token } */
   @PluginMethod

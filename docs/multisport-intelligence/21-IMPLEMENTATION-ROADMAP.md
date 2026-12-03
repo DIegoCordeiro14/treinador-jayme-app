@@ -52,7 +52,11 @@ Testes: `test-multisport-coach.ts` (19 asserções) e `test:coach-actions` (33 t
 Aceitação: cenário 11 (ações pendentes de confirmação, MS-94) ✔; oito perguntas rastreáveis aos motores (MS-92, teste de string) ✔; `test:coach-actions` = 33 tipos (o plano dizia 32; `unlink_activities` ficou separado de `link`) ✔; **APK em aparelho real: depende de você** (roteiro em `20 §3`; símbolos do Health Connect a confirmar no build em `20 §4`).
 Rollback: APK anterior via OTA; ações novas saem de `ALL_ACTION_TYPES`; `MULTISPORT_FATIGUE=off` continua valendo para a Fase 2.
 
-## Fase 5 (opcional) — Strava OAuth, migração de musculação para `planned_activities`, renome `cardio_sessions → sport_activities`, iOS.
+## Fase 5 (opcional) · **ENTREGUE em parte 2026-12-03**
+
+Feito: **Strava via OAuth** (`src/lib/strava/strava.ts` puro + `/api/strava/connect|callback|sync`; tokens em `strava_connections` — `migrations/PROPOSAL_multisport_phase5_strava.sql`; segredos `STRAVA_CLIENT_ID`/`STRAVA_CLIENT_SECRET` só no ambiente; importação pelo normalizador único com dedup L0/L2 do `08` — identidade quase certa registra a fonte na linha existente, dúvida vira `duplicateSuggestion` na proveniência, nunca mescla sozinho — e reconciliação do `16`; botão Conectar/Sincronizar no "Importar do relógio"). **Rota GPS pelo plugin próprio** (`ExerciseRouteResult.Data`, permissão `READ_EXERCISE_ROUTE`) e **`capacitor-health` removido do CI**. **`[ATIVIDADES]`** com próximas ocorrências (7 dias) e CONFLITOS do motor concorrente. **Agendar offline** (fila existente, direto nas tabelas com RLS). **Arrastar para reagendar** na visão de semana (só esta ocorrência; fixas não movem). **Playwright** (`playwright.config.ts`, `e2e/multisport.spec.ts`, `npm run e2e:multisport` com `E2E_EMAIL`/`E2E_PASSWORD`; sem credenciais, pula).
+
+Não feito, com motivo: migração da musculação para `planned_activities` e renome `cardio_sessions → sport_activities` dependem da decisão D1 (hoje "não"); build iOS (sem Mac/conta); braçadas/SWOLF via Health Connect — **nenhuma versão do SDK (alpha10, 1.1.0, 1.2.0-alpha06) expõe `SwimmingStrokesRecord`**, confirmado nos `.aar`.
 
 ## Critérios de aprovação (BLOCO 42) × fase
 
