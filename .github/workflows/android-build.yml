@@ -157,9 +157,33 @@ jobs:
           '''
           if 'ACCESS_FINE_LOCATION' not in s:
               s = s.replace('</manifest>', perms + '</manifest>')
-          # Fase 4 (D3): leitura do Health Connect em background (worker periodico persiste lotes)
-          if 'READ_HEALTH_DATA_IN_BACKGROUND' not in s:
-              s = s.replace('</manifest>', '    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />\n</manifest>')
+          # Permissoes de leitura do Health Connect declaradas no manifesto. Ate a v1.37 vinham pelo manifesto interno
+          # do capacitor-health (merge); removido na Fase 5, o app ficou sem nenhuma declarada e o Health Connect
+          # nao exibia os botoes (v1.38/v1.39: "nao deixa ativar"). A lista espelha HealthConnectReader.permissions.
+          health_perms = [
+              'READ_EXERCISE', 'READ_EXERCISE_ROUTE', 'READ_HEART_RATE', 'READ_DISTANCE',
+              'READ_ACTIVE_CALORIES_BURNED', 'READ_TOTAL_CALORIES_BURNED', 'READ_ELEVATION_GAINED',
+              'READ_SPEED', 'READ_STEPS', 'READ_POWER', 'READ_RESTING_HEART_RATE',
+              # Fase 4 (D3): leitura em background (worker periodico persiste lotes)
+              'READ_HEALTH_DATA_IN_BACKGROUND',
+          ]
+          for hp in health_perms:
+              name = 'android.permission.health.' + hp
+              if name not in s:
+                  s = s.replace('</manifest>', '    <uses-permission android:name="%s" />\n</manifest>' % name)
+
+          # Android 13 (app Health Connect): tela de justificativa obrigatoria para o app aparecer na lista
+          rationale = """        <activity-alias
+                      android:name="PermissionsRationaleActivity"
+                      android:exported="true"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+                      </intent-filter>
+                  </activity-alias>
+          """
+          if 'ACTION_SHOW_PERMISSIONS_RATIONALE' not in s:
+              s = s.replace('</application>', rationale + '    </application>')
 
           # Activity-alias para o Health Connect mostrar a tela de justificativa/uso
           alias = '''        <activity-alias
