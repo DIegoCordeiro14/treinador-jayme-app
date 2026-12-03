@@ -1,0 +1,58 @@
+# 21 — Roadmap de implementação, critérios de aceitação e rollback
+
+Princípio: **evoluir, não duplicar**. Cada fase é entregável sozinha, com testes, auditoria e rollback. Nada sobe sem sua aprovação por fase.
+
+## Fase 0 — Fundação pura (sem tocar em produção) · ~2 dias · **ENTREGUE 2026-12-02**
+
+Estado: `src/lib/sports/{catalog,profiles,normalize,derive-metrics,load-engine,recurrence,reconcile,dedup}.ts`; testes `scripts/test-multisport-{catalog,load,calendar}.js` (`npm run test:multisport`); auditoria `scripts/methodology-audit/multisport/` (`npm run audit:multisport`, 46 checks: MS-01..MS-55). `catalog.ts` é gerado do `04-SPORT-CATALOG.csv` + `23-XIAOMI-S4-WORKOUT-MAP.csv` (o CSV continua sendo a fonte). Nenhum consumidor de produção importa `src/lib/sports` ainda.
+
+Entregas: `src/lib/sports/catalog.ts` (78 modalidades; `xiaomiS4` como vocabulário de origem com os 159 modos de `23`), `profiles.ts` (sp-1), `normalize.ts` (HC/HK/provider/legacy), `derive-metrics.ts`, `load-engine.ts` (msl-1), `recurrence.ts`, `reconcile.ts`, `dedup.ts` — todos puros, com `test:multisport-*` e `scripts/methodology-audit/multisport/` (cenários 02, 03, 08, 09 + invariantes 3, 4, 5, 9, 10).
+Aceitação: 100 % dos `EXERCISE_TYPE_*` mapeados; 159/159 modos do Xiaomi Watch S4 mapeados (teste contra `23-XIAOMI-S4-WORKOUT-MAP.csv`), com os 17 do núcleo preservando suas métricas (ritmo, cadência, SPM, SWOLF, elevação); invariantes verdes; nenhum arquivo em `src/app`, `src/lib/edn` ou `native` alterado.
+Rollback: apagar a pasta.
+
+## Fase 1 — Modalidade canônica e proveniência · ~3 dias
+
+Migração `PROPOSAL_multisport_phase1.sql` (você aplica). Código: `SportMap.kt` + `NativeModels.kt` + `definitions.ts` transportam `title/notes/device/lastModified/recordingMethod/segments/laps`; `HealthConnectReader` lê `TotalCalories`, `Speed`, cadências, `SwimmingStrokes`; `native-normalize.ts`/`import-runs.ts`/`health-sync.ts` gravam `modality_id`, `specific_metrics`, `provenance`, `data_quality`; força externa deixa de ser `skip`; back-fill das 100 linhas; `sport-types.ts`, `normalizeModality`, `ActivityKind`, `SportKey`, `cardioKindFromType` viram derivações do catálogo; `wearable_metrics.source` aceita as fontes faltantes; tela de classificação (M15) e enriquecimento (M08).
+Aceitação: cenários 02/03/09; back-fill com 0 `other.unknown` entre os 98 reconhecíveis; `test:healthbridge` estendido; auditoria de cardio 47/47 mantida; suíte 100 %.
+Rollback: colunas novas ignoradas pelo código antigo (`git revert`); dados permanecem (aditivos).
+Risco: regex de normalização — mitigado por tabela de equivalência testada.
+
+## Fase 2 — Carga, fadiga, nutrição, recuperação · ~4 dias
+
+`activity-impact-engine` delega ao load engine; `cardio-intelligence` passa perfil real (fim do `'running'` fixo); `activity_fatigue_signals` + `core/grip/top_contributors` (migração aditiva pequena); `recovery-engine` recebe `acwrInternal`/`fatigueByRegion`; `pre-workout-check`/`prescribeLoads`/`exercise-selector` reagem por região; `nutrition-input` distingue planejado/registrado/estimado/consolidado e escolhe fonte do dia; `cardio-safety-planner` multiesporte; `athlete-360` cardioState por estímulo; Coach `[ATIVIDADES]` (leitura).
+Aceitação: cenários 04, 10 (parcial), invariantes 2, 5, 6, 7, 8; comparação antes/depois dos 38 sinais de fadiga documentada; auditorias 282/282 + novas CA-20..26; flag `MULTISPORT_FATIGUE` para desligar por 1 semana se necessário.
+Rollback: flag off → comportamento anterior (`kind:'running'`), sem migração reversa.
+
+## Fase 3 — Calendário unificado · ~5 dias
+
+Migração `PROPOSAL_multisport_phase3.sql`. API `/api/activities` (janela), `/api/planned-activities` (CRUD + escopo de edição), reconciliação no import/registro/fechamento do dia; telas M01–M07, M13, M14, M16–M18 (Web e Android); registro manual multiesporte (M04) substitui o formulário de 9 tipos; outbox offline para as tabelas novas; eventos `PlannedActivityChanged`, `RecurrenceChanged`, `ActivityLogged`.
+Aceitação: cenários 01, 05, 06, 07, 08, 12; invariantes 1, 9, 10; Playwright M01–M18; `schedule_config` continua funcionando (Dashboard "Treino de hoje").
+Rollback: feature flag `MULTISPORT_CALENDAR` → calendário J06 atual; tabelas ficam.
+
+## Fase 4 — Coach IA e Android · ~4 dias
+
+Ações `log_activity`, `schedule_activity`, `update/cancel_planned_activity`, `reclassify_activity`, `link/unlink_activities` pelo portão; agente `performance` multiesporte; `concurrent` com âncoras fixas (M17 proposta). Android: unificar em `CoachEdnHealth` (remover `capacitor-health`), pedir `READ_HEALTH_DATA_IN_BACKGROUND` (e histórico se aprovado), Changes API com `health_sync_cursors`, worker persistindo lotes em `filesDir` e drenando ao abrir, diagnóstico (M18 sync), bottom sheets de registro rápido, `backButton`.
+Aceitação: cenário 11 e as 8 perguntas com respostas rastreáveis aos motores (teste de string); `test:coach-actions` = 32 tipos; APK de teste em aparelho real com roteiro de `20 §3`.
+Rollback: APK anterior via OTA já existente; ações novas retiradas de `ALL_ACTION_TYPES`.
+
+## Fase 5 (opcional) — Strava OAuth, migração de musculação para `planned_activities`, renome `cardio_sessions → sport_activities`, iOS.
+
+## Critérios de aprovação (BLOCO 42) × fase
+
+| Critério | Fase |
+|---|---|
+| Importação de múltiplas modalidades · classificação correta | 1 |
+| Integração com calendário · registro manual · agendamento · recorrência · associação planejado/realizado · ausência de duplicidades | 3 |
+| Integração com treino · nutrição · cardio · recuperação · respeito a objetivos e restrições | 2 |
+| Web e Android · offline | 3–4 |
+| Coach IA | 4 |
+| Metodologia EDN preservada · testes e evidências | todas (auditoria metodológica verde a cada fase) |
+
+## Geração dos mockups estáticos
+`node docs/apex-v14/tools/capture-v14.mjs --src docs/multisport-intelligence/prototype/index.html --out docs/multisport-intelligence/mockups` (parametrizar `--src/--out` no script existente; hoje ele tem o caminho fixo do APEX).
+
+## Pendências que dependem de você
+- Validar no seu Xiaomi Watch S4 como o Mi Fitness exporta ao Health Connect os modos marcados `OTHER_WORKOUT` em `23` (coluna *a confirmar*): se o `title` vier com o nome do modo, a classificação é direta; se não, cai na tela M15. Roteiro em `20 §3`.
+- D1–D6 do sumário.
+- Validação dos perfis `EDN_ENGINEERING` com Jayme (podem ir em paralelo à Fase 0; o motor aceita nova versão `sp-2` sem mudança estrutural).
+- Decidir se aceita o custo de permissão de histórico (>30 dias) na loja/revisão do Health Connect.

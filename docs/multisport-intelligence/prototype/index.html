@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Coach EDN · Multisport — protótipo</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="top">
+  <div class="brand"><svg width="30" height="30" viewBox="0 0 64 64" role="img" aria-label="Coach EDN"><title>Coach EDN</title><g transform="skewX(-10) translate(6 0)"><rect x="12" y="12" width="8" height="40" rx="2" fill="var(--brand)"/><rect x="23" y="44" width="17" height="8" rx="2" fill="var(--brand)"/><rect x="23" y="28" width="23" height="8" rx="2" fill="var(--brand)"/><rect x="23" y="12" width="29" height="8" rx="2" fill="var(--brand)"/></g></svg><span class="wm">Coach <b>EDN</b><span class="sub">Multisport · protótipo sobre o APEX V14</span></span></div>
+  <div class="theme" role="group" aria-label="Tema da marca"><button class="theme-btn" data-theme="volt" aria-pressed="true">Volt (atual)</button><button class="theme-btn" data-theme="ember" aria-pressed="false">Laranja (anterior)</button></div>
+  <a class="ref" href="../../apex-v14/prototype/index.html?theme=volt" title="Protótipo base APEX V14">base: APEX V14 ↗</a>
+  <nav class="frames" aria-label="Plataforma">
+    <button class="frame-btn" data-frame="web" aria-pressed="true">Web</button>
+    <button class="frame-btn" data-frame="android" aria-pressed="false">Android</button>
+  </nav>
+  <span class="tag-sim" title="Nada aqui é dado real">Protótipo · dados sintéticos</span>
+</header>
+<div class="layout">
+  <aside class="rail" id="rail" aria-label="Telas"></aside>
+  <main>
+    <div id="states" class="states"></div>
+    <div id="device" class="device web">
+      <div id="screen" class="screen" role="main"></div>
+      <nav id="bottombar" class="bottombar" aria-label="Navegação Android" hidden></nav>
+    </div>
+  </main>
+</div>
+<div id="sheet" class="sheet" role="dialog" aria-modal="true"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

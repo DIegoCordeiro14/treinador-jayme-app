@@ -1,0 +1,160 @@
+modo_s4_en;modo_pt;modality_id;familia;nucleo_17_dados_profissionais;hc_exercise_type_provavel_a_confirmar;observacao
+Pool swimming;Natação em piscina;swim.pool;aquatico;sim;SWIMMING_POOL;núcleo: ritmo, SPM, SWOLF
+Open water swimming;Natação em águas abertas;swim.open_water;aquatico;sim;SWIMMING_OPEN_WATER;núcleo: ritmo, SPM, SWOLF
+Sailing;Vela;aquatic.other;aquatico;não;SAILING;
+Paddleboarding;Stand up paddle;aquatic.other;aquatico;não;PADDLING;
+Water polo;Polo aquático;aquatic.water_polo;aquatico;não;WATER_POLO;
+Water sports;Esportes aquáticos (genérico);aquatic.other;aquatico;não;OTHER_WORKOUT;
+Water skiing;Esqui aquático;aquatic.other;aquatico;não;OTHER_WORKOUT;
+Kayaking;Caiaque;cardio.rowing_water;cardio;não;PADDLING;remo de água: ombro/tronco
+Rafting;Rafting;cardio.rowing_water;cardio;não;PADDLING;
+Rowing;Remo (água);cardio.rowing_water;cardio;não;ROWING;
+Powerboating;Lancha a motor;other.motor;outra;não;OTHER_WORKOUT;carga fisiológica baixa
+Finswimming;Nado com pé de pato;aquatic.other;aquatico;não;SWIMMING_POOL;
+Diving;Mergulho;aquatic.other;aquatico;não;SCUBA_DIVING;
+Artistic swimming;Nado artístico;aquatic.other;aquatico;não;SWIMMING_POOL;
+Snorkeling;Snorkel;aquatic.other;aquatico;não;OTHER_WORKOUT;
+Kitesurfing;Kitesurf;aquatic.other;aquatico;não;SURFING;
+Flowriding;Flowriding (surfe em esteira);aquatic.other;aquatico;não;SURFING;
+Dragon boat;Barco-dragão;cardio.rowing_water;cardio;não;PADDLING;
+Outdoor running;Corrida ao ar livre;cardio.running;cardio;sim;RUNNING;núcleo: ritmo, cadência, oscilação vertical, GCT, elevação
+Walking;Caminhada;cardio.walking;cardio;sim;WALKING;núcleo
+Hiking;Caminhada em trilha;cardio.trail;cardio;sim;HIKING;núcleo
+Outdoor cycling;Ciclismo ao ar livre;cardio.cycling;cardio;sim;BIKING;núcleo
+Trail run;Corrida em trilha;cardio.trail;cardio;sim;RUNNING;"núcleo; perfil de corrida com elevação"
+Trekking;Trekking;cardio.trail;cardio;sim;HIKING;núcleo
+Triathlon;Triatlo;cardio.triathlon;cardio;sim;OTHER_WORKOUT;"núcleo; sessão composta (nado+bike+corrida+transições) → dividir em 3 atividades filhas"
+Skateboarding;Skate;other.skating;outra;não;SKATING;
+Roller skating;Patins;other.skating;outra;não;SKATING;
+Parkour;Parkour;functional.general;funcional;não;OTHER_WORKOUT;
+ATV;Quadriciclo;other.motor;outra;não;OTHER_WORKOUT;carga fisiológica baixa
+Paragliding;Parapente;other.leisure;outra;não;OTHER_WORKOUT;carga fisiológica baixa
+BMX;BMX;cardio.cycling;cardio;não;BIKING;
+Race walk;Marcha atlética;cardio.walking;cardio;não;WALKING;intensidade alta para caminhada
+Rock climbing;Escalada;other.climbing;outra;não;ROCK_CLIMBING;
+Freestyle;Livre;other.custom;outra;não;OTHER_WORKOUT;atleta classifica
+Treadmill;Esteira;cardio.treadmill;cardio;sim;RUNNING_TREADMILL;núcleo
+Jump rope;Pular corda;cardio.jump_rope;cardio;sim;OTHER_WORKOUT;núcleo: SPM (saltos/min)
+HIIT;HIIT;cardio.hiit;funcional;sim;HIGH_INTENSITY_INTERVAL_TRAINING;núcleo
+Yoga;Yoga;mobility.yoga;mobilidade;não;YOGA;
+Indoor cycling;Bike indoor;cardio.spinning;cardio;não;BIKING_STATIONARY;
+Elliptical;Elíptico;cardio.elliptical;cardio;sim;ELLIPTICAL;núcleo
+Rower;Remo ergômetro;cardio.rowing;cardio;sim;ROWING_MACHINE;núcleo: SPM
+Stair climber;Escada (máquina);cardio.stairs;cardio;não;STAIR_CLIMBING_MACHINE;
+Stepper;Stepper;cardio.stairs;cardio;não;STAIR_CLIMBING_MACHINE;aparece 2× na lista oficial
+Spinning;Spinning;cardio.spinning;cardio;não;BIKING_STATIONARY;
+Core training;Core;strength.gym;forca;não;STRENGTH_TRAINING;região: core
+Flexibility;Flexibilidade;mobility.stretching;mobilidade;não;STRETCHING;
+Pilates;Pilates;mobility.pilates;mobilidade;não;PILATES;
+Gymnastics;Ginástica artística;other.gymnastics;outra;não;GYMNASTICS;
+Stretching;Alongamento;mobility.stretching;mobilidade;não;STRETCHING;
+Strength;Força;strength.general;forca;não;STRENGTH_TRAINING;externa: reconciliar com workout_sessions (D6)
+Cross training;Cross training;functional.general;funcional;não;OTHER_WORKOUT;
+Stair climbing;Subir escadas;cardio.stairs;cardio;não;STAIR_CLIMBING;
+Aerobics;Aeróbica;cardio.other;cardio;não;EXERCISE_CLASS;
+Physical training;Preparação física;functional.general;funcional;não;OTHER_WORKOUT;
+Wall ball;Wall ball;functional.general;funcional;não;OTHER_WORKOUT;
+Dumbbell;Halteres;strength.gym;forca;não;STRENGTH_TRAINING;
+Barbell training;Barra;strength.gym;forca;não;WEIGHTLIFTING;
+Weightlifting;Levantamento de peso;strength.olympic;forca;não;WEIGHTLIFTING;
+Deadlift;Levantamento terra;strength.powerlifting;forca;não;WEIGHTLIFTING;região: posterior
+Burpee;Burpee;functional.general;funcional;não;OTHER_WORKOUT;
+Sit-ups;Abdominais;strength.gym;forca;não;STRENGTH_TRAINING;região: core
+Functional training;Treino funcional;functional.general;funcional;não;OTHER_WORKOUT;
+Upper body;Membros superiores;strength.gym;forca;não;STRENGTH_TRAINING;região: superior
+Lower body;Membros inferiores;strength.gym;forca;não;STRENGTH_TRAINING;região: inferior
+Abs;Abdômen;strength.gym;forca;não;STRENGTH_TRAINING;região: core
+Back;Costas;strength.gym;forca;não;STRENGTH_TRAINING;região: superior
+Air walker;Air walker;cardio.elliptical;cardio;não;ELLIPTICAL;
+Horizontal bar;Barra fixa;strength.calisthenics;forca;não;CALISTHENICS;
+Parallel bar;Paralelas;strength.calisthenics;forca;não;CALISTHENICS;
+Mass gymnastics;Ginástica coletiva;cardio.other;cardio;não;EXERCISE_CLASS;
+Cardio combat;Cardio combat;combat.other;luta;não;BOXING;aula de luta sem contato: carga cardio, não neuromuscular de luta
+Battle rope;Corda naval;functional.general;funcional;não;OTHER_WORKOUT;
+Aerobic combo;Aeróbica combinada;cardio.other;cardio;não;EXERCISE_CLASS;
+Indoor walking;Caminhada indoor;cardio.walking;cardio;não;WALKING;
+Indoor fitness;Fitness indoor;functional.general;funcional;não;OTHER_WORKOUT;
+Square dancing;Dança de quadra;other.dance;outra;não;DANCING;
+Belly dance;Dança do ventre;other.dance;outra;não;DANCING;
+Ballet;Balé;other.dance;outra;não;DANCING;
+Street dance;Street dance;other.dance;outra;não;DANCING;
+Zumba;Zumba;other.dance;outra;não;DANCING;intensidade cardio alta
+Folk dance;Dança folclórica;other.dance;outra;não;DANCING;
+Jazz dance;Jazz;other.dance;outra;não;DANCING;
+Latin dance;Dança latina;other.dance;outra;não;DANCING;
+Hip hop;Hip hop;other.dance;outra;não;DANCING;
+Pole dance;Pole dance;other.dance;outra;não;DANCING;componente de força superior
+Breaking;Breaking;other.dance;outra;não;DANCING;
+Ballroom dance;Dança de salão;other.dance;outra;não;DANCING;
+Modern dance;Dança moderna;other.dance;outra;não;DANCING;
+Dance;Dança;other.dance;outra;não;DANCING;
+Boxing;Boxe;combat.boxing;luta;não;BOXING;
+Wrestling;Wrestling;combat.wrestling;luta;não;WRESTLING;
+Martial arts;Artes marciais;combat.other;luta;não;MARTIAL_ARTS;pedir confirmação da modalidade (BJJ? Muay Thai?)
+Tai Chi;Tai chi;mobility.mobility;mobilidade;não;MARTIAL_ARTS;"baixa intensidade; tratar como mente-corpo"
+Muay Thai;Muay Thai;combat.muay_thai;luta;não;MARTIAL_ARTS;
+Judo;Judô;combat.judo;luta;não;MARTIAL_ARTS;
+Taekwondo;Taekwondo;combat.taekwondo;luta;não;MARTIAL_ARTS;
+Karate;Karatê;combat.karate;luta;não;MARTIAL_ARTS;
+Kickboxing;Kickboxing;combat.kickboxing;luta;não;MARTIAL_ARTS;
+Kendo;Kendô;combat.other;luta;não;MARTIAL_ARTS;
+Fencing;Esgrima;other.fencing;outra;não;FENCING;
+Jujutsu;Jiu-jitsu;combat.bjj;luta;não;MARTIAL_ARTS;
+Tennis;Tênis;racket.tennis;raquete;não;TENNIS;
+Basketball;Basquete;team.basketball;coletivo;não;BASKETBALL;
+Golf;Golfe;other.golf;outra;não;GOLF;
+Soccer;Futebol;team.soccer;coletivo;não;SOCCER;
+Volleyball;Vôlei;team.volleyball;coletivo;não;VOLLEYBALL;
+Baseball;Beisebol;other.baseball;outra;não;BASEBALL;
+Softball;Softbol;other.baseball;outra;não;SOFTBALL;
+American football;Futebol americano;other.american_football;outra;não;FOOTBALL_AMERICAN;
+Hockey;Hóquei;team.other;coletivo;não;OTHER_WORKOUT;
+Table tennis;Tênis de mesa;racket.table_tennis;raquete;não;TABLE_TENNIS;
+Badminton;Badminton;racket.badminton;raquete;não;BADMINTON;
+Cricket;Críquete;other.baseball;outra;não;CRICKET;
+Handball;Handebol;team.handball;coletivo;não;HANDBALL;
+Bowling;Boliche;other.leisure;outra;não;OTHER_WORKOUT;carga fisiológica baixa
+Squash;Squash;racket.squash;raquete;não;SQUASH;
+Billiards;Sinuca;other.leisure;outra;não;OTHER_WORKOUT;carga fisiológica baixa
+Shuttlecock;Peteca;racket.other;raquete;não;OTHER_WORKOUT;aparece 2× na lista oficial
+Beach soccer;Futebol de areia;team.soccer;coletivo;não;SOCCER;superfície: areia (impacto menor, custo metabólico maior)
+Beach volleyball;Vôlei de praia;team.beach_volleyball;coletivo;não;VOLLEYBALL;
+Sepak takraw;Sepak takraw;team.other;coletivo;não;OTHER_WORKOUT;
+Futsal;Futsal;team.futsal;coletivo;não;SOCCER;
+Hacky sack;Hacky sack;other.leisure;outra;não;OTHER_WORKOUT;
+Bocce;Bocha;other.leisure;outra;não;OTHER_WORKOUT;carga fisiológica baixa
+Jai alai;Jai alai;racket.other;raquete;não;OTHER_WORKOUT;
+Gateball;Gateball;other.leisure;outra;não;OTHER_WORKOUT;carga fisiológica baixa
+Dodgeball;Queimada;team.other;coletivo;não;OTHER_WORKOUT;
+Snowboarding;Snowboard;other.winter;outra;sim;SNOWBOARDING;núcleo (dados de descida)
+Cross-country skiing;Esqui cross-country;other.winter;outra;sim;SKIING;"núcleo; carga cardio alta"
+Skiing;Esqui;other.winter;outra;sim;SKIING;"citado entre os 17; não consta da lista completa da FAQ"
+Ice skating;Patinação no gelo;other.skating;outra;não;ICE_SKATING;
+Indoor ice skating;Patinação no gelo indoor;other.skating;outra;não;ICE_SKATING;
+Curling;Curling;other.leisure;outra;não;OTHER_WORKOUT;
+Snow sports;Esportes de neve (genérico);other.winter;outra;não;OTHER_WORKOUT;
+Snowmobile;Moto de neve;other.motor;outra;não;OTHER_WORKOUT;carga fisiológica baixa
+Ice hockey;Hóquei no gelo;team.other;coletivo;não;OTHER_WORKOUT;
+Bobsleigh;Bobsled;other.winter;outra;não;OTHER_WORKOUT;
+Sledding;Trenó;other.winter;outra;não;OTHER_WORKOUT;
+Archery;Tiro com arco;other.leisure;outra;não;OTHER_WORKOUT;carga fisiológica baixa
+Darts;Dardos;other.leisure;outra;não;OTHER_WORKOUT;carga fisiológica baixa
+Horse riding;Hipismo;other.equestrian;outra;não;OTHER_WORKOUT;
+Tug of war;Cabo de guerra;functional.general;funcional;não;OTHER_WORKOUT;
+Hula hoop;Bambolê;cardio.other;cardio;não;OTHER_WORKOUT;
+Kite flying;Pipa;other.leisure;outra;não;OTHER_WORKOUT;carga fisiológica baixa
+Fishing;Pesca;other.leisure;outra;não;OTHER_WORKOUT;carga fisiológica baixa
+Frisbee;Frisbee;other.frisbee;outra;não;FRISBEE_DISC;
+Swinging;Balanço;other.leisure;outra;não;OTHER_WORKOUT;
+Somatosensory game;Jogo de movimento (videogame);other.leisure;outra;não;OTHER_WORKOUT;
+Table football;Pebolim;other.sedentary;outra;não;OTHER_WORKOUT;sem carga: registra, não pontua
+Shuffleboard;Shuffleboard;other.leisure;outra;não;OTHER_WORKOUT;
+Esports;E-sports;other.sedentary;outra;não;OTHER_WORKOUT;sem carga: registra, não pontua
+Chess;Xadrez;other.sedentary;outra;não;OTHER_WORKOUT;sem carga
+Checkers;Damas;other.sedentary;outra;não;OTHER_WORKOUT;sem carga
+Weiqi;Go (Weiqi);other.sedentary;outra;não;OTHER_WORKOUT;sem carga
+Bridge;Bridge;other.sedentary;outra;não;OTHER_WORKOUT;sem carga
+Board game;Jogo de tabuleiro;other.sedentary;outra;não;OTHER_WORKOUT;sem carga
+Equestrian;Equitação;other.equestrian;outra;não;OTHER_WORKOUT;
+Athletics;Atletismo;cardio.running;cardio;não;RUNNING;pista: pedir confirmação (corrida? salto? arremesso?)
+Auto racing;Automobilismo;other.motor;outra;não;OTHER_WORKOUT;carga fisiológica baixa

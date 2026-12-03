@@ -1,0 +1,45 @@
+# 20 — Relatório de validação (desta entrega)
+
+Esta entrega é **auditoria + proposta**. O que foi validado é o estado atual; a proposta ainda não tem código de produção e, portanto, não tem testes executados. Tudo abaixo foi rodado em 2026-12-02 sobre `main @ 8522faa`.
+
+## 1. Executado
+
+| Item | Resultado |
+|---|---|
+| `npm run test:healthbridge` | OK (27 asserções) — classificação nativa, dedup, matching força |
+| `npm run test:fingerprint` | OK |
+| `npm run test:cardio-os` (plan, diag, hr, gps, energy, resp, adh, concurrent, sportsafety, fatigue) | OK |
+| `npm run test:cardioslots`, `test:active-session`, `test:coach-actions` | OK |
+| Auditoria metodológica de cardio | 47/47 OK (01-prescrição 12, 02-zonas 8, 03-interferência 12, 04-restrição/progressão 15) — **todos centrados em corrida** |
+| Suíte completa do projeto (rodada na sessão anterior, mesmo commit) | 122/122 |
+| Consultas ao banco de produção (somente leitura) | 5 consultas (distribuição por tipo/provedor, tabelas, constraints, RLS, contagens) — resultados em `01 §1.3` |
+
+## 2. Confirmado por evidência (negativo)
+
+- `sport_type` nulo em 100 % das sessões; nenhum leitor.
+- `kind: 'running'` fixo na fadiga (`cardio-intelligence/route.ts:243,249`).
+- Worker Android não persiste nada; `TotalCaloriesBurned` nunca lido; rota do plugin próprio vazia.
+- Sem tabelas de agenda/recorrência; `schedule_config` é a única fonte de planejamento.
+- Sem Changes API; sem permissões de background/histórico.
+- `wearable_metrics.source` CHECK rejeita `samsung_health`, `zepp`, `xiaomi`, `huawei`, `strava`.
+
+## 3. Não validado (e por quê)
+
+| Item | Motivo | Como validar |
+|---|---|---|
+| Manifesto Android final | projeto gerado no CI, não versionado | baixar artefato do workflow e inspecionar `AndroidManifest.xml` mesclado |
+| Comportamento real do Health Connect (Samsung/Zepp/Garmin) | exige aparelho | roteiro: conceder permissões → treinar 10 min em 3 modalidades → verificar `exerciseType`, `title`, `laps`, `segments` via `debug/health` |
+| `HealthBackgroundSyncWorker` em segundo plano | exige aparelho + `adb` | `adb shell dumpsys jobscheduler` + log do worker |
+| iOS | sem build | fora do escopo |
+| Exportação Mi Fitness → Health Connect por modo do Xiaomi Watch S4 (159 modos, `23`) | exige o relógio; só a lista oficial foi verificada (FAQ Xiaomi, PDF) | iniciar 1 modo de cada família no S4 (≥ 2 min), sincronizar, ler `exerciseType` + `title` em `debug/health`; preencher a coluna *a confirmar* |
+| Fila `pending_wearable_enrichment` (113 itens) | leitura mostrou acúmulo; não inspecionei por item (dados do usuário) | consulta agregada por `status`/idade na Fase 1; propor expurgo de `pending` > 7 dias |
+
+## 4. Risco de regressão da proposta (estimativa)
+
+| Área | Risco | Mitigação |
+|---|---|---|
+| `cardio_sessions` colunas novas | baixo (aditivas) | migração idempotente; `type` continua |
+| Troca dos 5 normalizadores pelo catálogo | médio (regex ordenado) | tabela de equivalência testada contra os 9 `type` reais + 60 `exerciseType` + títulos vistos |
+| Fadiga por perfil em vez de `'running'` | médio (muda números do pré-treino) | comparar antes/depois nos 38 sinais existentes; fase com flag `MULTISPORT_FATIGUE=off` por 1 semana |
+| Calendário unificado | baixo-médio (UI) | camada `legacy` lê `schedule_config` igual a hoje; novas tabelas vazias não mudam nada |
+| Changes API | médio (nativo) | fallback por janela quando token expira; rollback = manter leitura por tempo |

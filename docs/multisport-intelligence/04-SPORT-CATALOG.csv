@@ -1,0 +1,79 @@
+modality_id;categoria;subcategoria;modalidade_pt;esforco_predominante;hc_exercise_types;healthkit_types;palavras_chave_normalizacao;classificacao_a_confirmar;usa_gps;metricas_especificas;observacao;xiaomi_s4_modos
+strength.gym;forca;musculacao;Musculação;neuromuscular;STRENGTH_TRAINING,WEIGHTLIFTING;traditionalStrengthTraining;muscula,strength,weight,gym,resist;não;não;sets,reps,load,rir;Registrada no Coach em workout_sessions;Core training, Dumbbell, Barbell training, Sit-ups, Upper body, Lower body, Abs, Back
+strength.powerlifting;forca;musculacao;Powerlifting;neuromuscular;WEIGHTLIFTING;traditionalStrengthTraining;powerlift,força máxima;sim (a partir de WEIGHTLIFTING);não;sets,reps,load,e1rm;;Deadlift
+strength.olympic;forca;musculacao;Levantamento olímpico;neuromuscular;WEIGHTLIFTING;traditionalStrengthTraining;olímpico,olimpico,snatch,clean,arranco,arremesso;sim;não;sets,reps,load;;Weightlifting
+strength.calisthenics;forca;peso corporal;Calistenia;neuromuscular;CALISTHENICS;functionalStrengthTraining;calisten,barra fixa,bodyweight;não;não;sets,reps,progression_level;;Horizontal bar, Parallel bar
+strength.general;forca;musculacao;Treinamento de força (genérico);neuromuscular;STRENGTH_TRAINING;traditionalStrengthTraining;treino de força;sim;não;sets,reps,load;"Quando o relógio diz ""força"" e não há sessão do Coach";Strength
+functional.general;funcional;funcional;Funcional;misto;EXERCISE_CLASS,BOOT_CAMP,OTHER_WORKOUT;functionalStrengthTraining,mixedCardio;funcion,functional,boot camp,aula;sim (EXERCISE_CLASS/OTHER_WORKOUT são genéricos);não;circuits,rounds,exercises,muscles_involved;;Parkour, Cross training, Physical training, Wall ball, Burpee, Functional training, Battle rope, Indoor fitness, Tug of war
+functional.crossfit;funcional;funcional;CrossFit;misto;BOOT_CAMP,OTHER_WORKOUT;crossTraining;crossfit,cross training,wod,metcon;sim;não;wod_type,rounds,reps,load,time_cap;;
+functional.circuit;funcional;funcional;Circuito funcional;misto;EXERCISE_CLASS;mixedCardio;circuito,circuit;sim;não;circuits,stations,rounds;;
+cardio.hiit;funcional;intervalado;HIIT;metabolico;HIGH_INTENSITY_INTERVAL_TRAINING;highIntensityIntervalTraining;hiit,tabata,intervalado,tiro;não;não;intervals,work_sec,rest_sec,rounds;;HIIT
+functional.hybrid;funcional;funcional;Treinamento híbrido;misto;OTHER_WORKOUT;mixedCardio;híbrido,hibrido,hyrox;sim;não;segments;;
+swim.pool;aquatico;natacao;Natação em piscina;aerobico;SWIMMING_POOL;swimming(lapSwimming);nata,swim,piscina,pool;não;não;pool_length_m,laps,stroke_style,pace_100m,strokes,swolf,intervals;;Pool swimming
+swim.open_water;aquatico;natacao;Natação em águas abertas;aerobico;SWIMMING_OPEN_WATER;swimming(openWater);águas abertas,aguas abertas,open water,travessia,mar;não;sim;distance,pace_100m,strokes;;Open water swimming
+aquatic.hydro;aquatico;aquatico;Hidroginástica;aerobico;OTHER_WORKOUT,WATER_POLO;waterFitness;hidro,hidroginástica,water fitness;sim;não;duration,hr;;
+aquatic.water_polo;aquatico;coletivo aquatico;Polo aquático;misto;WATER_POLO;waterPolo;polo aquático,water polo;não;não;duration,hr;;Water polo
+aquatic.other;aquatico;aquatico;Outra atividade aquática;misto;SURFING,SAILING,SCUBA_DIVING,PADDLING;surfingSports,sailing,paddleSports;surf,sup,stand up,canoa,caiaque,vela;sim;sim;duration,distance,hr;;Sailing, Paddleboarding, Water sports, Water skiing, Finswimming, Diving, Artistic swimming, Snorkeling, Kitesurfing, Flowriding
+combat.boxing;luta;golpes;Boxe;misto;BOXING;boxing;boxe,boxing;não;não;rounds,round_sec,rest_sec,session_type(technical|bag|pads|sparring),hr;;Boxing
+combat.muay_thai;luta;golpes;Muay Thai;misto;MARTIAL_ARTS,BOXING;kickboxing,martialArts;muay,thai;sim (de MARTIAL_ARTS);não;rounds,round_sec,rest_sec,session_type,hr;;Muay Thai
+combat.kickboxing;luta;golpes;Kickboxing;misto;MARTIAL_ARTS,BOXING;kickboxing;kickbox;sim;não;rounds,round_sec,rest_sec,session_type,hr;;Kickboxing
+combat.karate;luta;golpes;Karatê;misto;MARTIAL_ARTS;martialArts;karat;sim;não;rounds,session_type,hr;;Karate
+combat.taekwondo;luta;golpes;Taekwondo;misto;MARTIAL_ARTS;martialArts;taekwondo,tkd;sim;não;rounds,session_type,hr;;Taekwondo
+combat.bjj;luta;agarre;Jiu-Jitsu;neuromuscular/isométrico;MARTIAL_ARTS;martialArts;jiu,bjj,jiu-jitsu;sim;não;rounds,round_sec,rest_sec,session_type(technical|drilling|positional|rolling),grip_demand,hr;Pegada e isometria altas;Jujutsu
+combat.judo;luta;agarre;Judô;neuromuscular;MARTIAL_ARTS;martialArts;judô,judo;sim;não;rounds,session_type(uchikomi|nagekomi|randori),hr;;Judo
+combat.wrestling;luta;agarre;Wrestling;neuromuscular;WRESTLING,MARTIAL_ARTS;wrestling;wrestling,luta olímpica;sim;não;rounds,session_type,hr;;Wrestling
+combat.mma;luta;misto;MMA;misto;MARTIAL_ARTS;martialArts;mma,mixed martial;sim;não;rounds,round_sec,session_type,hr;;
+combat.capoeira;luta;misto;Capoeira;misto;MARTIAL_ARTS,DANCING;martialArts;capoeira;sim;não;duration,session_type,hr;;
+combat.other;luta;outra;Outra arte marcial;misto;MARTIAL_ARTS;martialArts;arte marcial,martial,luta,fight;sim;não;rounds,session_type,hr;"Quando a origem só diz ""artes marciais""";Cardio combat, Martial arts, Kendo
+cardio.running;cardio;corrida;Corrida;aerobico;RUNNING;running;corr,run,jog,trote;não;sim;distance,pace,cadence,elevation,hr,splits;;Outdoor running, Athletics
+cardio.treadmill;cardio;corrida;Esteira;aerobico;RUNNING_TREADMILL;running(indoor);esteira,treadmill;não;não;distance,pace,incline,hr;;Treadmill
+cardio.trail;cardio;corrida;Trilha / trail;aerobico;HIKING,RUNNING;hiking,running;trail,trilha,montanha;não;sim;distance,elevation,pace,hr;;Hiking, Trail run, Trekking
+cardio.walking;cardio;caminhada;Caminhada;aerobico;WALKING;walking;caminh,walk;não;sim;distance,pace,steps,hr;;Walking, Race walk, Indoor walking
+cardio.cycling;cardio;ciclismo;Ciclismo;aerobico;BIKING;cycling;bike,bicicl,cycl,ciclis,pedal;não;sim;distance,speed,elevation,cadence,power,hr;;Outdoor cycling, BMX
+cardio.mtb;cardio;ciclismo;Mountain bike;aerobico;BIKING;cycling;mtb,mountain;sim (de BIKING);sim;distance,elevation,hr;;
+cardio.spinning;cardio;ciclismo;Spinning / bike indoor;aerobico;BIKING_STATIONARY;cycling(indoor);spinning,indoor,ergom;não;não;duration,power,cadence,hr;;Indoor cycling, Spinning
+cardio.elliptical;cardio;cardio indoor;Elíptico;aerobico;ELLIPTICAL;elliptical;elípt,elipt,ellip;não;não;duration,hr,distance_eq;;Elliptical, Air walker
+cardio.stairs;cardio;cardio indoor;Escada;aerobico;STAIR_CLIMBING,STAIR_CLIMBING_MACHINE;stairClimbing,stairs;escada,stair;não;não;duration,floors,hr;;Stair climber, Stepper, Stair climbing
+cardio.rowing;cardio;remo;Remo (ergômetro);misto;ROWING_MACHINE;rowing;remo,row,erg;não;não;distance,pace_500m,power,strokes,hr;;Rower
+cardio.rowing_water;cardio;remo;Remo (água);misto;ROWING,PADDLING;rowing;remo em água,canoagem;não;sim;distance,hr;;Kayaking, Rafting, Rowing, Dragon boat
+cardio.jump_rope;cardio;cardio indoor;Pular corda;metabolico;OTHER_WORKOUT;jumpRope;corda,jump rope;sim (de OTHER_WORKOUT);não;duration,intervals,hr;;Jump rope
+cardio.other;cardio;outro;Outro cardio;aerobico;OTHER_WORKOUT;other;cardio;sim;não;duration,hr;;Aerobics, Mass gymnastics, Aerobic combo, Hula hoop
+team.soccer;coletivo;campo;Futebol;misto;SOCCER;soccer;futebol,soccer,football;não;sim;duration,distance,hr,sprints;;Soccer, Beach soccer
+team.futsal;coletivo;quadra;Futsal;misto;SOCCER;soccer;futsal;sim (de SOCCER);não;duration,hr;;Futsal
+team.basketball;coletivo;quadra;Basquete;misto;BASKETBALL;basketball;basquete,basket;não;não;duration,hr;;Basketball
+team.volleyball;coletivo;quadra;Vôlei;misto;VOLLEYBALL;volleyball;vôlei,volei,volley;não;não;duration,hr,jumps;;Volleyball
+team.beach_volleyball;coletivo;areia;Vôlei de praia;misto;VOLLEYBALL;volleyball;vôlei de praia,beach volley;sim;não;duration,hr;;Beach volleyball
+team.handball;coletivo;quadra;Handebol;misto;HANDBALL;handball;handebol,handball;não;não;duration,hr;;Handball
+team.rugby;coletivo;campo;Rugby;misto;RUGBY;rugby;rugby;não;sim;duration,hr;;
+racket.tennis;raquete;quadra;Tênis;misto;TENNIS;tennis;tênis,tenis,tennis;não;não;duration,hr;;Tennis
+racket.beach_tennis;raquete;areia;Beach tennis;misto;TENNIS,OTHER_WORKOUT;tennis;beach tennis;sim;não;duration,hr;;
+racket.padel;raquete;quadra;Padel;misto;RACQUETBALL,TENNIS,OTHER_WORKOUT;racquetball,tennis;padel,pádel;sim;não;duration,hr;;
+racket.badminton;raquete;quadra;Badminton;misto;BADMINTON;badminton;badminton;não;não;duration,hr;;Badminton
+racket.squash;raquete;quadra;Squash;misto;SQUASH;squash;squash;não;não;duration,hr;;Squash
+racket.table_tennis;raquete;mesa;Tênis de mesa;misto;TABLE_TENNIS;tableTennis;tênis de mesa,ping;não;não;duration,hr;;Table tennis
+mobility.yoga;mobilidade;mente-corpo;Yoga;neuromuscular leve;YOGA;yoga;yoga;não;não;duration,style;;Yoga
+mobility.pilates;mobilidade;mente-corpo;Pilates;neuromuscular leve;PILATES;pilates;pilates;não;não;duration,apparatus;;Pilates
+mobility.stretching;mobilidade;mobilidade;Alongamento;recuperação;STRETCHING;flexibility;along,stretch;não;não;duration;;Flexibility, Stretching
+mobility.mobility;mobilidade;mobilidade;Mobilidade;recuperação;STRETCHING,OTHER_WORKOUT;flexibility;mobilidade,mobility;sim;não;duration,regions;;Tai Chi
+mobility.active_recovery;mobilidade;recuperacao;Recuperação ativa;recuperação;WALKING,OTHER_WORKOUT;cooldown,walking;recuperação ativa,regenerativo;sim;não;duration,hr;;
+mobility.breathing;mobilidade;mente-corpo;Respiração guiada / meditação;recuperação;GUIDED_BREATHING;mindAndBody;respira,meditação;não;não;duration;;
+other.dance;outra;outra;Dança;aerobico;DANCING;dance;dança,danca,zumba;não;não;duration,hr;;Square dancing, Belly dance, Ballet, Street dance, Zumba, Folk dance, Jazz dance, Latin dance, Hip hop, Pole dance, Breaking, Ballroom dance, Modern dance, Dance
+other.climbing;outra;outra;Escalada;neuromuscular;ROCK_CLIMBING;climbing;escalada,boulder,climbing;não;não;duration,routes,grip_demand,hr;;Rock climbing
+other.skating;outra;outra;Patinação / skate;misto;SKATING,ROLLER_HOCKEY;skatingSports;patins,skate;não;sim;duration,distance,hr;;Skateboarding, Roller skating, Ice skating, Indoor ice skating
+other.golf;outra;outra;Golfe;leve;GOLF;golf;golfe,golf;não;sim;duration,distance;;Golf
+other.gymnastics;outra;outra;Ginástica;neuromuscular;GYMNASTICS;gymnastics;ginástica;não;não;duration;;Gymnastics
+other.winter;outra;outra;Esportes de inverno;misto;SKIING,SNOWBOARDING,SNOWSHOEING,ICE_SKATING;snowSports;ski,snowboard;não;sim;duration,distance,hr;;Snowboarding, Cross-country skiing, Skiing, Snow sports, Bobsleigh, Sledding
+other.frisbee;outra;outra;Frisbee / ultimate;misto;FRISBEE_DISC;discSports;frisbee;não;não;duration,hr;;Frisbee
+other.fencing;outra;outra;Esgrima;neuromuscular;FENCING;fencing;esgrima;não;não;duration,hr;;Fencing
+other.baseball;outra;coletivo;Beisebol / softbol / críquete;leve;BASEBALL,SOFTBALL,CRICKET;baseball,softball,cricket;beisebol,softbol,críquete;não;não;duration;;Baseball, Softball, Cricket
+other.american_football;outra;coletivo;Futebol americano / australiano;misto;FOOTBALL_AMERICAN,FOOTBALL_AUSTRALIAN;americanFootball,australianFootball;futebol americano;não;não;duration,hr;;American football
+other.wheelchair;outra;adaptado;Cadeira de rodas;aerobico;WHEELCHAIR;wheelchairRunPace,wheelchairWalkPace;cadeira de rodas;não;sim;distance,pushes,hr;;
+other.custom;outra;personalizada;Atividade personalizada;definido pelo atleta;OTHER_WORKOUT;other;—;sim (o atleta nomeia e escolhe o perfil mais próximo);configurável;duration,hr,custom;Perfil herdado de uma modalidade-mãe escolhida pelo atleta;Freestyle
+cardio.triathlon;cardio;multiesporte;Triatlo;cardiovascular;OTHER_WORKOUT;swimBikeRun;triat,triathlon;não;sim;splits por perna, transições;Sessão composta: gerar 3 atividades filhas (swim.open_water, cardio.cycling, cardio.running) + pai para o calendário;Triathlon
+team.other;coletivo;outro;Outro esporte coletivo;cardiovascular;OTHER_WORKOUT;other;hockey,hóquei,dodgeball,queimada,takraw;sim;não;duração, FC;Hóquei, hóquei no gelo, queimada, sepak takraw;Hockey, Sepak takraw, Dodgeball, Ice hockey
+racket.other;raquete;outro;Outro esporte de raquete/peteca;cardiovascular;OTHER_WORKOUT;other;peteca,shuttlecock,jai alai;sim;não;duração, FC;;Shuttlecock, Jai alai
+other.equestrian;outra;outra;Hipismo / equitação;sistemico;OTHER_WORKOUT;equestrianSports;hipismo,equita,cavalo,horse;não;não;duração, FC;"Carga de core/postura; sem impacto";Horse riding, Equestrian
+other.motor;outra;motor;Esporte a motor;sistemico;OTHER_WORKOUT;motorsport;automobil,kart,quadriciclo,atv,lancha,moto de neve;não;sim;duração, FC;"Carga fisiológica baixa; conta como atividade, não como treino";Powerboating, ATV, Snowmobile, Auto racing
+other.leisure;outra;lazer;Lazer / precisão;sistemico;OTHER_WORKOUT;other;boliche,sinuca,dardos,tiro com arco,pesca,pipa,bocha,curling;não;não;duração, FC;"Carga baixa; registra para o histórico, peso mínimo no load engine (fator 0,2)";Paragliding, Bowling, Billiards, Hacky sack, Bocce, Gateball, Curling, Archery, Darts, Kite flying, Fishing, Swinging, Somatosensory game, Shuffleboard
+other.sedentary;outra;sem carga;Sem carga física;nenhum;OTHER_WORKOUT;mindAndBody;xadrez,damas,esports,tabuleiro,bridge,pebolim;não;não;duração;"Registra, não gera carga nem calorias de treino; excluída dos indicadores";Table football, Esports, Chess, Checkers, Weiqi, Bridge, Board game
+other.unknown;outra;desconhecida;Não identificada;desconhecido;qualquer tipo não mapeado;qualquer;—;sim (obrigatório);não;duration,hr;Nunca recebe perfil fisiológico inventado;
