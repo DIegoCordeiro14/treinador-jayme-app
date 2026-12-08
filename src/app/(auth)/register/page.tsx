@@ -175,7 +175,7 @@ export default function RegisterPage() {
         </Button>
 
         <p className="text-[11px] text-zinc-600 text-center">
-          Ao criar uma conta você concorda com nossos termos de uso e política de privacidade.
+          Ao criar uma conta você concorda com nossos <Link href="/termos" className="underline text-zinc-300">termos de uso</Link> e <Link href="/privacidade" className="underline text-zinc-300">política de privacidade</Link>.
         </p>
       </form>
 
