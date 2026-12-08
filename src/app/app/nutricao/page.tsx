@@ -672,8 +672,8 @@ export default function NutricaoPage() {
             {/* limitador e próxima ação ficam só no card "Decisão nutricional" (diagnóstico único) —
                 aqui repetiam um limitador diferente (V10) */}
           </div>
-          {intel.sport?.agentLabel && <p className="text-[11px] text-edn-success-soft font-semibold">🏅 {intel.sport.agentLabel}</p>}
-          {intel.cycle?.objective && <p className="text-[11px] text-zinc-400">🎯 {intel.cycle.objective} · <span className="text-zinc-500">{intel.cycle.priority}</span></p>}
+          {intel.sport?.agentLabel && <p className="text-[11px] text-edn-success-soft font-semibold"><span aria-hidden="true">🏅</span> {intel.sport.agentLabel}</p>}
+          {intel.cycle?.objective && <p className="text-[11px] text-zinc-400"><span aria-hidden="true">🎯</span> {intel.cycle.objective} · <span className="text-zinc-500">{intel.cycle.priority}</span></p>}
           {intel.moment.personalNote && <p className="text-[10px] text-zinc-500">{intel.moment.personalNote}</p>}
         </div>
       )}
@@ -842,10 +842,10 @@ export default function NutricaoPage() {
 
               {/* Plateau warning */}
               {analysis.plateau_detected && (
-                <div className="flex items-start gap-3 rounded-xl border border-orange-500/30 bg-orange-500/5 p-4">
-                  <Activity className="h-4 w-4 text-orange-400 shrink-0 mt-0.5" />
+                <div className="flex items-start gap-3 rounded-xl border border-edn-warning/30 bg-edn-warning/5 p-4">
+                  <Activity className="h-4 w-4 text-edn-warning shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-xs font-bold text-orange-300 mb-1">Platô detectado</p>
+                    <p className="text-xs font-bold text-edn-warning mb-1">Platô detectado</p>
                     <p className="text-xs text-zinc-400">{analysis.plateau_reason}</p>
                   </div>
                 </div>
@@ -929,7 +929,7 @@ export default function NutricaoPage() {
                   <Award className="h-4 w-4 text-purple-400 shrink-0" />
                   <p className="text-xs font-semibold text-purple-400 uppercase tracking-wide">Princípio EDN</p>
                 </div>
-                <p className="text-sm text-zinc-300 italic">"{analysis.edn_principle}"</p>
+                <p className="text-sm text-zinc-300 italic">&ldquo;{analysis.edn_principle}&rdquo;</p>
               </div>
             </>
           )}
@@ -1217,20 +1217,20 @@ export default function NutricaoPage() {
           <div className="w-full max-w-sm rounded-2xl bg-zinc-900 border border-zinc-800 p-5 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <p className="font-semibold text-zinc-100">Registrar Peso</p>
-              <button onClick={() => setShowWeightModal(false)} className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800">
+              <button onClick={() => setShowWeightModal(false)} aria-label="Fechar" className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800">
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="space-y-3">
               <div>
-                <label className="text-xs text-zinc-400 block mb-1.5">Peso (kg) *</label>
-                <input type="number" step="0.1" placeholder="85.5" value={weightForm.weight_kg}
+                <label htmlFor="weight-kg" className="text-xs text-zinc-400 block mb-1.5">Peso (kg) *</label>
+                <input type="number" step="0.1" placeholder="85.5" id="weight-kg" value={weightForm.weight_kg}
                   onChange={e => setWeightForm(f => ({ ...f, weight_kg: e.target.value }))}
                   className="w-full h-10 rounded-lg bg-zinc-800 border border-zinc-700 px-3 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-edn-primary" />
               </div>
               <div>
-                <label className="text-xs text-zinc-400 block mb-1.5">Gordura Corporal (%) — opcional</label>
-                <input type="number" step="0.1" placeholder="18.5" value={weightForm.body_fat_pct}
+                <label htmlFor="weight-bf" className="text-xs text-zinc-400 block mb-1.5">Gordura Corporal (%) — opcional</label>
+                <input type="number" step="0.1" placeholder="18.5" id="weight-bf" value={weightForm.body_fat_pct}
                   onChange={e => setWeightForm(f => ({ ...f, body_fat_pct: e.target.value }))}
                   className="w-full h-10 rounded-lg bg-zinc-800 border border-zinc-700 px-3 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-edn-primary" />
               </div>
@@ -1251,40 +1251,40 @@ export default function NutricaoPage() {
           <div className="w-full max-w-sm rounded-2xl bg-zinc-900 border border-zinc-800 p-5 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <p className="font-semibold text-zinc-100">Nova refeição</p>
-              <button onClick={() => setShowMealModal(false)} className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800">
+              <button onClick={() => setShowMealModal(false)} aria-label="Fechar" className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800">
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="space-y-3">
               <div>
-                <label className="text-xs text-zinc-400 block mb-1.5">Nome *</label>
-                <input type="text" placeholder="Ex.: Almoço" value={mealForm.name}
+                <label htmlFor="meal-name" className="text-xs text-zinc-400 block mb-1.5">Nome *</label>
+                <input type="text" placeholder="Ex.: Almoço" id="meal-name" value={mealForm.name}
                   onChange={e => setMealForm(f => ({ ...f, name: e.target.value }))}
                   className="w-full h-10 rounded-lg bg-zinc-800 border border-zinc-700 px-3 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-edn-primary" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-zinc-400 block mb-1.5">Horário</label>
-                  <input type="text" placeholder="12h30" value={mealForm.time}
+                  <label htmlFor="meal-time" className="text-xs text-zinc-400 block mb-1.5">Horário</label>
+                  <input type="text" placeholder="12h30" id="meal-time" value={mealForm.time}
                     onChange={e => setMealForm(f => ({ ...f, time: e.target.value }))}
                     className="w-full h-10 rounded-lg bg-zinc-800 border border-zinc-700 px-3 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-edn-primary" />
                 </div>
                 <div>
-                  <label className="text-xs text-zinc-400 block mb-1.5">% calorias</label>
-                  <input type="number" min="0" max="100" placeholder="30" value={mealForm.calories_pct}
+                  <label htmlFor="meal-pct" className="text-xs text-zinc-400 block mb-1.5">% calorias</label>
+                  <input type="number" min="0" max="100" placeholder="30" id="meal-pct" value={mealForm.calories_pct}
                     onChange={e => setMealForm(f => ({ ...f, calories_pct: e.target.value }))}
                     className="w-full h-10 rounded-lg bg-zinc-800 border border-zinc-700 px-3 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-edn-primary" />
                 </div>
               </div>
               <div>
-                <label className="text-xs text-zinc-400 block mb-1.5">Foco — opcional</label>
-                <input type="text" placeholder="Proteína + carbo complexo" value={mealForm.focus}
+                <label htmlFor="meal-focus" className="text-xs text-zinc-400 block mb-1.5">Foco — opcional</label>
+                <input type="text" placeholder="Proteína + carbo complexo" id="meal-focus" value={mealForm.focus}
                   onChange={e => setMealForm(f => ({ ...f, focus: e.target.value }))}
                   className="w-full h-10 rounded-lg bg-zinc-800 border border-zinc-700 px-3 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-edn-primary" />
               </div>
               <div>
-                <label className="text-xs text-zinc-400 block mb-1.5">Exemplo de alimentos — opcional</label>
-                <input type="text" placeholder="150g frango, arroz, salada" value={mealForm.example}
+                <label htmlFor="meal-example" className="text-xs text-zinc-400 block mb-1.5">Exemplo de alimentos — opcional</label>
+                <input type="text" placeholder="150g frango, arroz, salada" id="meal-example" value={mealForm.example}
                   onChange={e => setMealForm(f => ({ ...f, example: e.target.value }))}
                   className="w-full h-10 rounded-lg bg-zinc-800 border border-zinc-700 px-3 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-edn-primary" />
               </div>

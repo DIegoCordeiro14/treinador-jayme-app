@@ -194,7 +194,7 @@ export default async function LandingPage() {
                     "Frequência baseada em recuperação, não em regras",
                   ].map((item, i) => (
                     <li key={i} className="flex items-start gap-3 text-sm text-zinc-300">
-                      <span className="text-edn-primary mt-0.5 shrink-0 font-bold">✓</span>
+                      <span className="text-edn-primary mt-0.5 shrink-0 font-bold" aria-hidden="true">✓</span>
                       {item}
                     </li>
                   ))}

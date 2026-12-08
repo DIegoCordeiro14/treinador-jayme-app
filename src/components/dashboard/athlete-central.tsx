@@ -122,8 +122,8 @@ export function AthleteCentral() {
       )}
       {(!wave6 || showWhy) && briefLine && <p className="text-[11px] text-zinc-400 leading-relaxed -mt-1">{briefLine}</p>}
       {alertU && alertU.level !== 'normal' && (
-        <p className={`text-[11px] font-semibold ${alertU.level==='block'?'text-red-300':alertU.level==='intervene'?'text-orange-300':'text-amber-300'}`}>
-          {alertU.level==='block'?'🔴':alertU.level==='intervene'?'🟠':'🟡'} {alertU.items?.[0]?.message}
+        <p className={`text-[11px] font-semibold ${alertU.level==='block'?'text-red-300':alertU.level==='intervene'?'text-edn-warning':'text-amber-300'}`}>
+          <span aria-hidden="true">{alertU.level==='block'?'🔴':alertU.level==='intervene'?'🟠':'🟡'}</span> {alertU.items?.[0]?.message}
         </p>
       )}
       <div className="grid grid-cols-4 gap-2">
@@ -150,10 +150,10 @@ export function AthleteCentral() {
           <p className="text-[11px] font-bold text-edn-primary-soft flex items-center gap-1.5"><Activity className="h-3.5 w-3.5" />Seu momento — treino de hoje</p>
           <p className="text-[11px] text-zinc-300 mt-0.5 leading-relaxed">{session.explanation}</p>
           <div className="flex flex-wrap gap-1.5 mt-1.5">
-            {session.workingVolumePct < 100 && <span className="text-[10px] font-semibold text-orange-300 bg-orange-500/10 px-2 py-0.5 rounded-full">Working −{100 - session.workingVolumePct}%</span>}
+            {session.workingVolumePct < 100 && <span className="text-[10px] font-semibold text-edn-warning bg-edn-warning/10 px-2 py-0.5 rounded-full">Working −{100 - session.workingVolumePct}%</span>}
             <span className="text-[10px] font-semibold text-zinc-300 bg-zinc-800/80 px-2 py-0.5 rounded-full">RIR ≥ {session.targetRirMin}</span>
             {session.allowPr && <span className="text-[10px] font-semibold text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded-full">Pode tentar PR</span>}
-            {session.loadDeltaPct < 0 && <span className="text-[10px] font-semibold text-orange-300 bg-orange-500/10 px-2 py-0.5 rounded-full">Carga {session.loadDeltaPct}%</span>}
+            {session.loadDeltaPct < 0 && <span className="text-[10px] font-semibold text-edn-warning bg-edn-warning/10 px-2 py-0.5 rounded-full">Carga {session.loadDeltaPct}%</span>}
           </div>
         </div>
       )}
@@ -169,7 +169,7 @@ export function AthleteCentral() {
             <p className="text-[10px] text-zinc-500 mt-0.5">Baseado em: {aos.nextBestAction.evidence.join(' · ')}</p>
           )}
           {typeof aos.conflictsResolved === 'number' && aos.conflictsResolved > 0 && (
-            <p className="text-[10px] text-edn-danger-soft mt-1">⚠ {aos.conflictsResolved} sugestão(ões) conflitante(s) suprimida(s) por prioridade (ex.: não subir carga com recuperação baixa).</p>
+            <p className="text-[10px] text-edn-danger-soft mt-1"><span aria-hidden="true">⚠</span> {aos.conflictsResolved} sugestão(ões) conflitante(s) suprimida(s) por prioridade (ex.: não subir carga com recuperação baixa).</p>
           )}
         </div>
       )}

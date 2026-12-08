@@ -167,7 +167,7 @@ export default function ConditionsPage() {
             <div key={c.id} className="rounded-xl border border-zinc-800 bg-zinc-900 p-3">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold text-zinc-100">{REGION_LABEL[c.body_region]}{c.side && c.side!=='na' ? ` (${SIDE_LABEL[c.side]})` : ''}</span>
-                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded text-orange-300 bg-orange-500/10">{STATUS_LABEL[c.status]}</span>
+                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded text-edn-warning bg-edn-warning/10">{STATUS_LABEL[c.status]}</span>
                 <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${b.c}`}>{b.t}</span>
                 <button onClick={() => remove(c.id)} aria-label={`Remover condição: ${REGION_LABEL[c.body_region]}`} className="ml-auto p-2 -m-1 text-zinc-500 hover:text-red-400"><Trash2 className="h-4 w-4" /></button>
               </div>
@@ -246,7 +246,7 @@ export default function ConditionsPage() {
                   </div>
                 )}
                 {(extracted.undetermined?.length ?? 0) > 0 && <p className="text-amber-300/90 flex items-start gap-1"><AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />Não determinado: {extracted.undetermined.join('; ')}</p>}
-                {extracted.requiresProfessionalReview && <p className="text-amber-300/90">⚠️ Recomenda-se avaliação profissional para confirmar restrições.</p>}
+                {extracted.requiresProfessionalReview && <p className="text-amber-300/90"><span aria-hidden="true">⚠️</span> Recomenda-se avaliação profissional para confirmar restrições.</p>}
                 <p className="text-zinc-500">Confirme abaixo. Nada é salvo como restrição sem sua confirmação.</p>
               </div>
             )}

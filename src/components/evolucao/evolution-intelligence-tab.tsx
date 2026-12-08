@@ -75,11 +75,11 @@ export function EvolutionIntelligenceTab() {
           </div>
 
           <div className="space-y-1.5 text-[12px] text-zinc-300">
-            <p>🧍 <span className="text-zinc-400">Corpo:</span> {report.sections.body.headline}</p>
-            <p>💪 <span className="text-zinc-400">Performance:</span> {report.sections.performance.matrix}</p>
-            <p>🦵 <span className="text-zinc-400">Músculos:</span> mais fortes {report.sections.muscles.strongest.map(mg).join(', ') || '—'}; a reforçar {report.sections.muscles.weakest.map(mg).join(', ') || '—'}.</p>
-            <p>🔋 <span className="text-zinc-400">Recuperação:</span> {report.sections.recovery.message}</p>
-            <p>🥗 <span className="text-zinc-400">Nutrição:</span> {report.sections.nutrition.note}</p>
+            <p><span aria-hidden="true">🧍</span> <span className="text-zinc-400">Corpo:</span> {report.sections.body.headline}</p>
+            <p><span aria-hidden="true">💪</span> <span className="text-zinc-400">Performance:</span> {report.sections.performance.matrix}</p>
+            <p><span aria-hidden="true">🦵</span> <span className="text-zinc-400">Músculos:</span> mais fortes {report.sections.muscles.strongest.map(mg).join(', ') || '—'}; a reforçar {report.sections.muscles.weakest.map(mg).join(', ') || '—'}.</p>
+            <p><span aria-hidden="true">🔋</span> <span className="text-zinc-400">Recuperação:</span> {report.sections.recovery.message}</p>
+            <p><span aria-hidden="true">🥗</span> <span className="text-zinc-400">Nutrição:</span> {report.sections.nutrition.note}</p>
           </div>
 
           <div className="grid grid-cols-2 gap-2">

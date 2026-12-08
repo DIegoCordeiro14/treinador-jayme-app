@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Trophy, Zap, Lock } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { xpProgress } from '@/lib/edn/progression';
@@ -39,7 +39,7 @@ const ALL_ACHIEVEMENTS = [
 ];
 
 export default function ConquistasPage() {
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const [userXP, setUserXP] = useState<UserXP | null>(null);
   const [earned, setEarned] = useState<Achievement[]>([]);
   const [xpLogs, setXpLogs] = useState<{ xp_earned: number; reason: string; earned_at: string }[]>([]);
@@ -62,7 +62,7 @@ export default function ConquistasPage() {
       setLoading(false);
     }
     load();
-  }, []);
+  }, [supabase]);
 
   const earnedIds = new Set(earned.map((a) => a.type));
   const progress = xpProgress(userXP?.xp_total ?? 0);
@@ -121,7 +121,7 @@ export default function ConquistasPage() {
                 key={def.id}
                 className={cn(
                   'flex flex-col items-center rounded-xl border p-4 text-center',
-                  isEarned ? 'border-edn-primary/30 bg-edn-primary/5' : 'border-zinc-800 bg-zinc-900 opacity-60'
+                  isEarned ? 'border-edn-primary/30 bg-edn-primary/5' : 'border-zinc-800 bg-zinc-900' /* A-08: sem opacity — o texto da medalha bloqueada mantém ≥ 4,5:1 */
                 )}
               >
                 <span className={cn('flex h-11 w-11 items-center justify-center rounded-xl', isEarned ? 'bg-amber-400/15 text-amber-400' : 'bg-zinc-800 text-zinc-400')} aria-hidden="true">

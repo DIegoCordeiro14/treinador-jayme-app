@@ -124,7 +124,7 @@ export function ExerciseCard({ exercise, isFavorite = false, onToggleFavorite }:
           <div className="space-y-5">
             {/* 3.4 — Visual illustration */}
             <div className={cn("rounded-xl border p-5 bg-gradient-to-br flex items-center gap-4", MUSCLE_BG[exercise.muscle_group] ?? "from-zinc-900 to-zinc-800 border-zinc-700")}>
-              <span className="text-5xl" role="img">{MUSCLE_ILLUSTRATIONS[exercise.muscle_group] ?? "💪"}</span>
+              <span className="text-5xl" aria-hidden="true">{MUSCLE_ILLUSTRATIONS[exercise.muscle_group] ?? "💪"}</span>
               <div>
                 <p className="text-xs text-zinc-400 uppercase tracking-wide font-semibold mb-1">Grupo muscular</p>
                 <p className="text-lg font-bold text-zinc-100">{MUSCLE_GROUP_LABELS[exercise.muscle_group]}</p>
@@ -173,7 +173,7 @@ export function ExerciseCard({ exercise, isFavorite = false, onToggleFavorite }:
                 <ul className="space-y-1.5">
                   {exercise.tips.map((tip, i) => (
                     <li key={i} className="flex items-start gap-2 text-sm text-zinc-400">
-                      <span className="text-edn-primary mt-0.5 shrink-0">✓</span>
+                      <span className="text-edn-primary mt-0.5 shrink-0" aria-hidden="true">✓</span>
                       {tip}
                     </li>
                   ))}
@@ -188,7 +188,7 @@ export function ExerciseCard({ exercise, isFavorite = false, onToggleFavorite }:
                 <ul className="space-y-1.5">
                   {exercise.common_errors.map((error, i) => (
                     <li key={i} className="flex items-start gap-2 text-sm text-zinc-400">
-                      <span className="text-red-400 mt-0.5 shrink-0">✗</span>
+                      <span className="text-red-400 mt-0.5 shrink-0" aria-hidden="true">✗</span>
                       {error}
                     </li>
                   ))}

@@ -83,7 +83,7 @@ export function MyRecipes() {
         <h2 className="text-sm font-bold text-zinc-100 flex items-center gap-2"><ChefHat className="h-4 w-4 text-zinc-400" aria-hidden="true" /> Minhas receitas</h2>
         {available && !editing && <button type="button" onClick={() => setEditing(true)} className="text-xs font-semibold text-edn-primary min-h-[32px] px-2 flex items-center gap-1"><Plus className="h-3.5 w-3.5" /> nova</button>}
       </div>
-      <p className="text-xs text-zinc-400">Pese os ingredientes e o prato pronto: a composição por 100 g sai com o rendimento real (a água que entra ou sai no preparo). Depois é só registrar "2 colheres da minha receita".</p>
+      <p className="text-xs text-zinc-400">Pese os ingredientes e o prato pronto: a composição por 100 g sai com o rendimento real (a água que entra ou sai no preparo). Depois é só registrar &ldquo;2 colheres da minha receita&rdquo;.</p>
       {available === false && <p className="text-xs text-amber-300">Disponível depois que a migração 03 (utensílios, receitas e correções) for aplicada no banco.</p>}
       {list.length > 0 && (
         <ul className="divide-y divide-zinc-800 rounded-xl border border-zinc-800">

@@ -75,6 +75,7 @@ export function ChatInput({
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Pergunte ao Coach EDN... (Enter para enviar)"
+            aria-label="Mensagem para o Coach EDN"
             className="w-full resize-none bg-transparent px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none min-h-[44px] max-h-40"
             rows={1}
             disabled={isLoading}
@@ -83,6 +84,7 @@ export function ChatInput({
         <button
           onClick={onSend}
           disabled={!value.trim() || isLoading}
+          aria-label={isLoading ? "Enviando…" : "Enviar mensagem"}
           className={cn(
             "flex h-11 w-11 items-center justify-center rounded-xl transition-all",
             value.trim() && !isLoading

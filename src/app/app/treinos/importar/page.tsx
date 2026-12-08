@@ -175,8 +175,8 @@ export default function ImportarFichaPage() {
             {diag && ((diag.positives?.length ?? 0) + (diag.problems?.length ?? 0) > 0) && (
               <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 text-sm space-y-2">
                 <h2 className="font-bold text-zinc-100">Leitura da ficha</h2>
-                {(diag.positives ?? []).map((p, i) => <p key={`p${i}`} className="text-zinc-300">✓ {p}</p>)}
-                {(diag.problems ?? []).map((p, i) => <p key={`q${i}`} className="text-edn-warning">⚠ {p}</p>)}
+                {(diag.positives ?? []).map((p, i) => <p key={`p${i}`} className="text-zinc-300"><span aria-hidden="true">✓</span> {p}</p>)}
+                {(diag.problems ?? []).map((p, i) => <p key={`q${i}`} className="text-edn-warning"><span aria-hidden="true">⚠</span> {p}</p>)}
                 <p className="text-[11px] text-zinc-500">Interpretação automática. As sugestões não são aplicadas sozinhas.</p>
               </div>
             )}

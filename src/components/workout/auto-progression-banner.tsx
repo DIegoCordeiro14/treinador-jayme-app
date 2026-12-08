@@ -6,7 +6,7 @@
  * Exibido na página do plano de treino.
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { TrendingUp, ChevronRight, Check, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { createClient } from '@/lib/supabase/client';
@@ -26,7 +26,7 @@ interface AutoProgressionBannerProps {
 }
 
 export function AutoProgressionBanner({ planId }: AutoProgressionBannerProps) {
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const [exercises, setExercises] = useState<StagnantExercise[]>([]);
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [applying, setApplying] = useState<Set<string>>(new Set());
@@ -94,7 +94,7 @@ export function AutoProgressionBanner({ planId }: AutoProgressionBannerProps) {
       setLoaded(true);
     }
     detect();
-  }, [planId]);
+  }, [planId, supabase]);
 
   const visible = exercises.filter(e => !dismissed.has(e.exerciseId));
   if (!loaded || visible.length === 0) return null;

@@ -49,7 +49,7 @@ export function ModalityPicker({ value, onChange }: { value: ModalityId | null; 
   }, [fam, q]);
   return (
     <div className="space-y-2">
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar modalidade (ex.: jiu, natação, funcional)" className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100 min-h-[44px]" />
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar modalidade (ex.: jiu, natação, funcional)" aria-label="Buscar modalidade" className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100 min-h-[44px]" />
       {!q && <div className="flex flex-wrap gap-1.5">{FAMILIES.map((f) => <Chip key={f.id} on={fam === f.id} onClick={() => setFam(f.id)}>{f.label}</Chip>)}</div>}
       <div className="flex flex-wrap gap-1.5">{list.map((m) => <Chip key={m} on={value === m} onClick={() => onChange(m)}>{labelOf(m)}</Chip>)}</div>
       {value && <p className="text-[11px] text-zinc-500">Selecionada: <span className="text-zinc-300">{labelOf(value)}</span></p>}

@@ -5,7 +5,7 @@
  * Eventos publicados AUTOMATICAMENTE por triggers no Supabase.
  * Curtidas e comentários 100% persistidos no Supabase (sem localStorage).
  */
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useMemo, useState, useCallback } from 'react';
 import { Dumbbell, TrendingUp, Trophy, Star, Zap, Heart, MessageCircle, Users, ChevronRight, Flame, Send, Crown } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { formatDistanceToNow, parseISO } from 'date-fns';
@@ -86,7 +86,7 @@ function headlineFor(item: FeedItem): { headline: string; detail: string } {
 }
 
 export default function FeedPage() {
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const [feed, setFeed] = useState<FeedItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [myUserId, setMyUserId] = useState<string | null>(null);
@@ -151,7 +151,7 @@ export default function FeedPage() {
     else { setFeed(prev => [...prev, ...feedWithMeta]); setPage(p => p + 1); }
     setHasMore(items.length === PAGE_SIZE);
     setLoading(false);
-  }, [page]);
+  }, [page, supabase]);
 
   const loadRanking = useCallback(async () => {
     const { data } = await supabase
@@ -166,7 +166,7 @@ export default function FeedPage() {
         name: (Array.isArray(r.profiles) ? r.profiles[0] : r.profiles)?.name?.split(' ')[0] ?? 'Atleta',
       })));
     }
-  }, []);
+  }, [supabase]);
 
   useEffect(() => { loadFeed(true); loadRanking(); }, []);
 

@@ -83,7 +83,7 @@ export function CardioIntelligenceCards({ intel }: { intel: any }) {
             <div style={{ width: `${plan.intensityDistribution.intervalPct}%`, background: '#FF9EB2' }} />
           </div>
           <p className="text-[10px] text-zinc-500">Z2 {plan.intensityDistribution.z2Pct}% · Limiar {plan.intensityDistribution.thresholdPct}% · Intervalado {plan.intensityDistribution.intervalPct}% · prioridade: {PRIORITY_PT[plan.racePriority] ?? plan.racePriority}</p>
-          {plan.intervalSession && <p className="text-[11px] text-zinc-400">🔁 {plan.intervalSession}</p>}
+          {plan.intervalSession && <p className="text-[11px] text-zinc-400"><span aria-hidden="true">🔁</span> {plan.intervalSession}</p>}
           {!plan.canIncreaseLoad && <p className="text-[11px] text-[#F5D04C]">Consolidar antes de subir carga (sem validação para progredir).</p>}
         </div>
       )}

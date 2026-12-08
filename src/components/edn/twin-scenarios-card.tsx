@@ -24,7 +24,7 @@ export function TwinScenariosCard() {
 
   if (!open) return (
     <button onClick={loadIt} className="w-full flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 p-3 text-sm text-zinc-200 hover:border-edn-primary/40">
-      <FlaskConical className="h-4 w-4 text-edn-primary" /><span className="flex-1 text-left">Simular "E se…" (Digital Twin)</span><ChevronRight className="h-4 w-4 text-zinc-500" />
+      <FlaskConical className="h-4 w-4 text-edn-primary" /><span className="flex-1 text-left">Simular &ldquo;E se…&rdquo; (Digital Twin)</span><ChevronRight className="h-4 w-4 text-zinc-500" />
     </button>
   );
 

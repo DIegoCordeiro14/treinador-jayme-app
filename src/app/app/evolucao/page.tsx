@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Scale, TrendingUp, TrendingDown, Minus, AlertTriangle, Target, BarChart2, Dumbbell, Plus, Activity, Droplets, Flame, Heart, Upload, Loader2, Sparkles, FileText, CheckCircle2, AlertCircle, ArrowRight, RefreshCw } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, ReferenceLine } from 'recharts';
@@ -312,7 +312,7 @@ function EvolucaoPageInner() {
   const searchParams = useSearchParams();
   const confirm = useConfirm();
   const initialTab = searchParams.get('tab');
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const [measurements, setMeasurements] = useState<Measurement[]>([]);
   const [sessions, setSessions] = useState<SessionVolume[]>([]);
   const [bioList, setBioList] = useState<BioimpedanceData[]>([]);
@@ -385,7 +385,7 @@ function EvolucaoPageInner() {
     fetch('/api/progress-intelligence').then(r => r.json()).then(d => { if (d && !d.error) setProgress(d); }).catch(() => {});
     fetch('/api/volume-analysis').then(r => r.json()).then(d => { if (Array.isArray(d?.verdicts)) setVolumeVerdicts(d.verdicts); }).catch(() => {});
     (async () => { const { data: { user } } = await supabase.auth.getUser(); if (!user) return; const { data } = await supabase.from('athlete_timeline').select('id, kind, title, detail, created_at').eq('user_id', user.id).order('created_at', { ascending: false }).limit(10); if (data) setTimeline(data); })();
-  }, []);
+  }, [supabase]);
 
   async function load() {
     const { data: { user } } = await supabase.auth.getUser();
@@ -712,7 +712,7 @@ function EvolucaoPageInner() {
               {progress.diagnosis.title}
             </span>
           </div>
-          {progress.diagnosis.bodyLine && <p className="text-[12px] text-zinc-300">📊 {progress.diagnosis.bodyLine}</p>}
+          {progress.diagnosis.bodyLine && <p className="text-[12px] text-zinc-300"><span aria-hidden="true">📊</span> {progress.diagnosis.bodyLine}</p>}
           <p className="text-[12px] text-zinc-400 leading-relaxed">{progress.diagnosis.message}</p>
           <p className="text-[12px] text-edn-primary font-semibold flex items-start gap-1"><ArrowRight className="h-3.5 w-3.5 shrink-0 mt-0.5" />{progress.diagnosis.nextAdjustment}</p>
           {Array.isArray(progress.projection) && progress.projection.length > 0 && (
@@ -1048,7 +1048,7 @@ function EvolucaoPageInner() {
                   <button key={d} onClick={() => setPerfDays(d)} className={cn('text-[11px] px-2.5 py-1 rounded-full border', perfDays===d ? 'bg-edn-primary/15 border-edn-primary/40 text-edn-primary-soft' : 'border-zinc-700 text-zinc-400')}>{d>=365?'1 ano':d+' dias'}</button>
                 ))}
               </div>
-              <select value={sel.exerciseId} onChange={e => setPerfEx(e.target.value)} className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2.5 text-sm text-zinc-100">
+              <select value={sel.exerciseId} onChange={e => setPerfEx(e.target.value)} aria-label="Exercício" className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2.5 text-sm text-zinc-100">
                 {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                 {perf.exercises.map((e:any) => <option key={e.exerciseId} value={e.exerciseId}>{e.name}</option>)}
               </select>
@@ -1078,7 +1078,7 @@ function EvolucaoPageInner() {
                           <span className="text-sm font-bold text-zinc-100 capitalize">{m.muscle}</span>
                           <span className="text-[11px] text-zinc-400">{m.exercisesProgressing}/{m.exercisesTotal} evoluindo{m.avgLoadTrendPct!=null?` · carga ${m.avgLoadTrendPct>0?'+':''}${m.avgLoadTrendPct}%`:''}</span>
                         </div>
-                        {m.weakPointSignal && <p className="text-[11px] text-edn-danger-soft mt-0.5">⚠ Possível ponto fraco — progressão baixa e maioria estagnada.</p>}
+                        {m.weakPointSignal && <p className="text-[11px] text-edn-danger-soft mt-0.5"><span aria-hidden="true">⚠</span> Possível ponto fraco — progressão baixa e maioria estagnada.</p>}
                       </div>
                     ))}
                   </div>
@@ -1204,7 +1204,7 @@ function EvolucaoPageInner() {
                   <Sparkles className="h-4 w-4 text-purple-400 shrink-0" />
                   <p className="text-xs font-semibold text-purple-400 uppercase tracking-wide">Dica do Coach EDN</p>
                 </div>
-                <p className="text-sm text-zinc-300 leading-relaxed italic">"{report.edn_tip}"</p>
+                <p className="text-sm text-zinc-300 leading-relaxed italic">&ldquo;{report.edn_tip}&rdquo;</p>
               </div>
             </>
           )}
@@ -1240,8 +1240,8 @@ function EvolucaoPageInner() {
               { key: 'thigh_cm', label: 'Coxa (cm)', placeholder: '58' },
             ].map((field) => (
               <div key={field.key} className="space-y-1.5">
-                <Label className="text-xs text-zinc-400">{field.label}</Label>
-                <input type="number" step="0.1" placeholder={field.placeholder}
+                <Label htmlFor={`meas-${field.key}`} className="text-xs text-zinc-400">{field.label}</Label>
+                <input id={`meas-${field.key}`} type="number" step="0.1" placeholder={field.placeholder}
                   value={measForm[field.key as keyof typeof measForm]}
                   onChange={(e) => setMeasForm((f) => ({ ...f, [field.key]: e.target.value }))}
                   className="flex h-9 w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-edn-primary transition-colors"

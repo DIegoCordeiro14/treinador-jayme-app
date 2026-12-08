@@ -78,7 +78,7 @@ export function DailyBriefingPanel() {
             <p className="font-semibold text-zinc-100 text-base leading-tight mt-0.5">{briefing.greeting}</p>
             <div className="flex items-center gap-1.5 mt-0.5">
               <span className={cn('text-xs font-bold', LEAGUE_COLOR[briefing.league])}>
-                {LEAGUE_EMOJI[briefing.league]} {briefing.score} pts na liga
+                <span aria-hidden="true">{LEAGUE_EMOJI[briefing.league]}</span> {briefing.score} pts na liga
               </span>
               <span className="text-zinc-600 text-xs">·</span>
               <span className="text-xs text-zinc-500 capitalize">{briefing.league}</span>
@@ -126,7 +126,7 @@ export function DailyBriefingPanel() {
               <p key={i} className="text-sm text-zinc-300 leading-relaxed">{e}</p>
             ))}
             {r.plateau_detected && (
-              <p className="text-xs text-amber-300">🔄 Platô ativo — <Link href="/app/evolucao" className="underline">ver análise completa</Link></p>
+              <p className="text-xs text-amber-300"><span aria-hidden="true">🔄</span> Platô ativo — <Link href="/app/evolucao" className="underline">ver análise completa</Link></p>
             )}
           </div>
         );

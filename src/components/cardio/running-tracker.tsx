@@ -182,6 +182,8 @@ export default function RunningTracker({ onClose, onSaved, initialModality }: Pr
       if (timerRef.current) clearInterval(timerRef.current);
       if (replayTimerRef.current) clearInterval(replayTimerRef.current);
     };
+    // renderPoint é declarado depois deste efeito (TDZ); a dependência fica de fora de propósito.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Cronômetro baseado em RELÓGIO REAL: imune a background/tela apagada.
@@ -479,7 +481,7 @@ export default function RunningTracker({ onClose, onSaved, initialModality }: Pr
     setResumable(null);
     setStatus('acquiring'); void requestWakeLock(); startTimer(); startGps();
     toast.success('Atividade retomada');
-  }, [resumable, supabase, renderPoint, startTimer, startGps]);
+  }, [resumable, supabase, renderPoint, startTimer, startGps, requestWakeLock]);
 
   const discardResumable = useCallback(async () => {
     if (!resumable) return;
@@ -695,8 +697,8 @@ export default function RunningTracker({ onClose, onSaved, initialModality }: Pr
         </div>
       )}
       {(status === 'idle' || status === 'finished') && (
-        <button onClick={onClose} className="absolute top-4 left-4 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 backdrop-blur-sm text-white shadow-lg">
-          <X className="h-4 w-4" />
+        <button onClick={onClose} aria-label="Fechar" className="absolute top-4 left-4 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 backdrop-blur-sm text-white shadow-lg">
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       )}
 
@@ -709,8 +711,8 @@ export default function RunningTracker({ onClose, onSaved, initialModality }: Pr
         )}
         {status === 'acquiring' && (
           <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-center gap-2 bg-black/70 backdrop-blur-sm py-2">
-            <Radio className="h-4 w-4 text-orange-400 animate-pulse" />
-            <p className="text-xs text-orange-300 font-semibold">Aguardando sinal de GPS…{isNative() ? ' (nativo)' : ''}</p>
+            <Radio className="h-4 w-4 text-edn-warning animate-pulse" />
+            <p className="text-xs text-edn-warning font-semibold">Aguardando sinal de GPS…{isNative() ? ' (nativo)' : ''}</p>
           </div>
         )}
         {autoPaused && status === 'running' && (
@@ -809,7 +811,7 @@ export default function RunningTracker({ onClose, onSaved, initialModality }: Pr
               </>
             )}
             {status === 'acquiring' && (
-              <div className="w-full py-4 rounded-2xl bg-orange-500/20 border border-orange-500/30 text-orange-400 font-bold text-base flex items-center justify-center gap-2">
+              <div className="w-full py-4 rounded-2xl bg-edn-warning/20 border border-edn-warning/30 text-edn-warning font-bold text-base flex items-center justify-center gap-2">
                 <Radio className="h-5 w-5 animate-pulse" /> Buscando sinal GPS…
               </div>
             )}

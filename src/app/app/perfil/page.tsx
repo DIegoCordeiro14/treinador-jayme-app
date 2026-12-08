@@ -133,7 +133,7 @@ function SelectField({ id, label, value, onChange, options, placeholder }: { id:
 function BoolToggle({ label, value, onToggle }: { label: string; value: boolean; onToggle: () => void }) {
   return (
     <button type="button" aria-pressed={value} onClick={onToggle} className={chipCls(value)}>
-      {value ? '✓ ' : ''}{label}
+      {value ? <span aria-hidden="true">✓ </span> : null}{label}
     </button>
   );
 }

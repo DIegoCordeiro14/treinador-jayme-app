@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import type { Map as LMap } from 'leaflet';
 import { X, Play, Square, Share2, Download, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
@@ -172,7 +172,7 @@ export default function RunDetailModal({ run, onClose }: Props) {
   const [exporting, setExporting] = useState(false);
   const [recording, setRecording] = useState(false);
 
-  const pts = run.coordinates ?? [];
+  const pts = useMemo(() => run.coordinates ?? [], [run.coordinates]);
   const hasRoute = pts.length > 1;
 
   useEffect(() => {
@@ -313,7 +313,7 @@ export default function RunDetailModal({ run, onClose }: Props) {
           <p className="text-sm font-bold text-zinc-100">{run.distanceKm.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km · {fmtDur(run.durationMin)}</p>
           <p className="text-xs text-zinc-500">{run.dateLabel} · {run.paceLabel}/km</p>
         </div>
-        <button onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-900 text-zinc-300"><X className="h-4 w-4" /></button>
+        <button onClick={onClose} aria-label="Fechar" className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-900 text-zinc-300"><X className="h-4 w-4" aria-hidden="true" /></button>
       </div>
 
       <div className="flex-1 relative" style={{ minHeight: 0 }}>

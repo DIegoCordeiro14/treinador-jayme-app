@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
@@ -89,7 +89,7 @@ const PRECHECK_STYLE: Record<PreCheckAdjustment, { title: string; border: string
   progress:  { title: 'Dia de progressão',         border: 'border-emerald-600/30', bg: 'bg-emerald-600/5', text: 'text-emerald-300' },
   maintain:  { title: 'Treino conforme o plano',   border: 'border-blue-600/30',    bg: 'bg-blue-600/5',    text: 'text-blue-300' },
   reduce_10: { title: 'Hoje sem intensificação',   border: 'border-yellow-600/30',  bg: 'bg-yellow-600/5',  text: 'text-yellow-300' },
-  reduce_25: { title: 'Volume reduzido em ~25%',   border: 'border-orange-600/30',  bg: 'bg-orange-600/5',  text: 'text-orange-300' },
+  reduce_25: { title: 'Volume reduzido em ~25%',   border: 'border-edn-warning/30',  bg: 'bg-edn-warning/5',  text: 'text-edn-warning' },
   rest:      { title: 'Descanso recomendado',      border: 'border-red-600/30',     bg: 'bg-red-600/5',     text: 'text-red-300' },
 };
 
@@ -150,7 +150,7 @@ const rirConfirmedOf = (v: string | null | undefined): boolean | null => {
 };
 
 export default function ExecutarPage() {
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const confirm = useConfirm();
   const wave3 = uxWave(3);
   // Onda 3 · T-10: troca de exercício durante a execução ("só hoje" fica só na sessão).
@@ -428,7 +428,7 @@ export default function ExecutarPage() {
       }
       setLoading(false);
     })();
-  }, [dayId]);
+  }, [dayId, supabase]);
 
   useEffect(() => {
     if (!dayId) return;
@@ -966,11 +966,11 @@ export default function ExecutarPage() {
             {!wave3 && preCheck.session && preCheck.session.intensity !== 'normal' && preCheck.session.intensity !== 'push' && (
               <div className="flex flex-wrap gap-1.5">
                 {preCheck.session.workingVolumePct < 100 && (
-                  <span className="text-[10px] font-semibold text-orange-300 bg-orange-500/10 px-2 py-0.5 rounded-full">Working −{100 - preCheck.session.workingVolumePct}%</span>
+                  <span className="text-[10px] font-semibold text-edn-warning bg-edn-warning/10 px-2 py-0.5 rounded-full">Working −{100 - preCheck.session.workingVolumePct}%</span>
                 )}
                 <span className="text-[10px] font-semibold text-zinc-300 bg-zinc-800/80 px-2 py-0.5 rounded-full">RIR ≥ {preCheck.session.targetRirMin}</span>
                 {preCheck.session.loadDeltaPct < 0 && (
-                  <span className="text-[10px] font-semibold text-orange-300 bg-orange-500/10 px-2 py-0.5 rounded-full">Carga {preCheck.session.loadDeltaPct}%</span>
+                  <span className="text-[10px] font-semibold text-edn-warning bg-edn-warning/10 px-2 py-0.5 rounded-full">Carga {preCheck.session.loadDeltaPct}%</span>
                 )}
               </div>
             )}
@@ -996,7 +996,7 @@ export default function ExecutarPage() {
                   preCheck.recovery.score >= 85 ? 'bg-emerald-500' :
                   preCheck.recovery.score >= 70 ? 'bg-blue-500' :
                   preCheck.recovery.score >= 55 ? 'bg-yellow-500' :
-                  preCheck.recovery.score >= 40 ? 'bg-orange-500' : 'bg-red-500')}
+                  preCheck.recovery.score >= 40 ? 'bg-edn-warning' : 'bg-red-500')}
                 style={{ width: `${preCheck.recovery.score}%` }}
               />
             </div>
@@ -1580,7 +1580,7 @@ export default function ExecutarPage() {
                       )}
                       {errs.length > 0 && (
                         <div>
-                          <p className="text-[11px] font-bold text-orange-300">Erros comuns</p>
+                          <p className="text-[11px] font-bold text-edn-warning">Erros comuns</p>
                           <ul className="mt-1 list-disc pl-4 space-y-0.5 text-xs text-zinc-300">
                             {errs.slice(0, 4).map((t) => <li key={t}>{t}</li>)}
                           </ul>

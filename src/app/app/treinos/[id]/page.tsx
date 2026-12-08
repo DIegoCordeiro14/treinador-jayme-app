@@ -617,8 +617,8 @@ export default function PlanDetailPage() {
           <DialogHeader><DialogTitle>Adicionar Exercício</DialogTitle></DialogHeader>
           <div className="space-y-4 mt-2">
             <div className="space-y-1.5">
-              <Label>Exercício</Label>
-              <Input placeholder="Buscar por nome..." value={exSearch} onChange={e=>setExSearch(e.target.value)} />
+              <Label htmlFor="ex-search">Exercício</Label>
+              <Input id="ex-search" placeholder="Buscar por nome..." value={exSearch} onChange={e=>setExSearch(e.target.value)} />
               <div className="max-h-52 overflow-y-auto rounded-lg border border-zinc-800 divide-y divide-zinc-800/60">
                 {allExercises.filter(ex=>ex.name.toLowerCase().includes(exSearch.trim().toLowerCase())).slice(0,120).map(ex=>(
                   <button key={ex.id} type="button" onClick={()=>setSelectedExerciseId(ex.id)}
@@ -634,10 +634,10 @@ export default function PlanDetailPage() {
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5"><Label>Séries</Label><Input type="number" value={sets} onChange={e=>setSets(Number(e.target.value))} min={1} max={10}/></div>
-              <div className="space-y-1.5"><Label>Descanso (seg)</Label><Input type="number" value={restSeconds} onChange={e=>setRestSeconds(Number(e.target.value))} min={30} max={300} step={15}/></div>
-              <div className="space-y-1.5"><Label>Reps mín</Label><Input type="number" value={repsMin} onChange={e=>setRepsMin(Number(e.target.value))} min={1} max={30}/></div>
-              <div className="space-y-1.5"><Label>Reps máx</Label><Input type="number" value={repsMax} onChange={e=>setRepsMax(Number(e.target.value))} min={1} max={30}/></div>
+              <div className="space-y-1.5"><Label htmlFor="ex-sets">Séries</Label><Input id="ex-sets" type="number" value={sets} onChange={e=>setSets(Number(e.target.value))} min={1} max={10}/></div>
+              <div className="space-y-1.5"><Label htmlFor="ex-rest">Descanso (seg)</Label><Input id="ex-rest" type="number" value={restSeconds} onChange={e=>setRestSeconds(Number(e.target.value))} min={30} max={300} step={15}/></div>
+              <div className="space-y-1.5"><Label htmlFor="ex-reps-min">Reps mín</Label><Input id="ex-reps-min" type="number" value={repsMin} onChange={e=>setRepsMin(Number(e.target.value))} min={1} max={30}/></div>
+              <div className="space-y-1.5"><Label htmlFor="ex-reps-max">Reps máx</Label><Input id="ex-reps-max" type="number" value={repsMax} onChange={e=>setRepsMax(Number(e.target.value))} min={1} max={30}/></div>
             </div>
             <div className="flex gap-3">
               <Button variant="outline" className="flex-1" onClick={()=>setAddExerciseDialog(null)}>Cancelar</Button>
@@ -653,7 +653,7 @@ export default function PlanDetailPage() {
           <DialogHeader>
             <DialogTitle>Excluir plano de treino</DialogTitle>
             <DialogDescription>
-              O plano <strong className="text-zinc-100">"{plan.name}"</strong> e seus dias serão excluídos. Os treinos já realizados continuam no seu histórico. Essa ação não pode ser desfeita.
+              O plano <strong className="text-zinc-100">&ldquo;{plan.name}&rdquo;</strong> e seus dias serão excluídos. Os treinos já realizados continuam no seu histórico. Essa ação não pode ser desfeita.
             </DialogDescription>
           </DialogHeader>
           <div className="flex gap-3 mt-4">
@@ -693,7 +693,7 @@ export default function PlanDetailPage() {
           {(whyText || genExplanation) && (
             <details className="group rounded-xl border border-emerald-500/25 bg-emerald-600/5 overflow-hidden">
               <summary className="flex items-center gap-2 px-4 py-3 cursor-pointer select-none text-xs font-semibold text-emerald-400 hover:bg-emerald-600/10 transition-colors list-none">
-                <span className="text-base">🧠</span>
+                <span className="text-base" aria-hidden="true">🧠</span>
                 <span>Por que este treino foi criado?</span>
                 <span className="ml-auto text-zinc-500 group-open:rotate-180 transition-transform">▾</span>
               </summary>

@@ -130,7 +130,7 @@ function projectRaceTime(bestPace: number | null, bestDist: number | null, targe
 const INTENSITY_COLORS: Record<string, string> = {
   'leve': 'text-green-400 bg-green-400/10 border-green-400/20',
   'moderada': 'text-yellow-400 bg-yellow-400/10 border-yellow-400/20',
-  'alta': 'text-orange-400 bg-orange-400/10 border-orange-400/20',
+  'alta': 'text-edn-warning bg-edn-warning/10 border-edn-warning/20',
   'muito alta': 'text-red-400 bg-red-400/10 border-red-400/20',
 };
 
@@ -1210,17 +1210,17 @@ export default function CardioPage() {
             </span>
           </div>
           {cardioIntel.evolution.report?.positives?.length > 0 && (
-            <p className="text-[11px] text-zinc-300">✅ {cardioIntel.evolution.report.positives.join(' · ')}</p>
+            <p className="text-[11px] text-zinc-300"><span aria-hidden="true">✅</span> {cardioIntel.evolution.report.positives.join(' · ')}</p>
           )}
           {cardioIntel.evolution.report?.limiter && (
             <p className="text-[11px] text-edn-primary">Limitador: {cardioIntel.evolution.report.limiter}</p>
           )}
-          <p className="text-[11px] text-zinc-400">📌 {cardioIntel.evolution.report?.nextStrategy}</p>
+          <p className="text-[11px] text-zinc-400"><span aria-hidden="true">📌</span> {cardioIntel.evolution.report?.nextStrategy}</p>
           {cardioIntel.evolution.records?.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
               {cardioIntel.evolution.records.map((r: any) => (
-                <span key={r.label} className="text-[10px] bg-black/30 border border-white/[0.06] rounded-lg px-2 py-1 text-zinc-300">🏅 {r.label}: {fmtPaceFromMinPerKm(r.timeMin)}</span>
+                <span key={r.label} className="text-[10px] bg-black/30 border border-white/[0.06] rounded-lg px-2 py-1 text-zinc-300"><span aria-hidden="true">🏅</span> {r.label}: {fmtPaceFromMinPerKm(r.timeMin)}</span>
               ))}
             </div>
           )}
@@ -1258,7 +1258,7 @@ export default function CardioPage() {
             <p className="text-sm font-bold text-zinc-100">{cardioIntel.moment.nextWorkout}</p>
             {cardioIntel.adaptive?.adjusted && <p className="text-[11px] text-zinc-400 mt-0.5">{cardioIntel.adaptive.reason}</p>}
           </div>
-          {cardioIntel.performance?.message && <p className="text-[11px] text-zinc-400">📈 {cardioIntel.performance.message}</p>}
+          {cardioIntel.performance?.message && <p className="text-[11px] text-zinc-400"><span aria-hidden="true">📈</span> {cardioIntel.performance.message}</p>}
         </div>
       )}
 

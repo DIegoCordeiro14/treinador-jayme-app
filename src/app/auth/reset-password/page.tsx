@@ -10,7 +10,7 @@
  *  - Implicit: #access_token=… → detectSessionInUrl do client cuida sozinho
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Lock, Eye, EyeOff, Loader2, CheckCircle2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -19,7 +19,7 @@ import { LogoMark } from "@/components/brand/logo";
 type Stage = 'verifying' | 'ready' | 'saving' | 'done' | 'invalid';
 
 export default function ResetPasswordPage() {
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
   const [stage, setStage] = useState<Stage>('verifying');
   const [password, setPassword] = useState('');
@@ -80,7 +80,7 @@ export default function ResetPasswordPage() {
     })();
 
     return () => sub.subscription.unsubscribe();
-  }, []);
+  }, [supabase]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -131,10 +131,11 @@ export default function ResetPasswordPage() {
         {(stage === 'ready' || stage === 'saving') && (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-zinc-300">Nova senha</label>
+              <label htmlFor="new-password" className="text-sm font-medium text-zinc-300">Nova senha</label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
                 <input
+                  id="new-password"
                   type={show ? 'text' : 'password'}
                   value={password}
                   onChange={e => setPassword(e.target.value)}
@@ -143,16 +144,17 @@ export default function ResetPasswordPage() {
                   autoFocus
                   className="flex h-10 w-full rounded-lg border border-zinc-700 bg-zinc-800/50 pl-9 pr-10 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-edn-primary"
                 />
-                <button type="button" onClick={() => setShow(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300">
-                  {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                <button type="button" onClick={() => setShow(v => !v)} aria-label={show ? 'Ocultar senha' : 'Mostrar senha'} aria-pressed={show} className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300">
+                  {show ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                 </button>
               </div>
             </div>
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-zinc-300">Confirmar nova senha</label>
+              <label htmlFor="confirm-password" className="text-sm font-medium text-zinc-300">Confirmar nova senha</label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
                 <input
+                  id="confirm-password"
                   type={show ? 'text' : 'password'}
                   value={confirm}
                   onChange={e => setConfirm(e.target.value)}
@@ -163,7 +165,7 @@ export default function ResetPasswordPage() {
               </div>
             </div>
 
-            {error && <p className="text-xs text-red-400 bg-red-400/10 border border-red-400/20 rounded-lg px-3 py-2">{error}</p>}
+            {error && <p role="alert" className="text-xs text-red-400 bg-red-400/10 border border-red-400/20 rounded-lg px-3 py-2">{error}</p>}
 
             <button
               type="submit"

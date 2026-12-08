@@ -165,7 +165,7 @@ export default function ActivityEnrichSheet({ supabase, userId, row, onClose, on
 
           <section>
             <p className="text-sm font-semibold text-zinc-100">Observações</p>
-            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Como foi, desconfortos, o que o relógio não captou…"
+            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} aria-label="Observações" placeholder="Como foi, desconfortos, o que o relógio não captou…"
               className="mt-2 w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100" />
           </section>
 

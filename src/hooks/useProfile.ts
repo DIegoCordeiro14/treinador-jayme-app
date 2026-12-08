@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/types";
 
@@ -8,7 +8,7 @@ export function useProfile() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   useEffect(() => {
     async function fetchProfile() {
@@ -40,7 +40,7 @@ export function useProfile() {
     }
 
     fetchProfile();
-  }, []);
+  }, [supabase]);
 
   async function updateProfile(updates: Partial<Profile>): Promise<boolean> {
     if (!profile) return false;

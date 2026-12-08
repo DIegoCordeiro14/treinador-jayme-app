@@ -63,7 +63,7 @@ export function ProjectionCompare({ currentWeightKg, currentBfPct, weeklyWeightD
           {scenarios.map((sc, i) => {
             const delta = sc.projected - current;
             const better = delta < 0;
-            if (applied === sc.type) return <div key={i} className="rounded-xl border border-green-600/30 bg-green-600/5 p-4"><p className="text-sm text-green-300">✅ {sc.label} — ação aplicada.</p></div>;
+            if (applied === sc.type) return <div key={i} className="rounded-xl border border-green-600/30 bg-green-600/5 p-4"><p className="text-sm text-green-300"><span aria-hidden="true">✅</span> {sc.label} — ação aplicada.</p></div>;
             return (
               <div key={i} className={cn('rounded-xl border p-4 space-y-3', better ? 'border-green-600/25 bg-green-600/5' : 'border-edn-primary/20 bg-edn-primary/5')}>
                 <div className="flex items-center justify-between">
@@ -83,7 +83,7 @@ export function ProjectionCompare({ currentWeightKg, currentBfPct, weeklyWeightD
 
       {scenarios.length === 0 && (
         <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 text-center">
-          <p className="text-sm text-green-300">✅ Trajetória saudável. Continue o plano atual.</p>
+          <p className="text-sm text-green-300"><span aria-hidden="true">✅</span> Trajetória saudável. Continue o plano atual.</p>
         </div>
       )}
     </div>

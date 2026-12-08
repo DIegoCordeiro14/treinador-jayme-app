@@ -1,5 +1,6 @@
 'use client';
 import { CoachEdnHealth } from '@/native/health';
+import { checkHealthPermission, healthPermissionLabel } from '@/native/health/permission-state';
 
 import { useEffect, useState } from 'react';
 import { MapPin, Bell, HeartPulse, DownloadCloud, ShieldCheck, Settings2, Check } from 'lucide-react';
@@ -52,6 +53,12 @@ export async function requestHealthPermission(): Promise<PermState> {
   try { const r: any = await CoachEdnHealth.requestHealthPermissions(); ok = r?.granted !== false; } catch { ok = false; }
   return ok ? 'granted' : 'denied';
 }
+/** Health Connect: o plugin não tem `check` sem diálogo; usamos o último resultado gravado no aparelho. */
+export async function checkHealthPermissionState(): Promise<PermState> {
+  if (!isNativeShell()) return 'unavailable';
+  const rec = await checkHealthPermission();
+  return rec.state === 'granted' ? 'granted' : rec.state === 'denied' ? 'denied' : 'prompt';
+}
 /** Abre as configurações do app no Android (quando a permissão foi negada de forma permanente). */
 export async function openAppSettings(): Promise<boolean> {
   if (!isNativeShell()) return false;
@@ -76,7 +83,7 @@ export function PermissionsPanel({ className }: { className?: string }) {
   const rows: PermRow[] = [
     { key: 'location', icon: <MapPin className="h-5 w-5 text-edn-primary" aria-hidden />, title: 'Localização (GPS)', why: 'Só para medir suas corridas, inclusive com a tela apagada.', check: checkLocationPermission, request: requestLocationPermission },
     { key: 'notifications', icon: <Bell className="h-5 w-5 text-edn-primary" aria-hidden />, title: 'Notificações', why: 'Lembrete de treino e fim do descanso.', check: checkNotificationPermission, request: requestNotificationPermission },
-    { key: 'health', icon: <HeartPulse className="h-5 w-5 text-edn-danger" aria-hidden />, title: 'Health Connect (relógio)', why: 'Ler batimentos, passos e treinos do relógio.', check: async () => 'prompt', request: requestHealthPermission },
+    { key: 'health', icon: <HeartPulse className="h-5 w-5 text-edn-danger" aria-hidden />, title: 'Health Connect (relógio)', why: 'Ler batimentos, passos e treinos do relógio.', check: checkHealthPermissionState, request: requestHealthPermission },
   ];
 
   useEffect(() => {
@@ -88,7 +95,10 @@ export function PermissionsPanel({ className }: { className?: string }) {
     return <p className={className ?? 'text-xs text-zinc-500'}>As permissões do aparelho (GPS, notificações, relógio) aparecem aqui no app Android.</p>;
   }
 
-  const label = (s?: PermState) => s === 'granted' ? 'Permitida' : s === 'denied' ? 'Negada' : 'Ainda não pedida';
+  const label = (key: PermRow['key'], s?: PermState) => {
+    if (key === 'health' && s !== 'unavailable') return healthPermissionLabel(); // "Permitida em 08/12" / "Negada em 08/12"
+    return s === 'granted' ? 'Permitida' : s === 'denied' ? 'Negada' : 'Ainda não pedida';
+  };
 
   return (
     <ul className={className ?? 'divide-y divide-zinc-800'}>
@@ -102,7 +112,7 @@ export function PermissionsPanel({ className }: { className?: string }) {
               <p className="text-xs text-zinc-500">{r.why}</p>
               <p className="mt-0.5 text-xs text-zinc-400">
                 {s === 'granted' ? <Check className="mr-1 inline h-3.5 w-3.5 text-edn-success" aria-hidden /> : null}
-                {label(s)}
+                {label(r.key, s)}
               </p>
             </div>
             {s !== 'granted' && (

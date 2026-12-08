@@ -50,9 +50,12 @@ export function ActiveSessionBar() {
     <>
       {/* espaço reservado para a barra não cobrir o fim do conteúdo */}
       <div aria-hidden="true" className="h-16" />
+      {/* A-07: a live region anuncia só eventos (pausou/retomou); o tempo, que muda a cada
+          segundo, fica fora dela para o TalkBack não repetir o cronômetro. */}
+      <p className="sr-only" role="status" aria-live="polite">
+        {session.isPaused ? "Treino pausado" : "Treino em andamento"}{session.dayName ? ` · ${session.dayName}` : ""}
+      </p>
       <div
-        role="status"
-        aria-live="polite"
         className="fixed z-40 left-3 right-3 md:left-[calc(76px+1.5rem)] lg:left-[calc(15rem+1.5rem)] md:right-6 bottom-[calc(72px+env(safe-area-inset-bottom,0px))] md:bottom-5"
       >
         <Link

@@ -26,7 +26,7 @@ const pt = (s: string) => s.replace(/\b(chest|back|shoulders|biceps|triceps|legs
 function Row({ icon, title, children }: { icon: string; title: string; children: React.ReactNode }) {
   return (
     <div className="space-y-0.5">
-      <p className="text-[11px] font-semibold text-emerald-300">{icon} {title}</p>
+      <p className="text-[11px] font-semibold text-emerald-300"><span aria-hidden="true">{icon}</span> {title}</p>
       <div className="text-[11px] text-zinc-300 leading-relaxed">{children}</div>
     </div>
   );

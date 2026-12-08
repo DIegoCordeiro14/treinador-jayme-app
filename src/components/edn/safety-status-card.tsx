@@ -26,7 +26,7 @@ export function SafetyStatusCard() {
       <Icon className="h-4 w-4 shrink-0" />
       <div className="flex-1 min-w-0">
         <p className="text-[11px] font-bold">Status de treinamento</p>
-        <p className="text-[11px] opacity-90 truncate">{dot} {state.label}</p>
+        <p className="text-[11px] opacity-90 truncate"><span aria-hidden="true">{dot}</span> {state.label}</p>
       </div>
       <ChevronRight className="h-4 w-4 opacity-60" />
     </Link>

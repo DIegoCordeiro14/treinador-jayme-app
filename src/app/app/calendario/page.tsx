@@ -456,7 +456,7 @@ export default function CalendarioPage() {
     <div className="space-y-4 animate-in fade-in-0 duration-300">
       {/* Cabeçalho */}
       <div className="flex flex-wrap items-end justify-between gap-3">
-        {W4 ? <PageHeader title="Calendário" subtitle="Planejado e feito, no mesmo lugar." className="min-w-0 flex-1" /> : (
+        {W4 ? <PageHeader title="Calendário" subtitle="Planejado e feito, no mesmo lugar." className="mb-0 w-full min-w-0 md:w-auto md:flex-1" /> : (
           <div className="min-w-0">
             <h1 className="text-2xl font-bold text-zinc-100">Calendário</h1>
             <p className="text-sm text-zinc-400 mt-0.5">Planejado × realizado. Toque num dia para ver o detalhe.</p>
@@ -615,10 +615,10 @@ export default function CalendarioPage() {
                         className={cn('flex h-full min-h-[44px] w-full flex-row items-start gap-2 rounded-lg border p-2 text-left sm:flex-col', isToday(day) ? 'border-edn-primary' : 'border-zinc-800', selectedDay && isSameDay(day, selectedDay) && 'bg-zinc-800')}>
                         <b className={cn('w-16 shrink-0 text-sm sm:w-auto first-letter:uppercase', isToday(day) ? 'text-edn-primary' : 'text-zinc-400')}>{format(day, 'EEE d', { locale: ptBR }).replace('.', '')}</b>
                         <span className="min-w-0 flex-1 space-y-1 sm:w-full">
-                          {session?.names.map((n, i) => <Ev key={'s' + i} kind="str" block>{n} ✓</Ev>)}
+                          {session?.names.map((n, i) => <Ev key={'s' + i} kind="str" block>{n} <span aria-hidden="true">✓</span></Ev>)}
                           {cardio.map((c, i) => W4
                             ? <span key={'c' + i} className="block rounded-md px-2 py-1.5 text-[13px] leading-snug break-words font-medium" style={{ background: `${familyColor(familyOfRow({ type: c.type }).family)}26`, color: familyColor(familyOfRow({ type: c.type }).family) }}>{c.type}{c.km ? ` ${kmFmt(c.km)} km` : ''} ✓ feita</span>
-                            : <Ev key={'c' + i} kind="car" block>{c.type}{c.km ? ` ${kmFmt(c.km)} km` : ''} ✓</Ev>)}
+                            : <Ev key={'c' + i} kind="car" block>{c.type}{c.km ? ` ${kmFmt(c.km)} km` : ''} <span aria-hidden="true">✓</span></Ev>)}
                           {planned && (eng?.adapted
                             ? <Ev kind="adapt" block>{eng.label.split(':').slice(1).join(':').trim()} · {eng.adapted}</Ev>
                             : <Ev kind="plan" block>{workoutName(day)}</Ev>)}

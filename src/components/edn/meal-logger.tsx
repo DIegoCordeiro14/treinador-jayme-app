@@ -627,14 +627,14 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
           )}
         </div>
 
-        {!fit && description && <p className="text-[12px] text-zinc-200">🍽️ <span className="font-semibold">{description}</span></p>}
-        {!fit && notes && <p className="text-[11px] text-amber-300/90">⚠ {notes}</p>}
+        {!fit && description && <p className="text-[12px] text-zinc-200"><span aria-hidden="true">🍽️</span> <span className="font-semibold">{description}</span></p>}
+        {!fit && notes && <p className="text-[11px] text-amber-300/90"><span aria-hidden="true">⚠</span> {notes}</p>}
 
         {/* Como isso se encaixa no seu dia (§35) */}
         {fit ? (
           <div className="space-y-2">
             <div className="rounded-lg bg-emerald-500/5 border border-emerald-500/20 p-3 text-center">
-              <p className="text-sm font-bold text-emerald-300">✅ Refeição registrada</p>
+              <p className="text-sm font-bold text-emerald-300"><span aria-hidden="true">✅</span> Refeição registrada</p>
               <p className="text-[12px] text-zinc-300 mt-0.5">{fit.totals.calories_kcal} kcal · {fit.totals.protein_g}g P · {fit.totals.carbs_g}g C · {fit.totals.fat_g}g G</p>
             </div>
             <p className="text-[11px] font-bold text-zinc-300">Como isso se encaixa no seu dia</p>
@@ -655,7 +655,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
             {rows.map((r, i) => (
               <div key={i} className="flex items-center gap-2 rounded-lg bg-black/30 border border-white/[0.06] p-2">
                 <div className="flex-1 min-w-0">
-                  <p className="text-[12px] text-zinc-100 truncate">{confDot(r.confidence)} {r.name}{r.confidence != null && <span className="sr-only"> (confiança {r.confidence >= 0.8 ? 'alta' : r.confidence >= 0.55 ? 'média' : 'baixa'})</span>}</p>
+                  <p className="text-[12px] text-zinc-100 truncate"><span aria-hidden="true">{confDot(r.confidence)}</span> {r.name}{r.confidence != null && <span className="sr-only"> (confiança {r.confidence >= 0.8 ? 'alta' : r.confidence >= 0.55 ? 'média' : 'baixa'})</span>}</p>
                   {r.aiName && r.aiName.toLowerCase() !== r.name.toLowerCase() && <p className="text-[11px] text-zinc-500">na foto: “{r.aiName}”</p>}
                   {(r.alternatives?.length ?? 0) > 1 && (
                     <select aria-label={`Trocar ${r.name} por outro alimento da base`} value="" onChange={(e) => { const alt = r.alternatives?.[Number(e.target.value)]; if (alt) swapFood(i, alt); }} className="mt-1 w-full rounded bg-zinc-800 p-1 text-[11px] text-zinc-200">

@@ -198,7 +198,7 @@ img, video, iframe, canvas, svg, table {
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #546E7A;
+  color: #A9BAC8; /* A-08: 9,2:1 no fundo, 5,2:1 em cards (antes #546E7A = 3,4:1) */
 }
 
 .stat-value {

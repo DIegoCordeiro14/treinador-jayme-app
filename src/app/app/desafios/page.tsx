@@ -42,7 +42,7 @@ const TYPE_ICONS: Record<string, { icon: React.ReactNode; color: string; bg: str
 };
 
 const DIFF_LABELS = ['', 'Iniciante', 'Intermediário', 'Avançado', 'Expert', 'Elite'];
-const DIFF_COLORS = ['', 'text-green-400', 'text-edn-primary', 'text-yellow-400', 'text-orange-400', 'text-red-400'];
+const DIFF_COLORS = ['', 'text-green-400', 'text-edn-primary', 'text-yellow-400', 'text-edn-warning', 'text-red-400'];
 
 function periodRange(period: string, startDate: string) {
   if (period === 'monthly') {
