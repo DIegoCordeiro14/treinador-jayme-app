@@ -35,7 +35,6 @@ import { autoSetTypes, defaultSets, plannedRirFor, type UiSetType, type SetPlanC
 import { uxWave } from '@/lib/ux-flags';
 import { ExecSwapSheet, type SwapCandidate } from '@/components/workout/exec-swap-sheet';
 import { SET_TYPE_NATURAL, SET_TYPE_SHORT, TECHNIQUE_NATURAL, naturalStrategy, naturalize, rirPhrase, adaptiveSentence, readinessPhrase } from '@/components/workout/exec-vocabulary';
-import { applyWorkoutActions } from '@/lib/edn/workout-actions';
 import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 // TR-17: o vocabulário de tipo de série é um só, em set-types.ts (antes a tela
@@ -897,10 +896,14 @@ export default function ExecutarPage() {
   async function swapInPlan(cand: SwapCandidate) {
     const cur = exercises[currentIdx];
     if (!cur) return;
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-    const [r] = await applyWorkoutActions(supabase, user.id, [{ type: 'substitute_exercise', dayId: dayId, exerciseId: cur.exercise_id, newExerciseId: cand.id }]);
-    if (!r?.ok) { toast.error(r?.message?.replace(/\*\*/g, '') || 'Não foi possível trocar no plano.'); return; }
+    // Passa pelo mesmo endpoint do Coach (workout-actions roda no servidor; importá-lo aqui quebraria o bundle do cliente).
+    let r: { ok?: boolean; message?: string } = {};
+    try {
+      const res = await fetch('/api/coach-actions/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: { type: 'substitute_exercise', dayId: dayId, exerciseId: cur.exercise_id, newExerciseId: cand.id } }) });
+      r = await res.json().catch(() => ({}));
+      if (!res.ok) r.ok = false;
+    } catch { toast.error('Sem conexão. Tente de novo.'); return; }
+    if (!r?.ok) { const m = typeof r?.message === 'string' ? r.message.replace(/\*\*/g, '') : ''; toast.error(m && !/falhou:|error|column|relation/i.test(m) ? m : 'Não foi possível trocar no plano. Tente de novo.'); return; }
     // Reflete a troca nesta sessão: as séries passam a ser do exercício novo (plano e sessão coerentes).
     setExercises(prev => prev.map((e, i) => i === currentIdx ? { ...e, exercise_id: cand.id, exercise: { ...e.exercise, id: cand.id, name: cand.name, muscle_group: cand.muscle_group as typeof e.exercise.muscle_group } } : e));
     setSubstitutes(prev => { const n = { ...prev }; delete n[currentIdx]; return n; });
