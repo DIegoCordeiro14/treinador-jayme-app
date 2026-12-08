@@ -52,6 +52,11 @@ export async function GET(req: NextRequest) {
  * { modalityId, customName?, startAt, tz?, plannedDurationMin?, plannedIntensity?, plannedRpe?, location?, goal?, notes?, priority?, flexibility?,
  *   recurrence?: { rrule, until?, count?, pausedFrom?, pausedUntil? } }
  */
+/** `location`/`goal` ainda não existem em activity_recurrences (CD-5) → PostgREST responde "column … does not exist" / "Could not find the 'goal' column". */
+function isMissingSeriesColumn(msg: string | null | undefined): boolean {
+  return /(location|goal)['"]? column|column .*(location|goal).* does not exist/i.test(String(msg ?? ''));
+}
+
 export async function POST(req: NextRequest) {
   const { supabase, user } = await auth();
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
@@ -67,7 +72,15 @@ export async function POST(req: NextRequest) {
   };
   if (b.recurrence?.rrule) {
     try { parseRRule(b.recurrence.rrule); } catch (e) { return Response.json({ error: 'Recorrência inválida. Confira os dias e a hora.' }, { status: 400 }); }
-    const { data, error } = await supabase.from(T_RECURRENCES).insert({ ...common, rrule: b.recurrence.rrule, dtstart: b.startAt, until: b.recurrence.until ?? null, count: b.recurrence.count ?? null, paused_from: b.recurrence.pausedFrom ?? null, paused_until: b.recurrence.pausedUntil ?? null, active: true }).select('*').single();
+    // CD-5: local e objetivo também na série. Até PROPOSAL_ux_pendencias_series.sql ser aplicada, as colunas podem não
+    // existir — nesse caso grava de novo sem elas e avisa no log (nada é perdido além desses dois campos).
+    const recRow = { ...common, rrule: b.recurrence.rrule, dtstart: b.startAt, until: b.recurrence.until ?? null, count: b.recurrence.count ?? null, paused_from: b.recurrence.pausedFrom ?? null, paused_until: b.recurrence.pausedUntil ?? null, active: true };
+    const withExtras = { ...recRow, location: b.location ?? null, goal: b.goal ?? null };
+    let { data, error } = await supabase.from(T_RECURRENCES).insert(withExtras).select('*').single();
+    if (error && isMissingSeriesColumn(error.message)) {
+      console.warn('[planned-activities] activity_recurrences sem location/goal (aplicar PROPOSAL_ux_pendencias_series.sql); série gravada sem local/objetivo');
+      ({ data, error } = await supabase.from(T_RECURRENCES).insert(recRow).select('*').single());
+    }
     if (error) return MISSING.test(error.message) ? unavailable() : Response.json({ error: friendly(error.message) }, { status: 500 });
     return Response.json({ recurrence: data, description: describeRRule(data.rrule, seriesFromRow(data).dtstart), inserts: 1, note: 'As ocorrências são expandidas na janela consultada; nada foi criado em massa.' });
   }
@@ -192,7 +205,14 @@ export async function PATCH(req: NextRequest) {
       if (b.patch?.until !== undefined) recPatch.until = b.patch.until ? `${String(b.patch.until).slice(0, 10)}T23:59:59Z` : null;
       if (typeof b.patch?.time === 'string' && /^\d{2}:\d{2}$/.test(b.patch.time) && action !== 'reschedule') recPatch.dtstart = localToUtcIso(seriesFromRow(rec).dtstart.slice(0, 10), b.patch.time, rec.tz);
       if (b.patch?.pausedFrom !== undefined) recPatch.paused_from = b.patch.pausedFrom; if (b.patch?.pausedUntil !== undefined) recPatch.paused_until = b.patch.pausedUntil;
-      const { error } = await supabase.from(T_RECURRENCES).update(recPatch).eq('id', rec.id);
+      // CD-5: local/objetivo da série (tolerante à coluna ausente)
+      const seriesExtras: Record<string, unknown> = {};
+      if (patch.location !== undefined) seriesExtras.location = patch.location; if (patch.goal !== undefined) seriesExtras.goal = patch.goal;
+      let { error } = await supabase.from(T_RECURRENCES).update({ ...recPatch, ...seriesExtras }).eq('id', rec.id);
+      if (error && Object.keys(seriesExtras).length && isMissingSeriesColumn(error.message)) {
+        console.warn('[planned-activities] activity_recurrences sem location/goal (aplicar PROPOSAL_ux_pendencias_series.sql); série atualizada sem local/objetivo');
+        ({ error } = await supabase.from(T_RECURRENCES).update(recPatch).eq('id', rec.id));
+      }
       if (error) throw error;
       return Response.json({ ok: true, scope, note: 'Ocorrências já realizadas/reconciliadas não mudam.' });
     }

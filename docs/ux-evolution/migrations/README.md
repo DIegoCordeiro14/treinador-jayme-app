@@ -11,3 +11,4 @@ default em `src/lib/ux-flags.ts`).
 | 5 | `PROPOSAL_ux_onda5_nutricao_peso.sql` | passo 2 (remover unicidade por dia) junto com a ativação da flag 5 |
 | 6 | `PROPOSAL_ux_onda6_coach_evolucao.sql` | antes de ligar a flag 6 |
 | 7 | `PROPOSAL_ux_onda7_xp_servidor.sql` (quando existir) | antes de ligar a flag 7 |
+| pendências | `PROPOSAL_ux_pendencias_series.sql` | quando quiser: local/objetivo na série (CD-5) e metas por família no perfil (CW-05); o código já tolera a ausência |

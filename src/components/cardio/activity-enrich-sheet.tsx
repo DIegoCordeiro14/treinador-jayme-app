@@ -9,7 +9,8 @@
  * A lógica é pura (src/lib/sports/enrich.ts); aqui só UI + persistência tolerante à migração.
  */
 import { useMemo, useState } from 'react';
-import { X, Loader2, Watch, Check } from 'lucide-react';
+import { Loader2, Watch, Check } from 'lucide-react';
+import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -80,17 +81,15 @@ export default function ActivityEnrichSheet({ supabase, userId, row, onClose, on
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-label="Completar atividade">
-      <div className="w-full max-w-md rounded-2xl bg-zinc-900 border border-zinc-800 shadow-2xl max-h-[90vh] flex flex-col">
-        <div className="flex items-center justify-between p-5 border-b border-zinc-800">
-          <div>
-            <p className="font-semibold text-zinc-100">Completar atividade</p>
-            <p className="text-[11px] text-zinc-500 mt-0.5 flex items-center gap-1"><Watch className="h-3 w-3" />{origin}{prov?.dataOrigin ? ` · ${prov.dataOrigin}` : ''}</p>
-          </div>
-          <button onClick={onClose} aria-label="Fechar" className="p-2.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800"><X className="h-4 w-4" /></button>
-        </div>
-
-        <div className="p-4 overflow-y-auto space-y-5">
+    <BottomSheet open onOpenChange={(o) => { if (!o) onClose(); }} title="Completar atividade" description={`${origin}${prov?.dataOrigin ? ` · ${prov.dataOrigin}` : ''}`} hideClose
+      footer={<>
+        <Button variant="outline" className="min-h-[44px] flex-1 border-zinc-700 text-zinc-300 sm:flex-none" onClick={onClose} disabled={saving}>Cancelar</Button>
+        <Button className="min-h-[44px] flex-1 bg-edn-primary hover:bg-edn-primary-strong text-edn-on-primary border-0 sm:flex-none sm:px-6" onClick={save} disabled={saving}>
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Salvando" /> : 'Salvar'}
+        </Button>
+      </>}>
+        <p className="text-[11px] text-zinc-500 flex items-center gap-1 -mt-1"><Watch className="h-3 w-3" aria-hidden />Origem: {origin}</p>
+        <div className="space-y-5 pt-3">
           {(originalType || originalTitle) && (
             <p className="text-[11px] text-zinc-500">Tipo original: <span className="text-zinc-300">{originalTitle ?? ''}{originalTitle && originalType ? ' · ' : ''}{originalType ?? ''}</span></p>
           )}
@@ -174,14 +173,6 @@ export default function ActivityEnrichSheet({ supabase, userId, row, onClose, on
             <p className="text-[11px] text-zinc-500">O que o relógio não enviou: {missing.join(' · ')}. Nada disso é inventado; o que você informar aqui fica marcado como informado por você.</p>
           )}
         </div>
-
-        <div className="p-4 border-t border-zinc-800 flex gap-2">
-          <Button variant="outline" className="flex-1 border-zinc-700 text-zinc-300" onClick={onClose} disabled={saving}>Cancelar</Button>
-          <Button className="flex-1 bg-edn-primary hover:bg-edn-primary-strong text-edn-on-primary border-0" onClick={save} disabled={saving}>
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Salvar'}
-          </Button>
-        </div>
-      </div>
-    </div>
+    </BottomSheet>
   );
 }

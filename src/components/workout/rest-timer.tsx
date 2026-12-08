@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { scheduleRestEnd, cancelRestEnd } from "@/lib/native/notifications";
 import { SkipForward, Pause, Play } from "lucide-react";
 import { uxWave } from "@/lib/ux-flags";
@@ -144,16 +145,19 @@ export function RestTimer({ durationSeconds, onComplete, onSkip, reasonCodes, on
   const urgencyColor = remaining <= 10 ? "rgb(var(--edn-danger))" : remaining <= 30 ? "rgb(var(--edn-warning))" : "rgb(var(--edn-primary))";
   const skip = () => { reportActual(); onSkip(); };
 
+  // Tela cheia via Radix Dialog: foco preso, fundo inerte e Esc = "Pular descanso" (mesma ação do botão).
   return (
-    <div
-      role="dialog" aria-modal="true" aria-label="Descanso"
-      className="fixed inset-0 z-50 bg-zinc-950 flex flex-col items-center justify-center gap-6 px-6 animate-in fade-in-0"
+    <DialogPrimitive.Root open onOpenChange={(o) => { if (!o) skip(); }}>
+    <DialogPrimitive.Portal>
+    <DialogPrimitive.Content
+      aria-describedby={undefined}
+      className="fixed inset-0 z-50 bg-zinc-950 flex flex-col items-center justify-center gap-6 px-6 animate-in fade-in-0 focus:outline-none"
       style={{
         paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)",
         paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1rem)",
       }}
     >
-      <h2 className="text-center text-lg font-bold uppercase tracking-widest text-zinc-400">Descanso</h2>
+      <DialogPrimitive.Title className="text-center text-lg font-bold uppercase tracking-widest text-zinc-400">Descanso</DialogPrimitive.Title>
 
       {/* Contagem */}
       <div className="relative flex items-center justify-center" role="timer" aria-label={`${minutes} minutos e ${seconds} segundos restantes`}>
@@ -231,6 +235,8 @@ export function RestTimer({ durationSeconds, onComplete, onSkip, reasonCodes, on
         className="w-full max-w-sm min-h-[56px] rounded-xl bg-zinc-800 text-zinc-100 font-bold flex items-center justify-center gap-2 hover:bg-zinc-700">
         <SkipForward className="h-5 w-5" aria-hidden="true" /> Pular descanso
       </button>
-    </div>
+    </DialogPrimitive.Content>
+    </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }

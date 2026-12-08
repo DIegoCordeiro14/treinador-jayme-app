@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { createClient } from '@/lib/supabase/client';
-import { CoachEdnHealth } from '@/native/health';
+import { CoachEdnHealth, readHealthPermissionState, healthPermissionLabel, type HealthPermissionRecord } from '@/native/health';
 import { isNativeShell } from '@/lib/integrations/wearable-hub';
 import { runHealthSync } from '@/lib/wearables/health-sync';
 import { processEnrichmentQueue } from '@/lib/wearables/enrichment-queue';
@@ -57,6 +57,7 @@ export default function DispositivosPage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [watch, setWatch] = useState<WatchState>('checking');
   const [missing, setMissing] = useState<string[]>([]);
+  const [permRec, setPermRec] = useState<HealthPermissionRecord>({ state: 'unknown', at: null, missing: [] });
   const [lastHealthSync, setLastHealthSync] = useState<string | null>(null);
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncSummary, setSyncSummary] = useState<string | null>(null);
@@ -75,6 +76,7 @@ export default function DispositivosPage() {
       const avail = await CoachEdnHealth.isAvailable();
       if (!avail.available) { setWatch('unavailable'); return; }
       const perms = await CoachEdnHealth.getHealthPermissionsStatus();
+      setPermRec(readHealthPermissionState());
       if (!perms.granted) { setMissing(perms.missing ?? []); setWatch('permission'); return; }
       setMissing([]); setWatch('ok');
     } catch (e) { console.warn('[dispositivos] health', e instanceof Error ? e.message : e); setWatch('error'); }
@@ -139,6 +141,7 @@ export default function DispositivosPage() {
   async function openHealthConnect() {
     try {
       const st = await CoachEdnHealth.requestHealthPermissions();
+      setPermRec(readHealthPermissionState());
       if (st.granted) { setWatch('ok'); setMissing([]); toast.success('Permissões concedidas. Pode sincronizar.'); }
       else { setMissing(st.missing ?? []); setWatch('permission'); toast('Ainda falta permitir algumas leituras no Health Connect.'); }
     } catch { toast.error('Não foi possível abrir o Health Connect. Abra o app Health Connect › Permissões de apps › Coach EDN.'); }
@@ -202,6 +205,7 @@ export default function DispositivosPage() {
             {syncSummary && <p className="text-xs text-zinc-400" role="status">{syncSummary}</p>}
           </div>
         )}
+        {native && <p className="text-xs text-zinc-500">Permissão de leitura: <span className="text-zinc-300">{healthPermissionLabel(permRec)}</span>.</p>}
         {native && <p className="text-xs text-zinc-500">O app também lê o relógio sozinho ao abrir, uma vez por dia.</p>}
       </Card>
 

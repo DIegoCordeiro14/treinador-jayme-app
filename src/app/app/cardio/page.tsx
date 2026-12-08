@@ -23,7 +23,6 @@ import { softDeleteCardio, restoreCardio, permanentlyDeleteCardio } from '@/lib/
 import { sourceLabel, computeFingerprint } from '@/lib/cardio/activity-fingerprint';
 import { processGpsPoints, processHeartRate, importStatus } from '@/lib/cardio/import-processing';
 import { Trash2 } from 'lucide-react';
-import { newId, insertOrQueue, flushQueue } from '@/lib/offline-queue';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import AutopilotCard from '@/components/edn/autopilot-card';
 import { CardioIntelligenceCards } from '@/components/cardio/cardio-intelligence-cards';
@@ -37,9 +36,10 @@ import { onAppOpenHealthTasks } from '@/lib/wearables/enrichment-queue';
 import { matchStrengthWorkout, type StrengthSessionRef } from '@/lib/wearables/native-normalize';
 import { buildActivity, type MultisportColumns } from '@/lib/sports/to-activity';
 import { applyMultisportColumns, loadModalityPreferences, loadMultisportColumns, mergeForInsert, probeMultisportSchema } from '@/lib/sports/persist';
-import { fromProviderString } from '@/lib/sports/normalize';
-import { getModality, labelOf } from '@/lib/sports/catalog';
-import { legacySportTypeOf } from '@/lib/sports/legacy-map';
+import { countsAsRunningKm, labelOf } from '@/lib/sports/catalog';
+import { BottomSheet } from '@/components/ui/bottom-sheet';
+import { GOAL_FAMILY_LABEL, GOAL_FAMILY_UNIT, goalFamilyOf, primaryMetricLabel, type GoalFamily } from '@/lib/sports/metrics';
+import { loadFamilyGoals, saveFamilyGoals, type FamilyGoals } from '@/lib/cardio/family-goals';
 import { resolveMaxHr } from '@/lib/wearables/strength-physiology';
 import { reconcileRealized, plannedLikeAround, linkRealizedToPlannedLike, T_PLANNED } from '@/lib/sports/calendar-io';
 import { scorePair, type PlannedLike } from '@/lib/sports/reconcile';
@@ -134,10 +134,7 @@ const INTENSITY_COLORS: Record<string, string> = {
   'muito alta': 'text-red-400 bg-red-400/10 border-red-400/20',
 };
 
-// Fase 1: rótulos continuam livres, mas cada um resolve para uma modalidade do catálogo ao salvar
-// (fromProviderString). O formulário multiesporte completo (M04) é a Fase 3.
-const CARDIO_TYPES = ['Corrida', 'Caminhada', 'HIIT', 'Bicicleta', 'Eliptico', 'Natacao', 'Pular corda', 'Esteira', 'Funcional', 'Luta', 'Futebol', 'Musculação (fora do app)', 'Outro'];
-const INTENSITIES = ['leve', 'moderada', 'alta', 'muito alta'];
+// DC-6: o formulário legado de registro (tipo livre + slider de RPE) saiu; a entrada única é a ActivitySheet da Onda 4.
 // QW-18: exibição com acento sem mudar o valor gravado (histórico e filtros dependem do texto antigo)
 const CARDIO_TYPE_LABEL: Record<string, string> = { Eliptico: 'Elíptico', Natacao: 'Natação' };
 
@@ -194,7 +191,6 @@ export default function CardioPage() {
     sync(); window.addEventListener(QUEUE_EVENT, sync); window.addEventListener('online', sync);
     return () => { window.removeEventListener(QUEUE_EVENT, sync); window.removeEventListener('online', sync); };
   }, []);
-  const [saving, setSaving] = useState(false);
   const [aiAnalysis, setAiAnalysis] = useState<AiAnalysis | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [activeTab, setActiveTab] = useState('visao-geral');
@@ -209,12 +205,11 @@ export default function CardioPage() {
   const [enrichRow, setEnrichRow] = useState<CardioSession | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
 
-  const [form, setForm] = useState({
-    type: 'Corrida', duration_min: '30', intensity: 'moderada',
-    distance_km: '', calories_burned: '', avg_heart_rate: '',
-    max_heart_rate: '', cadence_spm: '', elevation_gain_m: '',
-    perceived_effort: '', notes: '',
-  });
+  // CW-05: metas semanais por família (bike/natação/outras são do atleta; corrida vem do plano)
+  const [familyGoals, setFamilyGoals] = useState<FamilyGoals>({});
+  const [goalsWhere, setGoalsWhere] = useState<'profile' | 'device'>('device');
+  const [showGoals, setShowGoals] = useState(false);
+  const [goalDraft, setGoalDraft] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -229,6 +224,7 @@ export default function CardioPage() {
     setSessions((data as CardioSession[]) ?? []);
     setUserId(user.id);
     setLoading(false);
+    loadFamilyGoals(supabase, user.id).then((r) => { setFamilyGoals(r.goals); setGoalsWhere(r.where); }).catch(() => {});
     const ms = await loadMultisportColumns(supabase, user.id, new Date(Date.now() - 120 * 86400000).toISOString());
     if (ms.ok) { const map: Record<string, Partial<MultisportColumns>> = {}; for (const r of ms.rows) map[r.id] = r; setMsById(map); }
     try {
@@ -419,45 +415,6 @@ export default function CardioPage() {
     load();
   }
 
-  async function saveSession() {
-    setSaving(true);
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-    // Fase 1: o rótulo digitado resolve para a modalidade canônica do catálogo; colunas novas só quando o schema existe
-    const norm = fromProviderString(form.type, 'manual');
-    const modalityId = norm.modalityId;
-    const schemaReady = await probeMultisportSchema(supabase);
-    const rpe = form.perceived_effort ? parseInt(form.perceived_effort) : null;
-    const extra = {
-      modality_id: modalityId, modality_confirmed: !norm.needsConfirmation, source_title: form.type, status: 'completed', rpe_source: rpe ? 'athlete' : null,
-      confidence: 'medium', provenance: { provider: 'manual', transport: 'manual', dataOrigin: null, device: null, recordingMethod: 'manual', lastModifiedAtSource: null, importedAt: new Date().toISOString(), sourceTypeRaw: form.type, sourceTitle: form.type, editedByAthlete: [], normalization: { confidence: norm.confidence, reason: norm.reason, preferenceKey: `manual|${form.type}|` } },
-    };
-    const cardioRow = {
-      id: newId(),
-      user_id: user.id,
-      type: getModality(modalityId) && modalityId !== 'other.unknown' ? labelOf(modalityId) : form.type,
-      sport_type: legacySportTypeOf(modalityId),
-      ...(schemaReady ? extra : {}),
-      duration_min: parseInt(form.duration_min) || 0,
-      intensity: form.intensity,
-      distance_km: form.distance_km ? parseFloat(form.distance_km) : null,
-      calories_burned: form.calories_burned ? parseInt(form.calories_burned) : null,
-      avg_heart_rate: form.avg_heart_rate ? parseInt(form.avg_heart_rate) : null,
-      max_heart_rate: form.max_heart_rate ? parseInt(form.max_heart_rate) : null,
-      cadence_spm: form.cadence_spm ? parseInt(form.cadence_spm) : null,
-      elevation_gain_m: form.elevation_gain_m ? parseFloat(form.elevation_gain_m) : null,
-      perceived_effort: form.perceived_effort ? parseInt(form.perceived_effort) : null,
-      notes: form.notes || null,
-    };
-    const result = await insertOrQueue(supabase, [{ table: 'cardio_sessions', rows: [cardioRow] }], 'Atividade');
-    setSaving(false);
-    if (result === 'error') { toast.error('Erro ao registrar'); return; }
-    toast.success(result === 'queued' ? 'Atividade salva offline — será enviada ao reconectar.' : 'Atividade registrada!');
-    if (result === 'sent') flushQueue(supabase).catch(() => {});
-    setForm({ type: 'Corrida', duration_min: '30', intensity: 'moderada', distance_km: '', calories_burned: '', avg_heart_rate: '', max_heart_rate: '', cadence_spm: '', elevation_gain_m: '', perceived_effort: '', notes: '' });
-    setShowLog(false);
-    load();
-  }
 
   async function fetchAiAnalysis() {
     setAiLoading(true);
@@ -481,11 +438,28 @@ export default function CardioPage() {
     return d >= prevWeekStart && d <= prevWeekEnd;
   });
 
+  // CW-05: família de cada linha (modality_id da migração; senão o texto do tipo). Pace e meta em km só na família de corrida.
+  const modalityOfRow = (s: CardioSession) => familyOfRow({ ...s, modality_id: msById[s.id]?.modality_id ?? null }).modalityId;
+  const isRunRow = (s: CardioSession) => countsAsRunningKm(modalityOfRow(s)) || (!modalityOfRow(s) && s.type === 'Corrida');
+  const sumByFamily = (rows: CardioSession[]) => {
+    const acc: Record<GoalFamily, { km: number; min: number; n: number }> = { running: { km: 0, min: 0, n: 0 }, cycling: { km: 0, min: 0, n: 0 }, swim: { km: 0, min: 0, n: 0 }, other: { km: 0, min: 0, n: 0 } };
+    for (const r of rows) { const f = isRunRow(r) ? 'running' : goalFamilyOf(modalityOfRow(r)); acc[f].km += r.distance_km ?? 0; acc[f].min += r.duration_min; acc[f].n += 1; }
+    return acc;
+  };
+  const weekByFamily = sumByFamily(weekSessions);
+  const prevWeekByFamily = sumByFamily(prevWeekSessions);
   const weekKm = weekSessions.reduce((s, r) => s + (r.distance_km ?? 0), 0);
-  const prevWeekKm = prevWeekSessions.reduce((s, r) => s + (r.distance_km ?? 0), 0);
+  const weekRunKm = weekByFamily.running.km;
+  const prevWeekRunKm = prevWeekByFamily.running.km;
   const weekMin = weekSessions.reduce((s, r) => s + r.duration_min, 0);
+  /** Progresso da família na semana contra a meta do atleta (km para bike, m para natação, min para outras). */
+  const familyProgress = (f: Exclude<GoalFamily, 'running'>): { done: number; goal: number | null; unit: string } => {
+    const unit = GOAL_FAMILY_UNIT[f];
+    const done = unit === 'km' ? weekByFamily[f].km : unit === 'm' ? weekByFamily[f].km * 1000 : weekByFamily[f].min;
+    return { done, goal: familyGoals[f] ?? null, unit };
+  };
 
-  const allRuns = sessions.filter(s => s.type === 'Corrida' && s.distance_km);
+  const allRuns = sessions.filter(s => isRunRow(s) && s.distance_km);
   const totalKm = allRuns.reduce((s, r) => s + (r.distance_km ?? 0), 0);
   const totalMin = sessions.reduce((s, r) => s + r.duration_min, 0);
 
@@ -494,9 +468,9 @@ export default function CardioPage() {
   const avgPace = paces.length > 0 ? paces.reduce((a, b) => a + b, 0) / paces.length : null;
   const longestRun = allRuns.length > 0 ? Math.max(...allRuns.map(r => r.distance_km ?? 0)) : 0;
 
-  // Volume increase warning (10% rule)
-  const volumeAlert = prevWeekKm > 0 && weekKm > prevWeekKm * 1.1
-    ? `Volume aumentou ${Math.round(((weekKm / prevWeekKm) - 1) * 100)}% esta semana (limite seguro: 10%). Risco de sobrecarga.`
+  // Volume increase warning (10% rule) — regra de corrida: só km da família de corrida
+  const volumeAlert = prevWeekRunKm > 0 && weekRunKm > prevWeekRunKm * 1.1
+    ? `Volume de corrida aumentou ${Math.round(((weekRunKm / prevWeekRunKm) - 1) * 100)}% esta semana (limite seguro: 10%). Risco de sobrecarga.`
     : null;
 
   // Streak
@@ -536,10 +510,10 @@ export default function CardioPage() {
   const recoveryStatus = highIntensityRecent.length >= 2 ? 'Precisa descanso' : last2DaysSessions.length >= 2 ? 'Atenção' : 'Boa';
 
   // Pace da semana (só corridas com distância) e sessões planejadas pelo motor do plano
-  const weekRunPaces = weekSessions.filter(s => s.type === 'Corrida').map(paceFromSession).filter(Boolean) as number[];
+  const weekRunPaces = weekSessions.filter(isRunRow).map(paceFromSession).filter(Boolean) as number[];
   const weekPace = weekRunPaces.length ? weekRunPaces.reduce((a, b) => a + b, 0) / weekRunPaces.length : null;
   const plannedSessions: number | null = typeof cardioIntel?.plan?.sessionsPerWeek === 'number' ? cardioIntel.plan.sessionsPerWeek : null;
-  const recentActivities = sessions.filter(s => activityFilter === 'todas' ? true : activityFilter === 'corrida' ? s.type === 'Corrida' : s.type !== 'Corrida').slice(0, 6);
+  const recentActivities = sessions.filter(s => activityFilter === 'todas' ? true : activityFilter === 'corrida' ? isRunRow(s) : !isRunRow(s)).slice(0, 6);
   const projection10 = bestPace ? projectRaceTime(bestPace, longestRun > 0 ? longestRun : allRuns[0]?.distance_km ?? null, 10) : null;
 
   function openDetail(s: CardioSession) {
@@ -549,7 +523,7 @@ export default function CardioPage() {
       coordinates: s.gps_track?.coordinates ?? [],
       distanceKm: s.distance_km ?? 0,
       durationMin: s.duration_min,
-      paceLabel: pace ? formatPace(pace) : '--:--',
+      paceLabel: primaryMetricLabel(modalityOfRow(s), pace) ?? '--:--',
       dateLabel: format(sessionDate(s), "dd 'de' MMM", { locale: ptBR }),
       calories: s.calories_burned ?? null,
       coachAnalysis: s.coach_analysis ?? null,
@@ -560,8 +534,23 @@ export default function CardioPage() {
 
   // Meta semanal ÚNICA (V10 Bloco 26/48): a do plano de cardio (motor adaptativo ao histórico, cardio-intelligence).
   // A do autopilot (sessões × minutos × 0,12) só entra se o plano não vier. Sem nenhuma: sem meta (antes inventava 20 km).
+  // CW-05: essa meta é da FAMÍLIA DE CORRIDA (corrida, esteira, trilha). Bike, natação e outras têm meta própria abaixo.
   const weeklyGoal: number | null = cardioIntel?.plan?.weeklyKm?.ideal ?? autopilotWeeklyKm ?? null;
-  const goalPct = weeklyGoal ? Math.min(100, Math.round((weekKm / weeklyGoal) * 100)) : 0;
+  const goalPct = weeklyGoal ? Math.min(100, Math.round((weekRunKm / weeklyGoal) * 100)) : 0;
+  // Pergunta contextual para o Coach (CO-01): só pré-preenche, nunca envia sozinha
+  const coachAsk = `Esta semana fiz ${weekSessions.length} ${weekSessions.length === 1 ? 'atividade' : 'atividades'} de cardio: corrida ${br1(weekRunKm)} km${weeklyGoal ? ` (meta ${weeklyGoal} km)` : ''}${weekByFamily.cycling.km > 0 ? `, bike ${br1(weekByFamily.cycling.km)} km` : ''}${weekByFamily.swim.km > 0 ? `, natação ${Math.round(weekByFamily.swim.km * 1000)} m` : ''}${weekByFamily.other.min > 0 ? `, outras ${formatTime(weekByFamily.other.min)}` : ''}${weekPace ? `; pace médio ${formatPace(weekPace)}/km` : ''}. O que ajusto no cardio desta semana?`;
+  function openGoals() {
+    setGoalDraft({ cycling: familyGoals.cycling ? String(familyGoals.cycling) : '', swim: familyGoals.swim ? String(familyGoals.swim) : '', other: familyGoals.other ? String(familyGoals.other) : '' });
+    setShowGoals(true);
+  }
+  async function saveGoals() {
+    if (!userId) return;
+    const next: FamilyGoals = {};
+    for (const f of ['cycling', 'swim', 'other'] as const) { const n = parseFloat((goalDraft[f] ?? '').replace(',', '.')); if (Number.isFinite(n) && n > 0) next[f] = n; }
+    const where = await saveFamilyGoals(supabase, userId, next);
+    setFamilyGoals(next); setGoalsWhere(where); setShowGoals(false);
+    toast.success(where === 'profile' ? 'Metas por família salvas.' : 'Metas guardadas neste aparelho.');
+  }
 
   if (loading) return (
     <div className="flex items-center justify-center min-h-64">
@@ -571,20 +560,16 @@ export default function CardioPage() {
 
   // QW-05: confirmação de exclusão renderizada tanto no detalhe quanto no Histórico (antes só aparecia dentro do detalhe,
   // então o ícone de lixeira da lista não respondia). `fixed`, então a posição no JSX não importa.
-  const confirmDelModal = confirmDel ? (
-    <div role="dialog" aria-modal="true" aria-labelledby="cardio-del-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-6" onClick={() => setConfirmDel(null)}>
-      <div className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-zinc-900 p-5" onClick={(e) => e.stopPropagation()}>
-        <p id="cardio-del-title" className="text-base font-bold text-zinc-100 mb-2">Excluir esta atividade?</p>
-        <p className="text-[13px] text-zinc-400">{confirmDel.distance_km ? `Distância: ${confirmDel.distance_km} km · ` : ''}{CARDIO_TYPE_LABEL[confirmDel.type] ?? confirmDel.type}</p>
-        <p className="text-[13px] text-zinc-400">Origem: {sourceLabel(confirmDel.source_provider, confirmDel.source_transport)}</p>
-        <p className="text-[12px] text-zinc-500 mt-2">Vai para a lixeira; você pode restaurar. Deixa de contar em estatísticas, metas, evolução, nutrição e recuperação.</p>
-        <div className="flex gap-2 mt-4">
-          <button type="button" onClick={() => setConfirmDel(null)} className="flex-1 min-h-[44px] py-2.5 rounded-xl border border-zinc-700 text-zinc-300 font-semibold">Cancelar</button>
-          <button type="button" onClick={() => doSoftDelete(confirmDel)} className="flex-1 min-h-[44px] py-2.5 rounded-xl bg-edn-danger hover:bg-[#9B6A6A] text-edn-on-primary font-bold">Excluir atividade</button>
-        </div>
-      </div>
-    </div>
-  ) : null;
+  const confirmDelModal = (
+    <BottomSheet open={!!confirmDel} onOpenChange={(o) => { if (!o) setConfirmDel(null); }} title="Excluir esta atividade?" size="sm" hideClose
+      description={confirmDel ? `${confirmDel.distance_km ? `Distância: ${confirmDel.distance_km} km · ` : ''}${CARDIO_TYPE_LABEL[confirmDel.type] ?? confirmDel.type} · origem: ${sourceLabel(confirmDel.source_provider, confirmDel.source_transport)}` : undefined}
+      footer={<>
+        <Button variant="outline" className="min-h-[44px] flex-1 border-zinc-700 text-zinc-300 sm:flex-none" onClick={() => setConfirmDel(null)}>Cancelar</Button>
+        <Button className="min-h-[44px] flex-1 border-0 bg-edn-danger text-edn-on-primary hover:bg-[#9B6A6A] sm:flex-none sm:px-6" onClick={() => confirmDel && doSoftDelete(confirmDel)}>Excluir atividade</Button>
+      </>}>
+      <p className="text-sm text-zinc-400">Vai para a lixeira; você pode restaurar. Deixa de contar em estatísticas, metas, evolução, nutrição e recuperação.</p>
+    </BottomSheet>
+  );
 
   if (showTracker) return (
     <ScreenErrorBoundary onReset={() => setShowTracker(false)}>
@@ -612,7 +597,7 @@ export default function CardioPage() {
         </div>
         <div className="flex flex-wrap gap-2 xl:flex-nowrap xl:shrink-0">
           <button type="button" onClick={() => setShowTracker(true)} className="inline-flex min-h-[48px] flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl bg-edn-primary px-5 text-sm font-bold text-edn-on-primary hover:brightness-110">
-            <Play className="h-4 w-4 fill-current" aria-hidden="true" /> Iniciar corrida
+            <Play className="h-4 w-4 fill-current" aria-hidden="true" /> Iniciar com GPS
           </button>
           <button type="button" onClick={openImport} className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-zinc-700 px-4 text-sm font-semibold text-zinc-200 hover:bg-zinc-800">
             <Watch className="h-4 w-4" aria-hidden="true" /> Importar do relógio
@@ -625,24 +610,45 @@ export default function CardioPage() {
               <Radio className="h-4 w-4" aria-hidden="true" /> Dispositivos
             </Link>
           )}
+          <Link href={`/app/ia?contexto=cardio&ask=${encodeURIComponent(coachAsk)}`} className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-edn-primary/40 px-4 text-sm font-semibold text-edn-primary hover:bg-edn-primary/10">
+            <Sparkles className="h-4 w-4" aria-hidden="true" /> Perguntar ao Coach
+          </Link>
         </div>
       </div>
 
       {/* KPIs da semana (J20) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-          <p className="text-2xl font-extrabold tabular-nums text-zinc-100">{br1(weekKm)}<span className="ml-1 text-xs font-semibold text-zinc-500">km</span></p>
-          <p className="text-xs text-zinc-400">Distância na semana</p>
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 col-span-2 lg:col-span-1">
+          <p className="text-2xl font-extrabold tabular-nums text-zinc-100">{br1(weekRunKm)}<span className="ml-1 text-xs font-semibold text-zinc-500">km</span></p>
+          <p className="text-xs text-zinc-400">Corrida na semana</p>
           {weeklyGoal != null ? (
             <>
-              <p className="mt-1 text-[11px] text-zinc-500"><span>Meta semanal (plano de cardio)</span> <span className="tabular-nums text-zinc-300">{br1(weekKm)} / {weeklyGoal} km</span> <span className="tabular-nums">({goalPct}%)</span></p>
-              <div className="mt-1.5 h-1.5 rounded-full bg-zinc-800" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={goalPct} aria-label="Progresso da meta semanal">
+              <p className="mt-1 text-[11px] text-zinc-500"><span>Meta de corrida (plano)</span> <span className="tabular-nums text-zinc-300">{br1(weekRunKm)} / {weeklyGoal} km</span> <span className="tabular-nums">({goalPct}%)</span></p>
+              <div className="mt-1.5 h-1.5 rounded-full bg-zinc-800" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={goalPct} aria-label="Progresso da meta semanal de corrida">
                 <div className="h-full rounded-full bg-sky-400 transition-all" style={{ width: `${goalPct}%` }} />
               </div>
             </>
           ) : (
-            <p className="mt-1 text-[11px] text-zinc-500">Meta semanal ainda não definida — registre corridas para o plano calcular.</p>
+            <p className="mt-1 text-[11px] text-zinc-500">Meta de corrida ainda não definida — registre corridas para o plano calcular.</p>
           )}
+          {/* CW-05: outras famílias com a própria meta (do atleta), nunca somadas aos km de corrida */}
+          <ul className="mt-2 space-y-1 text-[11px]">
+            {(['cycling', 'swim', 'other'] as const).map((f) => {
+              const pr = familyProgress(f);
+              if (pr.done <= 0 && pr.goal == null) return null;
+              const fmt = (v: number) => pr.unit === 'km' ? br1(v) : Math.round(v).toLocaleString('pt-BR');
+              const pct = pr.goal ? Math.min(100, Math.round((pr.done / pr.goal) * 100)) : null;
+              return (
+                <li key={f} className="flex items-center justify-between gap-2 text-zinc-400">
+                  <span>{GOAL_FAMILY_LABEL[f]}</span>
+                  <span className="tabular-nums text-zinc-300">{fmt(pr.done)}{pr.goal != null ? ` / ${fmt(pr.goal)}` : ''} {pr.unit}{pct != null ? ` (${pct}%)` : ''}</span>
+                </li>
+              );
+            })}
+          </ul>
+          <button type="button" onClick={openGoals} className="mt-1.5 inline-flex min-h-[32px] items-center gap-1 text-[11px] font-semibold text-edn-primary hover:underline underline-offset-2">
+            <Target className="h-3 w-3" aria-hidden="true" /> Metas por família
+          </button>
         </div>
         <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
           <p className="text-2xl font-extrabold tabular-nums text-zinc-100">{weekSessions.length}</p>
@@ -652,7 +658,7 @@ export default function CardioPage() {
         <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
           <p className="text-2xl font-extrabold tabular-nums text-zinc-100">{formatPace(weekPace ?? avgPace)}<span className="ml-1 text-xs font-semibold text-zinc-500">/km</span></p>
           <p className="text-xs text-zinc-400">Pace médio</p>
-          <p className="mt-1 text-[11px] text-zinc-500">{weekPace != null ? 'corridas da semana' : 'últimas corridas'}</p>
+          <p className="mt-1 text-[11px] text-zinc-500">{weekPace != null ? 'corridas da semana' : 'últimas corridas'} · só família de corrida</p>
         </div>
         <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
           <p className="text-2xl font-extrabold tabular-nums text-zinc-100">{formatTime(weekMin)}</p>
@@ -713,7 +719,7 @@ export default function CardioPage() {
                     format(sessionDate(s), "EEE dd/MM · HH:mm", { locale: ptBR }),
                     s.distance_km ? `${br1(s.distance_km)} km` : null,
                     formatTime(s.duration_min),
-                    pace ? `${formatPace(pace)}/km` : null,
+                    primaryMetricLabel(modalityOfRow(s), pace),
                     s.avg_heart_rate ? `${s.avg_heart_rate} bpm` : null,
                   ].filter(Boolean).join(' · ');
                   const inner = (
@@ -1005,7 +1011,7 @@ export default function CardioPage() {
                     coordinates: s.gps_track?.coordinates ?? [],
                     distanceKm: s.distance_km ?? 0,
                     durationMin: s.duration_min,
-                    paceLabel: pace ? formatPace(pace) : '--:--',
+                    paceLabel: primaryMetricLabel(modalityOfRow(s), pace) ?? '--:--',
                     dateLabel: format(dt, "dd 'de' MMM", { locale: ptBR }),
                     calories: s.calories_burned ?? null,
                     coachAnalysis: s.coach_analysis ?? null,
@@ -1049,7 +1055,7 @@ export default function CardioPage() {
                     {s.distance_km && (
                       <div className="text-right">
                         <p className="text-lg font-black text-orange-400">{br1(s.distance_km)} km</p>
-                        {pace && <p className="text-xs text-zinc-500">{formatPace(pace)} /km</p>}
+                        {(() => { const l = primaryMetricLabel(modalityOfRow(s), pace); return l ? <p className="text-xs text-zinc-500">{l}</p> : null; })()}
                       </div>
                     )}
                   </div>
@@ -1183,7 +1189,7 @@ export default function CardioPage() {
         <summary className="flex items-center gap-2 px-4 min-h-[52px] cursor-pointer list-none text-sm font-semibold text-zinc-200">
           <Activity className="h-4 w-4 text-edn-primary" aria-hidden="true" />
           Plano e inteligência de corrida
-          {weeklyGoal != null && <span className="ml-1 text-xs font-normal text-zinc-400">· meta {weeklyGoal} km/semana</span>}
+          {weeklyGoal != null && <span className="ml-1 text-xs font-normal text-zinc-400">· meta de corrida {weeklyGoal} km/semana</span>}
           <ChevronRight className="h-4 w-4 ml-auto text-zinc-500 transition-transform group-open:rotate-90" aria-hidden="true" />
         </summary>
         <div className="space-y-5 px-3 pb-3">
@@ -1368,37 +1374,51 @@ export default function CardioPage() {
         </div>
       )}
 
-      {pickRun && (
-        <div role="dialog" aria-label="Qual atividade foi essa?" className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-2xl bg-zinc-900 border border-zinc-800 shadow-2xl max-h-[85vh] flex flex-col">
-            <div className="flex items-center justify-between p-5 border-b border-zinc-800">
-              <div><p className="font-semibold text-zinc-100">Qual atividade foi essa?</p><p className="text-[11px] text-zinc-500">{format(parseISO(pickRun.startedAt), "dd 'de' MMM · HH:mm", { locale: ptBR })} · {pickRun.durationMin} min{pickRun.avgHr ? ` · ${pickRun.avgHr} bpm` : ''}{pickRun.sourceTypeRaw ? ` · relógio: ${pickRun.sourceTypeRaw}` : ''}</p></div>
-              <button onClick={() => setPickRun(null)} aria-label="Fechar" className="p-2.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800"><X className="h-4 w-4" /></button>
-            </div>
-            <div className="p-4 overflow-y-auto space-y-4">
-              {plannedByRun[pickRun.externalId] && (() => { const sug = plannedByRun[pickRun.externalId]; const on = pickPlannedId === sug.id; return (
-                <section>
-                  <p className="text-sm font-semibold text-zinc-100 mb-2">Estava no calendário</p>
-                  <button type="button" onClick={() => { if (on) { setPickPlannedId(null); } else { setPickPlannedId(sug.id); setPickModality(sug.modalityId); } }} className={cn('w-full text-left rounded-xl border p-3 min-h-[44px]', on ? 'border-edn-primary bg-edn-primary/10' : 'border-zinc-700 bg-zinc-900/60')}>
-                    <p className="text-sm font-semibold text-zinc-100">{sug.label}</p>
-                    <p className="text-[11px] text-zinc-400">{format(parseISO(sug.startAt), "EEEE HH:mm", { locale: ptBR })}{sug.durationMin ? ` · ${sug.durationMin} min planejados` : ''}</p>
-                    <p className="text-[11px] mt-1 text-edn-primary">{on ? 'Será marcada como feita no calendário.' : 'Toque para dizer que o relógio registrou essa atividade agendada.'}</p>
-                  </button>
-                </section>
-              ); })()}
+      <BottomSheet open={!!pickRun} onOpenChange={(o) => { if (!o) setPickRun(null); }} title="Qual atividade foi essa?" hideClose
+        description={pickRun ? `${format(parseISO(pickRun.startedAt), "dd 'de' MMM · HH:mm", { locale: ptBR })} · ${pickRun.durationMin} min${pickRun.avgHr ? ` · ${pickRun.avgHr} bpm` : ''}${pickRun.sourceTypeRaw ? ` · relógio: ${pickRun.sourceTypeRaw}` : ''}` : undefined}
+        footer={pickRun ? <>
+          <Button variant="outline" onClick={() => setPickRun(null)} className="min-h-[44px] flex-1 border-zinc-700 text-zinc-300 sm:flex-none">Cancelar</Button>
+          <Button disabled={!pickModality || importingId === pickRun.externalId} onClick={() => importRun(pickRun, { modalityId: pickModality, plannedId: pickPlannedId })} className="min-h-[44px] flex-1 bg-edn-primary text-edn-on-primary hover:bg-edn-primary-strong sm:flex-none sm:px-6">{importingId === pickRun.externalId ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Importando" /> : 'Importar'}</Button>
+        </> : undefined}>
+        {pickRun && (
+          <div className="space-y-4">
+            {plannedByRun[pickRun.externalId] && (() => { const sug = plannedByRun[pickRun.externalId]; const on = pickPlannedId === sug.id; return (
               <section>
-                <p className="text-sm font-semibold text-zinc-100 mb-2">Modalidade</p>
-                <ModalityPicker value={pickModality} onChange={(m) => { setPickModality(m); if (pickPlannedId && plannedByRun[pickRun.externalId]?.modalityId !== m) setPickPlannedId(null); }} />
-                <p className="text-[11px] text-zinc-500 mt-2">Só o nome muda. Tempo, FC e distância ficam como o relógio registrou. Da próxima vez esse tipo já vem com essa modalidade.</p>
+                <p className="text-sm font-semibold text-zinc-100 mb-2">Estava no calendário</p>
+                <button type="button" onClick={() => { if (on) { setPickPlannedId(null); } else { setPickPlannedId(sug.id); setPickModality(sug.modalityId); } }} className={cn('w-full text-left rounded-xl border p-3 min-h-[44px]', on ? 'border-edn-primary bg-edn-primary/10' : 'border-zinc-700 bg-zinc-900/60')}>
+                  <p className="text-sm font-semibold text-zinc-100">{sug.label}</p>
+                  <p className="text-[11px] text-zinc-400">{format(parseISO(sug.startAt), "EEEE HH:mm", { locale: ptBR })}{sug.durationMin ? ` · ${sug.durationMin} min planejados` : ''}</p>
+                  <p className="text-[11px] mt-1 text-edn-primary">{on ? 'Será marcada como feita no calendário.' : 'Toque para dizer que o relógio registrou essa atividade agendada.'}</p>
+                </button>
               </section>
-            </div>
-            <div className="p-4 border-t border-zinc-800 flex gap-2">
-              <Button variant="outline" onClick={() => setPickRun(null)} className="flex-1 min-h-[44px] border-zinc-700 text-zinc-300">Cancelar</Button>
-              <Button disabled={!pickModality || importingId === pickRun.externalId} onClick={() => importRun(pickRun, { modalityId: pickModality, plannedId: pickPlannedId })} className="flex-1 min-h-[44px] bg-edn-primary text-edn-on-primary hover:bg-edn-primary-strong">{importingId === pickRun.externalId ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Importar'}</Button>
-            </div>
+            ); })()}
+            <section>
+              <p className="text-sm font-semibold text-zinc-100 mb-2">Modalidade</p>
+              <ModalityPicker value={pickModality} onChange={(m) => { setPickModality(m); if (pickPlannedId && plannedByRun[pickRun.externalId]?.modalityId !== m) setPickPlannedId(null); }} />
+              <p className="text-[11px] text-zinc-500 mt-2">Só o nome muda. Tempo, FC e distância ficam como o relógio registrou. Da próxima vez esse tipo já vem com essa modalidade.</p>
+            </section>
           </div>
+        )}
+      </BottomSheet>
+
+      {/* CW-05: metas semanais por família — a de corrida é do plano; estas são do atleta */}
+      <BottomSheet open={showGoals} onOpenChange={setShowGoals} title="Metas por família" size="sm" hideClose
+        description={`Corrida segue o plano (${weeklyGoal != null ? `${weeklyGoal} km/semana` : 'ainda sem meta'}). Aqui você define as outras; deixe em branco para não ter meta.`}
+        footer={<>
+          <Button variant="outline" onClick={() => setShowGoals(false)} className="min-h-[44px] flex-1 border-zinc-700 text-zinc-300 sm:flex-none">Cancelar</Button>
+          <Button onClick={saveGoals} className="min-h-[44px] flex-1 bg-edn-primary text-edn-on-primary hover:bg-edn-primary-strong sm:flex-none sm:px-6">Salvar</Button>
+        </>}>
+        <div className="space-y-3">
+          {(['cycling', 'swim', 'other'] as const).map((f) => (
+            <label key={f} className="block">
+              <span className="text-xs text-zinc-400">{GOAL_FAMILY_LABEL[f]} ({GOAL_FAMILY_UNIT[f]} por semana)</span>
+              <input type="number" inputMode="decimal" min={0} step={GOAL_FAMILY_UNIT[f] === 'm' ? 100 : GOAL_FAMILY_UNIT[f] === 'min' ? 10 : 1} value={goalDraft[f] ?? ''} onChange={(e) => setGoalDraft((d) => ({ ...d, [f]: e.target.value }))} placeholder="sem meta"
+                className="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 text-sm text-zinc-100 min-h-[44px] focus:outline-none focus:ring-2 focus:ring-edn-primary" />
+            </label>
+          ))}
+          <p className="text-[11px] text-zinc-500">{goalsWhere === 'profile' ? 'Guardadas no seu perfil.' : 'Por enquanto ficam só neste aparelho.'}</p>
         </div>
-      )}
+      </BottomSheet>
 
       {enrichRow && userId && (
         <ActivityEnrichSheet
@@ -1410,95 +1430,7 @@ export default function CardioPage() {
         />
       )}
 
-      {W4 && <ActivitySheet open={showLog} onOpenChange={setShowLog} onSaved={() => load()} />}
-      {!W4 && showLog && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-2xl bg-zinc-900 border border-zinc-800 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between p-5 border-b border-zinc-800 sticky top-0 bg-zinc-900">
-              <p className="font-semibold text-zinc-100">Registrar atividade</p>
-              <button onClick={() => setShowLog(false)} aria-label="Fechar" className="p-2.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-4">
-              {/* Type */}
-              <div>
-                <label className="text-xs text-zinc-400 font-medium block mb-2">Tipo</label>
-                <div className="flex flex-wrap gap-2">
-                  {CARDIO_TYPES.map(t => (
-                    <button key={t} onClick={() => setForm(f => ({ ...f, type: t }))}
-                      className={cn('min-h-[40px] px-3 rounded-lg text-xs font-medium transition-colors', form.type === t ? 'bg-orange-500 text-edn-on-primary' : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700')}>
-                      {CARDIO_TYPE_LABEL[t] ?? t}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Core fields */}
-              <div className="grid grid-cols-2 gap-3">
-                {[
-                  { key: 'duration_min', label: 'Tempo (min)', placeholder: '30', type: 'number' },
-                  { key: 'distance_km', label: 'Distância (km)', placeholder: '5,0', type: 'number' },
-                  { key: 'avg_heart_rate', label: 'FC média (bpm)', placeholder: '155', type: 'number' },
-                  { key: 'max_heart_rate', label: 'FC máx. (bpm)', placeholder: '180', type: 'number' },
-                  { key: 'cadence_spm', label: 'Cadência (spm)', placeholder: '170', type: 'number' },
-                  { key: 'elevation_gain_m', label: 'Altimetria (m)', placeholder: '50', type: 'number' },
-                  { key: 'calories_burned', label: 'Calorias', placeholder: '400', type: 'number' },
-                ].map(f => (
-                  <div key={f.key}>
-                    <label className="text-xs text-zinc-400 block mb-1.5">{f.label}</label>
-                    <input type={f.type} placeholder={f.placeholder} value={(form as any)[f.key]}
-                      onChange={e => setForm(prev => ({ ...prev, [f.key]: e.target.value }))}
-                      className="w-full h-11 rounded-lg bg-zinc-800 border border-zinc-700 px-3 text-sm text-zinc-100 focus:outline-none focus:ring-2 focus:ring-orange-500" />
-                  </div>
-                ))}
-              </div>
-
-              {/* Intensity */}
-              <div>
-                <label className="text-xs text-zinc-400 font-medium block mb-2">Intensidade</label>
-                <div className="flex gap-2">
-                  {INTENSITIES.map(i => (
-                    <button key={i} onClick={() => setForm(f => ({ ...f, intensity: i }))}
-                      className={cn('flex-1 min-h-[40px] rounded-lg text-xs font-medium capitalize transition-colors', form.intensity === i ? 'bg-orange-500 text-edn-on-primary' : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700')}>
-                      {i}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Perceived effort */}
-              <div>
-                <label className="text-xs text-zinc-400 font-medium block mb-2">
-                  Percepção de esforço: <span className="text-orange-400 font-bold">{form.perceived_effort || '—'}</span>/10
-                </label>
-                <input type="range" min="1" max="10" value={form.perceived_effort || '5'}
-                  onChange={e => setForm(f => ({ ...f, perceived_effort: e.target.value }))}
-                  className="w-full accent-orange-500" />
-                <div className="flex justify-between text-[10px] text-zinc-600 mt-1">
-                  <span>Muito fácil</span><span>Moderado</span><span>Exaustivo</span>
-                </div>
-              </div>
-
-              {/* Notes */}
-              <div>
-                <label className="text-xs text-zinc-400 font-medium block mb-1.5">Observações</label>
-                <textarea placeholder="Como foi o treino? Condições, sensações…" value={form.notes}
-                  onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={2}
-                  className="w-full rounded-lg bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:ring-2 focus:ring-orange-500 resize-none" />
-              </div>
-
-              <div className="flex gap-3 pt-1">
-                <Button variant="outline" className="flex-1" onClick={() => setShowLog(false)}>Cancelar</Button>
-                <Button className="flex-1 bg-orange-500 hover:bg-orange-400 text-edn-on-primary border-0" onClick={saveSession} disabled={saving}>
-                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Salvar'}
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <ActivitySheet open={showLog} onOpenChange={setShowLog} onSaved={() => load()} />
     </div>
   );
 }

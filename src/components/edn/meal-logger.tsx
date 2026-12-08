@@ -163,7 +163,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
     return () => { window.removeEventListener(DRAFTS_EVENT, refresh); window.removeEventListener('online', refresh); };
   }, [open]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  function useTemplate(t: any) {
+  function applyTemplate(t: any) {
     setRows((t.items ?? []).map((f: any) => ({ name: f.name, quantity: f.quantity ?? 100, unit: f.unit ?? 'g', preparation: f.preparation ?? null, confidence: null, serving_size: f.serving_size ?? 100, serving_unit: f.serving_unit ?? 'g', calories: f.calories ?? 0, protein: f.protein ?? 0, carbohydrates: f.carbohydrates ?? 0, fat: f.fat ?? 0, fiber: f.fiber ?? null, food_id: f.food_id ?? null })));
     if (t.meal) setMeal(t.meal);
     toast('Refeição habitual carregada — ajuste se precisar.');
@@ -561,7 +561,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
           <div className="space-y-1">
             <p className="text-[10px] text-zinc-500">Refeições habituais</p>
             <div className="flex flex-wrap gap-1.5">
-              {templates.map((t, i) => <button key={i} onClick={() => useTemplate(t)} className="text-[11px] px-2 py-1 rounded-full border border-zinc-700 text-zinc-300">↺ {(t.items ?? []).slice(0,3).map((x:any)=>x.name).join(', ')}</button>)}
+              {templates.map((t, i) => <button key={i} onClick={() => applyTemplate(t)} className="text-[11px] px-2 py-1 rounded-full border border-zinc-700 text-zinc-300">↺ {(t.items ?? []).slice(0,3).map((x:any)=>x.name).join(', ')}</button>)}
             </div>
           </div>
         )}
@@ -590,7 +590,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
           </div>
         )}
         {pendingFile && (
-          <div className="rounded-xl border border-edn-cardio/40 bg-edn-cardio/5 p-3 space-y-2" role="dialog" aria-label="Consentimento para a foto">
+          <div className="rounded-xl border border-edn-cardio/40 bg-edn-cardio/5 p-3 space-y-2" role="group" aria-label="Consentimento para a foto">
             <p className="text-sm font-semibold text-zinc-100">Antes da primeira foto</p>
             <p className="text-xs text-zinc-300">A imagem é enviada a um serviço de IA só para identificar os alimentos. As calorias são calculadas pela base de alimentos do app.</p>
             <label className="flex items-center gap-2 text-xs text-zinc-200 min-h-[40px]"><input type="checkbox" checked={keepPhoto} onChange={(e) => setKeepPhoto(e.target.checked)} /> Guardar as fotos no meu histórico (privado; posso apagar depois)</label>

@@ -28,11 +28,16 @@ export interface PlanExerciseRowProps {
   onDuplicate: () => void;
   onMove: (dir: -1 | 1) => void;
   onRemove: () => void;
+  /** Arrastar para reordenar (pointer events, sem lib). O menu ⋯ › Mover continua como alternativa acessível. */
+  dragHandleProps?: React.ButtonHTMLAttributes<HTMLButtonElement>;
+  dragging?: boolean;
+  dropBefore?: boolean;
+  dropAfter?: boolean;
   /** Últimas séries principais (opcional, nível 2). */
   history?: { weight_kg: number; reps: number }[];
 }
 
-export function PlanExerciseRow({ we, index, total, plannedRir, expanded, onToggle, onSave, onSaveRir, onSwap, onDuplicate, onMove, onRemove, history }: PlanExerciseRowProps) {
+export function PlanExerciseRow({ we, index, total, plannedRir, expanded, onToggle, onSave, onSaveRir, onSwap, onDuplicate, onMove, onRemove, history, dragHandleProps, dragging, dropBefore, dropAfter }: PlanExerciseRowProps) {
   const [form, setForm] = React.useState<ExerciseFields>({ sets: we.sets, reps_min: we.reps_min, reps_max: we.reps_max, rest_seconds: we.rest_seconds, notes: we.notes ?? "" });
   const [rir, setRir] = React.useState<string>(plannedRir == null ? "" : String(plannedRir));
   const [saving, setSaving] = React.useState(false);
@@ -85,11 +90,29 @@ export function PlanExerciseRow({ we, index, total, plannedRir, expanded, onTogg
   const panelId = `ex-edit-${we.id}`;
 
   return (
-    <li className={cn("rounded-xl border bg-zinc-900 transition-colors", expanded ? "border-edn-primary/40" : "border-zinc-800 hover:border-zinc-700")}>
+    <li
+      data-we-id={we.id}
+      className={cn("relative rounded-xl border bg-zinc-900 transition-colors", expanded ? "border-edn-primary/40" : "border-zinc-800 hover:border-zinc-700", dragging && "opacity-60 ring-2 ring-edn-primary/60")}
+      aria-grabbed={dragHandleProps ? !!dragging : undefined}
+    >
+      {dropBefore && <div className="absolute -top-1.5 left-2 right-2 h-1 rounded-full bg-edn-primary" aria-hidden />}
+      {dropAfter && <div className="absolute -bottom-1.5 left-2 right-2 h-1 rounded-full bg-edn-primary" aria-hidden />}
       <div className="flex items-center gap-1 pr-1">
-        <span className="flex h-11 w-8 shrink-0 items-center justify-center text-zinc-600" aria-hidden title="Use ⋯ › Mover para reordenar">
-          <GripVertical className="h-4 w-4" />
-        </span>
+        {dragHandleProps ? (
+          <button
+            type="button"
+            aria-label={`Arrastar ${name} para reordenar (ou use ⋯ › Mover)`}
+            title="Arraste para reordenar · ou ⋯ › Mover"
+            className="flex h-11 w-9 shrink-0 touch-none select-none items-center justify-center rounded-lg text-zinc-500 hover:text-zinc-200 cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-edn-primary"
+            {...dragHandleProps}
+          >
+            <GripVertical className="h-4 w-4" aria-hidden />
+          </button>
+        ) : (
+          <span className="flex h-11 w-8 shrink-0 items-center justify-center text-zinc-600" aria-hidden title="Use ⋯ › Mover para reordenar">
+            <GripVertical className="h-4 w-4" />
+          </span>
+        )}
         <button
           type="button"
           onClick={handleCollapse}

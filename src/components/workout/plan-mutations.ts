@@ -98,6 +98,17 @@ export async function updatePlannedRir(supabase: SB, userId: string, planId: str
   return { error: null, updated: n };
 }
 
+/** T-03 · Arrastar para reordenar: tira o item da posição `from` e insere em `to`; regrava order_index sequencial. */
+export async function reorderExercises(supabase: SB, ordered: WorkoutExerciseWithExercise[], from: number, to: number): Promise<{ error: string | null }> {
+  if (from === to || from < 0 || to < 0 || from >= ordered.length || to >= ordered.length) return { error: null };
+  const next = [...ordered];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  const results = await Promise.all(next.map((x, idx) => supabase.from("workout_exercises").update({ order_index: idx }).eq("id", x.id)));
+  if (results.some((r) => r.error)) return { error: "Não foi possível reordenar. Tente de novo." };
+  return { error: null };
+}
+
 /** T-03 · Move um exercício para cima/baixo trocando order_index com o vizinho. */
 export async function moveExercise(supabase: SB, ordered: WorkoutExerciseWithExercise[], weId: string, dir: -1 | 1): Promise<{ error: string | null }> {
   const i = ordered.findIndex((x) => x.id === weId);

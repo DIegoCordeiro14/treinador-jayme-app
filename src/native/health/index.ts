@@ -8,6 +8,7 @@
  * (nunca sintetiza dados).
  */
 import { normalizeSportType, SPORT_LABEL } from '@/lib/cardio/sport-types';
+import { recordHealthPermissionResult } from './permission-state';
 import type {
   CoachEdnHealthPlugin, NativeWorkout, NativeWorkoutDetails, NativeGpsPoint,
   NativeHeartRateSample, QueryWorkoutOptions, WorkoutDetailsOptions, TimeRangeOptions,
@@ -123,9 +124,22 @@ const legacyBridge: CoachEdnHealthPlugin = {
 
 /** Usa o plugin nativo dedicado quando presente; senão o adaptador legado. */
 export const CoachEdnHealth: CoachEdnHealthPlugin = (() => {
-  const np = nativePlugin();
-  return np ?? legacyBridge;
+  const base: CoachEdnHealthPlugin = nativePlugin() ?? legacyBridge;
+  // Toda consulta/pedido de permissão deixa o último resultado gravado no aparelho (permission-state.ts),
+  // para a tela Dispositivos saber se já foi pedida e quando — sem reabrir o Health Connect.
+  const remember = async (p: Promise<HealthPermissionStatus>) => { const st = await p; recordHealthPermissionResult(st); return st; };
+  return new Proxy(base, {
+    get(target, prop, receiver) {
+      if (prop === 'getHealthPermissionsStatus') return () => remember(target.getHealthPermissionsStatus());
+      if (prop === 'requestHealthPermissions') return () => remember(target.requestHealthPermissions());
+      const v = Reflect.get(target, prop, receiver);
+      return typeof v === 'function' ? v.bind(target) : v;
+    },
+  });
 })();
+
+export { checkHealthPermission, readHealthPermissionState, recordHealthPermissionResult, healthPermissionLabel } from './permission-state';
+export type { HealthPermissionRecord, HealthPermissionKnownState } from './permission-state';
 
 export const sportLabelFor = (t: string) => SPORT_LABEL[normalizeSportType(t)] ?? t;
 export * from './definitions';

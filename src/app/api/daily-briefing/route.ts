@@ -7,6 +7,26 @@ import { NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getCachedAthleteContext, serializeAthleteContext } from '@/lib/edn/athlete-context';
 import { getDefaultProvider } from '@/lib/ai-coach';
+import { computeExerciseDeload } from '@/lib/edn/deload-engine';
+
+/**
+ * DCo-6 — o texto do deload sai do motor (deload-engine, TR-16), não de um número fixo.
+ * A estratégia depende do nível: iniciante reduz carga e mantém séries; intermediário/avançado
+ * reduz volume e mantém carga. A janela de 7 dias é a que `workout-actions` aplica no plano.
+ */
+function deloadAlertText(experienceRaw: string | null | undefined): string {
+  const experience = experienceRaw === 'beginner' ? 'beginner' : experienceRaw === 'advanced' ? 'advanced' : 'intermediate';
+  // Histórico sintético de referência (100 kg, 10 séries) só para o motor devolver a proporção que ele mesmo aplica.
+  const ref = [{ performedAt: new Date().toISOString(), weightKg: 100, reps: 10, rir: 2, setType: 'top', completed: true }];
+  const d = computeExerciseDeload(ref, 10, 8, 12, { experience });
+  const volumeCutPct = Math.round((1 - d.deloadSets / d.currentSets) * 100);
+  const loadCutPct = d.deloadLoadKg != null ? Math.round((1 - d.deloadLoadKg / 100) * 100) : 0;
+  const parts: string[] = [];
+  if (volumeCutPct > 0) parts.push(`reduza o volume em ~${volumeCutPct}% das séries`);
+  if (loadCutPct > 0) parts.push(`reduza a carga em ~${loadCutPct}%`);
+  const keep = loadCutPct > 0 && volumeCutPct === 0 ? 'mantenha séries e repetições' : 'mantenha as cargas';
+  return `Deload recomendado por 7 dias: ${parts.join(' e ')}, ${keep}.`;
+}
 
 export const runtime = 'nodejs';
 export const maxDuration = 25;
@@ -83,7 +103,7 @@ export async function GET(_req: NextRequest) {
     : t.plateauDetected
     ? 'Platô de peso detectado. Recomendação: reduzir 100-150kcal ou adicionar 1 sessão Zona 2.'
     : r.deloadRecommended
-    ? 'Deload recomendado esta semana. Reduza volume 50%, mantenha as cargas.'
+    ? deloadAlertText(ctx.goals.experience)
     : null;
 
   const fallback: BriefingResponse = {

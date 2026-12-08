@@ -2,8 +2,9 @@
 import { CoachEdnHealth } from '@/native/health';
 
 import { useEffect, useState } from 'react';
-import { MapPin, Bell, HeartPulse, DownloadCloud, ShieldCheck, X, Settings2, Check } from 'lucide-react';
+import { MapPin, Bell, HeartPulse, DownloadCloud, ShieldCheck, Settings2, Check } from 'lucide-react';
 import { uxWave } from '@/lib/ux-flags';
+import { BottomSheet } from '@/components/ui/bottom-sheet';
 
 function cap(): any | null {
   if (typeof window === 'undefined') return null;
@@ -163,24 +164,27 @@ export function FirstLaunchPermissions() {
   ];
 
   return (
-    <div className="fixed inset-0 z-[80] flex flex-col bg-zinc-950/95 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="flp-title">
-      <button onClick={later} aria-label="Agora não" className="absolute top-4 right-4 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-black/50 text-zinc-300"><X className="h-4 w-4" aria-hidden /></button>
-      <div className="flex-1 overflow-y-auto px-6 pt-14 pb-4 max-w-md mx-auto w-full">
-        <div className="flex items-center gap-2 mb-1"><ShieldCheck className="h-6 w-6 text-edn-primary" aria-hidden /><h1 id="flp-title" className="text-xl font-black text-zinc-100">Permissões do Coach EDN</h1></div>
-        <p className="text-sm text-zinc-400 mb-5">Para o app funcionar por completo, precisamos das permissões abaixo. Você pode ajustá-las depois nas configurações do Android.</p>
-        <div className="space-y-3">
-          {items.map((it) => (
-            <div key={it.t} className="flex gap-3 rounded-xl border border-zinc-800 bg-zinc-900 p-3.5">
-              <div className="shrink-0 mt-0.5">{it.icon}</div>
-              <div><p className="text-sm font-semibold text-zinc-100">{it.t}</p><p className="text-xs text-zinc-500 mt-0.5 leading-relaxed">{it.d}</p></div>
-            </div>
-          ))}
+    <BottomSheet
+      open={show}
+      onOpenChange={(o) => { if (!o) later(); }}
+      title="Permissões do Coach EDN"
+      description="Para o app funcionar por completo, precisamos das permissões abaixo. Você pode ajustá-las depois nas configurações do Android."
+      footer={
+        <div className="space-y-2">
+          <button type="button" onClick={grantAll} disabled={busy} className="w-full min-h-[52px] rounded-2xl bg-edn-primary hover:bg-edn-primary-strong disabled:opacity-60 text-edn-on-primary font-black text-lg">{busy ? 'Solicitando…' : 'Permitir tudo'}</button>
+          <button type="button" onClick={later} className="w-full min-h-[44px] rounded-2xl text-zinc-400 font-semibold hover:bg-zinc-900">Agora não</button>
         </div>
+      }
+    >
+      <div className="space-y-3">
+        <div className="flex items-center gap-2 text-edn-primary"><ShieldCheck className="h-5 w-5" aria-hidden /><span className="text-xs font-bold uppercase tracking-wider">Só o necessário</span></div>
+        {items.map((it) => (
+          <div key={it.t} className="flex gap-3 rounded-xl border border-zinc-800 bg-zinc-900 p-3.5">
+            <div className="shrink-0 mt-0.5">{it.icon}</div>
+            <div><p className="text-sm font-semibold text-zinc-100">{it.t}</p><p className="text-xs text-zinc-500 mt-0.5 leading-relaxed">{it.d}</p></div>
+          </div>
+        ))}
       </div>
-      <div className="px-6 pb-7 pt-3 max-w-md mx-auto w-full space-y-2">
-        <button onClick={grantAll} disabled={busy} className="w-full py-4 rounded-2xl bg-edn-primary hover:bg-edn-primary-strong disabled:opacity-60 text-edn-on-primary font-black text-lg">{busy ? 'Solicitando…' : 'Permitir tudo'}</button>
-        <button onClick={later} className="w-full py-3 rounded-2xl text-zinc-400 font-semibold hover:bg-zinc-900">Agora não</button>
-      </div>
-    </div>
+    </BottomSheet>
   );
 }

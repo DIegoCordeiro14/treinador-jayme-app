@@ -53,7 +53,7 @@ export function ActiveSessionBar() {
       <div
         role="status"
         aria-live="polite"
-        className="fixed z-40 left-3 right-3 md:left-[calc(15rem+1.5rem)] md:right-6 bottom-[calc(72px+env(safe-area-inset-bottom,0px))] md:bottom-5"
+        className="fixed z-40 left-3 right-3 md:left-[calc(76px+1.5rem)] lg:left-[calc(15rem+1.5rem)] md:right-6 bottom-[calc(72px+env(safe-area-inset-bottom,0px))] md:bottom-5"
       >
         <Link
           href={session.href}

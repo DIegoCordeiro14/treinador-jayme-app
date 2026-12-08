@@ -42,7 +42,7 @@ export function BarcodeInput({ onFound, onClose }: { onFound: (hit: BarcodeHit) 
   }
 
   return (
-    <div className="rounded-xl border border-zinc-700 bg-zinc-900 p-3 space-y-2" role="dialog" aria-label="Código de barras">
+    <div className="rounded-xl border border-zinc-700 bg-zinc-900 p-3 space-y-2" role="group" aria-label="Código de barras">
       <div className="flex items-center justify-between">
         <p className="text-sm font-semibold text-zinc-100 flex items-center gap-2"><Barcode className="h-4 w-4" aria-hidden="true" /> Código de barras</p>
         <button type="button" onClick={onClose} className="text-xs text-zinc-400 min-h-[32px] px-2">fechar</button>

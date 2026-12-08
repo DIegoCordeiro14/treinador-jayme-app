@@ -1,7 +1,8 @@
 import { NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getCachedAthleteContext } from '@/lib/edn/athlete-context';
-import { localDayISO } from '@/lib/edn/local-day';
+import { localDayISO, DEFAULT_TZ } from '@/lib/edn/local-day';
+import { loadWindow } from '@/lib/sports/calendar-io';
 import { computeEdn360FromState, detectWeakPoint, type MuscleVolume, type AthleteState } from '@/lib/edn/athlete-intelligence-engine';
 import { computeNutritionTargets, computeNutritionScore } from '@/lib/edn/nutrition-autopilot';
 import { buildNutritionAutopilotInput } from '@/lib/edn/nutrition-input';
@@ -430,17 +431,29 @@ async function computeAthlete360(persist: boolean) {
     wearableConnected: !!wm,
   });
 
-  // ── Next Best Action priorizado ──
+  // ── Next Best Action priorizado (17-COACH-UX §DCo: horário e dia no fuso do atleta, não em UTC) ──
+  const tz = DEFAULT_TZ; // perfil ainda não guarda fuso; o app é BR-first (America/Sao_Paulo)
+  const nowDate = new Date(now);
+  const todayLocal = localDayISO(nowDate, tz);
+  const localHour = Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hourCycle: 'h23' }).format(nowDate));
   const proteinTarget = targets ? targets.proteinG : null;
-  const proteinBelowTarget = !!(proteinTarget && nutritionToday && nutritionToday.protein < proteinTarget * 0.85);
-  const trainedTodayFlag = !!(sess14 && sess14.some((x: any) => new Date(x.started_at).toISOString().slice(0,10) === new Date().toISOString().slice(0,10)));
+  // Proteína só vira "ação" depois das 14h locais: de manhã o dia ainda não teve chance de bater a meta.
+  const proteinBelowTarget = localHour >= 14 && !!(proteinTarget && nutritionToday && nutritionToday.protein < proteinTarget * 0.85);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const trainedTodayFlag = sess14.some((x: any) => x?.started_at && localDayISO(new Date(x.started_at), tz) === todayLocal);
+  // Cardio planejado para hoje: lê o calendário real (planned_activities + séries + plano), não um `false` fixo.
+  let cardioPlannedToday = false;
+  try {
+    const win = await loadWindow(supabase, user.id, todayLocal, todayLocal, { tz, nowIso: nowDate.toISOString() });
+    cardioPlannedToday = win.activities.some(a => a.day === todayLocal && a.family !== 'strength' && (a.status === 'planned' || a.status === 'in_progress'));
+  } catch { /* calendário indisponível: não inventa cardio */ }
   const nextBestAction = computeNextBestAction({
     injuryRisk: realFacts.injuryRisk,
     recoveryScore: recovery?.score ?? null,
     proteinBelowTarget,
     trainedToday: trainedTodayFlag,
     hasWorkoutToday: !!session && !aosFacts.plateau ? true : !!session,
-    cardioPlannedToday: false,
+    cardioPlannedToday,
     weightStaleDays: weightAgeDays,
     acwrHigh: load.risk === 'alto',
     plateau: aosFacts.plateau,

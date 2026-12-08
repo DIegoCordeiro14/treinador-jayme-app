@@ -720,10 +720,10 @@ function EvolucaoPageInner() {
               {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
               {progress.projection.map((p: any) => (
                 <div key={p.day} className="rounded-lg bg-black/30 border border-white/[0.06] p-2 text-center">
-                  <p className="text-[10px] text-zinc-500">{p.day} dias</p>
-                  <p className="text-sm font-black italic text-zinc-100">{p.weightKg}kg</p>
-                  {p.bfPct != null && <p className="text-[10px] text-edn-primary">BF {p.bfPct}%</p>}
-                  {p.leanKg != null && <p className="text-[10px] text-edn-success-soft">magra {p.leanKg}kg</p>}
+                  <p className="text-xs text-zinc-500">em {p.day} dias</p>
+                  <p className="text-sm font-black italic text-zinc-100">{p.weightKg} kg</p>
+                  {p.bfPct != null && <p className="text-xs text-edn-primary">gordura {p.bfPct}%</p>}
+                  {p.leanKg != null && <p className="text-xs text-edn-success-soft">massa magra {p.leanKg} kg</p>}
                 </div>
               ))}
             </div>

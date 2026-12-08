@@ -13,7 +13,7 @@ export async function GET() {
   const now = Date.now();
 
   const [{ data: bio }, { data: prof }, { data: sess }, { data: cardio }, { data: wm }] = await Promise.all([
-    supabase.from('bioimpedance_data').select('weight_kg, body_fat_pct, skeletal_muscle_mass_kg, basal_metabolic_rate_kcal').eq('user_id', user.id).order('measured_at', { ascending: false }).limit(1).maybeSingle(),
+    supabase.from('bioimpedance_data').select('weight_kg, body_fat_pct, lean_mass_kg, skeletal_muscle_mass_kg, basal_metabolic_rate_kcal').eq('user_id', user.id).order('measured_at', { ascending: false }).limit(1).maybeSingle(),
     supabase.from('profiles').select('weight_kg, main_goal').eq('id', user.id).maybeSingle(),
     applySessionTrashFilter(supabase.from('workout_sessions').select('total_volume_kg, started_at')).eq('user_id', user.id).gte('started_at', new Date(now - 7 * 86400000).toISOString()),
     supabase.from('cardio_sessions').select('distance_km, performed_at, created_at').eq('user_id', user.id).is('deleted_at', null).gte('created_at', new Date(now - 7 * 86400000).toISOString()),
@@ -29,7 +29,8 @@ export async function GET() {
   const twin: DigitalTwin = {
     weightKg: bio?.weight_kg ?? prof?.weight_kg ?? 75,
     bfPct: bio?.body_fat_pct ?? null,
-    leanKg: bio?.skeletal_muscle_mass_kg ?? null,
+    // DE-3: o Twin simula MASSA MAGRA (digital-twin.ts); massa muscular esquelética só como fallback.
+    leanKg: bio?.lean_mass_kg ?? bio?.skeletal_muscle_mass_kg ?? null,
     weeklyKcalBalance: goalIsCut ? -2800 : 0,     // aprox. -400/dia em cutting; neutro caso contrário
     weeklyCardioKm,
     weeklyVolumeKg: weeklyVolume,

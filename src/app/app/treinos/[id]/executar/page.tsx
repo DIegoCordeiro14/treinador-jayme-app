@@ -5,7 +5,9 @@ import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
 import { useConfirm } from '@/components/ui/confirm-dialog';
-import { newId, insertOrQueue, flushQueue } from '@/lib/offline-queue';
+import Link from 'next/link';
+import { newId, insertOrQueue, flushQueue, listPending, subscribe as subscribeQueue } from '@/lib/offline-queue';
+import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { suggestProgression } from '@/lib/edn/progression-engine';
 import { evaluateAdditionalSet, type AddSetType } from '@/lib/edn/additional-set-engine';
 import { landmarksFor } from '@/lib/edn/muscle-volume-intelligence';
@@ -204,14 +206,14 @@ export default function ExecutarPage() {
     } catch { toast.error('Erro ao salvar no plano'); }
     setSavingPlan(false);
   }
+  // Séries de treinos já encerrados que ainda não subiram (fila offline). As séries desta sessão só
+  // viram linhas de `session_sets` em "Salvar treino", então o aviso é da fila real, não por série.
+  const [queuedSets, setQueuedSets] = useState(0);
   useEffect(() => {
-    if (!showAddSet) return;
-    // botão voltar / gesto fecha o bottom sheet em vez de sair da tela
-    window.history.pushState({ sheet: 'addset' }, '');
-    const onPop = () => setShowAddSet(false);
-    window.addEventListener('popstate', onPop);
-    return () => { window.removeEventListener('popstate', onPop); };
-  }, [showAddSet]);
+    const count = () => setQueuedSets(listPending('session_sets').reduce((n, t) => n + t.inserts.filter((i) => i.table === 'session_sets').reduce((m, i) => m + i.rows.length, 0), 0));
+    count();
+    return subscribeQueue(count);
+  }, []);
   // TR-26: o ajuste do dia era SÓ TEXTO. O atleta lia "Working −20%, RIR ≥ 3" e
   // a tela mantinha todas as séries e o mesmo RIR prescrito. Agora o ajuste se
   // aplica às linhas da sessão — com um toque, nunca automaticamente.
@@ -1264,9 +1266,20 @@ export default function ExecutarPage() {
                 </p>
                 {ex.notes && <p className="text-xs text-zinc-600 mt-1 italic">{ex.notes}</p>}
               </div>
-              <span className={cn('shrink-0 ml-4 mt-1 text-xs font-bold px-2.5 py-1 rounded-full', doneCount === ex.sets ? 'bg-green-500/15 text-green-400' : 'bg-zinc-800 text-zinc-400')}>
-                {doneCount}/{ex.sets}
-              </span>
+              <div className="flex shrink-0 items-center gap-1 ml-3">
+                <Link
+                  href={`/app/ia?contexto=treino&ask=${encodeURIComponent(`Estou no treino ${dayName || ''}, exercício ${wave3 && substitutes[currentIdx] ? substitutes[currentIdx].name : ex.exercise.name}. `)}`}
+                  aria-label="Perguntar ao Coach sobre este exercício"
+                  title="Perguntar ao Coach"
+                  onClick={() => saveProgressRef.current?.()}
+                  className="flex h-11 w-11 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-edn-primary"
+                >
+                  <Bot className="h-5 w-5" aria-hidden="true" />
+                </Link>
+                <span className={cn('mt-1 text-xs font-bold px-2.5 py-1 rounded-full', doneCount === ex.sets ? 'bg-green-500/15 text-green-400' : 'bg-zinc-800 text-zinc-400')}>
+                  {doneCount}/{ex.sets}
+                </span>
+              </div>
             </div>
           )}
 
@@ -1442,7 +1455,14 @@ export default function ExecutarPage() {
           {/* Sets table */}
           {st && ex && (
             <div className="rounded-xl border border-zinc-800 bg-zinc-900 overflow-hidden">
-              <p className="px-3 pt-2.5 text-xs font-bold uppercase tracking-wider text-zinc-400">Todas as séries</p>
+              <div className="flex items-center justify-between gap-2 px-3 pt-2.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">Todas as séries</p>
+                {queuedSets > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-edn-warning/40 bg-edn-warning/10 px-2 py-0.5 text-[11px] font-semibold text-edn-warning" role="status" title="Séries de treinos anteriores salvas neste aparelho, aguardando conexão">
+                    <Clock className="h-3 w-3" aria-hidden="true" />{queuedSets} {queuedSets === 1 ? 'série aguardando envio' : 'séries aguardando envio'}
+                  </span>
+                )}
+              </div>
               <div className="grid grid-cols-[76px_1fr_1fr_56px_44px] items-center gap-2 px-3 py-2 border-b border-zinc-800">
                 <span className="text-[11px] font-bold text-zinc-500 uppercase">Tipo</span>
                 <span className="text-[11px] font-bold text-zinc-500 uppercase">{iso ? '' : 'Kg'}</span>
@@ -1573,26 +1593,22 @@ export default function ExecutarPage() {
             </details>
           )}
 
-          {showAddSet && (
-            <div className="fixed inset-0 z-[60] flex flex-col justify-end" role="dialog" aria-modal="true">
-              <div className="absolute inset-0 bg-black/60 animate-in fade-in-0 duration-200" onClick={() => setShowAddSet(false)} />
-              <div className="relative w-full rounded-t-3xl border-t border-zinc-800 bg-zinc-900 animate-in slide-in-from-bottom duration-200"
-                   style={{ maxHeight: '62vh', paddingBottom: 'calc(env(safe-area-inset-bottom,0px) + 12px)' }}>
-                <div className="flex justify-center pt-2.5 pb-1"><div className="h-1 w-10 rounded-full bg-zinc-700" /></div>
-                <p className="text-center text-sm font-bold text-zinc-100 pb-2 border-b border-zinc-800">Adicionar série</p>
-                <div className="overflow-y-auto p-2" style={{ maxHeight: '44vh' }}>
-                  {([['aquecimento','Aquecimento','bg-sky-400'],['feeder','Feeder','bg-yellow-400'],['top','Top Set','bg-orange-400'],['working','Working Set','bg-zinc-400'],['backoff','Back-off Set','bg-emerald-400'],['corrective','Série corretiva','bg-purple-400']] as [AddSetType,string,string][]).map(([t,l,c]) => (
-                    <button key={t} onClick={() => addDynamicSet(t)} className="w-full flex items-center gap-3 px-4 min-h-[48px] rounded-xl text-[15px] text-zinc-100 hover:bg-zinc-800 active:bg-zinc-700 transition-colors">
-                      <span className={cn('h-2.5 w-2.5 rounded-full shrink-0', c)} />{wave3 ? (SET_TYPE_NATURAL[t as SetType] ?? l) : l}
-                    </button>
-                  ))}
-                </div>
-                <div className="px-3 pt-1">
-                  <button onClick={() => setShowAddSet(false)} className="w-full min-h-[48px] rounded-xl border border-zinc-700 text-zinc-300 font-semibold">Cancelar</button>
-                </div>
-              </div>
+          <BottomSheet
+            open={showAddSet}
+            onOpenChange={setShowAddSet}
+            title="Adicionar série"
+            size="sm"
+            hideClose
+            footer={<button type="button" onClick={() => setShowAddSet(false)} className="w-full min-h-[48px] rounded-xl border border-zinc-700 text-zinc-300 font-semibold">Cancelar</button>}
+          >
+            <div className="-mx-2">
+              {([['aquecimento','Aquecimento','bg-sky-400'],['feeder','Feeder','bg-yellow-400'],['top','Top Set','bg-orange-400'],['working','Working Set','bg-zinc-400'],['backoff','Back-off Set','bg-emerald-400'],['corrective','Série corretiva','bg-purple-400']] as [AddSetType,string,string][]).map(([t,l,c]) => (
+                <button key={t} type="button" onClick={() => addDynamicSet(t)} className="w-full flex items-center gap-3 px-4 min-h-[48px] rounded-xl text-[15px] text-zinc-100 hover:bg-zinc-800 active:bg-zinc-700 transition-colors">
+                  <span className={cn('h-2.5 w-2.5 rounded-full shrink-0', c)} />{wave3 ? (SET_TYPE_NATURAL[t as SetType] ?? l) : l}
+                </button>
+              ))}
             </div>
-          )}
+          </BottomSheet>
 
           {/* AI Feedback */}
           {st && (st.feedbackLoading || st.feedback) && (

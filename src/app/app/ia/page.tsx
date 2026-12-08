@@ -5,7 +5,8 @@
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Bot, Send, Plus, Trash2, RefreshCw, X, History, Paperclip, CloudOff, FileText, MessageSquare, CheckCircle2 } from 'lucide-react';
+import { Bot, Send, Plus, Trash2, RefreshCw, History, Paperclip, CloudOff, FileText, MessageSquare, CheckCircle2 } from 'lucide-react';
+import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { cn } from '@/lib/utils';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
@@ -110,6 +111,8 @@ export default function IAPage() {
   const [specialist, setSpecialist] = useState<AgentType | null>(null);
   // CO-01: tela de origem (chip no cabeçalho) quando o Coach foi aberto de dentro de outra tela.
   const [contextLabel, setContextLabel] = useState<string | null>(null);
+  // Valor bruto de `?contexto=` — vai no corpo do /api/ai-coach (campo opcional `context`).
+  const [contextParam, setContextParam] = useState<string | null>(null);
   const wave6 = uxWave(6);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [central, setCentral] = useState<any>(null);
@@ -155,7 +158,7 @@ export default function IAPage() {
     const ask = searchParams.get('ask');
     const contexto = searchParams.get('contexto');
     if (wave6) {
-      if (contexto) setContextLabel(CONTEXT_LABEL[contexto.toLowerCase()] ?? contexto.slice(0, 24));
+      if (contexto) { setContextLabel(CONTEXT_LABEL[contexto.toLowerCase()] ?? contexto.slice(0, 24)); setContextParam(contexto.slice(0, 400)); }
       if ((ask || contexto) && !askSentRef.current) {
         askSentRef.current = true;
         if (ask) { setInput(ask); setTimeout(() => textareaRef.current?.focus(), 50); }
@@ -210,7 +213,7 @@ export default function IAPage() {
       const response = await fetch('/api/ai-coach', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: newMessages, conversationId, agentHint: wave6 ? (specialist ?? undefined) : detectAgent(content) }),
+        body: JSON.stringify({ messages: newMessages, conversationId, agentHint: wave6 ? (specialist ?? undefined) : detectAgent(content), ...(contextParam ? { context: contextParam } : {}) }),
       });
 
       if (!response.ok) throw new Error('Falha ao conectar com o treinador');
@@ -511,22 +514,14 @@ export default function IAPage() {
       </aside>
 
       {/* Conversas (mobile/tablet) */}
-      {showHistory && (
-        <div className="fixed inset-0 z-50 flex flex-col justify-end lg:hidden" role="dialog" aria-modal="true" aria-label="Conversas">
-          <div className="absolute inset-0 bg-black/60" onClick={() => setShowHistory(false)} aria-hidden="true" />
-          <div className="relative max-h-[80dvh] space-y-2 overflow-y-auto rounded-t-2xl border-t border-zinc-800 bg-zinc-900 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-            <div className="flex justify-end">
-              <button type="button" onClick={() => setShowHistory(false)} aria-label="Fechar" className="flex h-11 w-11 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-800">
-                <X className="h-5 w-5" aria-hidden="true" />
-              </button>
-            </div>
-            <ConversationList {...listProps} />
-            <Link href="/app/evolucao" className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-zinc-700 text-sm font-semibold text-zinc-200">
-              <FileText className="h-4 w-4" aria-hidden="true" />Relatório semanal (em Evolução)
-            </Link>
-          </div>
+      <BottomSheet open={showHistory} onOpenChange={setShowHistory} title="Conversas">
+        <div className="space-y-2">
+          <ConversationList {...listProps} />
+          <Link href="/app/evolucao" className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-zinc-700 text-sm font-semibold text-zinc-200">
+            <FileText className="h-4 w-4" aria-hidden="true" />Relatório semanal (em Evolução)
+          </Link>
         </div>
-      )}
+      </BottomSheet>
     </div>
   );
 }

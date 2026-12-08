@@ -38,6 +38,11 @@ export async function POST(req: NextRequest) {
     // desconhecido valem como "automático" (clientes antigos mandavam detectAgent() sempre).
     const rawHint = parsed.data.agentHint ?? undefined;
     const agentHint = rawHint && rawHint !== 'geral' && rawHint in AGENT_CONFIGS ? rawHint : undefined;
+    // Tela de origem (opcional, retrocompatível): entra no prompt como contexto, nunca como instrução do atleta.
+    const screenContext = (parsed.data.context ?? '').trim().slice(0, 400);
+    const screenContextStr = screenContext ? `
+[TELA DE ORIGEM]
+O atleta abriu o Coach a partir de: ${screenContext}. Responda em função dessa tela.` : '';
 
     // ── Multi-agent routing ────────────────────────────────────────────────────
     const lastUserMessage = [...messages].reverse().find(m => m.role === 'user');
@@ -160,7 +165,7 @@ Considere estas restrições ANTES de recomendar treino/cardio. Para alterar res
     // ── Build system prompt: agent-specific + athlete context ─────────────────
     const systemPrompt = `${agentConfig.systemPrompt}
 
-${athleteContextStr}${conditionsStr}${enduranceStr}${memoryStr}${supportStr}
+${athleteContextStr}${conditionsStr}${enduranceStr}${memoryStr}${supportStr}${screenContextStr}
 
 INSTRUÇÕES CRÍTICAS:
 - Os dados acima são a realidade atual do atleta. Nunca peça informações que já estão aqui.

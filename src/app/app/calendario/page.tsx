@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, ChevronRight, Sparkles, CalendarDays, Loader2, X, Flame, Utensils, Dumbbell, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Sparkles, CalendarDays, Loader2, Flame, Utensils, Dumbbell, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { planWeek, type RecoveryCategory, type WeekDayPlan } from '@/lib/edn/training-periodization-engine';
 import {
@@ -29,6 +29,7 @@ import { uxWave } from '@/lib/ux-flags';
 import { QUEUE_EVENT } from '@/lib/offline-queue';
 import { toastWithUndo } from '@/components/ui/confirm-dialog';
 import { PageHeader } from '@/components/ui/page-header';
+import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { familyColor, familyOfRow, readPendingCardio, type PendingCardioRow } from '@/components/calendar/activity-ui';
 import { DayView, canMove, type DayAction } from '@/components/calendar/day-view';
 // Onda 4 (13 §4): folhas novas em BottomSheet, só quando a onda está ligada
@@ -858,16 +859,15 @@ export default function CalendarioPage() {
       {W4 && <HowWasItSheet open={sheet?.kind === 'howwas'} activity={sheet?.kind === 'howwas' ? sheet.activity : null} onOpenChange={(o) => { if (!o) setSheet(null); }} onConfirm={(d) => { if (sheet?.kind === 'howwas') return completeWithUndo(sheet.activity, d); }} />}
       {W4 && <ReconcileSheet4 open={sheet?.kind === 'reconcile4'} activity={sheet?.kind === 'reconcile4' ? sheet.activity : null} onOpenChange={(o) => { if (!o) setSheet(null); }} onDone={() => { loadData(); if (selectedDay) loadDaySessions(selectedDay); }} />}
 
-      {showScheduleDialog && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Programar treinos">
-          <div className="w-full max-w-sm space-y-5 rounded-t-2xl border border-zinc-800 bg-zinc-900 p-6 shadow-2xl sm:rounded-2xl">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h3 className="font-semibold text-zinc-100">Programar treinos</h3>
-                <p className="mt-0.5 text-xs text-zinc-400">{activePlan?.name} · {activePlan?.days_per_week}x/semana</p>
-              </div>
-              <button onClick={() => setShowScheduleDialog(false)} aria-label="Fechar" className="grid h-11 w-11 place-items-center rounded-lg text-zinc-400 hover:text-zinc-200"><X className="h-5 w-5" /></button>
-            </div>
+      <BottomSheet open={showScheduleDialog} onOpenChange={setShowScheduleDialog} title="Programar treinos" size="sm" hideClose
+        description={activePlan ? `${activePlan.name} · ${activePlan.days_per_week}x/semana` : undefined}
+        footer={<>
+          <Button variant="outline" className="min-h-[44px] flex-1 sm:flex-none" onClick={() => setShowScheduleDialog(false)}>Cancelar</Button>
+          <Button className="min-h-[44px] flex-1 gap-1.5 sm:flex-none sm:px-6" disabled={isScheduling} onClick={async () => { await handleSchedule(); setShowScheduleDialog(false); }}>
+            {isScheduling ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Calculando…</> : <><Sparkles className="h-4 w-4" aria-hidden="true" />Programar</>}
+          </Button>
+        </>}>
+          <div className="space-y-5">
 
             <div className="space-y-2">
               <label htmlFor="sched-start" className="text-xs font-medium text-zinc-400">Dia de início</label>
@@ -900,16 +900,8 @@ export default function CalendarioPage() {
             {cfg && (
               <p className="rounded-lg border border-zinc-800 bg-zinc-800/30 px-3 py-2 text-[11px] text-zinc-400">Atual: {(cfg.pattern ?? []).map(d => WEEKDAYS[d - 1]).join(', ')}</p>
             )}
-
-            <div className="flex gap-3">
-              <Button variant="outline" className="min-h-[44px] flex-1" onClick={() => setShowScheduleDialog(false)}>Cancelar</Button>
-              <Button className="min-h-[44px] flex-1 gap-1.5" disabled={isScheduling} onClick={async () => { await handleSchedule(); setShowScheduleDialog(false); }}>
-                {isScheduling ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Calculando…</> : <><Sparkles className="h-4 w-4" aria-hidden="true" />Programar</>}
-              </Button>
-            </div>
           </div>
-        </div>
-      )}
+      </BottomSheet>
     </div>
   );
 }

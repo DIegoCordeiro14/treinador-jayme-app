@@ -12,9 +12,9 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { toast } from 'sonner';
+import { logWeight } from '@/lib/weight/log-weight';
 import { ChevronLeft, ChevronRight, Check, ShieldCheck } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import { insertOrQueue } from '@/lib/offline-queue';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { LoadingSkeleton, ErrorState } from '@/components/ui/states';
@@ -141,10 +141,8 @@ function OnboardingInner() {
       const kg = Math.round(Number(draft.weight_kg.replace(',', '.')) * 10) / 10;
       Object.assign(patch, { gender: draft.gender, age: Number(draft.age), height_cm: Number(draft.height_cm), weight_kg: kg });
       // Peso: mesma gravação da pesagem manual (Nutrição / folha de peso). Nada novo no banco.
-      const today = new Date();
-      const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-      const r = await insertOrQueue(supabase, [{ table: 'body_weight_logs', rows: [{ user_id: user.id, log_date: date, weight_kg: kg }], onConflict: 'user_id,log_date' }], 'Peso');
-      if (r === 'error') { toast.error('Não foi possível registrar o peso. Tente de novo.'); return false; }
+      const r = await logWeight(supabase, user.id, { weightKg: kg, source: 'manual' });
+      if (!r.ok) { toast.error(r.message || 'Não foi possível registrar o peso. Tente de novo.'); return false; }
     }
     if (s === 2) Object.assign(patch, { main_goal: draft.main_goal, experience_level: draft.experience_level, training_years: draft.training_years });
     if (s === 3) Object.assign(patch, { weekly_frequency: Number(draft.weekly_frequency), session_duration_min: Number(draft.session_duration_min), training_location: draft.training_location, available_equipment: draft.available_equipment });

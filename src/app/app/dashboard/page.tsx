@@ -39,6 +39,7 @@ import {
   parseISO,
   format,
 } from "date-fns";
+import { ptBR } from "date-fns/locale";
 import { GOAL_LABELS } from "@/types";
 import { DailyBriefingPanel } from "@/components/dashboard/daily-briefing-panel";
 import { AthleteCentral } from "@/components/dashboard/athlete-central";
@@ -55,6 +56,9 @@ import {
   Disclosure,
 } from "@/components/dashboard/home-blocks";
 import { uxWave } from "@/lib/ux-flags";
+import { familyOfRow, originLabel } from "@/components/calendar/activity-ui";
+import { labelOf } from "@/lib/sports/catalog";
+import { goalFamilyOf, GOAL_FAMILY_LABEL } from "@/lib/sports/metrics";
 import type { WorkoutSession, WorkoutPlan, WorkoutDay } from "@/types";
 
 export const dynamic = "force-dynamic";
@@ -89,7 +93,7 @@ export default async function DashboardPage() {
   const todayLocal = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(today);
 
   // Uma rodada só (DD-5): a bioimpedância é consultada uma vez; sessões suficientes para a sequência (DD-6).
-  const [profileQ, sessionsQ, planQ, bioQ, measQ, logQ, foodQ, sleepQ, cardioQ] = await Promise.all([
+  const [profileQ, sessionsQ, planQ, bioQ, measQ, logQ, foodQ, sleepQ, cardioQ, cardioLastQ] = await Promise.all([
     q(supabase.from("profiles").select("*").eq("id", user.id).single()),
     q(supabase
       .from("workout_sessions")
@@ -116,7 +120,10 @@ export default async function DashboardPage() {
     q(supabase.from("body_weight_logs").select("weight_kg, log_date").eq("user_id", user.id).order("log_date", { ascending: false }).limit(1).maybeSingle()),
     q(supabase.from("food_logs").select("calories_kcal, protein_g").eq("user_id", user.id).eq("log_date", todayLocal)),
     q(supabase.from("wearable_metrics").select("sleep_hours, recorded_at, source").eq("user_id", user.id).not("sleep_hours", "is", null).order("recorded_at", { ascending: false }).limit(1).maybeSingle()),
-    q(supabase.from("cardio_sessions").select("distance_km, performed_at, created_at").eq("user_id", user.id).is("deleted_at", null).or(`performed_at.gte.${weekStart.toISOString()},and(performed_at.is.null,created_at.gte.${weekStart.toISOString()})`)),
+    // CW-10: tipo e modalidade para o card "Atividades" agrupar por família (modality_id vem da migração multiesporte)
+    q(supabase.from("cardio_sessions").select("distance_km, duration_min, performed_at, created_at, type, modality_id").eq("user_id", user.id).is("deleted_at", null).or(`performed_at.gte.${weekStart.toISOString()},and(performed_at.is.null,created_at.gte.${weekStart.toISOString()})`)),
+    // CW-10: última atividade (pode ser de semanas atrás) com origem
+    q(supabase.from("cardio_sessions").select("type, modality_id, performed_at, created_at, source_provider, source_transport").eq("user_id", user.id).is("deleted_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle()),
   ]);
 
   const profile = profileQ.data as (Record<string, unknown> & { name?: string | null; weekly_frequency?: number | null; calorie_target?: number | null; profile_completion_pct?: number | null }) | null;
@@ -204,6 +211,22 @@ export default async function DashboardPage() {
   const protToday = Math.round(foodToday.reduce((acc, r) => acc + (r.protein_g ?? 0), 0));
   const kcalTarget = profile?.calorie_target ?? null;
   const kmWeek = Math.round(cardioWeek.reduce((acc, r) => acc + Number(r.distance_km ?? 0), 0) * 10) / 10;
+  // CW-10: resumo da semana por família (corrida em km, bike em km, natação em m, outras em min) + última atividade
+  const famWeek: Record<string, { km: number; min: number; n: number }> = {};
+  for (const r of cardioWeek as Array<{ distance_km: number | null; duration_min: number | null; type: string | null; modality_id?: string | null }>) {
+    const f = goalFamilyOf(familyOfRow(r).modalityId);
+    const acc = (famWeek[f] ??= { km: 0, min: 0, n: 0 });
+    acc.km += Number(r.distance_km ?? 0); acc.min += Number(r.duration_min ?? 0); acc.n += 1;
+  }
+  const famLine = (["running", "cycling", "swim", "other"] as const)
+    .filter((f) => famWeek[f])
+    .map((f) => f === "swim" ? `${GOAL_FAMILY_LABEL[f]} ${Math.round(famWeek[f].km * 1000).toLocaleString("pt-BR")} m` : f === "other" ? `${famWeek[f].n} ${famWeek[f].n === 1 ? "outra" : "outras"}` : `${GOAL_FAMILY_LABEL[f]} ${famWeek[f].km.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} km`)
+    .join(" · ");
+  const lastAct = cardioLastQ.data as { type: string | null; modality_id?: string | null; performed_at: string | null; created_at: string; source_provider?: string | null; source_transport?: string | null } | null;
+  const lastLine = lastAct
+    ? `Última: ${lastAct.modality_id ? labelOf(lastAct.modality_id) : (lastAct.type ?? "atividade")} · ${format(new Date(lastAct.performed_at ?? lastAct.created_at), "EEE dd/MM", { locale: ptBR })} · ${originLabel(lastAct.source_provider, lastAct.source_transport)}`
+    : null;
+  const runKmWeek = famWeek.running?.km ?? 0;
   const startHref = typedPlan && todayWorkoutDay ? `/app/treinos/${typedPlan.id}/executar?day=${todayWorkoutDay.id}` : "/app/treinos";
   const fmt1 = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
   const firstName = profile?.name?.split(" ")[0] ?? "atleta";
@@ -290,8 +313,9 @@ export default async function DashboardPage() {
               href="/app/cardio"
               action="Ver"
               label="Atividades"
-              value={kmWeek ? `${fmt1(kmWeek)} km` : "—"}
-              hint={kmWeek ? `${cardioWeek.length} ${cardioWeek.length === 1 ? "atividade" : "atividades"} desde segunda` : "nenhuma atividade na semana"}
+              value={runKmWeek ? `${fmt1(runKmWeek)} km` : cardioWeek.length ? `${cardioWeek.length}` : "—"}
+              hint={cardioWeek.length ? `${runKmWeek ? "de corrida · " : `${cardioWeek.length === 1 ? "atividade" : "atividades"} · `}${famLine}` : lastLine ?? "nenhuma atividade na semana"}
+              source={cardioWeek.length ? lastLine ?? undefined : undefined}
               icon={<Flame className="h-4 w-4" />}
               color="cardio"
             />

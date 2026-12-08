@@ -7,9 +7,14 @@ import { computeCardioEnergy } from '@/lib/edn/cardio-energy-engine';
 import { scoreFromStats } from '@/lib/cardio/gps-core';
 import { toast } from 'sonner';
 import { newId, insertOrQueue, flushQueue } from '@/lib/offline-queue';
-import { X, Play, Pause, Square, CheckCircle2, Navigation, Navigation2, Radio, Heart, Rss, ListChecks } from 'lucide-react';
+import { X, Play, Pause, Square, CheckCircle2, Navigation, Navigation2, Radio, Rss, ListChecks } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { GpsFilter, computePaces, fmtPace as fmtPaceLib } from '@/lib/cardio/gps-filter';
+import { GpsFilter, computePaces } from '@/lib/cardio/gps-filter';
+import { familyOf, labelOf, type ModalityId } from '@/lib/sports/catalog';
+import { energyModalityOf, legacySportTypeOf } from '@/lib/sports/legacy-map';
+import { probeMultisportSchema } from '@/lib/sports/persist';
+import { familyColor, familyIcon } from '@/components/calendar/activity-ui';
+import { formatPrimaryFromSecPerKm, intensityFromSpeed, primaryMetricName, primaryMetricOf, primaryMetricUnit } from '@/lib/sports/metrics';
 import { startTracking, AutoPause, isNative, type LocationHandle } from '@/native/location';
 import { analyzeRun, ZONE_LABELS, ZONE_COLORS, type RunAnalysis, type RunZone } from '@/lib/cardio/run-classifier';
 import { compareWithStrava, type StravaComparison } from '@/lib/cardio/strava-compare';
@@ -53,12 +58,24 @@ async function ensureGpsEnabled(): Promise<void> {
   } catch (e) { void e; }
 }
 
-interface Props { onClose: () => void; onSaved: () => void; }
+// CW-05: modalidades que fazem sentido gravar com GPS. Corrida vem selecionada (1 toque para começar).
+const TRACKER_MODALITIES: ModalityId[] = ['cardio.running', 'cardio.walking', 'cardio.trail', 'cardio.cycling', 'cardio.mtb', 'swim.open_water'];
+const MODALITY_LS_PREFIX = 'edn_tracker_modality_'; // active_cardio_sessions não tem coluna de modalidade: guarda no aparelho por sessão
 
-export default function RunningTracker({ onClose, onSaved }: Props) {
+interface Props { onClose: () => void; onSaved: () => void; initialModality?: ModalityId | null }
+
+export default function RunningTracker({ onClose, onSaved, initialModality }: Props) {
   // Instância única por montagem — evita que efeitos com [supabase] re-executem a cada render.
   const supabase = useMemo(() => createClient(), []);
   const confirmDialog = useConfirm();
+  const [modality, setModality] = useState<ModalityId>(initialModality && TRACKER_MODALITIES.includes(initialModality) ? initialModality : 'cardio.running');
+  const modalityRef = useRef<ModalityId>(modality);
+  modalityRef.current = modality;
+  const metric = primaryMetricOf(modality);
+  const metricUnit = primaryMetricUnit(metric);
+  const metricName = primaryMetricName(metric);
+  const isRunFamily = metric === 'pace_km';
+  const modalityLabel = labelOf(modality);
 
   const mapEl = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LMap | null>(null);
@@ -234,7 +251,10 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
     const { data, error } = await supabase.from('active_cardio_sessions').insert({
       user_id: user.id, status: 'running', started_at: new Date().toISOString(), elapsed_seconds: 0, distance_km: 0,
     }).select('id').single();
-    if (!error && data) sessionIdRef.current = data.id;
+    if (!error && data) {
+      sessionIdRef.current = data.id;
+      try { localStorage.setItem(MODALITY_LS_PREFIX + data.id, modalityRef.current); } catch { /* sem storage */ }
+    }
   }, [supabase]);
 
   const flushBuffer = useCallback(async () => {
@@ -257,6 +277,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
     const id = sessionIdRef.current;
     if (!id) return;
     sessionIdRef.current = null;
+    try { localStorage.removeItem(MODALITY_LS_PREFIX + id); } catch { /* */ }
     await supabase.from('cardio_gps_points').delete().eq('session_id', id).then(() => {}, () => {});
     await supabase.from('active_cardio_sessions').delete().eq('id', id).then(() => {}, () => {});
   }, [supabase]);
@@ -344,6 +365,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
         .eq('session_id', data.id).order('timestamp', { ascending: true });
       sessionIdRef.current = data.id;
       userIdRef.current = user.id;
+      try { const saved = localStorage.getItem(MODALITY_LS_PREFIX + data.id) as ModalityId | null; if (saved && TRACKER_MODALITIES.includes(saved)) setModality(saved); } catch { /* sem storage */ }
       const el = data.elapsed_seconds || 0;
       const km = Number(data.distance_km) || 0;
       elapsedRef.current = el; setElapsed(el);
@@ -357,7 +379,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
       pointsRef.current.forEach((pp, i) => renderPoint(pp.lat, pp.lng, i === 0));
       await supabase.from('active_cardio_sessions').update({ status: 'paused' }).eq('id', data.id).then(() => {}, () => {});
       setStatus('paused');
-      toast('Corrida retomada — pausada. Toque em Retomar para continuar.');
+      toast('Atividade retomada — pausada. Toque em Retomar para continuar.');
     })();
   }, [supabase, renderPoint]);
 
@@ -375,7 +397,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
     });
     try {
       locHandleRef.current = await startTracking({
-        notificationTitle: 'Coach EDN', notificationText: 'Corrida em andamento',
+        notificationTitle: 'Coach EDN', notificationText: `${labelOf(modalityRef.current)} em andamento`,
         onError: (msg) => setGpsError(msg),
         onPoint: (raw) => {
           syncElapsed();
@@ -409,9 +431,10 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
           }
           cumulativeRef.current.push({ km: distRef.current, sec: elapsedRef.current });
           const paces = computePaces(cumulativeRef.current);
-          setPaceInstant(fmtPaceLib(paces.instantSecPerKm));
-          setPaceSmoothed(fmtPaceLib(paces.smoothedSecPerKm));
-          setPaceAvg(fmtPaceLib(paces.averageSecPerKm));
+          const m = primaryMetricOf(modalityRef.current);
+          setPaceInstant(formatPrimaryFromSecPerKm(m, paces.instantSecPerKm));
+          setPaceSmoothed(formatPrimaryFromSecPerKm(m, paces.smoothedSecPerKm));
+          setPaceAvg(formatPrimaryFromSecPerKm(m, paces.averageSecPerKm));
           renderPoint(clean.latitude, clean.longitude, isFirst);
         },
       });
@@ -442,6 +465,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
       .select('latitude, longitude, altitude, accuracy, speed, bearing, timestamp')
       .eq('session_id', resumable.id).order('timestamp', { ascending: true });
     sessionIdRef.current = resumable.id;
+    try { const saved = localStorage.getItem(MODALITY_LS_PREFIX + resumable.id) as ModalityId | null; if (saved && TRACKER_MODALITIES.includes(saved)) setModality(saved); } catch { /* */ }
     const { data: { user } } = await supabase.auth.getUser();
     userIdRef.current = user?.id ?? null;
     elapsedRef.current = resumable.elapsed; setElapsed(resumable.elapsed);
@@ -454,13 +478,13 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
     pointsRef.current.forEach((p, i) => renderPoint(p.lat, p.lng, i === 0));
     setResumable(null);
     setStatus('acquiring'); void requestWakeLock(); startTimer(); startGps();
-    toast.success('Corrida retomada');
+    toast.success('Atividade retomada');
   }, [resumable, supabase, renderPoint, startTimer, startGps]);
 
   const discardResumable = useCallback(async () => {
     if (!resumable) return;
     if (W4) {
-      const ok = await confirmDialog({ title: 'Descartar a corrida não finalizada?', description: `${resumable.distanceKm.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km e ${fmtTime(resumable.elapsed)} serão apagados.`, confirmLabel: 'Descartar', destructive: true });
+      const ok = await confirmDialog({ title: 'Descartar a atividade não finalizada?', description: `${resumable.distanceKm.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km e ${fmtTime(resumable.elapsed)} serão apagados.`, confirmLabel: 'Descartar', destructive: true });
       if (!ok) return;
     }
     await supabase.from('cardio_gps_points').delete().eq('session_id', resumable.id).then(() => {}, () => {});
@@ -495,7 +519,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
       captured: qs.captured, valid: qs.valid, discarded: qs.discarded, spikes: qs.spikes,
       rawKm: qs.rawKm, confidence: unified.score, label: unified.label,
     });
-    void fetchBriefing(a.sprintCount);
+    if (primaryMetricOf(modalityRef.current) === 'pace_km') void fetchBriefing(a.sprintCount); // o briefing é de corrida
     setStatus('finished');
   }
 
@@ -527,30 +551,38 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
     const km = distRef.current;
     const durationMin = Math.max(1, Math.round(elapsedRef.current / 60));
     const speed = elapsedRef.current > 0 ? km / (elapsedRef.current / 3600) : 0;
-    const intensity = speed > 12 ? 'muito alta' : speed > 8 ? 'alta' : speed > 5 ? 'moderada' : 'leve';
+    const mod = modalityRef.current;
+    const intensity = intensityFromSpeed(mod, speed);
     // FC média da corrida — só grava se vier do relógio (Health Connect)
     const runStartTs = pointsRef.current[0]?.timestamp ?? (Date.now() - elapsedRef.current * 1000);
     const avgHr = await fetchAvgHrFromHealthConnect(runStartTs, Date.now());
     if (avgHr) setAvgBpm(String(avgHr));
     // Calorias pelo cardio-energy-engine (FC/duração quando possível; senão distância)
-    const energy = computeCardioEnergy({ modality: 'running', durationMin, distanceKm: km, avgHr: avgHr ?? null,
-      intensity: (speed > 12 ? 'muito_alta' : speed > 8 ? 'alta' : speed > 5 ? 'moderada' : 'leve') });
+    // CW-05: a modalidade escolhida define a tabela de energia (corrida mantém os fatores de sempre)
+    const energy = computeCardioEnergy({ modality: energyModalityOf(mod), modalityId: mod, durationMin, distanceKm: km, avgHr: avgHr ?? null,
+      intensity: intensity === 'muito alta' ? 'muito_alta' : intensity });
     const calories = energy.kcal;
+    const schemaReady = await probeMultisportSchema(supabase);
+    const extra = schemaReady ? {
+      modality_id: mod, modality_confirmed: true, source_title: labelOf(mod), status: 'completed', confidence: 'high',
+      provenance: { provider: 'coach_edn', transport: 'gps', dataOrigin: 'gps', device: null, recordingMethod: 'gps', lastModifiedAtSource: null, importedAt: new Date().toISOString(), sourceTypeRaw: mod, sourceTitle: labelOf(mod), editedByAthlete: [], normalization: { confidence: 'exact', reason: 'escolhida pelo atleta no tracker', preferenceKey: `tracker|${mod}|` } },
+    } : {};
     const cardioRow = {
       id: newId(),
-      user_id: user.id, type: 'Corrida', duration_min: durationMin, intensity,
+      user_id: user.id, type: labelOf(mod), sport_type: legacySportTypeOf(mod), ...extra, duration_min: durationMin, intensity,
       calories_burned: calories > 0 ? calories : null,
       gps_track: { coordinates: pointsRef.current, max_speed_kmh: Math.round(maxSpeedRef.current * 10) / 10 },
       distance_km: Math.round(km * 1000) / 1000,
       avg_hr: avgHr,
       coach_analysis: briefing,
     };
-    const result = await insertOrQueue(supabase, [{ table: 'cardio_sessions', rows: [cardioRow] }], 'Corrida');
-    if (result === 'error') { toast.error('Erro ao salvar corrida'); setStatus('finished'); return; }
+    const result = await insertOrQueue(supabase, [{ table: 'cardio_sessions', rows: [cardioRow] }], labelOf(mod));
+    if (result === 'error') { toast.error('Erro ao salvar a atividade'); setStatus('finished'); return; }
     void releaseWakeLock();
     await cleanupSession();
-    if (result === 'queued') toast.success(`Corrida salva offline (${km.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km) — será enviada ao reconectar.`);
-    else { toast.success(`Corrida salva! ${km.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km em ${fmtTime(elapsedRef.current)}`); flushQueue(supabase).catch(() => {}); }
+    const kmTxt = km.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (result === 'queued') toast.success(`${labelOf(mod)} salva no aparelho (${kmTxt} km) — sobe ao reconectar.`);
+    else { toast.success(`Atividade salva! ${labelOf(mod)}: ${kmTxt} km em ${fmtTime(elapsedRef.current)}`); flushQueue(supabase).catch(() => {}); }
     onSaved();
     setStatus('saved');
   }
@@ -559,7 +591,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
     // CW-07: nenhum descarte sem confirmação (a corrida e os pontos de GPS somem de vez)
     if (W4) {
       const kmTxt = distRef.current.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      const ok = await confirmDialog({ title: 'Descartar esta atividade?', description: `Os ${kmTxt} km e ${fmtTime(elapsedRef.current)} desta corrida não serão salvos.`, confirmLabel: 'Descartar', destructive: true });
+      const ok = await confirmDialog({ title: 'Descartar esta atividade?', description: `Os ${kmTxt} km e ${fmtTime(elapsedRef.current)} de ${modalityLabel.toLowerCase()} não serão salvos.`, confirmLabel: 'Descartar', destructive: true });
       if (!ok) return;
     }
     void releaseWakeLock(); await cleanupSession(); onClose();
@@ -633,7 +665,8 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
   }
   function exitReplay() { finishReplay(); }
 
-  const cals = Math.round(distance * 65);
+  // estimativa de tela pela mesma tabela do motor (sem peso cai no fator por km da modalidade)
+  const cals = computeCardioEnergy({ modality: energyModalityOf(modality), modalityId: modality, durationMin: elapsed > 0 ? elapsed / 60 : null, distanceKm: distance, intensity: null }).kcal;
   const isFinished = status === 'finished' || status === 'saving';
   const isActive = status === 'running' || status === 'paused' || status === 'acquiring';
 
@@ -702,7 +735,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
           <div className="absolute top-4 left-4 z-10 flex flex-col gap-0.5 rounded-xl bg-black/75 backdrop-blur-sm px-3 py-2.5 shadow">
             <p className="text-orange-400 text-2xl font-black tabular-nums leading-none">{fmtTime(elapsed)}</p>
             <p className="text-zinc-200 text-sm font-bold tabular-nums">{distance.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km</p>
-            <p className="text-zinc-500 text-xs tabular-nums">{paceInstant} /km · agora</p>
+            {metric !== 'duration' && <p className="text-zinc-500 text-xs tabular-nums">{paceInstant} {metricUnit} · agora</p>}
             {status === 'paused' && <span className="text-[10px] text-yellow-400 font-semibold uppercase tracking-wider mt-0.5">⏸ Pausado</span>}
             {gpsAccuracy !== null && status === 'running' && (
               <span className={cn('text-[10px]', gpsAccuracy <= 10 ? 'text-green-500' : gpsAccuracy <= 20 ? 'text-yellow-500' : 'text-red-500')}>GPS ±{gpsAccuracy}m</span>
@@ -716,7 +749,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
           <>
             <div className="text-center py-2">
               <CheckCircle2 className="h-10 w-10 text-edn-success mx-auto mb-2" />
-              <p className="text-lg font-black text-zinc-100">Corrida salva!</p>
+              <p className="text-lg font-black text-zinc-100">{modalityLabel} salva!</p>
               <p className="text-sm text-zinc-400 mt-0.5">{distance.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km · {fmtTime(elapsed)}{avgBpm ? ` · ${Math.round(Number(avgBpm))} bpm` : ''}</p>
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -730,12 +763,14 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
             <div className="grid grid-cols-3 gap-3 text-center">
               <div><p className="text-2xl font-black tabular-nums text-zinc-100">{fmtTime(elapsed)}</p><p className="text-[10px] text-zinc-500 mt-0.5 uppercase tracking-wider">Tempo</p></div>
               <div><p className="text-2xl font-black tabular-nums text-orange-400">{distance.toFixed(2)}</p><p className="text-[10px] text-zinc-500 mt-0.5 uppercase tracking-wider">km</p></div>
-              <div><p className="text-2xl font-black tabular-nums text-zinc-100">{paceAvg}</p><p className="text-[10px] text-zinc-500 mt-0.5 uppercase tracking-wider">pace médio</p></div>
+              {metric !== 'duration'
+                ? <div><p className="text-2xl font-black tabular-nums text-zinc-100">{paceAvg}</p><p className="text-[10px] text-zinc-500 mt-0.5 uppercase tracking-wider">{metricName} {metric === 'speed_kmh' ? 'média' : 'médio'} {metricUnit}</p></div>
+                : <div><p className="text-2xl font-black tabular-nums text-zinc-100">{pointsRef.current.length}</p><p className="text-[10px] text-zinc-500 mt-0.5 uppercase tracking-wider">pontos GPS</p></div>}
             </div>
 
-            {isActive && (
+            {isActive && metric !== 'duration' && (
               <div className="grid grid-cols-3 gap-2 text-center">
-                {[{ label: 'Agora (100m)', v: paceInstant }, { label: 'Suave (500m)', v: paceSmoothed }, { label: 'Médio', v: paceAvg }].map((p) => (
+                {[{ label: `Agora (100 m) ${metricUnit}`, v: paceInstant }, { label: `Suave (500 m) ${metricUnit}`, v: paceSmoothed }, { label: `Médio ${metricUnit}`, v: paceAvg }].map((p) => (
                   <div key={p.label} className="rounded-lg bg-zinc-800/60 py-1.5">
                     <p className="text-sm font-bold tabular-nums text-zinc-100">{p.v}</p>
                     <p className="text-[10px] text-zinc-500">{p.label}</p>
@@ -748,7 +783,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
 
             {status === 'idle' && resumable && (
               <div className="rounded-2xl border border-edn-primary/40 bg-edn-primary/[0.08] p-3 space-y-2">
-                <p className="text-sm text-zinc-200 font-semibold">Corrida não finalizada encontrada</p>
+                <p className="text-sm text-zinc-200 font-semibold">Atividade não finalizada encontrada</p>
                 <p className="text-xs text-zinc-400">{resumable.distanceKm.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km · {fmtTime(resumable.elapsed)} — quer continuar de onde parou?</p>
                 <div className="flex gap-2">
                   <button onClick={discardResumable} className="flex-1 py-2 rounded-lg border border-zinc-700 text-zinc-400 text-sm hover:bg-zinc-800">Descartar</button>
@@ -757,9 +792,21 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
               </div>
             )}
             {status === 'idle' && (
-              <button onClick={handleStart} className="w-full py-4 rounded-2xl bg-orange-500 hover:bg-orange-400 active:bg-orange-600 text-edn-on-primary font-black text-xl transition-colors shadow-xl shadow-orange-500/30">
-                Iniciar corrida
-              </button>
+              <>
+                {/* CW-05: seletor de modalidade — Corrida já vem marcada, então começar continua sendo 1 toque */}
+                <div role="group" aria-label="Modalidade da atividade" className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+                  {TRACKER_MODALITIES.map((m) => { const on = m === modality; const Icon = familyIcon(familyOf(m), m); const color = familyColor(familyOf(m)); return (
+                    <button key={m} type="button" aria-pressed={on} onClick={() => setModality(m)}
+                      className={cn('inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm', on ? 'border-edn-primary bg-edn-primary font-semibold text-edn-on-primary' : 'border-zinc-700 text-zinc-200 hover:border-zinc-500')}>
+                      <Icon className="h-4 w-4" style={on ? undefined : { color }} aria-hidden />{labelOf(m)}
+                    </button>
+                  ); })}
+                </div>
+                <p className="text-[11px] text-zinc-500 -mt-2">{metric === 'pace_km' ? 'Mostra pace por km.' : metric === 'speed_kmh' ? 'Mostra velocidade em km/h.' : metric === 'pace_100m' ? 'Mostra ritmo por 100 m.' : 'Mostra tempo e distância.'} A escolha define a modalidade gravada e a meta da família.</p>
+                <button onClick={handleStart} className="w-full py-4 rounded-2xl bg-orange-500 hover:bg-orange-400 active:bg-orange-600 text-edn-on-primary font-black text-xl transition-colors shadow-xl shadow-orange-500/30">
+                  Iniciar {modalityLabel.toLowerCase()}
+                </button>
+              </>
             )}
             {status === 'acquiring' && (
               <div className="w-full py-4 rounded-2xl bg-orange-500/20 border border-orange-500/30 text-orange-400 font-bold text-base flex items-center justify-center gap-2">
@@ -790,12 +837,12 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
         ) : (
           <>
             <div>
-              <p className="text-xs font-bold text-zinc-500 uppercase tracking-widest mb-3">Resumo da corrida</p>
+              <p className="text-xs font-bold text-zinc-500 uppercase tracking-widest mb-3">Resumo · {modalityLabel}</p>
               <div className="grid grid-cols-2 gap-2.5">
                 {[
                   { label: 'Distância', value: `${distance.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km`, color: 'text-orange-400' },
                   { label: 'Tempo total', value: fmtTime(elapsed), color: 'text-zinc-100' },
-                  { label: 'Pace médio', value: `${paceAvg} /km`, color: 'text-zinc-100' },
+                  ...(metric !== 'duration' ? [{ label: `${metricName[0].toUpperCase()}${metricName.slice(1)} ${metric === 'speed_kmh' ? 'média' : 'médio'}`, value: `${paceAvg} ${metricUnit}`, color: 'text-zinc-100' }] : []),
                   { label: 'Vel. máx', value: `${maxSpeedRef.current.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km/h`, color: 'text-zinc-100' },
                   { label: 'Calorias est.', value: cals > 0 ? `~${cals} kcal` : '—', color: 'text-zinc-100' },
                   { label: 'Pontos GPS', value: `${pointsRef.current.length}`, color: 'text-zinc-100' },
@@ -836,7 +883,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
               </div>
             )}
 
-            {analysis && (
+            {analysis && isRunFamily && (
               <div className="rounded-xl bg-zinc-800/50 px-4 py-3 space-y-2">
                 <p className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider">Tipo de corrida</p>
                 <div className="flex h-2.5 w-full overflow-hidden rounded-full">
@@ -868,7 +915,7 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
             <div className="flex gap-3">
               <button onClick={handleDiscard} className="flex-1 py-3.5 rounded-2xl border border-zinc-700 text-zinc-400 font-semibold hover:bg-zinc-800 transition-colors">Descartar</button>
               <button onClick={handleSave} disabled={status === 'saving'} className="flex-1 py-3.5 rounded-2xl bg-orange-500 hover:bg-orange-400 disabled:opacity-60 text-edn-on-primary font-bold flex items-center justify-center gap-2 transition-colors">
-                {status === 'saving' ? <span className="animate-pulse">Salvando…</span> : <><CheckCircle2 className="h-4 w-4" /> Salvar corrida</>}
+                {status === 'saving' ? <span className="animate-pulse">Salvando…</span> : <><CheckCircle2 className="h-4 w-4" /> Salvar atividade</>}
               </button>
             </div>
           </>

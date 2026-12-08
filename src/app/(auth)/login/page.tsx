@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { createClient } from "@/lib/supabase/client";
 import { LogoMark } from "@/components/brand/logo";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
 
 const AUTH_ERRORS: Record<string, string> = {
   provedor: "O Google não concluiu o login. Tente de novo.",
@@ -177,43 +178,39 @@ function LoginInner() {
     </div>
 
         {/* ── Modal de recuperação de senha ─────────────────────── */}
-        {showReset && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/80 backdrop-blur-sm p-4">
-            <div role="dialog" aria-modal="true" aria-label="Recuperar senha" className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-zinc-900 p-6 space-y-4">
-              {resetSent ? (
-                <>
-                  <div className="text-center space-y-2">
-                    <div className="text-3xl" aria-hidden="true">📧</div>
-                    <p className="font-semibold text-zinc-100">E-mail enviado!</p>
-                    <p className="text-sm text-zinc-400">Verifique sua caixa de entrada em <span className="text-zinc-200 font-medium">{resetEmail}</span> e siga o link para redefinir sua senha.</p>
-                  </div>
-                  <button onClick={() => { setShowReset(false); setResetSent(false); }} className="w-full py-2 rounded-lg bg-zinc-800 text-zinc-300 text-sm hover:bg-zinc-700 transition-colors">Fechar</button>
-                </>
-              ) : (
-                <>
-                  <div>
-                    <p className="font-semibold text-zinc-100">Recuperar senha</p>
-                    <p className="text-xs text-zinc-500 mt-1">Enviaremos um link de redefinição para seu e-mail.</p>
-                  </div>
-                  <form onSubmit={handleReset} className="space-y-3">
-                    <label htmlFor="reset-email" className="sr-only">E-mail para recuperar a senha</label>
-                    <input
-                      id="reset-email" type="email" value={resetEmail} onChange={e => setResetEmail(e.target.value)}
-                      placeholder="seu@email.com" required autoFocus
-                      className="flex h-10 w-full rounded-lg border border-zinc-700 bg-zinc-800/50 px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-edn-primary"
-                    />
-                    <div className="flex gap-2">
-                      <button type="button" onClick={() => setShowReset(false)} className="flex-1 py-2 rounded-lg border border-zinc-700 text-zinc-400 text-sm hover:bg-zinc-800 transition-colors">Cancelar</button>
-                      <button type="submit" disabled={resetLoading} className="flex-1 py-2 rounded-lg bg-edn-primary text-edn-on-primary text-sm font-medium hover:bg-edn-primary-strong disabled:opacity-50 transition-colors">
-                        {resetLoading ? 'Enviando…' : 'Enviar link'}
-                      </button>
-                    </div>
-                  </form>
-                </>
-              )}
+        <BottomSheet
+          open={showReset}
+          onOpenChange={(o) => { setShowReset(o); if (!o) setResetSent(false); }}
+          title="Recuperar senha"
+          description={resetSent ? undefined : "Enviaremos um link de redefinição para seu e-mail."}
+          size="sm"
+        >
+          {resetSent ? (
+            <div className="space-y-4">
+              <div className="text-center space-y-2">
+                <div className="text-3xl" aria-hidden="true">📧</div>
+                <p className="font-semibold text-zinc-100">E-mail enviado!</p>
+                <p className="text-sm text-zinc-400">Verifique sua caixa de entrada em <span className="text-zinc-200 font-medium">{resetEmail}</span> e siga o link para redefinir sua senha.</p>
+              </div>
+              <button type="button" onClick={() => { setShowReset(false); setResetSent(false); }} className="w-full min-h-[44px] rounded-lg bg-zinc-800 text-zinc-300 text-sm hover:bg-zinc-700 transition-colors">Fechar</button>
             </div>
-          </div>
-        )}
+          ) : (
+            <form onSubmit={handleReset} className="space-y-3">
+              <label htmlFor="reset-email" className="sr-only">E-mail para recuperar a senha</label>
+              <input
+                id="reset-email" type="email" value={resetEmail} onChange={e => setResetEmail(e.target.value)}
+                placeholder="seu@email.com" required autoFocus
+                className="flex h-11 w-full rounded-lg border border-zinc-700 bg-zinc-800/50 px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-edn-primary"
+              />
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setShowReset(false)} className="flex-1 min-h-[44px] rounded-lg border border-zinc-700 text-zinc-400 text-sm hover:bg-zinc-800 transition-colors">Cancelar</button>
+                <button type="submit" disabled={resetLoading} className="flex-1 min-h-[44px] rounded-lg bg-edn-primary text-edn-on-primary text-sm font-medium hover:bg-edn-primary-strong disabled:opacity-50 transition-colors">
+                  {resetLoading ? 'Enviando…' : 'Enviar link'}
+                </button>
+              </div>
+            </form>
+          )}
+        </BottomSheet>
     </>
   );
 }

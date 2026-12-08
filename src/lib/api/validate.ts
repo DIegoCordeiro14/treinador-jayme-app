@@ -35,6 +35,8 @@ export const aiCoachBody = z.object({
     .refine(ms => ms.filter(m => m.role === 'user').slice(-1).every(m => m.content.length <= 4000), 'mensagem do usuário longa demais'),
   conversationId: z.string().uuid().nullable().optional(),
   agentHint: shortText(40).nullable().optional(),
+  /** Tela de origem (ex.: `treino`) — o Coach responde sabendo de onde o atleta veio. Opcional. */
+  context: shortText(400).nullable().optional(),
 });
 
 // ── Coach durante o treino ────────────────────────────────────────────────────

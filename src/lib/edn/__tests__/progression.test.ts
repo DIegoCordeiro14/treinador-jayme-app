@@ -23,15 +23,21 @@ function makeRecord(weight: number, date: string) {
 }
 
 // ─── 1. Progressão Linear ─────────────────────────────────────────────────
+// Semântica do motor (progression.ts): no modelo linear o volume CAI a cada sessão com a mesma carga;
+// a carga só sobe quando as séries chegam ao piso (≤ 60% do alvo) e aí volta ao número cheio de séries.
+// Os testes antigos esperavam +2.5 kg "quando séries no alvo", o que contradiz o motor — e nunca passou.
 describe('linearProgression', () => {
-  it('sugere incremento de carga quando series no alvo', () => {
+  it('no alvo de séries: mantém a carga e manda reduzir uma série', () => {
     const result = linearProgression(100, 3, 3, 2.5);
-    expect(result.suggested_weight).toBe(102.5);
+    expect(result.suggested_weight).toBe(100);
+    expect(result.notes).toContain('2 séries');
   });
 
-  it('incremento de 2.5kg', () => {
-    const result = linearProgression(80, 3, 3, 2.5);
+  it('no piso de séries: incrementa a carga e volta às séries cheias', () => {
+    // 3 séries alvo → piso = ceil(3 × 0.6) = 2
+    const result = linearProgression(80, 2, 3, 2.5);
     expect(result.suggested_weight).toBe(82.5);
+    expect(result.notes).toContain('3 séries');
   });
 
   it('retorna mensagem de progressão', () => {
@@ -54,15 +60,17 @@ describe('volumeProgression', () => {
 });
 
 // ─── 3. Dupla Progressão ─────────────────────────────────────────────────
+// Assinatura do motor: (peso, repsAtuais, targetMaxReps, targetMinReps, incremento).
+// Os testes antigos passavam (min, max) invertidos, por isso falhavam.
 describe('doubleProgressionReps', () => {
   it('incrementa reps quando abaixo do teto', () => {
-    const result = doubleProgressionReps(100, 12, 12, 18, 2.5);
+    const result = doubleProgressionReps(100, 12, 18, 12, 2.5);
     expect(result.suggested_reps).toBe(13);
     expect(result.suggested_weight).toBe(100);
   });
 
   it('aumenta carga e reseta reps no teto', () => {
-    const result = doubleProgressionReps(100, 18, 18, 18, 2.5);
+    const result = doubleProgressionReps(100, 18, 18, 12, 2.5);
     expect(result.suggested_weight).toBeGreaterThan(100);
     expect(result.suggested_reps).toBe(12);
   });

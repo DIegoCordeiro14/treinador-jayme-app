@@ -215,7 +215,13 @@ export async function createPlannedOrSeries(supabase: SB, userId: string, i: Cre
   try {
     if (i.recurrence?.rrule) {
       parseRRule(i.recurrence.rrule);
-      const { data, error } = await supabase.from(T_RECURRENCES).insert({ ...common, rrule: i.recurrence.rrule, dtstart: i.startAt, until: i.recurrence.until ?? null, count: i.recurrence.count ?? null, active: true }).select('id').single();
+      // CD-5: local e objetivo também na série; se as colunas ainda não existirem, regrava sem elas (console.warn)
+      const recRow = { ...common, rrule: i.recurrence.rrule, dtstart: i.startAt, until: i.recurrence.until ?? null, count: i.recurrence.count ?? null, active: true };
+      let { data, error } = await supabase.from(T_RECURRENCES).insert({ ...recRow, location: i.location ?? null, goal: i.goal ?? null }).select('id').single();
+      if (error && /(location|goal)['"]? column|column .*(location|goal).* does not exist/i.test(error.message)) {
+        console.warn('[calendar-io] activity_recurrences sem location/goal (aplicar PROPOSAL_ux_pendencias_series.sql); série gravada sem local/objetivo');
+        ({ data, error } = await supabase.from(T_RECURRENCES).insert(recRow).select('id').single());
+      }
       if (error) return { ok: false, error: error.message, migrationPending: /does not exist|could not find/i.test(error.message) };
       return { ok: true, kind: 'recurrence', id: data.id };
     }

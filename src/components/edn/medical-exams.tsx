@@ -4,6 +4,7 @@
 // SEM interpretação automática: o app não lê nem analisa imagens médicas. Restrições vêm só dos laudos
 // confirmados pelo atleta (fluxo de Condições).
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Bone, Upload, Loader2, Trash2, ZoomIn, ZoomOut, RotateCw, Contrast, X, Link2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useConfirm } from '@/components/ui/confirm-dialog';
@@ -134,23 +135,29 @@ export function MedicalExams() {
         </>
       )}
 
-      {viewer && (
-        <div className="fixed inset-0 z-[80] flex flex-col bg-black/95" role="dialog" aria-modal="true" aria-label="Visualizador de exame">
+      {/* Visualizador em tela cheia: Radix Dialog (foco preso, Esc fecha, fundo inerte). Não é folha
+          inferior — a imagem precisa da tela toda para zoom e rotação. */}
+      <DialogPrimitive.Root open={!!viewer} onOpenChange={(o) => { if (!o) setViewer(null); }}>
+        {viewer && (
+        <DialogPrimitive.Portal>
+        <DialogPrimitive.Content className="fixed inset-0 z-[80] flex flex-col bg-black/95 focus:outline-none" aria-describedby={undefined}>
           <div className="flex items-center gap-2 p-3 pt-[calc(env(safe-area-inset-top,0px)+12px)]">
-            <p className="flex-1 truncate text-sm font-semibold text-zinc-100">{typeLabel(viewer.exam.exam_type)} · {REGION_LABEL[viewer.exam.body_region as BodyRegion] ?? ''}</p>
+            <DialogPrimitive.Title className="flex-1 truncate text-sm font-semibold text-zinc-100">{typeLabel(viewer.exam.exam_type)} · {REGION_LABEL[viewer.exam.body_region as BodyRegion] ?? ''}</DialogPrimitive.Title>
             <button type="button" onClick={() => setZoom((z) => Math.min(4, z + 0.25))} aria-label="Ampliar" className="p-2.5 text-zinc-200"><ZoomIn className="h-5 w-5" /></button>
             <button type="button" onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))} aria-label="Reduzir" className="p-2.5 text-zinc-200"><ZoomOut className="h-5 w-5" /></button>
             <button type="button" onClick={() => setRot((r) => (r + 90) % 360)} aria-label="Girar" className="p-2.5 text-zinc-200"><RotateCw className="h-5 w-5" /></button>
             <button type="button" onClick={() => setHiCon((v) => !v)} aria-pressed={hiCon} aria-label="Contraste" className="p-2.5 text-zinc-200"><Contrast className="h-5 w-5" /></button>
-            <button type="button" onClick={() => setViewer(null)} aria-label="Fechar" className="p-2.5 text-zinc-200"><X className="h-5 w-5" /></button>
+            <button type="button" onClick={() => setViewer(null)} aria-label="Fechar" className="flex h-11 w-11 items-center justify-center text-zinc-200"><X className="h-5 w-5" /></button>
           </div>
           <div className="flex-1 overflow-auto">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={viewer.url} alt={`Exame: ${typeLabel(viewer.exam.exam_type)}`} className="mx-auto max-w-none origin-center transition-transform" style={{ transform: `scale(${zoom}) rotate(${rot}deg)`, filter: hiCon ? 'contrast(1.6) brightness(1.1)' : undefined, maxHeight: zoom === 1 ? '80vh' : undefined }} />
           </div>
           <p className="flex items-center justify-center gap-1.5 p-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] text-xs text-zinc-400"><Link2 className="h-3.5 w-3.5" aria-hidden="true" />Visualização apenas — sem interpretação automática.</p>
-        </div>
-      )}
+        </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+        )}
+      </DialogPrimitive.Root>
     </section>
   );
 }

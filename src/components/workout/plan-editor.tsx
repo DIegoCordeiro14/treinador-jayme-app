@@ -9,7 +9,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Play, Plus, Sparkles, Pencil, Copy, Archive, ArchiveRestore, Trash2, ChevronDown, ChevronUp, BarChart2, Upload, FilePlus2 } from "lucide-react";
+import { Play, Plus, Sparkles, Pencil, Copy, Archive, ArchiveRestore, Trash2, ChevronDown, ChevronUp, BarChart2, Upload, FilePlus2, Bot } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -28,7 +28,7 @@ import { PlanExerciseRow } from "@/components/workout/plan-exercise-row";
 import { SwapExerciseSheet } from "@/components/workout/swap-exercise-sheet";
 import { PlanNameSheet } from "@/components/workout/plan-name-sheet";
 import {
-  updatePlanExercise, updatePlannedRir, moveExercise, duplicateExercise, reinsertExercise, duplicateDay, duplicatePlan,
+  updatePlanExercise, updatePlannedRir, moveExercise, reorderExercises, duplicateExercise, reinsertExercise, duplicateDay, duplicatePlan,
   renamePlan, renameDay, addDay, deleteDay, archivePlan, restorePlan, activatePlan, lastSessionOfPlan, isArchived,
   type ExerciseFields,
 } from "@/components/workout/plan-mutations";
@@ -59,6 +59,9 @@ export function PlanEditor({ plan, planId, library, reload, onGenerate, isGenera
   const [expanded, setExpanded] = React.useState<string | null>(null);
   const [swap, setSwap] = React.useState<{ we: WorkoutExerciseWithExercise; dayId: string } | null>(null);
   const [nameSheet, setNameSheet] = React.useState<null | { kind: "plan" } | { kind: "day"; day: WorkoutDay } | { kind: "newDay" }>(null);
+  // Arrastar para reordenar (pointer events na alça ≡). `over` é a posição de inserção (0..n).
+  const [drag, setDrag] = React.useState<{ dayId: string; from: number; over: number } | null>(null);
+  const dragRef = React.useRef<{ dayId: string; from: number; over: number; list: HTMLElement } | null>(null);
   const [progOpen, setProgOpen] = React.useState(false);
   const [busyPlan, setBusyPlan] = React.useState(false);
 
@@ -166,6 +169,54 @@ export function PlanEditor({ plan, planId, library, reload, onGenerate, isGenera
     if (!error) setRirByWe((m) => ({ ...m, [we.id]: rir }));
     return error;
   };
+  async function doReorder(ordered: WorkoutExerciseWithExercise[], from: number, to: number) {
+    const { error } = await reorderExercises(supabase, ordered, from, to);
+    if (error) toast.error(error); else await reload();
+  }
+  function dragHandlers(ordered: WorkoutExerciseWithExercise[], dayId: string, idx: number): React.ButtonHTMLAttributes<HTMLButtonElement> {
+    const insertionIndex = (list: HTMLElement, y: number) => {
+      const items = Array.from(list.children) as HTMLElement[];
+      for (let i = 0; i < items.length; i++) {
+        const r = items[i].getBoundingClientRect();
+        if (y < r.top + r.height / 2) return i;
+      }
+      return items.length;
+    };
+    const finish = (e: React.PointerEvent<HTMLButtonElement>) => {
+      const d = dragRef.current;
+      dragRef.current = null;
+      setDrag(null);
+      try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* já solto */ }
+      if (!d) return;
+      const to = d.over > d.from ? d.over - 1 : d.over;
+      if (to !== d.from) void doReorder(ordered, d.from, to);
+    };
+    return {
+      onPointerDown: (e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        const list = e.currentTarget.closest("ul");
+        if (!list) return;
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        dragRef.current = { dayId, from: idx, over: idx, list };
+        setDrag({ dayId, from: idx, over: idx });
+      },
+      onPointerMove: (e) => {
+        const d = dragRef.current;
+        if (!d) return;
+        e.preventDefault();
+        const over = insertionIndex(d.list, e.clientY);
+        if (over !== d.over) { d.over = over; setDrag({ dayId: d.dayId, from: d.from, over }); }
+      },
+      onPointerUp: finish,
+      onPointerCancel: (e) => { dragRef.current = null; setDrag(null); try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* */ } },
+      onKeyDown: (e) => {
+        // Teclado: ↑/↓ movem um passo (mesma ação do menu ⋯ › Mover).
+        if (e.key === "ArrowUp" && idx > 0) { e.preventDefault(); void doMove(ordered, ordered[idx], -1); }
+        if (e.key === "ArrowDown" && idx < ordered.length - 1) { e.preventDefault(); void doMove(ordered, ordered[idx], 1); }
+      },
+    };
+  }
   async function doMove(ordered: WorkoutExerciseWithExercise[], we: WorkoutExerciseWithExercise, dir: -1 | 1) {
     const { error } = await moveExercise(supabase, ordered, we.id, dir);
     if (error) toast.error(error); else await reload();
@@ -238,7 +289,19 @@ export function PlanEditor({ plan, planId, library, reload, onGenerate, isGenera
         subtitle={statusLine}
         back
         backHref="/app/treinos"
-        actions={<PlanActionsMenu label={`Ações do plano ${plan.name}`} items={planMenu} />}
+        actions={
+          <div className="flex items-center gap-1">
+            <Link
+              href={`/app/ia?contexto=treino&ask=${encodeURIComponent(`Sobre o meu plano "${plan.name}": `)}`}
+              aria-label="Perguntar ao Coach sobre este plano"
+              title="Perguntar ao Coach"
+              className="flex h-11 w-11 items-center justify-center rounded-lg text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-edn-primary"
+            >
+              <Bot className="h-5 w-5" aria-hidden />
+            </Link>
+            <PlanActionsMenu label={`Ações do plano ${plan.name}`} items={planMenu} />
+          </div>
+        }
       />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(280px,1fr)] lg:items-start">
@@ -311,6 +374,10 @@ export function PlanEditor({ plan, planId, library, reload, onGenerate, isGenera
                             onMove={(dir) => doMove(ordered, we, dir)}
                             onRemove={() => doRemove(we)}
                             history={showEvolution ? exerciseHistory[we.exercise_id] : undefined}
+                            dragHandleProps={ordered.length > 1 ? dragHandlers(ordered, day.id, idx) : undefined}
+                            dragging={drag?.dayId === day.id && drag.from === idx}
+                            dropBefore={drag?.dayId === day.id && drag.over === idx && drag.over !== drag.from && drag.over !== drag.from + 1}
+                            dropAfter={drag?.dayId === day.id && drag.over === ordered.length && idx === ordered.length - 1 && drag.from !== ordered.length - 1}
                           />
                         ))}
                       </ul>
