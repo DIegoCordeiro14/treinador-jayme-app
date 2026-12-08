@@ -14,6 +14,10 @@ import { BarcodeInput, type BarcodeHit } from '@/components/edn/barcode-input';
 import { householdGrams } from '@/lib/nutrition/portion-engine';
 import { recipeAsFood, type Recipe } from '@/components/edn/my-recipes';
 import { schemaHas } from '@/lib/supabase/schema-probe';
+import { MealReview } from '@/components/edn/meal-review';
+import { ClarificationQuestions, HiddenIngredientQuestions, ConsumptionFraction, pickQuestions, type ClarificationQuestion } from '@/components/edn/meal-questions';
+import { describeUtensil, type Utensil } from '@/components/edn/my-utensils';
+import { listDrafts, saveDraft, removeDraft, isOnline, DRAFTS_EVENT, type MealDraft } from '@/lib/nutrition/meal-drafts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Food = any;
@@ -24,7 +28,9 @@ interface Row { name: string; quantity: number; unit: string; preparation: strin
   qualityLevel?: 'high' | 'medium' | 'low' | null; brand?: string | null; external_code?: string | null;
   itemId?: string | null; hidden?: string[]; evidence?: string[];
   /** método de quantidade já conhecido (ex.: 'package' quando veio do código de barras) */
-  method?: string | null; }
+  method?: string | null;
+  /** conteúdo da embalagem (código de barras) — para as frações "inteira / metade / um quarto" */
+  packageQty?: number | null; }
 
 const MEALS = [['cafe','Café'],['almoco','Almoço'],['lanche','Lanche'],['jantar','Jantar'],['ceia','Ceia'],['outro','Outro']] as const;
 // preparos reconhecidos pelo motor de cálculo (fator de óleo/empanado)
@@ -64,6 +70,13 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
   const [analysis, setAnalysis] = useState<{ model: string; prompt_version: string; mode: string } | null>(null);
   const [visionMode] = useState<'fast' | 'auto' | 'precision'>('auto');
   const [showBarcode, setShowBarcode] = useState(false);
+  // NV3 · Onda 5: várias fotos (ângulos), perguntas respondidas, utensílio padrão, rascunhos offline, erro de foto inline
+  const [images, setImages] = useState<{ data: string; mediaType: string; label?: string }[]>([]);
+  const [answered, setAnswered] = useState<Record<string, string>>({});
+  const [hiddenAnswers, setHiddenAnswers] = useState<Record<string, 'sim' | 'nao' | 'naosei'>>({});
+  const [utensil, setUtensil] = useState<Utensil | null>(null);
+  const [drafts, setDrafts] = useState<MealDraft[]>([]);
+  const [imageError, setImageError] = useState<{ issues: string[]; advice: string | null } | null>(null);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [fit, setFit] = useState<any>(null);
@@ -81,16 +94,24 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
     const { data } = await supabase.from('user_meal_templates').select('meal, signature, items, times_used').eq('user_id', user.id).order('last_used', { ascending: false }).limit(4);
     setTemplates(data ?? []);
     // receitas do atleta (migração 03) entram na busca como alimento próprio
+    try { if (await schemaHas(supabase, 'user_utensils', ['id', 'kind', 'is_default'])) { const { data: ut } = await supabase.from('user_utensils').select('id, kind, label, diameter_cm, capacity_ml, length_cm, width_cm, height_cm, is_default').eq('user_id', user.id).eq('is_default', true).limit(1); setUtensil(((ut ?? [])[0] as Utensil) ?? null); } } catch { /* sem tabela */ }
     try { if (await schemaHas(supabase, 'user_recipes', ['id', 'name', 'per_100g'])) { const { data: rc } = await supabase.from('user_recipes').select('id, name, method, raw_weight_g, cooked_weight_g, servings, per_100g, ingredients').eq('user_id', user.id).limit(30); setRecipes((rc ?? []) as Recipe[]); } } catch { /* sem tabela */ }
   }, [supabase]);
   useEffect(() => { if (open) loadTemplates(); }, [open, loadTemplates]);
+  // rascunhos offline: lista ao abrir, reage a mudanças e à volta da conexão
+  useEffect(() => {
+    const refresh = () => setDrafts(listDrafts());
+    refresh();
+    window.addEventListener(DRAFTS_EVENT, refresh); window.addEventListener('online', refresh);
+    return () => { window.removeEventListener(DRAFTS_EVENT, refresh); window.removeEventListener('online', refresh); };
+  }, [open]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   function useTemplate(t: any) {
     setRows((t.items ?? []).map((f: any) => ({ name: f.name, quantity: f.quantity ?? 100, unit: f.unit ?? 'g', preparation: f.preparation ?? null, confidence: null, serving_size: f.serving_size ?? 100, serving_unit: f.serving_unit ?? 'g', calories: f.calories ?? 0, protein: f.protein ?? 0, carbohydrates: f.carbohydrates ?? 0, fat: f.fat ?? 0, fiber: f.fiber ?? null, food_id: f.food_id ?? null })));
     if (t.meal) setMeal(t.meal);
     toast('Refeição habitual carregada — ajuste se precisar.');
   }
-  const reset = () => { setRows([]); setNotes(''); setPhoto(null); setSearch(''); setResults([]); setTextInput(''); setSource('manual'); setFit(null); setDescription(''); setVision(null); setAnalysis(null); };
+  const reset = () => { setRows([]); setNotes(''); setPhoto(null); setSearch(''); setResults([]); setTextInput(''); setSource('manual'); setFit(null); setDescription(''); setVision(null); setAnalysis(null); setImages([]); setAnswered({}); setHiddenAnswers({}); setImageError(null); };
 
   // ── Busca na base ──
   const doSearch = useCallback(async (q: string) => {
@@ -152,7 +173,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
     let qty: number | undefined;
     if (m) { const v = parseFloat(m[1].replace(',', '.')); qty = /^l$/i.test(m[2]) ? v * 1000 : /^kg$/i.test(m[2]) ? v * 1000 : v; }
     addFood({ ...hit.food, external_code: hit.code }, qty);
-    setRows((x) => x.map((y, i) => (i === x.length - 1 ? { ...y, method: 'package', external_code: hit.code } : y)));
+    setRows((x) => x.map((y, i) => (i === x.length - 1 ? { ...y, method: 'package', external_code: hit.code, packageQty: qty ?? null } : y)));
     setShowBarcode(false);
     toast.success(`${hit.food.name}${hit.food.brand ? ` (${hit.food.brand})` : ''}: embalagem ${hit.quantity ?? ''} — ajuste quanto você consumiu.`);
   }
@@ -175,14 +196,22 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
   }
 
   async function analyze(payload: { image?: string; mediaType?: string; text?: string; images?: { data: string; mediaType: string; label?: string }[] }, src: 'photo'|'voice'|'text') {
-    setBusy(true); setSource(src); analyzeStart.t = Date.now();
+    setBusy(true); setSource(src); analyzeStart.t = Date.now(); setImageError(null);
+    // sem internet: a foto/texto vira rascunho no aparelho (tela 25) — nada é inventado offline
+    if (!isOnline()) {
+      saveDraft({ meal, photo: payload.image ? { b64: payload.image, type: payload.mediaType ?? 'image/jpeg' } : null, text: payload.text ?? null, label: payload.text ? payload.text.slice(0, 60) : 'Foto da refeição' });
+      toast('Sem internet agora. Guardei como rascunho — analiso quando a conexão voltar.');
+      setBusy(false); return;
+    }
+    const mode = (payload.images?.length ?? 0) >= 2 ? 'precision' : visionMode;
+    const knownUtensil = utensil ? describeUtensil(utensil) : undefined;
     try {
-      const r = await fetch('/api/nutrition/analyze-meal', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ...payload, mode: visionMode }) });
+      const r = await fetch('/api/nutrition/analyze-meal', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ...payload, mode, knownUtensil }) });
       const d = await r.json();
       if (!r.ok) { toast.error(d?.error ?? 'Não consegui analisar'); setBusy(false); return; }
       setVision(d.vision ?? null); setAnalysis(d.analysis ?? null);
       if (d.vision && d.vision.imageQuality && d.vision.imageQuality.usable === false) {
-        toast.error(d.vision.imageQuality.advice || 'Foto difícil de ler — tente com mais luz e mais perto.');
+        setImageError({ issues: d.vision.imageQuality.issues ?? [], advice: d.vision.imageQuality.advice ?? null });
       }
       // resolução em PARALELO (antes era sequencial: 5 itens = 5 buscas em fila)
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -203,10 +232,45 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
       const confs = newRows.map(r => r.confidence).filter((c): c is number => c != null);
       const { data: { user } } = await supabase.auth.getUser();
       if (user) fitRowToSchema(supabase, 'nutrition_vision_events', { user_id: user.id, kind: newRows.length ? 'photo_analysis_success' : 'photo_analysis_failure', source: src, items_detected: newRows.length, avg_confidence: confs.length ? confs.reduce((a,b)=>a+b,0)/confs.length : null, latency_ms: Date.now() - analyzeStart.t,
-        model: d.analysis?.model ?? null, prompt_version: d.analysis?.prompt_version ?? null, mode: d.analysis?.mode ?? null }, ['model', 'prompt_version', 'mode'])
+        model: d.analysis?.model ?? null, prompt_version: d.analysis?.prompt_version ?? null, mode: d.analysis?.mode ?? null, scale_reference: knownUtensil ? 'utensil' : (d.vision?.scaleReferences?.length ? 'visual' : null) }, ['model', 'prompt_version', 'mode', 'scale_reference'])
         .then((ev) => supabase.from('nutrition_vision_events').insert(ev)).then(() => {}, () => {});
-    } catch { toast.error('Erro ao analisar'); }
+    } catch {
+      if (!isOnline()) { saveDraft({ meal, photo: payload.image ? { b64: payload.image, type: payload.mediaType ?? 'image/jpeg' } : null, text: payload.text ?? null, label: payload.text ? payload.text.slice(0, 60) : 'Foto da refeição' }); toast('A conexão caiu. Guardei como rascunho.'); }
+      else toast.error('Erro ao analisar');
+    }
     setBusy(false);
+  }
+
+  /** Foto adicional ("+ outro ângulo"): reanalisa com todas as imagens em modo precisão. */
+  async function analyzeWithImages(next: { data: string; mediaType: string; label?: string }[]) {
+    setImages(next);
+    if (next.length === 1) return analyze({ image: next[0].data, mediaType: next[0].mediaType }, 'photo');
+    return analyze({ images: next }, 'photo');
+  }
+  async function onExtraPhoto(file: File) {
+    const conv = await fileToJpeg(file);
+    const b64 = conv?.b64 ?? await new Promise<string>((res, rej) => { const rd = new FileReader(); rd.onload = () => res(String(rd.result).split(',')[1]); rd.onerror = rej; rd.readAsDataURL(file); }).catch(() => '');
+    if (!b64) { toast.error('Não consegui ler a imagem'); return; }
+    const type = conv ? 'image/jpeg' : (file.type || 'image/jpeg');
+    const next = [...images, { data: b64, mediaType: type, label: images.length === 1 ? 'ângulo lateral' : `foto ${images.length + 1}` }].slice(0, 3);
+    await analyzeWithImages(next);
+  }
+  /** Rascunho offline → análise normal (só com internet). */
+  async function processDraft(d: MealDraft) {
+    if (!isOnline()) { toast('Ainda sem internet.'); return; }
+    removeDraft(d.id); setMeal(d.meal);
+    if (d.photo) { setPhoto(d.photo); setImages([{ data: d.photo.b64, mediaType: d.photo.type, label: 'foto de cima' }]); await analyze({ image: d.photo.b64, mediaType: d.photo.type }, 'photo'); }
+    else if (d.text) { setTextInput(d.text); await analyze({ text: d.text }, 'text'); }
+  }
+  /** Resposta a pergunta de esclarecimento: refaz a busca do item com a opção escolhida; nada é assumido. */
+  async function answerClarification(q: ClarificationQuestion, option: string) {
+    setAnswered((a) => ({ ...a, [q.itemId + q.question]: option }));
+    const idx = rows.findIndex((r) => r.itemId === q.itemId);
+    if (idx < 0) return;
+    const r = rows[idx];
+    const { best } = await resolveCandidate(`${r.aiName ?? r.name} ${option}`);
+    if (best && best.name !== r.name) { swapFood(idx, best); toast(`${r.name} → ${best.name}`); }
+    else if (!best) toast(`Mantive ${r.name}; não achei "${option}" na base.`);
   }
 
   // Converte QUALQUER foto (inclusive HEIC do iPhone) para JPEG reduzido — evita
@@ -234,12 +298,12 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
       // fallback: envia como está se a conversão falhar
       try {
         const b64 = await new Promise<string>((res, rej) => { const rd = new FileReader(); rd.onload = () => res(String(rd.result).split(',')[1]); rd.onerror = rej; rd.readAsDataURL(file); });
-        setPhoto({ b64, type: file.type || 'image/jpeg' });
+        setPhoto({ b64, type: file.type || 'image/jpeg' }); setImages([{ data: b64, mediaType: file.type || 'image/jpeg', label: 'foto de cima' }]);
         analyze({ image: b64, mediaType: file.type || 'image/jpeg' }, 'photo');
       } catch { toast.error('Não consegui ler a imagem'); setBusy(false); }
       return;
     }
-    setPhoto({ b64: conv.b64, type: 'image/jpeg' });
+    setPhoto({ b64: conv.b64, type: 'image/jpeg' }); setImages([{ data: conv.b64, mediaType: 'image/jpeg', label: 'foto de cima' }]);
     analyze({ image: conv.b64, mediaType: 'image/jpeg' }, 'photo');
   }
 
@@ -257,7 +321,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
     const b64 = conv?.b64 ?? await new Promise<string>((res, rej) => { const rd = new FileReader(); rd.onload = () => res(String(rd.result).split(',')[1]); rd.onerror = rej; rd.readAsDataURL(file); }).catch(() => '');
     if (!b64) { toast.error('Não consegui ler a imagem'); setBusy(false); return; }
     const type = conv ? 'image/jpeg' : (file.type || 'image/jpeg');
-    setPhoto({ b64, type });
+    setPhoto({ b64, type }); setImages([{ data: b64, mediaType: type, label: 'foto de cima' }]);
     analyze({ image: b64, mediaType: type }, 'photo');
   }
 
@@ -325,7 +389,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
     try {
       const corr = rows.filter((r) => r.aiQuantity != null && r.quantity !== r.aiQuantity);
       if (corr.length && (await schemaHas(supabase, 'food_portion_corrections', ['id', 'food_name', 'corrected_quantity']))) {
-        void supabase.from('food_portion_corrections').insert(corr.map((r) => ({ user_id: user.id, analysis_id: analysisId, food_name: r.name.toLowerCase(), food_id: r.food_id ?? null, estimated_quantity: r.aiQuantity, corrected_quantity: r.quantity, unit: r.unit, method: HOUSEHOLD.includes(r.unit) ? 'household' : 'visual_user', model: analysis?.model ?? null, prompt_version: analysis?.prompt_version ?? null }))).then(() => {}, () => {});
+        void supabase.from('food_portion_corrections').insert(corr.map((r) => ({ user_id: user.id, analysis_id: analysisId, food_name: r.name.toLowerCase(), food_id: r.food_id ?? null, estimated_quantity: r.aiQuantity, corrected_quantity: r.quantity, unit: r.unit, method: HOUSEHOLD.includes(r.unit) ? 'household' : 'visual_user', model: analysis?.model ?? null, prompt_version: analysis?.prompt_version ?? null, scale_reference: utensil ? 'utensil' : null, utensil_id: utensil?.id ?? null }))).then(() => {}, () => {});
       }
     } catch { /* best-effort */ }
     fitRowToSchema(supabase, 'nutrition_vision_events', { user_id: user.id, kind: 'meal_logged', source, items_confirmed: foodRows.length, items_corrected: itemsCorrected, avg_confidence: calc.avgConfidence, analysis_id: analysisId, mode: analysis?.mode ?? source, model: analysis?.model ?? null, prompt_version: analysis?.prompt_version ?? null }, ['analysis_id', 'mode', 'model', 'prompt_version'])
@@ -391,6 +455,29 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
           </div>
         )}
 
+        {!fit && drafts.length > 0 && rows.length === 0 && (
+          <div className="rounded-xl border border-zinc-700 bg-black/20 p-3 space-y-1.5" aria-label="Rascunhos guardados sem internet">
+            <p className="text-[11px] font-semibold text-zinc-300">Rascunhos guardados sem internet</p>
+            {drafts.map((d) => (
+              <div key={d.id} className="flex items-center gap-2 text-[11px] text-zinc-300">
+                <span className="flex-1 truncate">{d.label} · {new Date(d.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
+                <button type="button" onClick={() => processDraft(d)} disabled={busy || !isOnline()} className="min-h-[32px] rounded-lg bg-edn-primary px-2 text-[11px] font-bold text-edn-on-primary disabled:opacity-50">{isOnline() ? 'Analisar agora' : 'sem internet'}</button>
+                <button type="button" onClick={() => removeDraft(d.id)} aria-label="Descartar rascunho" className="p-1 text-zinc-500"><Trash2 className="h-3.5 w-3.5" /></button>
+              </div>
+            ))}
+          </div>
+        )}
+        {!fit && imageError && (
+          <div className="rounded-xl border border-amber-300/40 bg-amber-300/5 p-3 space-y-2" role="alert">
+            <p className="text-sm font-semibold text-zinc-100">Não consegui ler bem a foto</p>
+            <p className="text-xs text-zinc-300">{imageError.advice || 'Tente com mais luz, mais perto e com o prato inteiro visível.'}{imageError.issues.length ? ` (${imageError.issues.join(', ')})` : ''}</p>
+            <div className="flex flex-wrap gap-2">
+              <label className="min-h-[40px] inline-flex items-center rounded-lg bg-edn-primary px-3 text-sm font-bold text-edn-on-primary cursor-pointer">Tirar outra foto<input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setImages([]); onPhoto(f); } }} /></label>
+              <button type="button" onClick={() => { setImageError(null); document.getElementById('meal-text-input')?.focus(); }} className="min-h-[40px] rounded-lg border border-zinc-700 px-3 text-sm text-zinc-200">Descrever por texto</button>
+              <button type="button" onClick={() => { setImageError(null); document.getElementById('meal-search-input')?.focus(); }} className="min-h-[40px] rounded-lg border border-zinc-700 px-3 text-sm text-zinc-200">Buscar na base</button>
+            </div>
+          </div>
+        )}
         {pendingFile && (
           <div className="rounded-xl border border-edn-cardio/40 bg-edn-cardio/5 p-3 space-y-2" role="dialog" aria-label="Consentimento para a foto">
             <p className="text-sm font-semibold text-zinc-100">Antes da primeira foto</p>
@@ -414,11 +501,11 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
           <button type="button" onClick={() => setShowBarcode((v) => !v)} aria-pressed={showBarcode} className="flex flex-col items-center gap-1 py-2 rounded-lg bg-zinc-800 text-zinc-200 text-[11px] font-semibold"><Barcode className="h-4 w-4" />Código</button>
         </div>
         {showBarcode && <BarcodeInput onFound={onBarcode} onClose={() => setShowBarcode(false)} />}
-        <input value={textInput} onChange={e=>setTextInput(e.target.value)} placeholder='ex.: 150g arroz, 180g frango, 100g feijão' className="w-full bg-zinc-800 rounded-lg p-2 text-sm text-zinc-100" />
+        <input id="meal-text-input" value={textInput} onChange={e=>setTextInput(e.target.value)} placeholder='ex.: 150g arroz, 180g frango, 100g feijão' className="w-full bg-zinc-800 rounded-lg p-2 text-sm text-zinc-100" />
 
         {/* busca manual */}
         <div className="relative">
-          <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar alimento na base…" className="w-full bg-zinc-800 rounded-lg p-2 text-sm text-zinc-100" />
+          <input id="meal-search-input" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar alimento na base…" className="w-full bg-zinc-800 rounded-lg p-2 text-sm text-zinc-100" />
           {results.length > 0 && (
             <div className="absolute z-10 mt-1 w-full bg-zinc-800 border border-zinc-700 rounded-lg max-h-48 overflow-y-auto">
               {results.map((f, i) => <button key={i} onClick={() => addFood(f)} className="w-full text-left px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-700 flex justify-between gap-2"><span className="min-w-0 truncate">{f.name}{f.brand?` · ${f.brand}`:''}<Badge origin={f.origin} level={f.quality?.level} /></span><span className="shrink-0 text-[10px] text-zinc-500">{f.calories} kcal/{f.serving_size ?? 100}{f.serving_unit}</span></button>)}
@@ -475,24 +562,31 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
                     {r.origin && <Badge origin={r.origin} level={r.qualityLevel} />}
                     {r.ambiguous && r.calories === 0 && <span className="text-[10px] text-amber-300">dois candidatos parecidos — escolha acima</span>}
                   </div>
+                  {(() => { const c = preview?.items[i]; if (!c) return null; const low = c.confidence != null && c.confidence < 0.55; return (
+                    <p className="mt-0.5 text-[10px] tabular-nums text-zinc-400">{c.calories_kcal} kcal{c.range ? ` · ${c.range.calories_kcal[0]}–${c.range.calories_kcal[1]}` : ''} · {c.protein_g} g P{low ? <span className="ml-1 text-amber-300">· confira a porção</span> : null}{r.evidence?.length ? <span className="ml-1 text-zinc-600">· {r.evidence.slice(0, 2).join(', ')}</span> : null}</p>
+                  ); })()}
+                  {r.method === 'package' && r.packageQty ? <ConsumptionFraction packageQty={r.packageQty} unit={r.unit} value={r.quantity} onChange={(q) => setRows((x) => x.map((y, j) => (j === i ? { ...y, quantity: q } : y)))} /> : null}
                 </div>
                 <button onClick={()=>setRows(x=>x.filter((_,j)=>j!==i))} aria-label={`Remover ${r.name}`} className="p-2 text-zinc-500 hover:text-red-400"><Trash2 className="h-4 w-4" /></button>
               </div>
             ))}
-            {source === 'photo' && (
+            {vision?.clarificationQuestions?.length ? <ClarificationQuestions questions={pickQuestions(vision.clarificationQuestions, 2).filter((q) => rows.some((r) => r.itemId === q.itemId))} answered={answered} onAnswer={answerClarification} /> : null}
+            {source === 'photo' && rows.some((r) => r.hidden?.length) ? (
+              <HiddenIngredientQuestions hidden={rows.flatMap((r) => r.hidden ?? [])} alreadyFried={rows.some((r) => /frit|empan/i.test(r.preparation ?? ''))} answered={hiddenAnswers}
+                onAnswer={(k, a, add) => { setHiddenAnswers((h) => ({ ...h, [k]: a })); if (a === 'sim' && add) addHidden(add.query, add.grams); }} />
+            ) : source === 'photo' ? (
               <div className="rounded-lg border border-edn-warning/30 bg-edn-warning/5 p-2">
                 <p className="text-[11px] text-edn-warning font-semibold">Pode ter faltado algo que a foto não mostra?</p>
                 <div className="mt-1 flex flex-wrap gap-1.5">{HIDDEN.map(([q, l, g]) => <button key={q} type="button" onClick={() => addHidden(q, g)} className="rounded-full border border-zinc-700 px-2.5 py-1 text-[11px] text-zinc-200">+ {l}</button>)}</div>
               </div>
+            ) : null}
+            {source === 'photo' && images.length > 0 && images.length < 3 && (
+              <label className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-zinc-700 px-3 text-[11px] text-zinc-200 cursor-pointer">
+                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />} + outro ângulo (melhora a porção)
+                <input type="file" accept="image/*" capture="environment" className="hidden" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) onExtraPhoto(f); }} />
+              </label>
             )}
-            {preview && (
-              <div className="rounded-xl border border-edn-primary/30 bg-edn-primary/5 p-3" aria-live="polite">
-                <p className="text-[11px] font-semibold text-zinc-400">{source === 'photo' ? 'Estimativa — porções vindas da foto, confira' : 'Total desta refeição'}</p>
-                <p className="text-lg font-black text-zinc-100 tabular-nums">{preview.totals.calories_kcal} kcal{source === 'photo' && <span className="text-xs font-semibold text-zinc-500"> · faixa {Math.round(preview.totals.calories_kcal * 0.85)}–{Math.round(preview.totals.calories_kcal * 1.15)}</span>}</p>
-                <p className="text-[12px] text-zinc-300 tabular-nums">{preview.totals.protein_g} g proteína · {preview.totals.carbs_g} g carboidrato · {preview.totals.fat_g} g gordura</p>
-                <p className="text-[11px] text-zinc-500 mt-1">Calculado pela base de alimentos do app, não pela IA.</p>
-              </div>
-            )}
+            {preview && <MealReview calc={preview} rows={rows} source={source} description={description} notes={notes} knownScale={utensil ? `escala: ${utensil.label}` : (vision?.scaleReferences?.length ? `escala: ${vision.scaleReferences[0]}` : null)} />}
             <button onClick={save} disabled={busy || rows.some(r=>r.calories===0)} className="w-full py-2.5 rounded-xl bg-edn-primary text-edn-on-primary font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50">{busy?<Loader2 className="h-4 w-4 animate-spin" />:<CheckCircle2 className="h-4 w-4" />}Confirmar refeição</button>
           </div>
         )}

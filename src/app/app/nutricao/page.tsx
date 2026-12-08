@@ -24,6 +24,8 @@ import { MealLogger } from '@/components/edn/meal-logger';
 import { TodayMeals } from '@/components/edn/today-meals';
 import { MyUtensils } from '@/components/edn/my-utensils';
 import { MyRecipes } from '@/components/edn/my-recipes';
+import { PortionCorrectionsCard } from '@/components/edn/portion-corrections-card';
+import { MealHistory } from '@/components/edn/meal-history';
 import { FoodConsistencyCard } from '@/components/edn/food-consistency-card';
 import { MetabolicCalibrationCard } from '@/components/edn/metabolic-calibration-card';
 import { NutritionDecisionCard } from '@/components/edn/nutrition-decision-card';
@@ -401,6 +403,8 @@ export default function NutricaoPage() {
         <MyUtensils />
         <MyRecipes />
       </div>
+      <MealHistory days={7} />
+      <PortionCorrectionsCard />
       {/* ════ Plano Nutricional EDN — card único ════ */}
       <div className={cn('rounded-2xl bg-gradient-to-br p-4 text-zinc-100', gradientClass)}>
         {/* Cabeçalho */}
