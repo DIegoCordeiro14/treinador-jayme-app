@@ -1,0 +1,210 @@
+-- ============================================================================
+-- PROPOSTA (NÃO APLICAR) — Coach EDN · Fase 24 · Exercise Motion Engine
+-- Tabela `exercise_media`: N mídias por exercício (ângulo × formato × versão),
+-- com revisão dupla (metodológica + técnica), licença e controle de offline.
+--
+-- Regras de desenho:
+--   1. `exercises.youtube_url` e `exercises.gif_url` NÃO são tocados. O caminho atual
+--      continua funcionando até o último exercício ter mídia aprovada.
+--   2. O app só enxerga a view `exercise_media_approved`. Mídia pendente/rejeitada
+--      nunca chega ao cliente.
+--   3. `offline_allowed` nasce FALSE: só a licença libera cópia local.
+--   4. Reversível: `drop view …; drop table …; drop type …;` (bloco no fim) sem
+--      afetar nada do que existe hoje.
+--
+-- Este arquivo é para leitura e discussão. A migração real sai de
+-- supabase/migrations/ depois da aprovação do dono do produto.
+-- ============================================================================
+
+-- ---------- Tipos --------------------------------------------------------------
+-- create type public.exercise_media_type as enum (
+--   'video_mp4',   -- principal: H.264 yuv420p, 480p, sem áudio, 2–4 s, loop
+--   'video_webm',  -- opcional (VP9/AV1) como <source> extra
+--   'webp_anim',   -- fallback animado quando <video> falhar
+--   'poster',      -- WebP estático, 1 frame representativo (sempre existe)
+--   'thumbnail'    -- WebP ≤ 240 px para listas
+-- );
+
+-- create type public.exercise_media_angle as enum (
+--   'front', 'side', 'back', 'three_quarter', 'top'
+-- );
+
+-- create type public.exercise_media_source as enum (
+--   'in_house',          -- gravado/animado pela equipe EDN
+--   'licensed_vendor',   -- pacote licenciado de terceiro (contrato arquivado)
+--   'free_exercise_db',  -- domínio público (Unlicense) — fotos estáticas, só poster/thumb
+--   'everkinetic',       -- CC-BY-SA 4.0 — exige atribuição e share-alike
+--   'other'
+-- );
+
+-- create type public.exercise_review_status as enum (
+--   'pending', 'approved', 'rejected', 'needs_changes'
+-- );
+
+-- ---------- Tabela -------------------------------------------------------------
+-- create table public.exercise_media (
+--   media_id                   uuid primary key default gen_random_uuid(),
+--   exercise_id                uuid not null references public.exercises(id) on delete cascade,
+--
+--   -- O que é a mídia
+--   media_type                 public.exercise_media_type not null,
+--   camera_angle               public.exercise_media_angle not null default 'front',
+--   media_url                  text not null,        -- URL pública versionada: .../v{version}-{checksum8}.{ext}
+--   thumbnail_url              text,                 -- obrigatório para video_*/webp_anim (checado por trigger)
+--   poster_url                 text,                 -- obrigatório para video_*/webp_anim
+--   duration_ms                integer check (duration_ms is null or duration_ms between 500 and 15000),
+--   file_size                  bigint not null check (file_size > 0),
+--   resolution_w               smallint not null check (resolution_w between 64 and 1920),
+--   resolution_h               smallint not null check (resolution_h between 64 and 1920),
+--   fps                        smallint check (fps is null or fps between 12 and 60),
+--   mime_type                  text not null,        -- 'video/mp4', 'video/webm', 'image/webp'
+--
+--   -- Conteúdo didático (pode divergir do exercício quando o ângulo destaca outro músculo)
+--   primary_muscles            text[] not null default '{}',
+--   secondary_muscles          text[] not null default '{}',
+--   alt_text                   text not null,        -- descrição do movimento em PT-BR (TalkBack / reduced motion)
+--
+--   -- Origem e licença
+--   source                     public.exercise_media_source not null,
+--   license                    text not null,        -- SPDX quando existir: 'Unlicense', 'CC-BY-SA-4.0', 'Proprietary-EDN', 'Vendor-Contract-2026-01'
+--   license_url                text,
+--   attribution                text,                 -- texto exibido no app quando a licença exigir
+--   attribution_required       boolean not null default false,
+--   offline_allowed            boolean not null default false,  -- cópia local permitida pela licença?
+--
+--   -- Revisão dupla (bloco M-08: nunca mídia errada no exercício)
+--   methodology_review_status  public.exercise_review_status not null default 'pending',
+--   methodology_reviewed_by    uuid references auth.users(id),
+--   methodology_reviewed_at    timestamptz,
+--   methodology_notes          text,
+--   technical_review_status    public.exercise_review_status not null default 'pending',
+--   technical_reviewed_by      uuid references auth.users(id),
+--   technical_reviewed_at      timestamptz,
+--   technical_notes            text,
+--
+--   -- Versionamento / integridade
+--   version                    integer not null default 1 check (version >= 1),
+--   checksum                   text not null,        -- sha256 hex do arquivo final
+--   is_active                  boolean not null default true,   -- false = aposentada (mantida para histórico)
+--   superseded_by              uuid references public.exercise_media(media_id),
+--
+--   created_at                 timestamptz not null default now(),
+--   updated_at                 timestamptz not null default now(),
+--
+--   constraint exercise_media_attr_chk
+--     check (attribution_required = false or (attribution is not null and length(attribution) > 0)),
+--   constraint exercise_media_checksum_chk
+--     check (checksum ~ '^[0-9a-f]{64}$')
+-- );
+
+-- comment on table public.exercise_media is
+--   'Mídias de demonstração por exercício (Fase 24). O app lê só a view exercise_media_approved.';
+
+-- ---------- Índices ------------------------------------------------------------
+-- create index exercise_media_exercise_idx on public.exercise_media (exercise_id) where is_active;
+-- create index exercise_media_review_idx   on public.exercise_media (methodology_review_status, technical_review_status) where is_active;
+
+-- Uma mídia APROVADA e ativa por (exercício, ângulo, tipo). Versões antigas ficam is_active=false.
+-- create unique index exercise_media_one_approved_idx
+--   on public.exercise_media (exercise_id, camera_angle, media_type)
+--   where is_active
+--     and methodology_review_status = 'approved'
+--     and technical_review_status  = 'approved';
+
+-- Checksum único por arquivo físico (evita duplicar o mesmo clipe em dois exercícios por engano).
+-- create unique index exercise_media_checksum_idx on public.exercise_media (checksum) where is_active;
+
+-- ---------- Triggers -----------------------------------------------------------
+-- create or replace function public.exercise_media_touch() returns trigger language plpgsql as $$
+-- begin
+--   new.updated_at := now();
+--   -- vídeo/animação sem poster+thumb não pode existir (o player depende deles em todos os estados)
+--   if new.media_type in ('video_mp4','video_webm','webp_anim')
+--      and (new.poster_url is null or new.thumbnail_url is null) then
+--     raise exception 'exercise_media: poster_url e thumbnail_url são obrigatórios para %', new.media_type;
+--   end if;
+--   -- nova versão aprovada aposenta a anterior do mesmo (exercício, ângulo, tipo)
+--   if new.methodology_review_status = 'approved' and new.technical_review_status = 'approved'
+--      and (old is null or old.methodology_review_status <> 'approved' or old.technical_review_status <> 'approved') then
+--     update public.exercise_media
+--        set is_active = false, superseded_by = new.media_id, updated_at = now()
+--      where exercise_id = new.exercise_id and camera_angle = new.camera_angle
+--        and media_type = new.media_type and media_id <> new.media_id and is_active;
+--   end if;
+--   return new;
+-- end $$;
+-- create trigger exercise_media_touch_trg
+--   before insert or update on public.exercise_media
+--   for each row execute function public.exercise_media_touch();
+
+-- ---------- View que o app consome ------------------------------------------------
+-- create or replace view public.exercise_media_approved
+-- with (security_invoker = true) as
+-- select m.media_id, m.exercise_id, m.media_type, m.camera_angle, m.media_url, m.thumbnail_url,
+--        m.poster_url, m.duration_ms, m.file_size, m.resolution_w, m.resolution_h, m.fps, m.mime_type,
+--        m.primary_muscles, m.secondary_muscles, m.alt_text,
+--        m.source, m.license, m.attribution, m.attribution_required, m.offline_allowed,
+--        m.version, m.checksum, m.updated_at
+--   from public.exercise_media m
+--  where m.is_active
+--    and m.methodology_review_status = 'approved'
+--    and m.technical_review_status  = 'approved';
+
+-- ---------- Kill switch por exercício (18-ROLLBACK-PLAN) -----------------------------
+-- Coluna aditiva e nula por padrão; não muda nenhuma leitura existente.
+-- alter table public.exercises add column if not exists motion_disabled boolean not null default false;
+-- comment on column public.exercises.motion_disabled is
+--   'true = este exercício volta ao YouTube/texto mesmo com mídia aprovada e flag ligada.';
+
+-- ---------- RLS -----------------------------------------------------------------
+-- alter table public.exercise_media enable row level security;
+--
+-- -- Leitura: qualquer usuário autenticado lê só o que está aprovado (a view herda via security_invoker).
+-- create policy exercise_media_read_approved on public.exercise_media
+--   for select to authenticated
+--   using (is_active and methodology_review_status = 'approved' and technical_review_status = 'approved');
+--
+-- -- Revisores enxergam tudo e atualizam status (claim 'edn_role' no JWT, mesma convenção dos outros módulos).
+-- create policy exercise_media_reviewer_all on public.exercise_media
+--   for all to authenticated
+--   using ((auth.jwt() -> 'app_metadata' ->> 'edn_role') in ('admin','reviewer'))
+--   with check ((auth.jwt() -> 'app_metadata' ->> 'edn_role') in ('admin','reviewer'));
+--
+-- -- Pipeline de ingestão usa service_role (bypassa RLS) — nunca a anon key.
+
+-- ---------- Storage (bucket) -----------------------------------------------------
+-- Bucket público `exercise-media` (ver 09-MEDIA-STORAGE-STRATEGY.md):
+-- insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+-- values ('exercise-media', 'exercise-media', true, 5242880,
+--         array['video/mp4','video/webm','image/webp'])
+-- on conflict (id) do nothing;
+--
+-- create policy "exercise-media public read" on storage.objects
+--   for select to public using (bucket_id = 'exercise-media');
+-- -- escrita: só service_role (sem policy para authenticated/anon).
+
+-- ---------- Exemplo de linha (ilustrativo) -----------------------------------------
+-- insert into public.exercise_media
+--   (exercise_id, media_type, camera_angle, media_url, thumbnail_url, poster_url, duration_ms, file_size,
+--    resolution_w, resolution_h, fps, mime_type, primary_muscles, secondary_muscles, alt_text,
+--    source, license, attribution_required, offline_allowed, version, checksum)
+-- values
+--   ('<uuid supino reto>', 'video_mp4', 'side',
+--    'https://<proj>.supabase.co/storage/v1/object/public/exercise-media/ex/<uuid>/side/v1-3f9a1c2b.mp4',
+--    'https://<proj>.supabase.co/storage/v1/object/public/exercise-media/ex/<uuid>/side/v1-3f9a1c2b.thumb.webp',
+--    'https://<proj>.supabase.co/storage/v1/object/public/exercise-media/ex/<uuid>/side/v1-3f9a1c2b.poster.webp',
+--    3200, 214532, 854, 480, 24, 'video/mp4',
+--    '{peitoral}', '{tríceps,deltoide anterior}',
+--    'Atleta deitado no banco, barra desce controlada até o peito e sobe até estender os cotovelos.',
+--    'in_house', 'Proprietary-EDN', false, true, 1,
+--    '3f9a1c2b…64 hex…');
+
+-- ---------- Rollback (reversível) ---------------------------------------------------
+-- drop view if exists public.exercise_media_approved;
+-- drop table if exists public.exercise_media;
+-- drop type if exists public.exercise_review_status;
+-- drop type if exists public.exercise_media_source;
+-- drop type if exists public.exercise_media_angle;
+-- drop type if exists public.exercise_media_type;
+-- alter table public.exercises drop column if exists motion_disabled;
+-- -- O bucket pode ficar: não afeta o app com a flag desligada.

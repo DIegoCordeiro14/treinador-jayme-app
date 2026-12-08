@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <title>Coach EDN · Protótipo Exercise Motion (Fase 24)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="proto-banner" role="note">
+    <strong>Protótipo</strong> — mídia de exemplo (fotos do free-exercise-db, domínio público, animadas por crossfade). <strong>Não é a animação final.</strong>
+  </div>
+
+  <header class="demo-bar">
+    <nav class="demo-nav" aria-label="Telas do protótipo">
+      <a href="#biblioteca" data-nav="biblioteca">Biblioteca</a>
+      <a href="#detalhes/supino-barra" data-nav="detalhes">Detalhes</a>
+      <a href="#executar" data-nav="executar">Execução</a>
+      <a href="#offline" data-nav="offline">Offline</a>
+      <a href="#estados" data-nav="estados">Estados</a>
+    </nav>
+    <div class="demo-toggles" aria-label="Simulações">
+      <label><input type="checkbox" id="tg-reduced" /> Movimento reduzido</label>
+      <label><input type="checkbox" id="tg-offline" /> Sem internet</label>
+      <label><input type="checkbox" id="tg-fail" /> Forçar falha</label>
+      <label><input type="checkbox" id="tg-desktop" /> Layout desktop</label>
+    </div>
+  </header>
+
+  <main id="app" class="app" aria-live="polite"></main>
+
+  <div id="overlay-root"></div>
+
+  <footer class="proto-footer">
+    <p>
+      Imagens: <a href="https://github.com/yuhonas/free-exercise-db" rel="noopener" target="_blank">free-exercise-db</a>
+      (yuhonas), licença <strong>Unlicense</strong> (domínio público) — cópia da licença em
+      <code>media/free-exercise-db/LICENSE-free-exercise-db.md</code>. Detalhes em <code>LICENSES.md</code>.
+      São 2 quadros estáticos por exercício; o "loop" aqui é um crossfade/ping-pong em CSS/JS só para simular
+      o comportamento do player. A animação final será produzida e revisada pela equipe (ver docs 08–18).
+    </p>
+    <p>Nenhum dado é enviado. Nada aqui promete resultado físico; é demonstração de interface.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
