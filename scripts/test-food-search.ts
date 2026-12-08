@@ -1,5 +1,5 @@
 // Busca de alimentos (base + Open Food Facts): normalização, variantes, líquido, ranking. npm run test:food-search
-import { normalizeOffHit, queryVariants, isLiquid, rankFoods, pickBest, matchScore, toFoodsRow, offSearchUrl, type FoodHit } from '../src/lib/nutrition/food-search';
+import { normalizeOffHit, queryVariants, isLiquid, rankFoods, pickBest, matchScore, toFoodsRow, offSearchUrl, originFromSource, type FoodHit } from '../src/lib/nutrition/food-search';
 
 let fail = 0;
 const ok = (c: unknown, msg: string) => { if (!c) { console.error('FAIL:', msg); fail++; } else console.log('ok:', msg); };
@@ -27,5 +27,10 @@ ok(pickBest('bebida energética monster', base) === null, 'sem casamento mínimo
 ok(matchScore('frango grelhado', 'Frango, peito, sem pele, grelhado') > 0.9 && matchScore('frango grelhado', 'Carne bovina acém moído cozido') < 0.3, 'pontuação por termos (ordem livre)');
 const row = toFoodsRow(monster!, 'bebida energética monster');
 ok(row.source === 'open_food_facts' && row.serving_unit === 'ml' && String(row.search_terms).includes('off:070847811169') && String(row.search_terms).includes('monster'), 'linha para gravar na base guarda consulta, marca e código');
+
+// NV3 · TBCA: coluna source → origem; TBCA ranqueia como base verificada (antes do OFF), nunca como estimativa
+ok(originFromSource('tbca') === 'tbca' && originFromSource('taco') === 'taco' && originFromSource('open_food_facts') === 'off' && originFromSource(null) === 'edn_base' && originFromSource('edn_base') === 'edn_base', 'originFromSource: tbca/taco/off/base');
+const tbcaArroz: FoodHit = { ...base[0], id: 't1', serving_unit: 'g', brand: null, name: 'Arroz polido cozido com óleo e sal', calories: 128, protein: 2.5, carbohydrates: 26.0, fat: 1.2, fiber: 1.0, source: 'tbca', origin: 'tbca' };
+ok(rankFoods('arroz cozido', [...off, tbcaArroz]).findIndex((f) => f.origin === 'tbca') === 0, 'TBCA antes do Open Food Facts quando casa com a consulta');
 
 if (fail) { console.error(`${fail} testes falharam`); process.exit(1); } else console.log('TODOS OS TESTES PASSARAM');

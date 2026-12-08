@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@/lib/supabase/server';
 import { nutritionErrorPayload } from '@/lib/edn/nutrition-error-handler';
-import { normalizeOffHit, offSearchUrl, queryVariants, rankFoods, toFoodsRow, isLiquid, type FoodHit, type OffHit } from '@/lib/nutrition/food-search';
+import { normalizeOffHit, offSearchUrl, queryVariants, rankFoods, toFoodsRow, isLiquid, type FoodHit, type OffHit, originFromSource } from '@/lib/nutrition/food-search';
 import { withQuality, isCacheable } from '@/lib/nutrition/food-quality';
 
 export const runtime = 'nodejs';
@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) { try {
   ]);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const base: FoodHit[] = ((baseRes.data ?? []) as any[]).map((f) => ({ ...f, serving_unit: f.serving_unit === 'ml' ? 'ml' : 'g', origin: f.source === 'taco' ? 'taco' : 'edn_base' }));
+  const base: FoodHit[] = ((baseRes.data ?? []) as any[]).map((f) => ({ ...f, serving_unit: f.serving_unit === 'ml' ? 'ml' : 'g', origin: originFromSource(f.source) }));
   const known = new Set(base.map((f) => `${f.name.toLowerCase()}|${(f.brand ?? '').toLowerCase()}`));
   // cache do OFF já gravado conta como base; o que ainda não existe entra como 'off' e é gravado agora
   // qualidade ANTES de ranquear/gravar: 'low' continua visível (com aviso) mas nunca entra na base

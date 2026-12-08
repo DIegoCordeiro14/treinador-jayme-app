@@ -1,10 +1,13 @@
-// Fontes dos dados nutricionais — créditos exigidos pelas licenças (TACO: reprodução com citação; Open Food Facts: ODbL)
+// Fontes dos dados nutricionais — créditos exigidos pelas licenças (TACO: reprodução com citação; TBCA: uso não comercial
+// com citação, subconjunto curado; Open Food Facts: ODbL)
 // e explicação, em PT-BR direto, do que é verificado e do que é estimativa. Referência: docs/nutrition-vision-v3/06-FOOD-SOURCE-STRATEGY.md
 import { Database, ShieldCheck, Globe, Sparkles } from 'lucide-react';
 
 export const NUTRITION_SOURCES = [
   { key: 'taco', icon: ShieldCheck, title: 'TACO — Tabela Brasileira de Composição de Alimentos', badge: 'verificado',
     text: 'NEPA/UNICAMP, 4ª edição (2011). Alimentos brasileiros analisados em laboratório. Reprodução permitida com citação da fonte.', url: 'https://www.nepa.unicamp.br/taco' },
+  { key: 'tbca', icon: ShieldCheck, title: 'TBCA — Tabela Brasileira de Composição de Alimentos', badge: 'verificado',
+    text: 'USP/FoRC, versão 7.3. Preparações brasileiras como se come em casa (arroz com óleo e sal, feijão com tempero, frango grelhado). Subconjunto curado, uso não comercial com citação da fonte.', url: 'https://www.tbca.net.br' },
   { key: 'edn_base', icon: Database, title: 'Base própria Coach EDN', badge: 'verificado',
     text: 'Entradas curadas pela equipe (pratos e preparos comuns, água, café, chá). Valores por 100 g/ml ou por porção indicada.' },
   { key: 'off', icon: Globe, title: 'Open Food Facts', badge: 'não verificado',
@@ -17,6 +20,7 @@ export function sourceBadge(origin?: string | null, qualityLevel?: 'high' | 'med
   if (origin === 'ai_estimate') return { label: 'estimativa', tone: 'warn' };
   if (origin === 'off') return qualityLevel === 'low' ? { label: 'rótulo inconsistente', tone: 'warn' } : { label: 'não verificado · OFF', tone: 'info' };
   if (origin === 'taco') return { label: 'TACO', tone: 'ok' };
+  if (origin === 'tbca') return { label: 'TBCA', tone: 'ok' };
   return { label: 'verificado', tone: 'ok' };
 }
 
@@ -40,7 +44,7 @@ export function NutritionSources({ compact = false }: { compact?: boolean }) {
           );
         })}
       </ul>
-      <p className="text-[11px] text-zinc-500">Dados do Open Food Facts © colaboradores, licença Open Database License (ODbL). TACO © NEPA/UNICAMP, citada conforme a licença da tabela.</p>
+      <p className="text-[11px] text-zinc-500">Dados do Open Food Facts © colaboradores, licença Open Database License (ODbL). TACO © NEPA/UNICAMP, citada conforme a licença da tabela. TBCA © USP/FoRC (tbca.net.br), subconjunto usado sem fins comerciais, com citação.</p>
     </section>
   );
 }

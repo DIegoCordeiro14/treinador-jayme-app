@@ -59,4 +59,4 @@ Pontuação de qualidade 0–100 (para ranking e badge): completude 40 · coerê
 
 - `edn_base`: entradas canônicas de **água** (0 kcal, ml), **café sem açúcar**, **chá**; corrigir exibição "por 100" dos 81 itens por dose.
 - TACO: concluir partes 2 e 3 (393 linhas; traz todas as bebidas em ml).
-- TBCA: só após confirmação dos termos de uso (ver `06`); começar por ~200 preparações brasileiras comuns se permitido.
+- TBCA: decidido em 2026-12-08 (uso não comercial, ver `06`): subconjunto curado de ~260 preparações/alimentos comuns em `sql/PROPOSAL_nv3_05_tbca_seed.sql` (gerado por `scripts/nutrition/gen-tbca-seed.py` a partir de `docs/nutrition/data/tbca-subset.json`, que guarda também a medida caseira de cada item).

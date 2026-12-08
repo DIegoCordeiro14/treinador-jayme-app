@@ -2,7 +2,15 @@
 // detecção de líquido e ranking. Puro (sem rede) — testado em scripts/test-food-search.ts.
 // Regra: nada é inventado. Produto sem kcal por 100 g/ml não entra; estimativa só com origem 'ai_estimate' e rótulo visível.
 
-export type FoodOrigin = 'edn_base' | 'taco' | 'off' | 'ai_estimate';
+export type FoodOrigin = 'edn_base' | 'taco' | 'tbca' | 'off' | 'ai_estimate';
+
+/** Coluna `foods.source` → origem exibida/ranqueada. TBCA (USP/FoRC) entra como fonte verificada, com citação própria. */
+export function originFromSource(source: string | null | undefined): FoodOrigin {
+  if (source === 'taco' || source === 'tbca') return source;
+  if (source === 'open_food_facts' || source === 'off') return 'off';
+  if (source === 'ai_estimate') return 'ai_estimate';
+  return 'edn_base';
+}
 
 export interface FoodHit {
   id: string | null;
@@ -141,7 +149,8 @@ export function matchScore(query: string, name: string, brand?: string | null): 
  * consulta; produtos do OFF com mesmo nome+marca aparecem uma vez (fica o mais completo).
  */
 export function rankFoods(query: string, foods: FoodHit[], limit = 12): FoodHit[] {
-  const rank: Record<FoodOrigin, number> = { edn_base: 0, taco: 1, off: 2, ai_estimate: 3 };
+  // bases verificadas (própria, TACO, TBCA) antes do online; TACO e TBCA empatam e decidem pelo casamento com a consulta
+  const rank: Record<FoodOrigin, number> = { edn_base: 0, taco: 1, tbca: 1, off: 2, ai_estimate: 3 };
   const seen = new Set<string>();
   const scored = foods.map((f) => ({ ...f, score: matchScore(query, f.name, f.brand) }));
   // quem casa com a consulta (≥ 0.5) vem antes de quem não casa; dentro do grupo, base própria antes do online

@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { normalizeOffHit, OFF_FIELDS, type FoodHit, type OffHit } from '@/lib/nutrition/food-search';
+import { normalizeOffHit, OFF_FIELDS, type FoodHit, type OffHit, originFromSource } from '@/lib/nutrition/food-search';
 import { withQuality } from '@/lib/nutrition/food-quality';
 import { normalizeBarcode, isValidBarcode } from '@/lib/nutrition/barcode';
 
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
       const rows = ext.error ? (await supabase.from('foods').select('id, name, brand, serving_size, serving_unit, calories, protein, carbohydrates, fat, fiber, sodium, sugar, saturated_fat, source').ilike('search_terms', `%off:${code}%`).limit(1)).data : ext.data;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const f = (rows ?? [])[0] as any;
-      if (f) local = { ...f, serving_unit: f.serving_unit === 'ml' ? 'ml' : 'g', origin: f.source === 'taco' ? 'taco' : f.source === 'open_food_facts' ? 'off' : 'edn_base', external_code: code };
+      if (f) local = { ...f, serving_unit: f.serving_unit === 'ml' ? 'ml' : 'g', origin: originFromSource(f.source), external_code: code };
     } catch { /* segue para o OFF */ }
     if (local) return Response.json({ code, checksumOk, found: true, source: 'base', food: withQuality(local) });
 

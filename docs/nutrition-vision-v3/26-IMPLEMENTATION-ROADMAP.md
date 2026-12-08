@@ -5,7 +5,7 @@ Nada começa sem autorização explícita. Cada onda: diff pequeno, `tsc`, lint,
 ## Onda 0 — Decisões suas (sem código)
 1. Colar TACO partes 2 e 3 (393 linhas) — restabelece 590.
 2. Aprovar `sql/PROPOSAL_nv3_01_foods_quality.sql` (fecha a policy aberta; é a correção de segurança S1).
-3. TBCA: pedir ou não autorização formal de uso comercial.
+3. TBCA: decidido (2026-12-08) — usar sem fins comerciais, subconjunto curado; autorização formal só se o app passar a cobrar.
 4. Modelo do nível rápido/avançado (`15`): confirmar IDs/preços na página oficial no dia; ou manter Haiku 4.5 até o benchmark.
 5. Dataset: quem fotografa/pesa e quando (`21`); metas de `22`.
 

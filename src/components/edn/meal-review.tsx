@@ -8,7 +8,7 @@ import { sourceBadge } from '@/components/edn/nutrition-sources';
 
 export interface ReviewRow { name: string; quantity: number; unit: string; origin?: string | null; qualityLevel?: 'high' | 'medium' | 'low' | null; confidence: number | null; aiQuantity?: number | null; method?: string | null; ambiguous?: boolean; hidden?: string[]; evidence?: string[]; quantity_low?: number | null; quantity_high?: number | null; calories: number }
 
-const SOURCE_LABEL: Record<string, string> = { taco: 'TACO', edn_base: 'Base EDN', off: 'Open Food Facts', ai_estimate: 'Estimativa', recipe: 'Receita' };
+const SOURCE_LABEL: Record<string, string> = { taco: 'TACO', tbca: 'TBCA', edn_base: 'Base EDN', off: 'Open Food Facts', ai_estimate: 'Estimativa', recipe: 'Receita' };
 
 function methodOf(r: ReviewRow, source: string): string {
   if (r.method === 'package') return 'embalagem';

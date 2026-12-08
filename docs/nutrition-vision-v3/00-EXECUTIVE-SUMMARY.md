@@ -37,6 +37,6 @@ Busca OFF: p50 250 ms, p95 262 ms (warm), 24/24 consultas com candidato. Foto: p
 `00–29` + `11` (CSV densidades) + `22` (CSV baseline × meta) · `prototype/index.html` (85 KB, 25 rotas) · `sql/diagnostico-foods.sql` + 3 `PROPOSAL_nv3_*.sql` · `fixtures/` (casos de matching, variantes Monster, esquema e exemplo do dataset) · `scripts/nutrition/bench-food-search.ts`, `bench-vision.ts`, `test-nutrition-invariants.ts` · `bench/` com resultados.
 
 ## Decisões que só você toma (Onda 0 do `26`)
-1. Colar TACO partes 2 e 3. 2. Aprovar a migração 01 (fecha a brecha de segurança). 3. TBCA: pedir autorização? 4. Modelo rápido/avançado (confirmar IDs/preços oficiais no dia). 5. Quem produz o dataset pesado e quando.
+1. Colar TACO partes 2 e 3. 2. Aprovar a migração 01 (fecha a brecha de segurança). 3. TBCA: decidido — uso não comercial com citação (seed `nv3_05`). 4. Modelo rápido/avançado (confirmar IDs/preços oficiais no dia). 5. Quem produz o dataset pesado e quando.
 
 Nenhuma onda de implementação começa sem sua aprovação explícita.

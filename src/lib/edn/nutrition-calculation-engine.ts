@@ -24,7 +24,7 @@ export interface FoodBaseItem {
   carbohydrates: number;
   fat: number;
   fiber?: number | null;
-  /** origem do registro: 'edn_base' | 'taco' | 'off' | 'ai_estimate' (decide se Atwater pode sobrescrever) */
+  /** origem do registro: 'edn_base' | 'taco' | 'tbca' | 'off' | 'ai_estimate' (decide se Atwater pode sobrescrever) */
   origin?: string | null;
   /** densidade g/ml quando conhecida (permite ml↔g com confiança) */
   density_g_ml?: number | null;
