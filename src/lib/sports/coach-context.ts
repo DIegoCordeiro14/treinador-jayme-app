@@ -5,7 +5,7 @@
  */
 export interface ActivitiesContext {
   internalAu7: number; acwrInternal: number | null; byFamily: Record<string, number>;
-  items: { at: string | null; label: string; modalityId: string; durationMin: number | null; rpe: number | null; avgHr: number | null; loadAu: number; loadConfidence: string; sessionType: string | null; grip: number; lower: number; upper: number }[];
+  items: { at: string | null; label: string; modalityId: string; durationMin: number | null; rpe: number | null; avgHr: number | null; loadAu: number; loadConfidence: string; sessionType: string | null; grip: number; lower: number; upper: number; plannedNote?: string | null }[];
   fatigue: { lower: number; upper: number; core: number | null; grip: number | null; central: number; confidence: string | null } | null;
   conflicts?: { reason: string }[] | null;
   /** Próximas ocorrências planejadas (7 dias): avulsas e séries expandidas — nunca contam como realizadas. */
@@ -18,7 +18,7 @@ export function formatActivitiesBlock(a: ActivitiesContext): string[] {
   const fam = Object.entries(a.byFamily).map(([k, v]) => `${k} ${Math.round(v)}`).join(' · ') || 'nenhuma';
   const lines: string[] = [
     `[ATIVIDADES] (14d) · carga interna 7d ${Math.round(a.internalAu7)} au${a.acwrInternal != null ? ` (ACWR interno ${a.acwrInternal.toFixed(2)})` : ''} · por família: ${fam}`,
-    ...a.items.map((it) => `- ${ddmm(it.at)} · ${it.label}${it.sessionType ? ` (${it.sessionType})` : ''} · ${it.durationMin ?? '?'} min${it.rpe ? ` · RPE ${it.rpe}` : ''}${it.avgHr ? ` · FC méd ${it.avgHr}` : ''} · carga ${Math.round(it.loadAu)} au (${it.loadConfidence})${it.grip >= 55 ? ` · pegada ${Math.round(it.grip)}` : ''}`),
+    ...a.items.map((it) => `- ${ddmm(it.at)} · ${it.label}${it.sessionType ? ` (${it.sessionType})` : ''} · ${it.durationMin ?? '?'} min${it.rpe ? ` · RPE ${it.rpe}` : ''}${it.avgHr ? ` · FC méd ${it.avgHr}` : ''} · carga ${Math.round(it.loadAu)} au (${it.loadConfidence})${it.grip >= 55 ? ` · pegada ${Math.round(it.grip)}` : ''}${it.plannedNote ? ` · ${it.plannedNote}` : ''}`),
     a.fatigue ? `FADIGA HOJE: pernas ${Math.round(a.fatigue.lower)} · superiores ${Math.round(a.fatigue.upper)} · pegada ${a.fatigue.grip != null ? Math.round(a.fatigue.grip) : '?'} · core ${a.fatigue.core != null ? Math.round(a.fatigue.core) : '?'} · central ${Math.round(a.fatigue.central)} (decaimento sp-1${a.fatigue.confidence ? `, confiança ${a.fatigue.confidence}` : ''})` : 'FADIGA HOJE: sem sinal calculado',
   ];
   for (const u of a.upcoming ?? []) lines.push(`- ${ddmm(u.at)} ${u.at.slice(11, 16)} · ${u.label} (planejado${u.durationMin ? ` ${u.durationMin} min` : ''}${u.priority ? `, ${u.priority}` : ''}${u.flexibility === 'fixed' ? ', fixo' : ''}${u.recurring ? ', série' : ''}) — ${u.status === 'awaiting_confirmation' ? 'a confirmar' : 'próxima ocorrência'}`);

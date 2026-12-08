@@ -40,7 +40,11 @@ import { fromProviderString } from '@/lib/sports/normalize';
 import { getModality, labelOf } from '@/lib/sports/catalog';
 import { legacySportTypeOf } from '@/lib/sports/legacy-map';
 import { resolveMaxHr } from '@/lib/wearables/strength-physiology';
-import { reconcileRealized } from '@/lib/sports/calendar-io';
+import { reconcileRealized, plannedLikeAround, linkRealizedToPlannedLike, T_PLANNED } from '@/lib/sports/calendar-io';
+import { scorePair, type PlannedLike } from '@/lib/sports/reconcile';
+import { saveModalityPreference } from '@/lib/sports/persist';
+import { ModalityPicker } from '@/components/calendar/activity-sheets';
+import type { ModalityId } from '@/lib/sports/catalog';
 const ActivityEnrichSheet = dynamic(() => import('@/components/cardio/activity-enrich-sheet'), { ssr: false });
 import { getJSON } from '@/lib/ui/fetch-cache';
 import { fmtPaceFromMinPerKm } from '@/lib/edn/run-tracking';
@@ -161,6 +165,13 @@ export default function CardioPage() {
   const [importingId, setImportingId] = useState<string | null>(null);
   const [importDiag, setImportDiag] = useState<string | null>(null);
   const [importedStamps, setImportedStamps] = useState<Set<string>>(new Set());
+  // Fase 5b: escolha da modalidade na importação + sugestão do que estava agendado no calendário (±6h)
+  const [plannedByRun, setPlannedByRun] = useState<Record<string, { id: string; label: string; startAt: string; modalityId: ModalityId; durationMin: number | null; score: number }>>({});
+  const [pickRun, setPickRun] = useState<WatchRun | null>(null);
+  const [pickModality, setPickModality] = useState<ModalityId | null>(null);
+  const [pickPlannedId, setPickPlannedId] = useState<string | null>(null);
+  // sessões já ligadas a uma planejada (coluna da Fase 3: consulta separada e tolerante)
+  const [plannedLinkById, setPlannedLinkById] = useState<Record<string, string>>({});
   const [showLog, setShowLog] = useState(false);
   const [saving, setSaving] = useState(false);
   const [aiAnalysis, setAiAnalysis] = useState<AiAnalysis | null>(null);
@@ -199,6 +210,14 @@ export default function CardioPage() {
     setLoading(false);
     const ms = await loadMultisportColumns(supabase, user.id, new Date(Date.now() - 120 * 86400000).toISOString());
     if (ms.ok) { const map: Record<string, Partial<MultisportColumns>> = {}; for (const r of ms.rows) map[r.id] = r; setMsById(map); }
+    try {
+      const { data: links } = await supabase.from('cardio_sessions').select(`id, ${'planned_activity_id'}`).eq('user_id', user.id).is('deleted_at', null).not('planned_activity_id', 'is', null).gte('performed_at', new Date(Date.now() - 120 * 86400000).toISOString());
+      const ids = (links ?? []).map((l: any) => l.planned_activity_id).filter(Boolean);
+      const names: Record<string, string> = {};
+      if (ids.length) { const { data: pl } = await supabase.from(T_PLANNED).select('id, modality_id, custom_name').in('id', ids); for (const p of (pl ?? []) as any[]) names[p.id] = p.custom_name || labelOf(p.modality_id); }
+      const m: Record<string, string> = {}; for (const l of (links ?? []) as any[]) if (l.planned_activity_id) m[l.id] = names[l.planned_activity_id] ?? 'atividade agendada';
+      setPlannedLinkById(m);
+    } catch { setPlannedLinkById({}); }
   }, [supabase]);
 
   useEffect(() => { load(); }, [load]);
@@ -274,9 +293,37 @@ export default function CardioPage() {
       toast(r.rawCount ? 'O relógio retornou atividades, mas nenhuma nova para importar.' : 'Nenhuma atividade encontrada no Health Connect (últimos 90 dias).');
     }
     setImportRuns(runs);
+    // sugestão do calendário: planejada/série no mesmo horário (motor de reconciliação, só leitura; nada é ligado aqui)
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user && runs.length) {
+        const times = runs.map((x) => new Date(x.startedAt).getTime());
+        const from = new Date(Math.min(...times) - 6 * 3600000).toISOString(); const to = new Date(Math.max(...times) + 6 * 3600000).toISOString();
+        const around = await plannedLikeAround(supabase, user.id, from, to);
+        const map: typeof plannedByRun = {};
+        if (around.ok) for (const x of runs) {
+          let best: { p: PlannedLike; score: number } | null = null;
+          for (const p of around.planned) {
+            if (p.completedActivityId) continue;
+            if (Math.abs(new Date(p.startAt).getTime() - new Date(x.startedAt).getTime()) > 6 * 3600000) continue;
+            // sem modalidade confirmada no relógio, o horário é o que vale: pontua como se fosse a mesma modalidade
+            const r = { id: x.externalId, table: 'cardio_sessions' as const, modalityId: x.needsConfirmation ? p.modalityId : x.modalityId, startAt: x.startedAt, durationMin: x.durationMin, sourceTitle: x.title };
+            const { score } = scorePair(p, r);
+            if (score >= 0.55 && (!best || score > best.score)) best = { p, score };
+          }
+          if (best) map[x.externalId] = { id: best.p.id, label: best.p.customName || labelOf(best.p.modalityId), startAt: best.p.startAt, modalityId: best.p.modalityId, durationMin: best.p.plannedDurationMin, score: best.score };
+        }
+        setPlannedByRun(map);
+      }
+    } catch { setPlannedByRun({}); }
   }
 
-  async function importRun(run: WatchRun) {
+  function openPick(run: WatchRun) {
+    const sug = plannedByRun[run.externalId] ?? null;
+    setPickRun(run); setPickPlannedId(sug ? sug.id : null); setPickModality(sug ? sug.modalityId : (run.needsConfirmation ? null : run.modalityId));
+  }
+
+  async function importRun(run: WatchRun, choice: { modalityId?: ModalityId | null; plannedId?: string | null } = {}) {
     setImportingId(run.externalId);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setImportingId(null); return; }
@@ -303,15 +350,25 @@ export default function CardioPage() {
       hasRoute: run.coordinates.length > 1, hasHeartRateSamples: run.heartRateSamples.length > 0,
       route: (run.gpsPoints ?? []).map(p => ({ timestamp: p.t ?? '', latitude: p.lat, longitude: p.lng, altitude: p.altitude })),
       heartRateSamples: (run.heartRateSamples ?? []).filter(h => h.t).map(h => ({ timestamp: h.t as string, bpm: h.bpm })),
-    }, { preference: prefs[`${provider}|${run.sourceTypeRaw ?? run.sportType}|${(run.title ?? '').trim().toLowerCase()}`] ?? null, maxHrRef: resolveMaxHr(null, prof?.age ?? null), sex: prof?.gender === 'female' ? 'female' : prof?.gender === 'male' ? 'male' : null });
+    }, { preference: choice.modalityId ?? prefs[`${provider}|${run.sourceTypeRaw ?? run.sportType}|${(run.title ?? '').trim().toLowerCase()}`] ?? null, maxHrRef: resolveMaxHr(null, prof?.age ?? null), sex: prof?.gender === 'female' ? 'female' : prof?.gender === 'male' ? 'male' : null });
+    if (choice.modalityId) {
+      // escolha explícita do atleta: modalidade confirmada e preferência gravada para a próxima importação igual (07 §2 regra 4)
+      built.multisport.modality_confirmed = true;
+      built.multisport.data_quality = { ...built.multisport.data_quality, flags: (built.multisport.data_quality?.flags ?? []).filter((f: string) => f !== 'modality_unconfirmed') } as any;
+      built.multisport.provenance = { ...built.multisport.provenance, editedByAthlete: [...(built.multisport.provenance?.editedByAthlete ?? []), 'modality_id'], editedAt: new Date().toISOString() } as any;
+      void saveModalityPreference(supabase, user.id, `${provider}|${run.sourceTypeRaw ?? run.sportType}|${(run.title ?? '').trim().toLowerCase()}`, choice.modalityId);
+    }
     const insertRow = mergeForInsert({ user_id: user.id, notes: 'Importado do relógio', ...built.row }, built.multisport, schemaReady);
     const { data: inserted, error } = await supabase.from('cardio_sessions').insert(insertRow).select('id').single();
     if (!error && inserted) {
       const sid = (inserted as any).id;
       if (!schemaReady) await applyMultisportColumns(supabase, 'cardio_sessions', sid, built.multisport);
       try { await supabase.from('cardio_session_sources').insert({ user_id: user.id, session_id: sid, provider, transport: 'health_connect', external_id: run.externalId }); } catch { /* ok */ }
-      // Fase 3: reconciliação com a planejada do horário (no-op sem a migração)
-      try { await reconcileRealized(supabase, user.id, { id: sid, table: 'cardio_sessions', modalityId: built.multisport.modality_id, startAt: run.startedAt, durationMin: run.durationMin, sourceTitle: run.title }); } catch { /* */ }
+      // Fase 3: a planejada escolhida pelo atleta liga direto (feita); sem escolha, o motor reconcilia (no-op sem a migração)
+      try {
+        if (choice.plannedId) await linkRealizedToPlannedLike(supabase, user.id, choice.plannedId, sid, 'cardio_sessions');
+        else await reconcileRealized(supabase, user.id, { id: sid, table: 'cardio_sessions', modalityId: built.multisport.modality_id, startAt: run.startedAt, durationMin: run.durationMin, sourceTitle: run.title });
+      } catch { /* */ }
       // Persistência completa em segundo plano (rota + FC + métricas)
       void (async () => {
         try {
@@ -334,9 +391,10 @@ export default function CardioPage() {
       })();
     }
     setImportingId(null);
-    if (error) { toast.error('Erro ao importar'); return; }
-    toast.success(built.normalized.needsConfirmation ? `${built.row.type} importada — toque em "Completar" para confirmar a modalidade.` : `${built.row.type} importada do relógio!`);
-    setShowImport(false);
+    if (error) { toast.error(`Erro ao importar: ${error.message ?? error.code ?? 'o banco recusou a atividade'}`); return; }
+    const chosen = choice.modalityId ? labelOf(choice.modalityId) : built.row.type;
+    toast.success(choice.plannedId ? `${chosen} importada e marcada como feita no calendário.` : built.normalized.needsConfirmation && !choice.modalityId ? `${built.row.type} importada — toque em "Completar" para confirmar a modalidade.` : `${chosen} importada do relógio!`);
+    setPickRun(null); setShowImport(false);
     load();
   }
 
@@ -928,6 +986,7 @@ export default function CardioPage() {
                             {unconfirmed && <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full border text-amber-300 bg-amber-400/10 border-amber-400/20">modalidade a confirmar</span>}
                             {durationOnly && <span className="text-[10px] px-2 py-0.5 rounded-full border text-zinc-400 bg-zinc-800 border-zinc-700">só duração</span>}
                             {ms.modality_confirmed === true && <span className="text-[10px] px-2 py-0.5 rounded-full border text-edn-success bg-edn-success/10 border-edn-success/20">confirmada</span>}
+                            {plannedLinkById[s.id] && <span className="text-[10px] px-2 py-0.5 rounded-full border text-edn-primary bg-edn-primary/10 border-edn-primary/20">agendada: {plannedLinkById[s.id]} · feita</span>}
                             <button onClick={(e) => { e.stopPropagation(); setEnrichRow(s); }} className="text-[11px] font-semibold text-edn-primary underline-offset-2 hover:underline min-h-[32px] px-1">Completar</button>
                           </div>
                         );
@@ -1235,18 +1294,53 @@ export default function CardioPage() {
                         {run.title && run.title !== run.sportLabel && <p className="text-[10px] text-zinc-500">{run.title}</p>}
                         <p className="text-xs text-zinc-500 mt-0.5">{format(parseISO(run.startedAt), "dd 'de' MMM · HH:mm", { locale: ptBR })}</p>
                         <p className="text-xs text-zinc-400 mt-0.5">{run.distanceKm > 0 ? `${run.distanceKm.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km · ` : ''}{run.durationMin} min{run.avgHr ? ` · ${run.avgHr} bpm` : ''}</p>
+                        {plannedByRun[run.externalId] && !importedStamps.has(run.startedAt) && (
+                          <p className="text-[11px] text-edn-primary mt-1">No calendário: {plannedByRun[run.externalId].label} às {format(parseISO(plannedByRun[run.externalId].startAt), 'HH:mm')}{plannedByRun[run.externalId].durationMin ? ` · ${plannedByRun[run.externalId].durationMin} min` : ''}</p>
+                        )}
                       </div>
                       {importedStamps.has(run.startedAt) ? (
                         <span className="shrink-0 text-[11px] text-edn-success font-semibold">já importada</span>
                       ) : (
-                        <Button size="sm" disabled={importingId === run.externalId} onClick={() => importRun(run)} className="shrink-0 bg-orange-500 hover:bg-orange-400 text-edn-on-primary border-0">
-                          {importingId === run.externalId ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Importar'}
+                        <Button size="sm" disabled={importingId === run.externalId} onClick={() => (run.needsConfirmation || plannedByRun[run.externalId]) ? openPick(run) : importRun(run)} className="shrink-0 bg-orange-500 hover:bg-orange-400 text-edn-on-primary border-0">
+                          {importingId === run.externalId ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : (run.needsConfirmation || plannedByRun[run.externalId]) ? 'Importar…' : 'Importar'}
                         </Button>
                       )}
                     </div>
                   ))}
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pickRun && (
+        <div role="dialog" aria-label="Qual atividade foi essa?" className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl bg-zinc-900 border border-zinc-800 shadow-2xl max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between p-5 border-b border-zinc-800">
+              <div><p className="font-semibold text-zinc-100">Qual atividade foi essa?</p><p className="text-[11px] text-zinc-500">{format(parseISO(pickRun.startedAt), "dd 'de' MMM · HH:mm", { locale: ptBR })} · {pickRun.durationMin} min{pickRun.avgHr ? ` · ${pickRun.avgHr} bpm` : ''}{pickRun.sourceTypeRaw ? ` · relógio: ${pickRun.sourceTypeRaw}` : ''}</p></div>
+              <button onClick={() => setPickRun(null)} aria-label="Fechar" className="p-2.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800"><X className="h-4 w-4" /></button>
+            </div>
+            <div className="p-4 overflow-y-auto space-y-4">
+              {plannedByRun[pickRun.externalId] && (() => { const sug = plannedByRun[pickRun.externalId]; const on = pickPlannedId === sug.id; return (
+                <section>
+                  <p className="text-sm font-semibold text-zinc-100 mb-2">Estava no calendário</p>
+                  <button type="button" onClick={() => { if (on) { setPickPlannedId(null); } else { setPickPlannedId(sug.id); setPickModality(sug.modalityId); } }} className={cn('w-full text-left rounded-xl border p-3 min-h-[44px]', on ? 'border-edn-primary bg-edn-primary/10' : 'border-zinc-700 bg-zinc-900/60')}>
+                    <p className="text-sm font-semibold text-zinc-100">{sug.label}</p>
+                    <p className="text-[11px] text-zinc-400">{format(parseISO(sug.startAt), "EEEE HH:mm", { locale: ptBR })}{sug.durationMin ? ` · ${sug.durationMin} min planejados` : ''}</p>
+                    <p className="text-[11px] mt-1 text-edn-primary">{on ? 'Será marcada como feita no calendário.' : 'Toque para dizer que o relógio registrou essa atividade agendada.'}</p>
+                  </button>
+                </section>
+              ); })()}
+              <section>
+                <p className="text-sm font-semibold text-zinc-100 mb-2">Modalidade</p>
+                <ModalityPicker value={pickModality} onChange={(m) => { setPickModality(m); if (pickPlannedId && plannedByRun[pickRun.externalId]?.modalityId !== m) setPickPlannedId(null); }} />
+                <p className="text-[11px] text-zinc-500 mt-2">Só o nome muda. Tempo, FC e distância ficam como o relógio registrou. Da próxima vez esse tipo já vem com essa modalidade.</p>
+              </section>
+            </div>
+            <div className="p-4 border-t border-zinc-800 flex gap-2">
+              <Button variant="outline" onClick={() => setPickRun(null)} className="flex-1 min-h-[44px] border-zinc-700 text-zinc-300">Cancelar</Button>
+              <Button disabled={!pickModality || importingId === pickRun.externalId} onClick={() => importRun(pickRun, { modalityId: pickModality, plannedId: pickPlannedId })} className="flex-1 min-h-[44px] bg-edn-primary text-edn-on-primary hover:bg-edn-primary-strong">{importingId === pickRun.externalId ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Importar'}</Button>
             </div>
           </div>
         </div>

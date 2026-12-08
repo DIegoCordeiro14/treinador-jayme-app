@@ -144,6 +144,8 @@ export function deriveSpecificMetrics(modalityId: ModalityId, d: NativeWorkoutDe
 }
 
 /** Monta a linha completa. */
+const roundInt = (v: number | null | undefined): number | null => (v == null || !Number.isFinite(v) ? null : Math.round(v));
+
 export function buildActivity(d: NativeWorkoutDetails, opts: BuildOptions = {}): ActivityBuild {
   const now = opts.nowIso ?? new Date().toISOString();
   const normalized = normalizeNative(d, opts.preference);
@@ -197,9 +199,10 @@ export function buildActivity(d: NativeWorkoutDetails, opts: BuildOptions = {}):
     source_sport_type: d.sourceSportType ?? null,
     duration_min: durationMin,
     distance_km: distanceKm,
-    calories_burned: d.caloriesActive ?? d.caloriesTotal ?? null,
-    avg_hr: avgHr,
-    max_hr: maxHr,
+    // colunas integer no banco: o Health Connect manda kcal/bpm com decimais e o PostgREST recusa (400 "Erro ao importar")
+    calories_burned: roundInt(d.caloriesActive ?? d.caloriesTotal ?? null),
+    avg_hr: roundInt(avgHr),
+    max_hr: roundInt(maxHr),
     elevation_gain_m: d.elevationGainMeters ?? null,
     cadence: d.cadence ?? null,
     gps_track: coords.length > 1 ? { coordinates: coords, max_speed_kmh: 0 } : null,

@@ -147,6 +147,13 @@ ok(isMissingColumn({ code: '42703' }) && isMissingColumn({ code: 'PGRST204', mes
   ok((e2.multisportPatch.specific_metrics as Record<string, unknown>).poolLengthM === 50 && ((e2.multisportPatch.provenance as unknown as { original: Record<string, unknown> }).original).poolLengthM === 25, 'M08: valor medido original preservado em provenance.original');
 }
 
+// ── colunas integer: kcal/bpm com decimais do Health Connect (400 "Erro ao importar" em 07/12) ──
+{
+  const b = buildActivity({ externalId: 'hc-dec', provider: 'health_connect', sportType: 'running', sourceSportType: 'RUNNING', startedAt: ISO(0), endedAt: ISO(14), durationSeconds: 840, distanceMeters: 2180, caloriesActive: 173.6, caloriesTotal: null, avgHeartRate: 134.4 as unknown as number, maxHeartRate: 151.9 as unknown as number, cadence: null, elevationGainMeters: null, hasRoute: false, hasHeartRateSamples: false } as any);
+  ok(Number.isInteger(b.row.calories_burned) && b.row.calories_burned === 174, `calories_burned inteiro (${b.row.calories_burned})`);
+  ok(Number.isInteger(b.row.avg_hr) && Number.isInteger(b.row.max_hr) && b.row.avg_hr === 134 && b.row.max_hr === 152, `avg_hr/max_hr inteiros (${b.row.avg_hr}/${b.row.max_hr})`);
+}
+
 // ── erros do Health Connect legíveis (bug apk-v2038: tela mostrava só "HEALTH_QUERY_WORKOUTS") ──
 {
   ok(/Atualize o app|permissão/i.test(describeHealthError(new Error('HEALTH_QUERY_WORKOUTS'))) && !/^HEALTH_QUERY_WORKOUTS$/.test(describeHealthError(new Error('HEALTH_QUERY_WORKOUTS'))), 'código cru do APK antigo vira orientação em PT-BR');

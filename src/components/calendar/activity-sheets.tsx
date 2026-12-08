@@ -57,7 +57,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 }
 
 /** Seletor de modalidade por família com busca (passo 1 do M04/M05). */
-function ModalityPicker({ value, onChange }: { value: ModalityId | null; onChange: (m: ModalityId) => void }) {
+export function ModalityPicker({ value, onChange }: { value: ModalityId | null; onChange: (m: ModalityId) => void }) {
   const [fam, setFam] = useState<Category>(value ? (MODALITIES.find((m) => m.id === value)?.category ?? 'cardio') : 'cardio');
   const [q, setQ] = useState('');
   const list = useMemo(() => {

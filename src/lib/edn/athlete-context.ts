@@ -454,7 +454,7 @@ export async function buildAthleteContext(userId: string): Promise<AthleteContex
     const sig = await readFatigueSignal(supabase, userId);
     const items = (cardioSessions as any[]).slice(0, 8).map((c) => {
       const ms = c.id ? msById[c.id] : null; const mid = modalityOfRow(c, ms); const load = loadForRow(c, ms);
-      return { at: c.performed_at ?? c.created_at, label: labelOf(mid), modalityId: mid, durationMin: c.duration_min ?? null, rpe: c.perceived_effort ?? null, avgHr: c.avg_hr ?? c.avg_heart_rate ?? null, loadAu: load.internal.value, loadConfidence: load.internal.confidence, sessionType: ms?.session_type ?? null, grip: load.dims.muscular.grip, lower: load.dims.muscular.lower, upper: load.dims.muscular.upper };
+      return { at: c.performed_at ?? c.created_at, label: labelOf(mid), modalityId: mid, durationMin: c.duration_min ?? null, rpe: c.perceived_effort ?? null, avgHr: c.avg_hr ?? c.avg_heart_rate ?? null, loadAu: load.internal.value, loadConfidence: load.internal.confidence, sessionType: ms?.session_type ?? null, grip: load.dims.muscular.grip, lower: load.dims.muscular.lower, upper: load.dims.muscular.upper, plannedNote: null as string | null };
     });
     // Fase 5: próximas 7 dias (planejadas + séries) e conflitos da semana pelo motor concorrente (slots com demanda real)
     let upcoming: NonNullable<ActivitiesContext['upcoming']> = [];
@@ -476,6 +476,10 @@ export async function buildAthleteContext(userId: string): Promise<AthleteContex
         slots.push({ weekday, kind: cardioKindFromType(a.label, false, a.modalityId), intensity: (['low', 'moderate', 'high'].includes(String(a.planned?.intensity)) ? a.planned!.intensity : load?.intensity === 'high' ? 'high' : load?.intensity === 'low' ? 'low' : 'moderate') as 'low' | 'moderate' | 'high', modalityId: a.modalityId, demand, label: a.label });
       }
       if (slots.length) conflicts = analyzeConcurrent({ sessions: slots, priority: 'balanced' }).conflicts.map((c) => ({ reason: c.reason }));
+      // realizada ligada a uma planejada: o Coach vê que o agendado foi cumprido e de onde veio o registro
+      const linked: Record<string, string> = {};
+      for (const a of win.activities) if (a.realized && a.planned) linked[a.realized.id] = `agendada (${a.planned.customName || a.label}) feita${a.realized.provider && a.realized.provider !== 'manual' ? ' · registrada no relógio' : ''}`;
+      for (const it of items) { const c = (cardioSessions as any[]).find((x) => (x.performed_at ?? x.created_at) === it.at); if (c?.id && linked[c.id]) it.plannedNote = linked[c.id]; }
     } catch { /* sem janela: bloco segue sem próximas/conflitos */ }
     activities = { internalAu7: weekly.internalAu, acwrInternal: weekly.acwr.internal, byFamily: weekly.byFamily, items, fatigue: sig ? { lower: sig.lower, upper: sig.upper, core: sig.core, grip: sig.grip, central: sig.central, confidence: sig.confidence } : null, upcoming, conflicts };
   } catch { activities = null; }

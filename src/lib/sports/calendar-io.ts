@@ -131,11 +131,10 @@ export async function unlinkPlanned(supabase: SB, userId: string, plannedId: str
  * Reconcilia UMA realizada recém-gravada com as planejadas (avulsas + virtuais) em ±6 h (16 §1).
  * Auto-link ≥ 0,80 (materializa a ocorrência se for virtual); 0,55–0,80 → awaiting_confirmation; ambiguidade → nunca auto.
  */
-export async function reconcileRealized(supabase: SB, userId: string, realized: { id: string; table: 'cardio_sessions' | 'workout_sessions'; modalityId: string; startAt: string; durationMin: number | null; sourceTitle?: string | null }): Promise<{ decision: 'auto_link' | 'suggest' | 'no_match' | 'unavailable'; plannedId?: string; score?: number }> {
-  const from = new Date(new Date(realized.startAt).getTime() - 6 * 3600000).toISOString();
-  const to = new Date(new Date(realized.startAt).getTime() + 6 * 3600000).toISOString();
+/** Planejadas (avulsas + ocorrências de série ainda não materializadas) numa janela, no formato do motor de reconciliação. */
+export async function plannedLikeAround(supabase: SB, userId: string, from: string, to: string): Promise<{ ok: boolean; planned: PlannedLike[] }> {
   const planning = await loadPlanning(supabase, userId, from, to);
-  if (!planning.ok) return { decision: 'unavailable' };
+  if (!planning.ok) return { ok: false, planned: [] };
   const plannedLike: PlannedLike[] = planning.planned.filter((p) => p.status !== 'cancelled').map((p) => ({ id: `planned:${p.id}`, modalityId: p.modality_id, startAt: p.start_at, plannedDurationMin: p.planned_duration_min, customName: p.custom_name, status: p.status, completedActivityId: p.completed_activity_id }));
   const materialized = new Set(planning.planned.filter((p) => p.recurrence_id && p.occurrence_date).map((p) => `${p.recurrence_id}|${p.occurrence_date}`));
   for (const r of planning.recurrences) {
@@ -145,6 +144,25 @@ export async function reconcileRealized(supabase: SB, userId: string, realized: 
       plannedLike.push({ id: `virtual:${r.id}:${o.occurrenceDate}`, modalityId: r.modality_id, startAt: o.startAtUtc, plannedDurationMin: r.planned_duration_min, customName: r.custom_name, status: 'planned' });
     }
   }
+  return { ok: true, planned: plannedLike };
+}
+
+/** Liga uma realizada a uma planejada escolhida pelo atleta (id `planned:` ou `virtual:`), materializando a ocorrência se preciso. */
+export async function linkRealizedToPlannedLike(supabase: SB, userId: string, plannedLikeId: string, realizedId: string, realizedTable: 'cardio_sessions' | 'workout_sessions'): Promise<{ ok: boolean; plannedId?: string }> {
+  let plannedId: string | null = null;
+  if (plannedLikeId.startsWith('planned:')) plannedId = plannedLikeId.slice('planned:'.length);
+  else if (plannedLikeId.startsWith('virtual:')) { const [, recId, date] = plannedLikeId.split(':'); plannedId = (await materializeOccurrence(supabase, userId, recId, date))?.id ?? null; }
+  if (!plannedId) return { ok: false };
+  const ok = await linkPlannedToRealized(supabase, userId, plannedId, realizedId, realizedTable, { status: 'completed' });
+  return ok ? { ok: true, plannedId } : { ok: false };
+}
+
+export async function reconcileRealized(supabase: SB, userId: string, realized: { id: string; table: 'cardio_sessions' | 'workout_sessions'; modalityId: string; startAt: string; durationMin: number | null; sourceTitle?: string | null }): Promise<{ decision: 'auto_link' | 'suggest' | 'no_match' | 'unavailable'; plannedId?: string; score?: number }> {
+  const from = new Date(new Date(realized.startAt).getTime() - 6 * 3600000).toISOString();
+  const to = new Date(new Date(realized.startAt).getTime() + 6 * 3600000).toISOString();
+  const around = await plannedLikeAround(supabase, userId, from, to);
+  if (!around.ok) return { decision: 'unavailable' };
+  const plannedLike = around.planned;
   const cands = reconcileCandidates(plannedLike, [{ id: realized.id, table: realized.table, modalityId: realized.modalityId, startAt: realized.startAt, durationMin: realized.durationMin, sourceTitle: realized.sourceTitle ?? null }]);
   const auto = pickAutoLinks(cands)[0];
   const best = cands.sort((a, b) => b.score - a.score)[0];

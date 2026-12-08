@@ -31,5 +31,9 @@ const ctx = { internalAu7: 300, acwrInternal: 1.0, byFamily: { combat: 300 }, it
 const lines = formatActivitiesBlock(ctx);
 ok(lines.some((l) => /Funcional \(planejado 60 min, priority, fixo, série\) — próxima ocorrência/.test(l)) && lines.some((l) => l.startsWith('CONFLITOS: Perna pesada')), 'bloco lista próxima ocorrência fixa de série e o conflito do motor');
 ok(blockNumbersTraceable(ctx, lines).ok, 'números das próximas ocorrências rastreáveis');
+// realizada ligada a uma planejada: o Coach vê "agendada (…) feita · registrada no relógio" e o bloco segue rastreável
+const ctx2 = { ...ctx, items: [{ at: '2026-12-01T21:00:00-03:00', label: 'Funcional', modalityId: 'functional.general', durationMin: 64, rpe: null, avgHr: 102, loadAu: 120, loadConfidence: 'medium', sessionType: null, grip: 20, lower: 50, upper: 40, plannedNote: 'agendada (Funcional) feita · registrada no relógio' }] };
+const lines2 = formatActivitiesBlock(ctx2 as any);
+ok(lines2.some((l) => /Funcional .* · agendada \(Funcional\) feita · registrada no relógio$/.test(l)) && blockNumbersTraceable(ctx2 as any, lines2).ok, 'item realizado mostra a planejada cumprida e continua rastreável');
 
 if (fail) { console.error(`${fail} testes falharam`); process.exit(1); } else console.log('TODOS OS TESTES PASSARAM');
