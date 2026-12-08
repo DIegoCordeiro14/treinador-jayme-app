@@ -807,6 +807,9 @@ end $$;
 -- Conferência:
 -- select name, serving_unit, calories from public.foods where source='edn_base' and (name ilike 'água%' or name ilike 'café%' or name ilike 'chá%') order by name;
 
+-- v3: o seed TACO entra depois do update de verified acima; marca as linhas novas também
+update public.foods set verified = true where source in ('edn_base','taco') and verified is distinct from true;
+
 commit;
 
 -- ─── Conferência (rodar depois; só leitura) ──────────────────────────────────

@@ -3,7 +3,7 @@
 | # | Critério | Evidência exigida | Estado em 64dab82 | Estado em bda063c (Ondas 1–6) |
 |---|---|---|---|---|
 | 1 | Preservação das melhorias de `ebe3568` | `test:food-search` verde; `02` sem regressão; bench de busca p95 ≤ 700 ms | ✔ | ✔ (`test:food-search` verde; busca intacta) |
-| 2 | Migrações validadas | `sql/diagnostico-foods.sql`: taco = 590; policy antiga ausente; RPC presente; 0 duplicidades | ✖ (taco 197; policy aberta) | ✖ usuario: colar PROPOSAL_nv3_01..04 + TACO 2/3; codigo tolera ausencia |
+| 2 | Migrações validadas | `sql/diagnostico-foods.sql`: taco = 590; policy antiga ausente; RPC presente; 0 duplicidades | ✖ (taco 197; policy aberta) | ✔ aplicado em 2026-12-08 via `sql/APPLY_nv3_tudo.sql` (taco 590; policy aberta removida; RPC e 3 tabelas presentes) |
 | 3 | Sem regressão na busca online | 24 consultas do bench com best válido; OFF 503 simulado → base responde | ✔ (24/24) | ✔ |
 | 4 | Melhoria comprovada da identificação | F1 no conjunto `test` > baseline; omissões ↓ | sem baseline (dataset) | harness `bench-vision.ts` + contrato `nv3-p1`; dataset real pendente (`21`) |
 | 5 | Melhoria comprovada das quantidades | MAE g −30 % rel. | sem baseline | motor de porcao + faixa por metodo (`test:portion-engine` 24 ✔); MAE depende do dataset |
@@ -28,4 +28,4 @@ Aprovação final só com todas as linhas em ✔ **com evidência anexada** (arq
 
 Commits: `d331947` (Onda 1), `835ebdb` (2), `f659edf` (3), `8495e2d` (4), `cea7e8d` (5), `bda063c` (6). `tsc` limpo, `next build` ✔, `test:nv3-invariants` 0 falhas · 0 GAP, `test:db-selects` 0 problemas (schema real + proposto). Lint: só o erro pré-existente de configuração da regra `@typescript-eslint/no-explicit-any`.
 
-Pendentes do lado do usuário: colar `sql/PROPOSAL_nv3_01..04` e TACO partes 2/3; decidir TBCA; opcionalmente `NUTRITION_VISION_MODEL_FAST/ADVANCED/ESCALATE` na Vercel; APK com `@capacitor-mlkit/barcode-scanning` (shell Capacitor fora deste repo). Itens 4–6 e 17 só fecham com o dataset `test` (`21`) e e2e em aparelho.
+Migrações aplicadas em 2026-12-08 (`sql/APPLY_nv3_tudo.sql`; 393 linhas TACO novas precisam de `update public.foods set verified=true where source='taco'`). Pendentes do lado do usuário: decidir TBCA; opcionalmente `NUTRITION_VISION_MODEL_FAST/ADVANCED/ESCALATE` na Vercel; APK com `@capacitor-mlkit/barcode-scanning` (shell Capacitor fora deste repo). Itens 4–6 e 17 só fecham com o dataset `test` (`21`) e e2e em aparelho.
