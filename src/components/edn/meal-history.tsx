@@ -76,7 +76,7 @@ export function MealHistory({ days = 7, mealsPerDay, onChanged }: { days?: numbe
           return (
             <li key={day} className="rounded-xl border border-zinc-800 p-3">
               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-                <p className="text-xs font-bold text-zinc-200">{d}/{m}/{y}{s?.partial ? <span className="ml-2 rounded-full border border-amber-300/40 px-1.5 py-0.5 text-[10px] font-normal text-amber-300">dia parcial</span> : null}</p>
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-bold text-zinc-200"><span>{d}/{m}/{y}</span>{s?.partial ? <span className="inline-block whitespace-nowrap rounded-full border border-amber-300/40 px-1.5 py-0.5 text-[10px] font-normal text-amber-300">dia parcial</span> : null}</p>
                 <p className="text-xs tabular-nums text-zinc-300">{s?.calories ?? 0} kcal · {s?.protein ?? 0} g P · confiança {s?.confidence === 'high' ? 'alta' : s?.confidence === 'medium' ? 'moderada' : 'baixa'}</p>
               </div>
               <ul className="mt-1 space-y-0.5">

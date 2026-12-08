@@ -8,7 +8,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -70,16 +70,19 @@ export function PageHeader({ title, subtitle, back, backHref = "/app/dashboard",
 
 /** Lê o título publicado pelo PageHeader (para o header fixo do celular). */
 export function usePageTitle(fallback = "Coach EDN") {
-  const [title, setTitle] = React.useState<string>(fallback);
+  // O título publicado só vale para a rota em que foi publicado: ao navegar para uma tela sem
+  // PageHeader, o cabeçalho volta ao fallback da rota em vez de manter o título da tela anterior.
+  const path = usePathname() ?? "";
+  const [live, setLive] = React.useState<{ title: string; path: string } | null>(null);
   React.useEffect(() => {
     const onTitle = (e: Event) => {
       const t = (e as CustomEvent<{ title: string | null }>).detail?.title;
-      setTitle(t || fallback);
+      setLive(t ? { title: t, path: window.location.pathname } : null);
     };
     window.addEventListener(PAGE_TITLE_EVENT, onTitle);
     return () => window.removeEventListener(PAGE_TITLE_EVENT, onTitle);
-  }, [fallback]);
-  return title;
+  }, []);
+  return live && live.path === path ? live.title : fallback;
 }
 
 /** Link de voltar simples para usar em telas que não usam o PageHeader completo. */
