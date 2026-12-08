@@ -1,0 +1,17 @@
+{
+  "_nota": "Valores de referencia do cenario de regressao (BLOCO 14). kcal por 100 ml. Fontes consultadas em 2026-12-08; o rotulo pode mudar — o sistema deve ler o produto real, nunca aplicar estes numeros a todas as variantes.",
+  "variants": [
+    { "key": "original", "name": "Monster Energy", "variant": "tradicional", "kcal_100ml": 48, "sugar_100ml_g": 11, "sizes_ml_br": [473, 269], "source": "https://br.openfoodfacts.org/produto/0708470220156/energetico-monster-lata-473ml-monster-energy", "note": "site oficial BR sugere ~36 kcal/100 ml (170 kcal/lata) — possivel reformulacao; tratar como caso 'reformulacao'" },
+    { "key": "ultra", "name": "Monster Ultra", "variant": "zero", "kcal_100ml": 4, "sugar_100ml_g": 0, "sizes_ml_br": [473], "source": "https://br.openfoodfacts.org/produto/0708470222068/energetico-monster-ultra-lata-473ml-monster-energy" },
+    { "key": "absolutely_zero", "name": "Monster Absolutely Zero", "variant": "zero", "kcal_100ml": 4, "sugar_100ml_g": 0, "sizes_ml_br": [473], "source": "https://www.paodeacucar.com/produto/451838/energetico-monster-energy-absolutely-zero-473ml", "confirmed": false },
+    { "key": "zero_sugar", "name": "Monster Zero Sugar", "variant": "zero", "kcal_100ml": null, "sizes_ml_br": [473], "source": null, "confirmed": false, "note": "kcal BR nao encontrada; OFF global traz 3 e 11 (inconsistente)" },
+    { "key": "green_269", "name": "Monster Energy 269 ml", "variant": "tradicional", "kcal_100ml": 35, "kcal_per_can": 94, "sizes_ml_br": [269], "source": "https://www.monsterenergy.com/pt-br/energy-drinks/monster-energy/monster-energy-269ml/" }
+  ],
+  "regression": [
+    { "input": "foto lata verde Monster Energy", "expect": { "variant": "tradicional", "ask_consumption": true }, "never": "generico energetico" },
+    { "input": "foto lata branca Zero Ultra", "expect": { "variant": "zero", "name_contains": "Ultra" }, "never": "Monster Energy 48 kcal" },
+    { "input": "texto: monster", "expect": { "clarification": ["Original", "Zero Sugar", "Ultra"] }, "never": "escolher Original sozinho" },
+    { "input": "texto: bebida energética monster", "expect": { "category": "bebida" }, "never": "Monster Cookies" },
+    { "input": "lata 473 ml, metade", "expect": { "ml": 236.5 }, "never": "473 ml automatico" }
+  ]
+}

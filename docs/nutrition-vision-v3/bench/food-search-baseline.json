@@ -1,0 +1,3352 @@
+{
+  "generated_at": "2026-12-08T13:35:59.744Z",
+  "node": "v24.16.0",
+  "queries": [
+    "bebida energética monster",
+    "monster zero sugar",
+    "monster ultra",
+    "monster energy zero ultra",
+    "red bull",
+    "coca cola zero",
+    "coca cola",
+    "pão francês",
+    "feijoada",
+    "whey protein",
+    "arroz branco cozido",
+    "frango grelhado",
+    "feijão carioca cozido",
+    "açaí",
+    "pão de queijo",
+    "tapioca",
+    "iogurte natural",
+    "água com gás",
+    "guaraná antarctica zero",
+    "cerveja heineken",
+    "barra de proteína",
+    "requeijão",
+    "leite integral",
+    "banana"
+  ],
+  "runs": [
+    {
+      "label": "cold",
+      "at": "2026-12-08T13:35:51.091Z",
+      "p50_ms": 254,
+      "p95_ms": 683,
+      "max_ms": 975,
+      "found_best": 24,
+      "total": 24,
+      "results": [
+        {
+          "query": "bebida energética monster",
+          "variants": [
+            "bebida energética monster",
+            "monster"
+          ],
+          "variant_results": [
+            {
+              "variant": "bebida energética monster",
+              "status": 200,
+              "ms": 940,
+              "hits": 4
+            },
+            {
+              "variant": "monster",
+              "status": 200,
+              "ms": 945,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 14,
+          "hits_valid": 11,
+          "hits_dropped_no_kcal": 3,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Monster Cookies, Monster",
+            "brand": "Gregory-s-foods",
+            "kcal_per_100": 130,
+            "unit": "ml",
+            "has_barcode": true,
+            "score": 1,
+            "code": "0830825089627"
+          },
+          "top3": [
+            {
+              "name": "Monster Cookies, Monster",
+              "brand": "Gregory-s-foods",
+              "kcal": 130,
+              "unit": "ml",
+              "score": 1
+            },
+            {
+              "name": "Monster cookie, monster",
+              "brand": null,
+              "kcal": 447,
+              "unit": "ml",
+              "score": 1
+            },
+            {
+              "name": "Monster Energy - Ultra Fiesta Mango",
+              "brand": "MONSTER",
+              "kcal": 3,
+              "unit": "ml",
+              "score": 1
+            }
+          ],
+          "latency_ms": 975
+        },
+        {
+          "query": "monster zero sugar",
+          "variants": [
+            "monster zero sugar"
+          ],
+          "variant_results": [
+            {
+              "variant": "monster zero sugar",
+              "status": 200,
+              "ms": 257,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 6,
+          "hits_dropped_no_kcal": 3,
+          "hits_dropped_no_name": 1,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Monster zero sugar",
+            "brand": "Monster",
+            "kcal_per_100": 11,
+            "unit": "ml",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "5060751215042"
+          },
+          "top3": [
+            {
+              "name": "Monster zero sugar",
+              "brand": "Monster",
+              "kcal": 11,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "monster zero sugar",
+              "brand": null,
+              "kcal": 3,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "Monster Energy Zero Sugar",
+              "brand": "Monster",
+              "kcal": 2,
+              "unit": "ml",
+              "score": 1
+            }
+          ],
+          "latency_ms": 257
+        },
+        {
+          "query": "monster ultra",
+          "variants": [
+            "monster ultra"
+          ],
+          "variant_results": [
+            {
+              "variant": "monster ultra",
+              "status": 200,
+              "ms": 249,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 10,
+          "hits_dropped_no_kcal": 0,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 2,
+          "best": {
+            "name": "Monster ultra",
+            "brand": "Monster",
+            "kcal_per_100": 0,
+            "unit": "ml",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "0070846198308"
+          },
+          "top3": [
+            {
+              "name": "Monster ultra",
+              "brand": "Monster",
+              "kcal": 0,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "Monster ultra",
+              "brand": null,
+              "kcal": 11,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "Monster energy ultra",
+              "brand": "Monster",
+              "kcal": 2,
+              "unit": "ml",
+              "score": 1
+            }
+          ],
+          "latency_ms": 249
+        },
+        {
+          "query": "monster energy zero ultra",
+          "variants": [
+            "monster energy zero ultra"
+          ],
+          "variant_results": [
+            {
+              "variant": "monster energy zero ultra",
+              "status": 200,
+              "ms": 254,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 6,
+          "hits_dropped_no_kcal": 4,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Monster Energy Zero Ultra",
+            "brand": "Monster Energy",
+            "kcal_per_100": 3,
+            "unit": "ml",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "9342866000536"
+          },
+          "top3": [
+            {
+              "name": "Monster Energy Zero Ultra",
+              "brand": "Monster Energy",
+              "kcal": 3,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "Monster energy zero ultra",
+              "brand": "Monster",
+              "kcal": 2,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "Monster Zero açucar",
+              "brand": "Monster",
+              "kcal": 2,
+              "unit": "ml",
+              "score": 0.5
+            }
+          ],
+          "latency_ms": 254
+        },
+        {
+          "query": "red bull",
+          "variants": [
+            "red bull"
+          ],
+          "variant_results": [
+            {
+              "variant": "red bull",
+              "status": 200,
+              "ms": 251,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 7,
+          "hits_dropped_no_kcal": 3,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Red bull",
+            "brand": "Red Bull",
+            "kcal_per_100": 44,
+            "unit": "ml",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "0611269991000"
+          },
+          "top3": [
+            {
+              "name": "Red bull",
+              "brand": "Red Bull",
+              "kcal": 44,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "Red Bull",
+              "brand": "Red-bull",
+              "kcal": 46,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "Red Bull Energy Drink",
+              "brand": "Red Bull",
+              "kcal": 44,
+              "unit": "ml",
+              "score": 1
+            }
+          ],
+          "latency_ms": 251
+        },
+        {
+          "query": "coca cola zero",
+          "variants": [
+            "coca cola zero"
+          ],
+          "variant_results": [
+            {
+              "variant": "coca cola zero",
+              "status": 200,
+              "ms": 255,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 9,
+          "hits_dropped_no_kcal": 1,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 9,
+          "best": {
+            "name": "Coca cola Zero",
+            "brand": "Coca-Cola",
+            "kcal_per_100": 0,
+            "unit": "ml",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "5000112594218"
+          },
+          "top3": [
+            {
+              "name": "Coca cola Zero",
+              "brand": "Coca-Cola",
+              "kcal": 0,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "Coca-Cola Zero",
+              "brand": "Coca Cola",
+              "kcal": 0,
+              "unit": "ml",
+              "score": 1
+            },
+            {
+              "name": "Coca-Cola Zero Sugar Kofeiiniton",
+              "brand": "Coca-Cola",
+              "kcal": 0,
+              "unit": "ml",
+              "score": 1
+            }
+          ],
+          "latency_ms": 255
+        },
+        {
+          "query": "coca cola",
+          "variants": [
+            "coca cola"
+          ],
+          "variant_results": [
+            {
+              "variant": "coca cola",
+              "status": 200,
+              "ms": 255,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 8,
+          "hits_dropped_no_kcal": 2,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 2,
+          "best": {
+            "name": "Coca Cola",
+            "brand": "Coke Zero",
+            "kcal_per_100": 43,
+            "unit": "ml",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "9300675057899"
+          },
+          "top3": [
+            {
+              "name": "Coca Cola",
+              "brand": "Coke Zero",
+              "kcal": 43,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "Coca-Cola Refrigerante 220 ml",
+              "brand": "Coca-Cola",
+              "kcal": 44,
+              "unit": "ml",
+              "score": 1
+            },
+            {
+              "name": "Coca-Cola",
+              "brand": "The Coca-Cola Company",
+              "kcal": 44,
+              "unit": "ml",
+              "score": 1
+            }
+          ],
+          "latency_ms": 255
+        },
+        {
+          "query": "pão francês",
+          "variants": [
+            "pão francês"
+          ],
+          "variant_results": [
+            {
+              "variant": "pão francês",
+              "status": 200,
+              "ms": 251,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 9,
+          "hits_dropped_no_kcal": 1,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Pão francês",
+            "brand": "Quitanda",
+            "kcal_per_100": 266,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "2058400003600"
+          },
+          "top3": [
+            {
+              "name": "Pão francês",
+              "brand": "Quitanda",
+              "kcal": 266,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Pão Francês",
+              "brand": "PaneBras",
+              "kcal": 277,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Pão francês",
+              "brand": "St-marche",
+              "kcal": 271,
+              "unit": "g",
+              "score": 1.3
+            }
+          ],
+          "latency_ms": 251
+        },
+        {
+          "query": "feijoada",
+          "variants": [
+            "feijoada"
+          ],
+          "variant_results": [
+            {
+              "variant": "feijoada",
+              "status": 200,
+              "ms": 247,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 8,
+          "hits_dropped_no_kcal": 2,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Feijoada",
+            "brand": "Swift",
+            "kcal_per_100": 149,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "7899567237485"
+          },
+          "top3": [
+            {
+              "name": "Feijoada",
+              "brand": "Swift",
+              "kcal": 149,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Feijoada",
+              "brand": "Nobre",
+              "kcal": 112,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Feijoada",
+              "brand": null,
+              "kcal": 134,
+              "unit": "g",
+              "score": 1.3
+            }
+          ],
+          "latency_ms": 247
+        },
+        {
+          "query": "whey protein",
+          "variants": [
+            "whey protein"
+          ],
+          "variant_results": [
+            {
+              "variant": "whey protein",
+              "status": 200,
+              "ms": 257,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 10,
+          "hits_dropped_no_kcal": 0,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Whey Protein",
+            "brand": "Shark-pro",
+            "kcal_per_100": 385,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "7898965398194"
+          },
+          "top3": [
+            {
+              "name": "Whey Protein",
+              "brand": "Shark-pro",
+              "kcal": 385,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Whey Protein Concentrate Chocolate Flavour",
+              "brand": "Naturaltein",
+              "kcal": 367,
+              "unit": "g",
+              "score": 1
+            },
+            {
+              "name": "Impact Whey Protein",
+              "brand": "Myprotein",
+              "kcal": 412,
+              "unit": "g",
+              "score": 1
+            }
+          ],
+          "latency_ms": 257
+        },
+        {
+          "query": "arroz branco cozido",
+          "variants": [
+            "arroz branco cozido"
+          ],
+          "variant_results": [
+            {
+              "variant": "arroz branco cozido",
+              "status": 200,
+              "ms": 249,
+              "hits": 2
+            }
+          ],
+          "hits_returned": 2,
+          "hits_valid": 2,
+          "hits_dropped_no_kcal": 0,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Arroz Branco Cozido",
+            "brand": null,
+            "kcal_per_100": 130,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "1740721146430"
+          },
+          "top3": [
+            {
+              "name": "Arroz Branco Cozido",
+              "brand": null,
+              "kcal": 130,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Arroz branco cozido com sal",
+              "brand": null,
+              "kcal": 138,
+              "unit": "g",
+              "score": 1
+            }
+          ],
+          "latency_ms": 249
+        },
+        {
+          "query": "frango grelhado",
+          "variants": [
+            "frango grelhado"
+          ],
+          "variant_results": [
+            {
+              "variant": "frango grelhado",
+              "status": 200,
+              "ms": 254,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 10,
+          "hits_dropped_no_kcal": 0,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Miojo Saladaria Frango Grelhado",
+            "brand": "Nissin",
+            "kcal_per_100": 325,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1,
+            "code": "7891079013892"
+          },
+          "top3": [
+            {
+              "name": "Miojo Saladaria Frango Grelhado",
+              "brand": "Nissin",
+              "kcal": 325,
+              "unit": "g",
+              "score": 1
+            },
+            {
+              "name": "Frango Grelhado, Arroz, Abobrinha",
+              "brand": "Voce-saudavel",
+              "kcal": 132,
+              "unit": "g",
+              "score": 1
+            },
+            {
+              "name": "Wrap frango grelhado trx-mex",
+              "brand": "Ateliê",
+              "kcal": 205,
+              "unit": "g",
+              "score": 1
+            }
+          ],
+          "latency_ms": 254
+        },
+        {
+          "query": "feijão carioca cozido",
+          "variants": [
+            "feijão carioca cozido"
+          ],
+          "variant_results": [
+            {
+              "variant": "feijão carioca cozido",
+              "status": 200,
+              "ms": 248,
+              "hits": 3
+            }
+          ],
+          "hits_returned": 3,
+          "hits_valid": 3,
+          "hits_dropped_no_kcal": 0,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Feijão Carioca Temperado Cozido Camil 380g",
+            "brand": "Camil",
+            "kcal_per_100": 74,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1,
+            "code": "7896006797920"
+          },
+          "top3": [
+            {
+              "name": "Feijão Carioca Temperado Cozido Camil 380g",
+              "brand": "Camil",
+              "kcal": 74,
+              "unit": "g",
+              "score": 1
+            },
+            {
+              "name": "Feijão Carioca Cozido No Vapor Vapza Caixa 250g",
+              "brand": "Vapza",
+              "kcal": 87,
+              "unit": "g",
+              "score": 1
+            },
+            {
+              "name": "Feijão Carioca Cozido No Vapor Vapza Caixa 500g 2 Unidades",
+              "brand": "Vapza",
+              "kcal": 133,
+              "unit": "g",
+              "score": 0.9
+            }
+          ],
+          "latency_ms": 248
+        },
+        {
+          "query": "açaí",
+          "variants": [
+            "açaí"
+          ],
+          "variant_results": [
+            {
+              "variant": "açaí",
+              "status": 200,
+              "ms": 260,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 9,
+          "hits_dropped_no_kcal": 1,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Açaí",
+            "brand": "Ruda",
+            "kcal_per_100": 116,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "0735201132303"
+          },
+          "top3": [
+            {
+              "name": "Açaí",
+              "brand": "Ruda",
+              "kcal": 116,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Açaí",
+              "brand": null,
+              "kcal": 56,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Açaí",
+              "brand": "Uni-sabor",
+              "kcal": 107,
+              "unit": "g",
+              "score": 1.3
+            }
+          ],
+          "latency_ms": 260
+        },
+        {
+          "query": "pão de queijo",
+          "variants": [
+            "pão de queijo",
+            "pao queijo"
+          ],
+          "variant_results": [
+            {
+              "variant": "pão de queijo",
+              "status": 200,
+              "ms": 249,
+              "hits": 10
+            },
+            {
+              "variant": "pao queijo",
+              "status": 200,
+              "ms": 682,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 20,
+          "hits_valid": 20,
+          "hits_dropped_no_kcal": 0,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Pao de queijo",
+            "brand": "Mineiro",
+            "kcal_per_100": 273,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "0080046187927"
+          },
+          "top3": [
+            {
+              "name": "Pao de queijo",
+              "brand": "Mineiro",
+              "kcal": 273,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Pão de queijo",
+              "brand": null,
+              "kcal": 56,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Pão de queijo",
+              "brand": "Snip",
+              "kcal": 300,
+              "unit": "g",
+              "score": 1.3
+            }
+          ],
+          "latency_ms": 683
+        },
+        {
+          "query": "tapioca",
+          "variants": [
+            "tapioca"
+          ],
+          "variant_results": [
+            {
+              "variant": "tapioca",
+              "status": 200,
+              "ms": 253,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 9,
+          "hits_dropped_no_kcal": 1,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "TAPIOCA",
+            "brand": "Señor rico",
+            "kcal_per_100": 101,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "0044276055746"
+          },
+          "top3": [
+            {
+              "name": "TAPIOCA",
+              "brand": "Señor rico",
+              "kcal": 101,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Tapioca",
+              "brand": "Kabeya",
+              "kcal": 360,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Tapioca",
+              "brand": null,
+              "kcal": 162,
+              "unit": "g",
+              "score": 1.3
+            }
+          ],
+          "latency_ms": 253
+        },
+        {
+          "query": "iogurte natural",
+          "variants": [
+            "iogurte natural"
+          ],
+          "variant_results": [
+            {
+              "variant": "iogurte natural",
+              "status": 200,
+              "ms": 250,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 10,
+          "hits_dropped_no_kcal": 0,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Iogurte Natural",
+            "brand": "Lano-alto",
+            "kcal_per_100": 149,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "0631430064388"
+          },
+          "top3": [
+            {
+              "name": "Iogurte Natural",
+              "brand": "Lano-alto",
+              "kcal": 149,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Iogurte Natural",
+              "brand": "Nestlé Leiteira",
+              "kcal": 74,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Iogurte natural",
+              "brand": null,
+              "kcal": 68,
+              "unit": "g",
+              "score": 1.3
+            }
+          ],
+          "latency_ms": 250
+        },
+        {
+          "query": "água com gás",
+          "variants": [
+            "água com gás",
+            "agua gas"
+          ],
+          "variant_results": [
+            {
+              "variant": "água com gás",
+              "status": 200,
+              "ms": 251,
+              "hits": 10
+            },
+            {
+              "variant": "agua gas",
+              "status": 200,
+              "ms": 255,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 20,
+          "hits_valid": 6,
+          "hits_dropped_no_kcal": 14,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 5,
+          "best": {
+            "name": "Água Com Gás",
+            "brand": "Levity",
+            "kcal_per_100": 0,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "7896263501391"
+          },
+          "top3": [
+            {
+              "name": "Água Com Gás",
+              "brand": "Levity",
+              "kcal": 0,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Água com gás",
+              "brand": null,
+              "kcal": 0,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Água Mineral com Gás",
+              "brand": "Minalba",
+              "kcal": 0,
+              "unit": "g",
+              "score": 1
+            }
+          ],
+          "latency_ms": 255
+        },
+        {
+          "query": "guaraná antarctica zero",
+          "variants": [
+            "guaraná antarctica zero"
+          ],
+          "variant_results": [
+            {
+              "variant": "guaraná antarctica zero",
+              "status": 200,
+              "ms": 255,
+              "hits": 5
+            }
+          ],
+          "hits_returned": 5,
+          "hits_valid": 4,
+          "hits_dropped_no_kcal": 1,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 4,
+          "best": {
+            "name": "Guaraná Antarctica Zero",
+            "brand": "Antarctica",
+            "kcal_per_100": 0,
+            "unit": "ml",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "7891991013512"
+          },
+          "top3": [
+            {
+              "name": "Guaraná Antarctica Zero",
+              "brand": "Antarctica",
+              "kcal": 0,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "guaraná antártica zero Wandinha",
+              "brand": "Antarctica",
+              "kcal": 0,
+              "unit": "ml",
+              "score": 1
+            },
+            {
+              "name": "Refrigerante Guaraná Zero Açúcar Antarctica Garrafa 200ml",
+              "brand": "Guaraná Antarctica",
+              "kcal": 0,
+              "unit": "ml",
+              "score": 1
+            }
+          ],
+          "latency_ms": 255
+        },
+        {
+          "query": "cerveja heineken",
+          "variants": [
+            "cerveja heineken"
+          ],
+          "variant_results": [
+            {
+              "variant": "cerveja heineken",
+              "status": 200,
+              "ms": 247,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 8,
+          "hits_dropped_no_kcal": 2,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "CERVEJA HEINEKEN LATA 350 ML",
+            "brand": "Heineken",
+            "kcal_per_100": 147,
+            "unit": "ml",
+            "has_barcode": true,
+            "score": 1,
+            "code": "7896045506873"
+          },
+          "top3": [
+            {
+              "name": "CERVEJA HEINEKEN LATA 350 ML",
+              "brand": "Heineken",
+              "kcal": 147,
+              "unit": "ml",
+              "score": 1
+            },
+            {
+              "name": "Cerveja Lager Heineken Lata 250ml",
+              "brand": "Mb-cases",
+              "kcal": 42,
+              "unit": "ml",
+              "score": 1
+            },
+            {
+              "name": "Cerveja C/Álcool  Heineken 24×25cl",
+              "brand": "Heineken",
+              "kcal": 42,
+              "unit": "ml",
+              "score": 1
+            }
+          ],
+          "latency_ms": 247
+        },
+        {
+          "query": "barra de proteína",
+          "variants": [
+            "barra de proteína",
+            "proteina"
+          ],
+          "variant_results": [
+            {
+              "variant": "barra de proteína",
+              "status": 200,
+              "ms": 284,
+              "hits": 10
+            },
+            {
+              "variant": "proteina",
+              "status": 200,
+              "ms": 249,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 20,
+          "hits_valid": 18,
+          "hits_dropped_no_kcal": 2,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Barra de proteína",
+            "brand": "Eat-clean",
+            "kcal_per_100": 447,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "1891996807686"
+          },
+          "top3": [
+            {
+              "name": "Barra de proteína",
+              "brand": "Eat-clean",
+              "kcal": 447,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Barra de proteína",
+              "brand": "Dele",
+              "kcal": 220,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Barra de Proteína",
+              "brand": "Slim-bar",
+              "kcal": 297,
+              "unit": "g",
+              "score": 1.3
+            }
+          ],
+          "latency_ms": 284
+        },
+        {
+          "query": "requeijão",
+          "variants": [
+            "requeijão"
+          ],
+          "variant_results": [
+            {
+              "variant": "requeijão",
+              "status": 200,
+              "ms": 251,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 8,
+          "hits_dropped_no_kcal": 2,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Requeijão",
+            "brand": "Crioulo",
+            "kcal_per_100": 201,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "2899077606066"
+          },
+          "top3": [
+            {
+              "name": "Requeijão",
+              "brand": "Crioulo",
+              "kcal": 201,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Requeijão",
+              "brand": "Godam",
+              "kcal": 241,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Requeijão",
+              "brand": null,
+              "kcal": 80,
+              "unit": "g",
+              "score": 1.3
+            }
+          ],
+          "latency_ms": 251
+        },
+        {
+          "query": "leite integral",
+          "variants": [
+            "leite integral"
+          ],
+          "variant_results": [
+            {
+              "variant": "leite integral",
+              "status": 200,
+              "ms": 268,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 9,
+          "hits_dropped_no_kcal": 1,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Leite Integral",
+            "brand": "Camponesa",
+            "kcal_per_100": 58,
+            "unit": "ml",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "7896259412861"
+          },
+          "top3": [
+            {
+              "name": "Leite Integral",
+              "brand": "Camponesa",
+              "kcal": 58,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "leite integral",
+              "brand": "Selita",
+              "kcal": 66,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "Leite integral",
+              "brand": null,
+              "kcal": 60,
+              "unit": "ml",
+              "score": 1.3
+            }
+          ],
+          "latency_ms": 268
+        },
+        {
+          "query": "banana",
+          "variants": [
+            "banana"
+          ],
+          "variant_results": [
+            {
+              "variant": "banana",
+              "status": 200,
+              "ms": 252,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 9,
+          "hits_dropped_no_kcal": 1,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Banana",
+            "brand": "Chiquita",
+            "kcal_per_100": 89,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "0074904040110"
+          },
+          "top3": [
+            {
+              "name": "Banana",
+              "brand": "Chiquita",
+              "kcal": 89,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Organic bananas",
+              "brand": "Tesco",
+              "kcal": 90,
+              "unit": "g",
+              "score": 1
+            },
+            {
+              "name": "ASDA Grower's Selection Bananas",
+              "brand": "Asda",
+              "kcal": 90,
+              "unit": "g",
+              "score": 1
+            }
+          ],
+          "latency_ms": 252
+        }
+      ]
+    },
+    {
+      "label": "warm",
+      "at": "2026-12-08T13:35:57.141Z",
+      "p50_ms": 250,
+      "p95_ms": 262,
+      "max_ms": 273,
+      "found_best": 24,
+      "total": 24,
+      "results": [
+        {
+          "query": "bebida energética monster",
+          "variants": [
+            "bebida energética monster",
+            "monster"
+          ],
+          "variant_results": [
+            {
+              "variant": "bebida energética monster",
+              "status": 200,
+              "ms": 253,
+              "hits": 4
+            },
+            {
+              "variant": "monster",
+              "status": 200,
+              "ms": 250,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 14,
+          "hits_valid": 11,
+          "hits_dropped_no_kcal": 3,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Monster Cookies, Monster",
+            "brand": "Gregory-s-foods",
+            "kcal_per_100": 130,
+            "unit": "ml",
+            "has_barcode": true,
+            "score": 1,
+            "code": "0830825089627"
+          },
+          "top3": [
+            {
+              "name": "Monster Cookies, Monster",
+              "brand": "Gregory-s-foods",
+              "kcal": 130,
+              "unit": "ml",
+              "score": 1
+            },
+            {
+              "name": "Monster cookie, monster",
+              "brand": null,
+              "kcal": 447,
+              "unit": "ml",
+              "score": 1
+            },
+            {
+              "name": "Monster Energy - Ultra Fiesta Mango",
+              "brand": "MONSTER",
+              "kcal": 3,
+              "unit": "ml",
+              "score": 1
+            }
+          ],
+          "latency_ms": 253
+        },
+        {
+          "query": "monster zero sugar",
+          "variants": [
+            "monster zero sugar"
+          ],
+          "variant_results": [
+            {
+              "variant": "monster zero sugar",
+              "status": 200,
+              "ms": 273,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 6,
+          "hits_dropped_no_kcal": 3,
+          "hits_dropped_no_name": 1,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Monster zero sugar",
+            "brand": "Monster",
+            "kcal_per_100": 11,
+            "unit": "ml",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "5060751215042"
+          },
+          "top3": [
+            {
+              "name": "Monster zero sugar",
+              "brand": "Monster",
+              "kcal": 11,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "monster zero sugar",
+              "brand": null,
+              "kcal": 3,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "Monster Energy Zero Sugar",
+              "brand": "Monster",
+              "kcal": 2,
+              "unit": "ml",
+              "score": 1
+            }
+          ],
+          "latency_ms": 273
+        },
+        {
+          "query": "monster ultra",
+          "variants": [
+            "monster ultra"
+          ],
+          "variant_results": [
+            {
+              "variant": "monster ultra",
+              "status": 200,
+              "ms": 250,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 10,
+          "hits_dropped_no_kcal": 0,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 2,
+          "best": {
+            "name": "Monster ultra",
+            "brand": "Monster",
+            "kcal_per_100": 0,
+            "unit": "ml",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "0070846198308"
+          },
+          "top3": [
+            {
+              "name": "Monster ultra",
+              "brand": "Monster",
+              "kcal": 0,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "Monster ultra",
+              "brand": null,
+              "kcal": 11,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "Monster energy ultra",
+              "brand": "Monster",
+              "kcal": 2,
+              "unit": "ml",
+              "score": 1
+            }
+          ],
+          "latency_ms": 250
+        },
+        {
+          "query": "monster energy zero ultra",
+          "variants": [
+            "monster energy zero ultra"
+          ],
+          "variant_results": [
+            {
+              "variant": "monster energy zero ultra",
+              "status": 200,
+              "ms": 251,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 6,
+          "hits_dropped_no_kcal": 4,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Monster Energy Zero Ultra",
+            "brand": "Monster Energy",
+            "kcal_per_100": 3,
+            "unit": "ml",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "9342866000536"
+          },
+          "top3": [
+            {
+              "name": "Monster Energy Zero Ultra",
+              "brand": "Monster Energy",
+              "kcal": 3,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "Monster energy zero ultra",
+              "brand": "Monster",
+              "kcal": 2,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "Monster Zero açucar",
+              "brand": "Monster",
+              "kcal": 2,
+              "unit": "ml",
+              "score": 0.5
+            }
+          ],
+          "latency_ms": 251
+        },
+        {
+          "query": "red bull",
+          "variants": [
+            "red bull"
+          ],
+          "variant_results": [
+            {
+              "variant": "red bull",
+              "status": 200,
+              "ms": 258,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 7,
+          "hits_dropped_no_kcal": 3,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Red bull",
+            "brand": "Red Bull",
+            "kcal_per_100": 44,
+            "unit": "ml",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "0611269991000"
+          },
+          "top3": [
+            {
+              "name": "Red bull",
+              "brand": "Red Bull",
+              "kcal": 44,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "Red Bull",
+              "brand": "Red-bull",
+              "kcal": 46,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "Red Bull Energy Drink",
+              "brand": "Red Bull",
+              "kcal": 44,
+              "unit": "ml",
+              "score": 1
+            }
+          ],
+          "latency_ms": 258
+        },
+        {
+          "query": "coca cola zero",
+          "variants": [
+            "coca cola zero"
+          ],
+          "variant_results": [
+            {
+              "variant": "coca cola zero",
+              "status": 200,
+              "ms": 249,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 9,
+          "hits_dropped_no_kcal": 1,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 9,
+          "best": {
+            "name": "Coca cola Zero",
+            "brand": "Coca-Cola",
+            "kcal_per_100": 0,
+            "unit": "ml",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "5000112594218"
+          },
+          "top3": [
+            {
+              "name": "Coca cola Zero",
+              "brand": "Coca-Cola",
+              "kcal": 0,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "Coca-Cola Zero",
+              "brand": "Coca Cola",
+              "kcal": 0,
+              "unit": "ml",
+              "score": 1
+            },
+            {
+              "name": "Coca-Cola Zero Sugar Kofeiiniton",
+              "brand": "Coca-Cola",
+              "kcal": 0,
+              "unit": "ml",
+              "score": 1
+            }
+          ],
+          "latency_ms": 249
+        },
+        {
+          "query": "coca cola",
+          "variants": [
+            "coca cola"
+          ],
+          "variant_results": [
+            {
+              "variant": "coca cola",
+              "status": 200,
+              "ms": 249,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 8,
+          "hits_dropped_no_kcal": 2,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 2,
+          "best": {
+            "name": "Coca Cola",
+            "brand": "Coke Zero",
+            "kcal_per_100": 43,
+            "unit": "ml",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "9300675057899"
+          },
+          "top3": [
+            {
+              "name": "Coca Cola",
+              "brand": "Coke Zero",
+              "kcal": 43,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "Coca-Cola Refrigerante 220 ml",
+              "brand": "Coca-Cola",
+              "kcal": 44,
+              "unit": "ml",
+              "score": 1
+            },
+            {
+              "name": "Coca-Cola",
+              "brand": "The Coca-Cola Company",
+              "kcal": 44,
+              "unit": "ml",
+              "score": 1
+            }
+          ],
+          "latency_ms": 249
+        },
+        {
+          "query": "pão francês",
+          "variants": [
+            "pão francês"
+          ],
+          "variant_results": [
+            {
+              "variant": "pão francês",
+              "status": 200,
+              "ms": 245,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 9,
+          "hits_dropped_no_kcal": 1,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Pão francês",
+            "brand": "Quitanda",
+            "kcal_per_100": 266,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "2058400003600"
+          },
+          "top3": [
+            {
+              "name": "Pão francês",
+              "brand": "Quitanda",
+              "kcal": 266,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Pão Francês",
+              "brand": "PaneBras",
+              "kcal": 277,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Pão francês",
+              "brand": "St-marche",
+              "kcal": 271,
+              "unit": "g",
+              "score": 1.3
+            }
+          ],
+          "latency_ms": 245
+        },
+        {
+          "query": "feijoada",
+          "variants": [
+            "feijoada"
+          ],
+          "variant_results": [
+            {
+              "variant": "feijoada",
+              "status": 200,
+              "ms": 247,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 8,
+          "hits_dropped_no_kcal": 2,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Feijoada",
+            "brand": "Swift",
+            "kcal_per_100": 149,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "7899567237485"
+          },
+          "top3": [
+            {
+              "name": "Feijoada",
+              "brand": "Swift",
+              "kcal": 149,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Feijoada",
+              "brand": "Nobre",
+              "kcal": 112,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Feijoada",
+              "brand": null,
+              "kcal": 134,
+              "unit": "g",
+              "score": 1.3
+            }
+          ],
+          "latency_ms": 247
+        },
+        {
+          "query": "whey protein",
+          "variants": [
+            "whey protein"
+          ],
+          "variant_results": [
+            {
+              "variant": "whey protein",
+              "status": 200,
+              "ms": 251,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 10,
+          "hits_dropped_no_kcal": 0,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Whey Protein",
+            "brand": "Shark-pro",
+            "kcal_per_100": 385,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "7898965398194"
+          },
+          "top3": [
+            {
+              "name": "Whey Protein",
+              "brand": "Shark-pro",
+              "kcal": 385,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Whey Protein Concentrate Chocolate Flavour",
+              "brand": "Naturaltein",
+              "kcal": 367,
+              "unit": "g",
+              "score": 1
+            },
+            {
+              "name": "Impact Whey Protein",
+              "brand": "Myprotein",
+              "kcal": 412,
+              "unit": "g",
+              "score": 1
+            }
+          ],
+          "latency_ms": 251
+        },
+        {
+          "query": "arroz branco cozido",
+          "variants": [
+            "arroz branco cozido"
+          ],
+          "variant_results": [
+            {
+              "variant": "arroz branco cozido",
+              "status": 200,
+              "ms": 251,
+              "hits": 2
+            }
+          ],
+          "hits_returned": 2,
+          "hits_valid": 2,
+          "hits_dropped_no_kcal": 0,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Arroz Branco Cozido",
+            "brand": null,
+            "kcal_per_100": 130,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "1740721146430"
+          },
+          "top3": [
+            {
+              "name": "Arroz Branco Cozido",
+              "brand": null,
+              "kcal": 130,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Arroz branco cozido com sal",
+              "brand": null,
+              "kcal": 138,
+              "unit": "g",
+              "score": 1
+            }
+          ],
+          "latency_ms": 251
+        },
+        {
+          "query": "frango grelhado",
+          "variants": [
+            "frango grelhado"
+          ],
+          "variant_results": [
+            {
+              "variant": "frango grelhado",
+              "status": 200,
+              "ms": 245,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 10,
+          "hits_dropped_no_kcal": 0,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Miojo Saladaria Frango Grelhado",
+            "brand": "Nissin",
+            "kcal_per_100": 325,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1,
+            "code": "7891079013892"
+          },
+          "top3": [
+            {
+              "name": "Miojo Saladaria Frango Grelhado",
+              "brand": "Nissin",
+              "kcal": 325,
+              "unit": "g",
+              "score": 1
+            },
+            {
+              "name": "Frango Grelhado, Arroz, Abobrinha",
+              "brand": "Voce-saudavel",
+              "kcal": 132,
+              "unit": "g",
+              "score": 1
+            },
+            {
+              "name": "Wrap frango grelhado trx-mex",
+              "brand": "Ateliê",
+              "kcal": 205,
+              "unit": "g",
+              "score": 1
+            }
+          ],
+          "latency_ms": 245
+        },
+        {
+          "query": "feijão carioca cozido",
+          "variants": [
+            "feijão carioca cozido"
+          ],
+          "variant_results": [
+            {
+              "variant": "feijão carioca cozido",
+              "status": 200,
+              "ms": 250,
+              "hits": 3
+            }
+          ],
+          "hits_returned": 3,
+          "hits_valid": 3,
+          "hits_dropped_no_kcal": 0,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Feijão Carioca Temperado Cozido Camil 380g",
+            "brand": "Camil",
+            "kcal_per_100": 74,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1,
+            "code": "7896006797920"
+          },
+          "top3": [
+            {
+              "name": "Feijão Carioca Temperado Cozido Camil 380g",
+              "brand": "Camil",
+              "kcal": 74,
+              "unit": "g",
+              "score": 1
+            },
+            {
+              "name": "Feijão Carioca Cozido No Vapor Vapza Caixa 250g",
+              "brand": "Vapza",
+              "kcal": 87,
+              "unit": "g",
+              "score": 1
+            },
+            {
+              "name": "Feijão Carioca Cozido No Vapor Vapza Caixa 500g 2 Unidades",
+              "brand": "Vapza",
+              "kcal": 133,
+              "unit": "g",
+              "score": 0.9
+            }
+          ],
+          "latency_ms": 250
+        },
+        {
+          "query": "açaí",
+          "variants": [
+            "açaí"
+          ],
+          "variant_results": [
+            {
+              "variant": "açaí",
+              "status": 200,
+              "ms": 249,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 9,
+          "hits_dropped_no_kcal": 1,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Açaí",
+            "brand": "Ruda",
+            "kcal_per_100": 116,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "0735201132303"
+          },
+          "top3": [
+            {
+              "name": "Açaí",
+              "brand": "Ruda",
+              "kcal": 116,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Açaí",
+              "brand": null,
+              "kcal": 56,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Açaí",
+              "brand": "Uni-sabor",
+              "kcal": 107,
+              "unit": "g",
+              "score": 1.3
+            }
+          ],
+          "latency_ms": 249
+        },
+        {
+          "query": "pão de queijo",
+          "variants": [
+            "pão de queijo",
+            "pao queijo"
+          ],
+          "variant_results": [
+            {
+              "variant": "pão de queijo",
+              "status": 200,
+              "ms": 252,
+              "hits": 10
+            },
+            {
+              "variant": "pao queijo",
+              "status": 200,
+              "ms": 247,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 20,
+          "hits_valid": 20,
+          "hits_dropped_no_kcal": 0,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Pao de queijo",
+            "brand": "Mineiro",
+            "kcal_per_100": 273,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "0080046187927"
+          },
+          "top3": [
+            {
+              "name": "Pao de queijo",
+              "brand": "Mineiro",
+              "kcal": 273,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Pão de queijo",
+              "brand": null,
+              "kcal": 56,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Pão de queijo",
+              "brand": "Snip",
+              "kcal": 300,
+              "unit": "g",
+              "score": 1.3
+            }
+          ],
+          "latency_ms": 252
+        },
+        {
+          "query": "tapioca",
+          "variants": [
+            "tapioca"
+          ],
+          "variant_results": [
+            {
+              "variant": "tapioca",
+              "status": 200,
+              "ms": 246,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 9,
+          "hits_dropped_no_kcal": 1,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "TAPIOCA",
+            "brand": "Señor rico",
+            "kcal_per_100": 101,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "0044276055746"
+          },
+          "top3": [
+            {
+              "name": "TAPIOCA",
+              "brand": "Señor rico",
+              "kcal": 101,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Tapioca",
+              "brand": "Kabeya",
+              "kcal": 360,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Tapioca",
+              "brand": null,
+              "kcal": 162,
+              "unit": "g",
+              "score": 1.3
+            }
+          ],
+          "latency_ms": 246
+        },
+        {
+          "query": "iogurte natural",
+          "variants": [
+            "iogurte natural"
+          ],
+          "variant_results": [
+            {
+              "variant": "iogurte natural",
+              "status": 200,
+              "ms": 254,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 10,
+          "hits_dropped_no_kcal": 0,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Iogurte Natural",
+            "brand": "Lano-alto",
+            "kcal_per_100": 149,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "0631430064388"
+          },
+          "top3": [
+            {
+              "name": "Iogurte Natural",
+              "brand": "Lano-alto",
+              "kcal": 149,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Iogurte Natural",
+              "brand": "Nestlé Leiteira",
+              "kcal": 74,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Iogurte natural",
+              "brand": null,
+              "kcal": 68,
+              "unit": "g",
+              "score": 1.3
+            }
+          ],
+          "latency_ms": 254
+        },
+        {
+          "query": "água com gás",
+          "variants": [
+            "água com gás",
+            "agua gas"
+          ],
+          "variant_results": [
+            {
+              "variant": "água com gás",
+              "status": 200,
+              "ms": 250,
+              "hits": 10
+            },
+            {
+              "variant": "agua gas",
+              "status": 200,
+              "ms": 255,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 20,
+          "hits_valid": 6,
+          "hits_dropped_no_kcal": 14,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 5,
+          "best": {
+            "name": "Água Com Gás",
+            "brand": "Levity",
+            "kcal_per_100": 0,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "7896263501391"
+          },
+          "top3": [
+            {
+              "name": "Água Com Gás",
+              "brand": "Levity",
+              "kcal": 0,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Água com gás",
+              "brand": null,
+              "kcal": 0,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Água Mineral com Gás",
+              "brand": "Minalba",
+              "kcal": 0,
+              "unit": "g",
+              "score": 1
+            }
+          ],
+          "latency_ms": 255
+        },
+        {
+          "query": "guaraná antarctica zero",
+          "variants": [
+            "guaraná antarctica zero"
+          ],
+          "variant_results": [
+            {
+              "variant": "guaraná antarctica zero",
+              "status": 200,
+              "ms": 260,
+              "hits": 5
+            }
+          ],
+          "hits_returned": 5,
+          "hits_valid": 4,
+          "hits_dropped_no_kcal": 1,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 4,
+          "best": {
+            "name": "Guaraná Antarctica Zero",
+            "brand": "Antarctica",
+            "kcal_per_100": 0,
+            "unit": "ml",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "7891991013512"
+          },
+          "top3": [
+            {
+              "name": "Guaraná Antarctica Zero",
+              "brand": "Antarctica",
+              "kcal": 0,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "guaraná antártica zero Wandinha",
+              "brand": "Antarctica",
+              "kcal": 0,
+              "unit": "ml",
+              "score": 1
+            },
+            {
+              "name": "Refrigerante Guaraná Zero Açúcar Antarctica Garrafa 200ml",
+              "brand": "Guaraná Antarctica",
+              "kcal": 0,
+              "unit": "ml",
+              "score": 1
+            }
+          ],
+          "latency_ms": 260
+        },
+        {
+          "query": "cerveja heineken",
+          "variants": [
+            "cerveja heineken"
+          ],
+          "variant_results": [
+            {
+              "variant": "cerveja heineken",
+              "status": 200,
+              "ms": 246,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 8,
+          "hits_dropped_no_kcal": 2,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "CERVEJA HEINEKEN LATA 350 ML",
+            "brand": "Heineken",
+            "kcal_per_100": 147,
+            "unit": "ml",
+            "has_barcode": true,
+            "score": 1,
+            "code": "7896045506873"
+          },
+          "top3": [
+            {
+              "name": "CERVEJA HEINEKEN LATA 350 ML",
+              "brand": "Heineken",
+              "kcal": 147,
+              "unit": "ml",
+              "score": 1
+            },
+            {
+              "name": "Cerveja Lager Heineken Lata 250ml",
+              "brand": "Mb-cases",
+              "kcal": 42,
+              "unit": "ml",
+              "score": 1
+            },
+            {
+              "name": "Cerveja C/Álcool  Heineken 24×25cl",
+              "brand": "Heineken",
+              "kcal": 42,
+              "unit": "ml",
+              "score": 1
+            }
+          ],
+          "latency_ms": 246
+        },
+        {
+          "query": "barra de proteína",
+          "variants": [
+            "barra de proteína",
+            "proteina"
+          ],
+          "variant_results": [
+            {
+              "variant": "barra de proteína",
+              "status": 200,
+              "ms": 262,
+              "hits": 10
+            },
+            {
+              "variant": "proteina",
+              "status": 200,
+              "ms": 255,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 20,
+          "hits_valid": 18,
+          "hits_dropped_no_kcal": 2,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Barra de proteína",
+            "brand": "Eat-clean",
+            "kcal_per_100": 447,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "1891996807686"
+          },
+          "top3": [
+            {
+              "name": "Barra de proteína",
+              "brand": "Eat-clean",
+              "kcal": 447,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Barra de proteína",
+              "brand": "Dele",
+              "kcal": 220,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Barra de Proteína",
+              "brand": "Slim-bar",
+              "kcal": 297,
+              "unit": "g",
+              "score": 1.3
+            }
+          ],
+          "latency_ms": 262
+        },
+        {
+          "query": "requeijão",
+          "variants": [
+            "requeijão"
+          ],
+          "variant_results": [
+            {
+              "variant": "requeijão",
+              "status": 200,
+              "ms": 245,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 8,
+          "hits_dropped_no_kcal": 2,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Requeijão",
+            "brand": "Crioulo",
+            "kcal_per_100": 201,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "2899077606066"
+          },
+          "top3": [
+            {
+              "name": "Requeijão",
+              "brand": "Crioulo",
+              "kcal": 201,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Requeijão",
+              "brand": "Godam",
+              "kcal": 241,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Requeijão",
+              "brand": null,
+              "kcal": 80,
+              "unit": "g",
+              "score": 1.3
+            }
+          ],
+          "latency_ms": 245
+        },
+        {
+          "query": "leite integral",
+          "variants": [
+            "leite integral"
+          ],
+          "variant_results": [
+            {
+              "variant": "leite integral",
+              "status": 200,
+              "ms": 252,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 9,
+          "hits_dropped_no_kcal": 1,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Leite Integral",
+            "brand": "Camponesa",
+            "kcal_per_100": 58,
+            "unit": "ml",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "7896259412861"
+          },
+          "top3": [
+            {
+              "name": "Leite Integral",
+              "brand": "Camponesa",
+              "kcal": 58,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "leite integral",
+              "brand": "Selita",
+              "kcal": 66,
+              "unit": "ml",
+              "score": 1.3
+            },
+            {
+              "name": "Leite integral",
+              "brand": null,
+              "kcal": 60,
+              "unit": "ml",
+              "score": 1.3
+            }
+          ],
+          "latency_ms": 252
+        },
+        {
+          "query": "banana",
+          "variants": [
+            "banana"
+          ],
+          "variant_results": [
+            {
+              "variant": "banana",
+              "status": 200,
+              "ms": 250,
+              "hits": 10
+            }
+          ],
+          "hits_returned": 10,
+          "hits_valid": 9,
+          "hits_dropped_no_kcal": 1,
+          "hits_dropped_no_name": 0,
+          "hits_dropped_kcal_range": 0,
+          "zero_kcal_kept": 0,
+          "best": {
+            "name": "Banana",
+            "brand": "Chiquita",
+            "kcal_per_100": 89,
+            "unit": "g",
+            "has_barcode": true,
+            "score": 1.3,
+            "code": "0074904040110"
+          },
+          "top3": [
+            {
+              "name": "Banana",
+              "brand": "Chiquita",
+              "kcal": 89,
+              "unit": "g",
+              "score": 1.3
+            },
+            {
+              "name": "Organic bananas",
+              "brand": "Tesco",
+              "kcal": 90,
+              "unit": "g",
+              "score": 1
+            },
+            {
+              "name": "ASDA Grower's Selection Bananas",
+              "brand": "Asda",
+              "kcal": 90,
+              "unit": "g",
+              "score": 1
+            }
+          ],
+          "latency_ms": 250
+        }
+      ]
+    }
+  ],
+  "monster": {
+    "raw_monster_page10": [
+      {
+        "name": "monster",
+        "brand": null,
+        "kcal_100": null,
+        "quantity": null,
+        "unit": null,
+        "code": "0070847022503",
+        "kept": false
+      },
+      {
+        "name": "Monster Energy",
+        "brand": "xx:Monster",
+        "kcal_100": 47.5352112676056,
+        "quantity": "19.2 FL. OZ",
+        "unit": "ml",
+        "code": "0070847892359",
+        "kept": true
+      },
+      {
+        "name": "Lemonade - Monster - Monster",
+        "brand": "xx:Monster Energy",
+        "kcal_100": 42,
+        "quantity": null,
+        "unit": null,
+        "code": "5061013942065",
+        "kept": true
+      },
+      {
+        "name": "Monster cookie, monster",
+        "brand": null,
+        "kcal_100": 447,
+        "quantity": null,
+        "unit": null,
+        "code": "0492860500033",
+        "kept": true
+      },
+      {
+        "name": "Monster Cookies, Monster",
+        "brand": "xx:gregory-s-foods",
+        "kcal_100": 130,
+        "quantity": null,
+        "unit": null,
+        "code": "0830825089627",
+        "kept": true
+      },
+      {
+        "name": "Monster",
+        "brand": null,
+        "kcal_100": 237,
+        "quantity": null,
+        "unit": null,
+        "code": "0044205691205",
+        "kept": true
+      },
+      {
+        "name": "Monster",
+        "brand": "xx:monster",
+        "kcal_100": 2.8169014084507,
+        "quantity": null,
+        "unit": null,
+        "code": "0070847037712",
+        "kept": true
+      },
+      {
+        "name": "Monster",
+        "brand": "xx:monster",
+        "kcal_100": 10,
+        "quantity": null,
+        "unit": null,
+        "code": "0070897896260",
+        "kept": true
+      },
+      {
+        "name": "monsters",
+        "brand": null,
+        "kcal_100": null,
+        "quantity": null,
+        "unit": null,
+        "code": "47151857",
+        "kept": false
+      },
+      {
+        "name": "Monster",
+        "brand": null,
+        "kcal_100": 42,
+        "quantity": "500ml",
+        "unit": "ml",
+        "code": "5056784917770",
+        "kept": true
+      }
+    ],
+    "raw_monster_page50_valid_summary": [
+      {
+        "name": "Monster Energy",
+        "brand": "Monster",
+        "kcal": 48
+      },
+      {
+        "name": "Lemonade - Monster - Monster",
+        "brand": "Monster Energy",
+        "kcal": 42
+      },
+      {
+        "name": "Monster cookie, monster",
+        "brand": null,
+        "kcal": 447
+      },
+      {
+        "name": "Monster Cookies, Monster",
+        "brand": "Gregory-s-foods",
+        "kcal": 130
+      },
+      {
+        "name": "Monster",
+        "brand": null,
+        "kcal": 237
+      },
+      {
+        "name": "Monster",
+        "brand": "Monster",
+        "kcal": 3
+      },
+      {
+        "name": "Monster",
+        "brand": "Monster",
+        "kcal": 10
+      },
+      {
+        "name": "Monster",
+        "brand": null,
+        "kcal": 42
+      },
+      {
+        "name": "Monster",
+        "brand": "Monster",
+        "kcal": 47
+      },
+      {
+        "name": "monster",
+        "brand": "MONSTER",
+        "kcal": 47
+      },
+      {
+        "name": "monster",
+        "brand": "Mondter",
+        "kcal": 70
+      },
+      {
+        "name": "Monster",
+        "brand": null,
+        "kcal": 19
+      },
+      {
+        "name": "Monster",
+        "brand": null,
+        "kcal": 35
+      },
+      {
+        "name": "Monster",
+        "brand": "Monster",
+        "kcal": 2
+      },
+      {
+        "name": "Monsters",
+        "brand": "Vantastic-foods",
+        "kcal": 467
+      },
+      {
+        "name": "Monster",
+        "brand": "MONSTER",
+        "kcal": 3
+      },
+      {
+        "name": "Lando Norris zero cukru",
+        "brand": "Monster Energy",
+        "kcal": 2
+      },
+      {
+        "name": "Monster",
+        "brand": null,
+        "kcal": 467
+      },
+      {
+        "name": "Monster",
+        "brand": "Monster",
+        "kcal": 100
+      },
+      {
+        "name": "Monster",
+        "brand": "The Cookie Dough Cafe",
+        "kcal": 393
+      },
+      {
+        "name": "Monster",
+        "brand": null,
+        "kcal": 237
+      },
+      {
+        "name": "Monster",
+        "brand": "Monster",
+        "kcal": 221
+      },
+      {
+        "name": "Monsters",
+        "brand": null,
+        "kcal": 511
+      },
+      {
+        "name": "Monster",
+        "brand": null,
+        "kcal": 3
+      },
+      {
+        "name": "Monster",
+        "brand": "Monster",
+        "kcal": 2
+      },
+      {
+        "name": "Monster",
+        "brand": "Monster",
+        "kcal": 25
+      },
+      {
+        "name": "Monster",
+        "brand": "Monster-zero",
+        "kcal": 0
+      },
+      {
+        "name": "Monster",
+        "brand": "Monster",
+        "kcal": 3
+      },
+      {
+        "name": "Monster",
+        "brand": "Mamee",
+        "kcal": 436
+      },
+      {
+        "name": "Monster",
+        "brand": "Monster",
+        "kcal": 7
+      },
+      {
+        "name": "monster",
+        "brand": "Monster",
+        "kcal": 2
+      }
+    ],
+    "status": {
+      "p10": 200,
+      "p50": 200
+    },
+    "picks": [
+      {
+        "query": "monster ultra",
+        "variants": [
+          "monster ultra"
+        ],
+        "pool_size": 10,
+        "best": {
+          "name": "Monster ultra",
+          "brand": "Monster",
+          "kcal": 0,
+          "unit": "ml",
+          "score": 1.3
+        },
+        "risk_picked_original_for_variant_query": false,
+        "top5": [
+          {
+            "name": "Monster ultra",
+            "brand": "Monster",
+            "kcal": 0,
+            "score": 1.3
+          },
+          {
+            "name": "Monster ultra",
+            "brand": null,
+            "kcal": 11,
+            "score": 1.3
+          },
+          {
+            "name": "Monster energy ultra",
+            "brand": "Monster",
+            "kcal": 2,
+            "score": 1
+          },
+          {
+            "name": "Monster Ultra - Monster Energy",
+            "brand": null,
+            "kcal": 14,
+            "score": 1
+          },
+          {
+            "name": "Monster Energy Ultra Peachy Keen",
+            "brand": "Monster Energy",
+            "kcal": 3,
+            "score": 1
+          }
+        ]
+      },
+      {
+        "query": "monster zero",
+        "variants": [
+          "monster zero"
+        ],
+        "pool_size": 7,
+        "best": {
+          "name": "Monster Absolutely zero",
+          "brand": "Monster",
+          "kcal": 3,
+          "unit": "ml",
+          "score": 1
+        },
+        "risk_picked_original_for_variant_query": false,
+        "top5": [
+          {
+            "name": "Monster Absolutely zero",
+            "brand": "Monster",
+            "kcal": 3,
+            "score": 1
+          },
+          {
+            "name": "Monster energy absolutely zero",
+            "brand": "Monster Energy",
+            "kcal": 4,
+            "score": 1
+          },
+          {
+            "name": "Monster Absolutely Zero",
+            "brand": "Monster-energy",
+            "kcal": 13,
+            "score": 1
+          },
+          {
+            "name": "Monster zero sugar",
+            "brand": "Monster",
+            "kcal": 11,
+            "score": 1
+          },
+          {
+            "name": "Monster Alarm Zero",
+            "brand": "Capri Sun",
+            "kcal": 3,
+            "score": 1
+          }
+        ]
+      },
+      {
+        "query": "monster zero sugar",
+        "variants": [
+          "monster zero sugar"
+        ],
+        "pool_size": 6,
+        "best": {
+          "name": "Monster zero sugar",
+          "brand": "Monster",
+          "kcal": 11,
+          "unit": "ml",
+          "score": 1.3
+        },
+        "risk_picked_original_for_variant_query": false,
+        "top5": [
+          {
+            "name": "Monster zero sugar",
+            "brand": "Monster",
+            "kcal": 11,
+            "score": 1.3
+          },
+          {
+            "name": "monster zero sugar",
+            "brand": null,
+            "kcal": 3,
+            "score": 1.3
+          },
+          {
+            "name": "Monster Energy Zero Sugar",
+            "brand": "Monster",
+            "kcal": 2,
+            "score": 1
+          },
+          {
+            "name": "Monster Energy Zero Sugar",
+            "brand": "Monster Energy Ltd",
+            "kcal": 3,
+            "score": 1
+          }
+        ]
+      },
+      {
+        "query": "monster energy zero ultra",
+        "variants": [
+          "monster energy zero ultra"
+        ],
+        "pool_size": 6,
+        "best": {
+          "name": "Monster Energy Zero Ultra",
+          "brand": "Monster Energy",
+          "kcal": 3,
+          "unit": "ml",
+          "score": 1.3
+        },
+        "risk_picked_original_for_variant_query": false,
+        "top5": [
+          {
+            "name": "Monster Energy Zero Ultra",
+            "brand": "Monster Energy",
+            "kcal": 3,
+            "score": 1.3
+          },
+          {
+            "name": "Monster energy zero ultra",
+            "brand": "Monster",
+            "kcal": 2,
+            "score": 1.3
+          },
+          {
+            "name": "Monster Zero açucar",
+            "brand": "Monster",
+            "kcal": 2,
+            "score": 0.5
+          }
+        ]
+      },
+      {
+        "query": "bebida energética monster",
+        "variants": [
+          "bebida energética monster",
+          "monster"
+        ],
+        "pool_size": 11,
+        "best": {
+          "name": "Monster Cookies, Monster",
+          "brand": "Gregory-s-foods",
+          "kcal": 130,
+          "unit": "ml",
+          "score": 1
+        },
+        "risk_picked_original_for_variant_query": false,
+        "top5": [
+          {
+            "name": "Monster Cookies, Monster",
+            "brand": "Gregory-s-foods",
+            "kcal": 130,
+            "score": 1
+          },
+          {
+            "name": "Monster cookie, monster",
+            "brand": null,
+            "kcal": 447,
+            "score": 1
+          },
+          {
+            "name": "Monster Energy - Ultra Fiesta Mango",
+            "brand": "MONSTER",
+            "kcal": 3,
+            "score": 1
+          },
+          {
+            "name": "Energético Mango Loco",
+            "brand": "Monster",
+            "kcal": 100,
+            "score": 1
+          },
+          {
+            "name": "Monster Energy",
+            "brand": "Monster",
+            "kcal": 48,
+            "score": 1
+          }
+        ]
+      }
+    ]
+  },
+  "zero_kcal": {
+    "live": [
+      {
+        "query": "coca cola zero",
+        "hits": 10,
+        "zero_kcal_raw": 6,
+        "zero_kcal_kept": 6,
+        "missing_kcal_raw": 1,
+        "missing_kcal_kept": 0,
+        "best": {
+          "id": null,
+          "name": "Coca cola Zero",
+          "brand": "Coca-Cola",
+          "serving_size": 100,
+          "serving_unit": "ml",
+          "calories": 0,
+          "protein": 0,
+          "carbohydrates": 0,
+          "fat": 0,
+          "fiber": 0,
+          "sodium": 8,
+          "sugar": 0,
+          "saturated_fat": 0,
+          "source": "open_food_facts",
+          "origin": "off",
+          "external_code": "5000112594218",
+          "score": 1.3
+        },
+        "rows": [
+          {
+            "name": "Coca-Cola Zero",
+            "brand": "xx:coca-cola",
+            "kcal_raw": 0,
+            "kept": true,
+            "kcal_out": 0,
+            "unit": "ml"
+          },
+          {
+            "name": "Coca-Cola Zero",
+            "brand": "xx:Coca Cola",
+            "kcal_raw": 0,
+            "kept": true,
+            "kcal_out": 0,
+            "unit": "ml"
+          },
+          {
+            "name": "Coca cola Zero",
+            "brand": "xx:Coca-Cola",
+            "kcal_raw": 0,
+            "kept": true,
+            "kcal_out": 0,
+            "unit": "ml"
+          },
+          {
+            "name": "Coca-Cola Zero Sugar Kofeiiniton",
+            "brand": "xx:Coca-Cola",
+            "kcal_raw": 0.2,
+            "kept": true,
+            "kcal_out": 0,
+            "unit": "ml"
+          },
+          {
+            "name": "Coca-Cola - Oreo Zero Sugar",
+            "brand": "xx:coca-cola",
+            "kcal_raw": 0.48,
+            "kept": true,
+            "kcal_out": 0,
+            "unit": "ml"
+          },
+          {
+            "name": "Coca-Cola Zero Sugar Cola",
+            "brand": "xx:Coca-Cola",
+            "kcal_raw": 0,
+            "kept": true,
+            "kcal_out": 0,
+            "unit": "ml"
+          },
+          {
+            "name": "Coca zero - coca cola - coca cola - coca cola",
+            "brand": null,
+            "kcal_raw": null,
+            "kept": false,
+            "kcal_out": null,
+            "unit": null
+          },
+          {
+            "name": "Coca-Cola Zero - Coca Cola - Coca Cola - Coca Cola",
+            "brand": null,
+            "kcal_raw": 0.4,
+            "kept": true,
+            "kcal_out": 0,
+            "unit": "ml"
+          },
+          {
+            "name": "Coca-Cola Zero Açúcar",
+            "brand": "xx:coca-cola",
+            "kcal_raw": 0,
+            "kept": true,
+            "kcal_out": 0,
+            "unit": "ml"
+          },
+          {
+            "name": "Coca-Cola Zero Açúcar 1,5l",
+            "brand": "xx:Coca cola",
+            "kcal_raw": 0,
+            "kept": true,
+            "kcal_out": 0,
+            "unit": "ml"
+          }
+        ]
+      },
+      {
+        "query": "água",
+        "hits": 10,
+        "zero_kcal_raw": 1,
+        "zero_kcal_kept": 1,
+        "missing_kcal_raw": 8,
+        "missing_kcal_kept": 0,
+        "best": {
+          "id": null,
+          "name": "Água tônica",
+          "brand": "Ambev",
+          "serving_size": 100,
+          "serving_unit": "ml",
+          "calories": 21,
+          "protein": 0,
+          "carbohydrates": 5,
+          "fat": 0,
+          "fiber": null,
+          "sodium": 9400,
+          "sugar": 5,
+          "saturated_fat": null,
+          "source": "open_food_facts",
+          "origin": "off",
+          "external_code": "7891991000840",
+          "score": 1
+        },
+        "rows": [
+          {
+            "name": "Água",
+            "brand": "xx:trindade",
+            "kcal_raw": null,
+            "kept": false,
+            "kcal_out": null,
+            "unit": null
+          },
+          {
+            "name": "Água",
+            "brand": null,
+            "kcal_raw": null,
+            "kept": false,
+            "kcal_out": null,
+            "unit": null
+          },
+          {
+            "name": "Biscoito Água",
+            "brand": "xx:vitarella",
+            "kcal_raw": null,
+            "kept": false,
+            "kcal_out": null,
+            "unit": null
+          },
+          {
+            "name": "Água pura",
+            "brand": null,
+            "kcal_raw": null,
+            "kept": false,
+            "kcal_out": null,
+            "unit": null
+          },
+          {
+            "name": "Água Mineral",
+            "brand": "xx:Lindoya",
+            "kcal_raw": null,
+            "kept": false,
+            "kcal_out": null,
+            "unit": null
+          },
+          {
+            "name": "Água pura",
+            "brand": null,
+            "kcal_raw": null,
+            "kept": false,
+            "kcal_out": null,
+            "unit": null
+          },
+          {
+            "name": "Água pura",
+            "brand": null,
+            "kcal_raw": null,
+            "kept": false,
+            "kcal_out": null,
+            "unit": null
+          },
+          {
+            "name": "Água tônica",
+            "brand": "xx:Ambev",
+            "kcal_raw": 21,
+            "kept": true,
+            "kcal_out": 21,
+            "unit": "ml"
+          },
+          {
+            "name": "Água mineral",
+            "brand": null,
+            "kcal_raw": 0,
+            "kept": true,
+            "kcal_out": 0,
+            "unit": "g"
+          },
+          {
+            "name": "Água pura",
+            "brand": null,
+            "kcal_raw": null,
+            "kept": false,
+            "kcal_out": null,
+            "unit": null
+          }
+        ]
+      }
+    ],
+    "synthetic": {
+      "zero_kept": true,
+      "zero_kcal_out": 0,
+      "missing_kept": false
+    }
+  },
+  "legacy_endpoint": {
+    "url": "https://world.openfoodfacts.org/cgi/search.pl?search_terms=monster&json=1",
+    "status": 503,
+    "ms": 890,
+    "content_type": "text/html",
+    "is_json": false,
+    "count": null,
+    "products": null,
+    "body_head": "<!DOCTYPE html> <html lang=\"en\"> <head> <meta charset=\"UTF-8\"> <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"> <title>Page accessible to users with an Open Food Facts account - Open Food Facts</title> <style> * { margin: 0; padd"
+  }
+}

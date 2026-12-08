@@ -1,0 +1,810 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Coach EDN · Nutrition Vision 3.0 (protótipo)</title>
+<meta name="description" content="Protótipo navegável do fluxo de registro de refeição por foto do Coach EDN. Dados sintéticos; nenhuma chamada a serviços reais.">
+<style>
+/* Coach EDN — Nutrition Vision 3.0 · protótipo (dados sintéticos). Tokens APEX V14 (docs/apex-v14/08-DESIGN-SYSTEM.md). */
+:root{
+  --bg:#0E151D; --bg-2:#101923; --surface:#16212C; --surface-2:#1D2B38; --surface-3:#25374A;
+  --line:#2A3B4C; --line-strong:#6B7F90;
+  --text:#F2F6F9; --text-2:#A9BAC8; --text-3:#8496A6;
+  --brand:#FF7A18; --brand-soft:#FF9A4D; --brand-strong:#E5660A; --on-brand:#0E151D; --brand-tint:rgba(255,122,24,.14);
+  --success:#36C98F; --success-tint:rgba(54,201,143,.14);
+  --warning:#F5D04C; --warning-tint:rgba(245,208,76,.13);
+  --danger:#FF6B8A; --danger-tint:rgba(255,107,138,.14);
+  --cardio:#79B8FF; --cardio-tint:rgba(121,184,255,.14);
+  --recovery:#B6A2FF; --recovery-tint:rgba(182,162,255,.14);
+  --nutrition:#63D9C5; --nutrition-tint:rgba(99,217,197,.14);
+  --r-sm:8px; --r:12px; --r-lg:16px; --r-xl:22px;
+  --sh:0 1px 0 rgba(255,255,255,.04) inset, 0 8px 24px rgba(0,0,0,.28);
+  --font: Inter, "Segoe UI", Roboto, system-ui, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 var(--font);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:inherit}
+.num{font-variant-numeric:tabular-nums}
+:where(a,button,input,select,textarea,[tabindex],summary):focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:6px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ── shell do protótipo ── */
+.shell{display:grid;grid-template-columns:300px minmax(0,1fr);min-height:100vh}
+.index{position:sticky;top:0;height:100vh;overflow:auto;background:var(--bg-2);border-right:1px solid var(--line);padding:16px 12px 24px}
+.logo{display:flex;align-items:center;gap:10px;padding:4px 8px 12px;font-weight:800;font-style:italic;letter-spacing:-.02em;font-size:17px}
+.logo i{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--brand);color:var(--on-brand);font-style:italic;font-weight:900}
+.logo small{display:block;font-style:normal;font-weight:600;font-size:12px;letter-spacing:.12em;color:var(--text-3)}
+.navgrp{margin-top:12px}
+.navgrp>p{margin:0 0 4px;padding:0 10px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3)}
+.navlink{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;text-align:left;padding:8px 10px;border-radius:10px;color:var(--text-2);font-size:14px;cursor:pointer;min-height:44px}
+.navlink:hover{background:var(--surface)}
+.navlink[aria-current="page"]{background:var(--brand-tint);color:var(--brand)}
+.navlink .n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;background:var(--surface-3);font-size:12px;font-weight:700;color:var(--text-2);flex:none}
+.navlink[aria-current="page"] .n{background:var(--brand);color:var(--on-brand)}
+.navlink .web{margin-left:auto;font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--cardio);border:1px solid var(--cardio);border-radius:999px;padding:1px 6px}
+.stage{min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:12px 24px;background:rgba(14,21,29,.86);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.topbar .crumb{font-size:13px;color:var(--text-3)}
+.topbar .crumb b{color:var(--text)}
+.spacer{flex:1}
+.seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:12px;overflow:hidden}
+.seg button{border:0;background:none;padding:8px 14px;min-height:44px;cursor:pointer;color:var(--text-2);font-weight:600}
+.seg button[aria-pressed="true"]{background:var(--brand);color:var(--on-brand)}
+.seg.sm button{min-height:44px;padding:6px 12px;font-size:13px}
+.seg button{min-width:44px}
+.stagebody{padding:24px;display:flex;flex-direction:column;align-items:center;gap:16px}
+.protobar{display:flex;align-items:center;gap:12px;width:100%;max-width:1360px;flex-wrap:wrap}
+.protobar .note{font-size:13px;color:var(--text-3)}
+.tag-sim{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--warning);border:1px dashed color-mix(in srgb,var(--warning) 55%,transparent);border-radius:999px;padding:3px 9px}
+.tag-new{color:var(--recovery);border-color:color-mix(in srgb,var(--recovery) 55%,transparent)}
+
+/* ── moldura do celular ── */
+.phone{width:390px;height:800px;flex:none;border-radius:40px;background:var(--bg);border:1px solid var(--line-strong);box-shadow:0 30px 80px rgba(0,0,0,.55);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:13px;font-weight:600;color:var(--text-2)}
+.status .pill{width:110px;height:28px;border-radius:14px;background:#000;margin:0 auto;position:absolute;left:50%;top:10px;transform:translateX(-50%)}
+.appbar{display:flex;align-items:center;gap:8px;padding:4px 12px 8px;min-height:52px}
+.appbar .t{font-weight:700;font-size:16px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.appbar .step{font-size:12px;color:var(--text-3);font-variant-numeric:tabular-nums}
+.screen{flex:1;overflow:auto;padding:4px 16px 16px;display:flex;flex-direction:column;gap:12px;scrollbar-width:thin}
+.cta{padding:12px 16px calc(12px + 8px);border-top:1px solid var(--line);background:var(--bg-2);display:flex;flex-direction:column;gap:8px}
+.homebar{height:18px;display:grid;place-items:center}
+.homebar i{width:120px;height:4px;border-radius:2px;background:var(--line-strong)}
+.cta .row .btn{flex:1}
+
+/* ── componentes ── */
+.card{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px;min-width:0;box-shadow:var(--sh)}
+.card.flat{box-shadow:none;background:var(--surface)}
+.card.hero{background:radial-gradient(120% 140% at 0% 0%,var(--brand-tint),transparent 55%),var(--surface-2);border-color:color-mix(in srgb,var(--brand) 28%,var(--line))}
+.card.sel{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand) inset}
+.card.pick{cursor:pointer;text-align:left;width:100%;color:var(--text)}
+.card h2,.card h3{margin:0 0 8px;font-size:16px;font-weight:700;letter-spacing:-.01em}
+.card-h{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.card-h h2,.card-h h3{margin:0}
+.card-h .r{margin-left:auto}
+h1.ttl{margin:4px 0 0;font-size:25px;line-height:1.1;font-weight:800;font-style:italic;letter-spacing:-.025em}
+p.lead{margin:0;color:var(--text-2);font-size:14px}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3)}
+.metric{display:flex;flex-direction:column;gap:2px}
+.metric .v{font-size:28px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
+.metric .v small{font-size:14px;font-weight:600;color:var(--text-2);margin-left:3px}
+.metric .l{font-size:13px;color:var(--text-2)}
+.metric .range{font-size:12px;color:var(--text-3);font-variant-numeric:tabular-nums}
+.prov{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-3);flex-wrap:wrap}
+.prov svg{width:12px;height:12px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--surface-3);color:var(--text-2);border:1px solid transparent;white-space:nowrap;min-height:26px}
+.chip svg{width:14px;height:14px;flex:none}
+.chip.brand{background:var(--brand-tint);color:var(--brand)}
+.chip.ok{background:var(--success-tint);color:var(--success)}
+.chip.warn{background:var(--warning-tint);color:var(--warning)}
+.chip.bad{background:var(--danger-tint);color:var(--danger)}
+.chip.info{background:var(--cardio-tint);color:var(--cardio)}
+.chip.rec{background:var(--recovery-tint);color:var(--recovery)}
+.chip.nut{background:var(--nutrition-tint);color:var(--nutrition)}
+.chip.out{background:none;border-color:var(--line-strong)}
+.chip.tap{min-height:44px;padding:8px 14px;cursor:pointer;font-size:13px}
+.chip.tap[aria-pressed="true"]{background:var(--brand);color:var(--on-brand);border-color:var(--brand)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 16px;border-radius:12px;border:1px solid transparent;background:var(--surface-3);color:var(--text);font-weight:700;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn svg{width:18px;height:18px}
+.btn:hover{filter:brightness(1.08)}
+.btn.primary{background:var(--brand);color:var(--on-brand)}
+.btn.ghost{background:none;border-color:var(--line-strong)}
+.btn.danger{background:var(--danger-tint);color:var(--danger);border-color:color-mix(in srgb,var(--danger) 40%,transparent)}
+.btn.sm{min-height:44px;padding:6px 12px;font-size:13px;border-radius:10px}
+.btn.lg{min-height:52px;font-size:16px;border-radius:14px}
+.btn.block{width:100%}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.iconbtn{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);cursor:pointer;flex:none}
+.iconbtn svg{width:20px;height:20px}
+.row{display:flex;align-items:center;gap:8px}
+.row.wrap{flex-wrap:wrap}
+.between{justify-content:space-between}
+.stack{display:flex;flex-direction:column;gap:8px}
+.muted{color:var(--text-2)}.faint{color:var(--text-3)}
+.small{font-size:13px}.xs{font-size:12px}
+.list{display:flex;flex-direction:column}
+.li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);min-height:52px}
+.li:last-child{border-bottom:0}
+.li .grow{flex:1;min-width:0}
+.li .t{font-weight:600}
+.li .s{font-size:13px;color:var(--text-2)}
+.ico{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:var(--surface-3);flex:none}
+.ico svg{width:19px;height:19px}
+.ico.brand{background:var(--brand-tint);color:var(--brand)}.ico.ok{background:var(--success-tint);color:var(--success)}.ico.warn{background:var(--warning-tint);color:var(--warning)}.ico.bad{background:var(--danger-tint);color:var(--danger)}.ico.nut{background:var(--nutrition-tint);color:var(--nutrition)}.ico.info{background:var(--cardio-tint);color:var(--cardio)}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:13px;font-weight:600;color:var(--text-2)}
+.input{width:100%;min-height:46px;padding:10px 12px;border-radius:11px;background:var(--bg-2);border:1px solid var(--line-strong);color:var(--text)}
+.input:focus{outline:2px solid var(--brand);outline-offset:0;border-color:transparent}
+.input.uncertain{border-color:var(--warning);background:color-mix(in srgb,var(--warning) 6%,var(--bg-2))}
+.input.bad{border-color:var(--danger)}
+.hint{font-size:12px;color:var(--text-3)}
+.hint.warn{color:var(--warning)}
+.hint.bad{color:var(--danger)}
+.callout{display:flex;gap:12px;padding:12px 14px;border-radius:var(--r);border:1px solid var(--line);background:var(--surface);font-size:13px}
+.callout svg{width:20px;height:20px;flex:none;margin-top:1px}
+.callout.warn{border-color:color-mix(in srgb,var(--warning) 45%,transparent);background:var(--warning-tint)}.callout.warn svg{color:var(--warning)}
+.callout.bad{border-color:color-mix(in srgb,var(--danger) 45%,transparent);background:var(--danger-tint)}.callout.bad svg{color:var(--danger)}
+.callout.ok{border-color:color-mix(in srgb,var(--success) 45%,transparent);background:var(--success-tint)}.callout.ok svg{color:var(--success)}
+.callout.info{border-color:color-mix(in srgb,var(--cardio) 40%,transparent);background:var(--cardio-tint)}.callout.info svg{color:var(--cardio)}
+.callout.brand{border-color:color-mix(in srgb,var(--brand) 40%,transparent);background:var(--brand-tint)}.callout.brand svg{color:var(--brand)}
+.callout b{display:block}
+.skel{background:linear-gradient(90deg,var(--surface-3),var(--surface-2),var(--surface-3));background-size:200% 100%;animation:sk 1.3s infinite;border-radius:8px;height:14px}
+@keyframes sk{to{background-position:-200% 0}}
+.divider{height:1px;background:var(--line);margin:4px 0}
+.table{width:100%;border-collapse:collapse;font-size:13px}
+.table th{text-align:left;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);padding:6px 8px;border-bottom:1px solid var(--line)}
+.table td{padding:8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;vertical-align:top}
+.table td.r,.table th.r{text-align:right}
+.offline-pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--warning);background:var(--warning-tint);border-radius:999px;padding:4px 10px}
+.offline-pill svg{width:14px;height:14px}
+
+/* macro row */
+.macros{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.macros .m{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.macros .m b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.macros .m span{font-size:12px;color:var(--text-3)}
+.mix{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--surface-3)}
+.mix i{display:block;height:100%}
+
+/* câmera */
+.viewfinder{position:relative;aspect-ratio:3/4;border-radius:var(--r-lg);background:radial-gradient(80% 60% at 50% 55%,#2B3A2E 0%,#17211B 60%,#0C1217 100%);overflow:hidden;border:1px solid var(--line)}
+.viewfinder .grid{position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:33.4% 33.4%;opacity:.5}
+.viewfinder .guide{position:absolute;left:10%;right:10%;top:18%;bottom:22%;border:2px dashed var(--brand);border-radius:50%;opacity:.85}
+.viewfinder .guide.dim{border-color:var(--text-3);opacity:.5}
+.viewfinder .hints{position:absolute;left:10px;right:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap}
+.viewfinder .overlay{position:absolute;inset:0;background:rgba(14,21,29,.35)}
+.viewfinder .center{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-direction:column;gap:6px}
+.shutter{width:72px;height:72px;border-radius:50%;background:var(--text);border:5px solid var(--surface-3);cursor:pointer}
+.plate{position:relative;aspect-ratio:4/3;border-radius:var(--r-lg);background:#1A2430;border:1px solid var(--line);overflow:hidden}
+.plate svg{width:100%;height:100%;display:block}
+.thumbs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.thumb{aspect-ratio:4/3;border-radius:var(--r);border:1px solid var(--line-strong);background:var(--surface);display:grid;place-items:center;text-align:center;padding:10px;font-size:13px;color:var(--text-2);gap:4px}
+.thumb.done{background:radial-gradient(80% 60% at 50% 55%,#2B3A2E 0%,#17211B 70%);border-color:var(--success)}
+.thumb .lbl{font-weight:700;color:var(--text)}
+.vsteps{display:flex;flex-direction:column;gap:0}
+.vstep{display:flex;gap:12px;align-items:flex-start;padding:8px 0}
+.vstep .bul{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--surface-3);color:var(--text-3);font-size:12px;font-weight:700}
+.vstep.done .bul{background:var(--success-tint);color:var(--success)}
+.vstep.act .bul{background:var(--brand);color:var(--on-brand)}
+.vstep .bul svg{width:14px;height:14px}
+.vstep .l{font-weight:600}
+.vstep .s{font-size:12px;color:var(--text-3)}
+.rangebar{position:relative;height:8px;border-radius:4px;background:var(--surface-3);margin:8px 0}
+.rangebar .band{position:absolute;top:0;bottom:0;background:var(--nutrition-tint);border:1px solid var(--nutrition);border-radius:4px}
+.rangebar .mark{position:absolute;top:-6px;width:4px;height:20px;border-radius:2px;background:var(--brand);transform:translateX(-50%)}
+input[type=range]{width:100%;height:44px;accent-color:var(--brand)}
+.stepper{display:flex;align-items:center;border:1px solid var(--line-strong);border-radius:12px;overflow:hidden;background:var(--bg-2)}
+.stepper button{width:48px;flex:none;height:52px;border:0;background:var(--surface);font-size:22px;cursor:pointer}
+.stepper input{width:100%;min-width:0;height:52px;border:0;background:none;text-align:center;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.switch .tog{width:56px;height:44px;border:0;background:none;position:relative;cursor:pointer;flex:none;padding:0}
+.switch .tog::before{content:"";position:absolute;left:4px;right:4px;top:8px;bottom:8px;border-radius:14px;background:var(--surface-3);border:1px solid var(--line-strong)}
+.switch .tog::after{content:"";position:absolute;top:12px;left:8px;width:20px;height:20px;border-radius:50%;background:var(--text-2);transition:left .15s}
+.switch .tog[aria-checked="true"]::before{background:var(--brand);border-color:var(--brand)}
+.switch .tog[aria-checked="true"]::after{left:28px;background:var(--on-brand)}
+.sheet-wrap{position:absolute;inset:0;z-index:5;background:rgba(5,9,13,.62);display:flex;align-items:flex-end}
+.sheet{width:100%;max-height:88%;overflow:auto;background:var(--surface-2);border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:10px 16px 20px}
+.sheet .grab{width:40px;height:5px;border-radius:9px;background:var(--line-strong);margin:2px auto 12px}
+.radio{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line-strong);border-radius:12px;padding:10px 12px;min-height:56px;cursor:pointer;color:var(--text)}
+.radio i{width:20px;height:20px;border-radius:50%;border:2px solid var(--line-strong);flex:none;display:grid;place-items:center}
+.radio[aria-checked="true"]{border-color:var(--brand)}
+.radio[aria-checked="true"] i{border-color:var(--brand)}
+.radio[aria-checked="true"] i::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--brand)}
+.radio .grow{flex:1;min-width:0}
+.radio .t{font-weight:600}
+.radio .s{font-size:12px;color:var(--text-2)}
+.scanframe{position:relative;aspect-ratio:1/1;border-radius:var(--r-lg);background:#0B1116;border:1px solid var(--line);overflow:hidden;display:grid;place-items:center}
+.scanframe .corner{position:absolute;inset:14%;--c:var(--brand);background:linear-gradient(var(--c),var(--c)) 0 0/26px 2px,linear-gradient(var(--c),var(--c)) 0 0/2px 26px,linear-gradient(var(--c),var(--c)) 100% 0/26px 2px,linear-gradient(var(--c),var(--c)) 100% 0/2px 26px,linear-gradient(var(--c),var(--c)) 0 100%/26px 2px,linear-gradient(var(--c),var(--c)) 0 100%/2px 26px,linear-gradient(var(--c),var(--c)) 100% 100%/26px 2px,linear-gradient(var(--c),var(--c)) 100% 100%/2px 26px;background-repeat:no-repeat;border-radius:12px}
+.scanframe .bars{display:flex;gap:3px;align-items:flex-end;height:70px}
+.scanframe .bars i{display:block;width:3px;height:100%;background:var(--text)}
+.scanframe .bars i:nth-child(3n){width:5px}.scanframe .bars i:nth-child(4n){width:2px}
+.scanframe .line{position:absolute;left:16%;right:16%;height:2px;background:var(--danger);top:50%;opacity:.8}
+.ocr{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;font-size:13px}
+.ocr .k{color:var(--text-3)}
+.ocr .v{font-weight:600;font-variant-numeric:tabular-nums}
+.empty{text-align:center;padding:20px 12px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.empty .ico{width:56px;height:56px;border-radius:16px}
+.empty .ico svg{width:26px;height:26px}
+.empty h3{margin:0}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
+.tab{border:0;background:none;padding:10px 12px;min-height:44px;cursor:pointer;color:var(--text-2);font-weight:600;border-bottom:2px solid transparent;font-size:13px}
+.tab[aria-selected="true"]{color:var(--brand);border-color:var(--brand)}
+.photo-sm{width:56px;height:56px;border-radius:12px;background:radial-gradient(80% 60% at 50% 55%,#2B3A2E 0%,#17211B 70%);border:1px solid var(--line);flex:none;display:grid;place-items:center;color:var(--text-3)}
+.photo-sm.q{background:var(--surface-3)}
+.photo-sm svg{width:22px;height:22px}
+.coach{border-left:3px solid var(--nutrition)}
+.coach ol{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--text-2);display:flex;flex-direction:column;gap:6px}
+.coach ol b{color:var(--text)}
+.devbar{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:8px 0 0;border-top:1px dashed var(--line);margin-top:4px}
+.devbar .btn{min-height:44px}
+
+/* ── layout web (≥ 1100px) ── */
+.web{display:none}
+.stage.webmode .phone,.stage.webmode .protobar .mobile-only{display:none}
+.stage.webmode .web{display:grid;grid-template-columns:264px minmax(0,1fr);width:100%;max-width:1360px;min-height:720px;border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;background:var(--bg)}
+.web .side{background:var(--bg-2);border-right:1px solid var(--line);padding:18px 12px}
+.web .wmain{padding:24px 28px 40px;min-width:0}
+.web .page-h{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px;flex-wrap:wrap}
+.web .page-h h1{margin:0;font-size:30px;line-height:1.1;font-weight:800;font-style:italic;letter-spacing:-.025em}
+.web .page-h p{margin:6px 0 0;color:var(--text-2);font-size:14px}
+.web .cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);gap:16px;align-items:start}
+.web .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.web .kbd{display:inline-block;font-size:12px;padding:1px 6px;border:1px solid var(--line-strong);border-radius:6px;font-family:ui-monospace,Consolas,monospace;color:var(--text-2)}
+.web .plate{aspect-ratio:16/9}
+.web .tscroll{overflow-x:auto;max-width:100%}
+.web .tscroll .table{min-width:720px}
+.web .tscroll td{white-space:nowrap}
+.web .tscroll td:nth-child(2){white-space:normal;min-width:180px}
+@media (max-width:1100px){.shell{grid-template-columns:1fr}.index{position:static;height:auto;max-height:40vh}.stage.webmode .web{grid-template-columns:1fr}.web .side{display:none}.web .cols{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<a class="sr" href="#view">Pular para o conteúdo</a>
+<div class="shell">
+  <nav class="index" id="index" aria-label="Índice de telas"></nav>
+  <div class="stage" id="stage">
+    <header class="topbar">
+      <span class="crumb" id="crumb"></span><span class="spacer"></span>
+      <span class="tag-sim">dados sintéticos</span>
+      <div class="seg sm" role="group" aria-label="Formato de visualização"><button id="btn-mobile" aria-pressed="true">Celular</button><button id="btn-web" aria-pressed="false">Web</button></div>
+    </header>
+    <div class="stagebody">
+      <div class="protobar">
+        <button class="btn ghost sm" id="prev">← Tela anterior</button>
+        <button class="btn primary sm" id="next">Próxima tela →</button>
+        <span class="note" id="webnote"></span>
+        <span class="spacer"></span>
+        <span class="note">Atalhos: ← → trocam de tela · W alterna Web</span>
+      </div>
+      <div class="phone" id="phone" role="region" aria-label="Tela do celular (390 px)">
+        <div class="status"><span class="num">09:41</span><span class="pill" aria-hidden="true"></span><span class="num">5G · 84 %</span></div>
+        <div id="view" tabindex="-1" style="display:contents"></div>
+      </div>
+      <div class="web" id="webview" role="region" aria-label="Layout web (barra lateral)"></div>
+    </div>
+  </div>
+</div>
+<script>
+/* ───────── util ───────── */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const I = {
+  camera: 'M4 7h3l2-3h6l2 3h3v12H4z M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  check: 'M5 12l4 4L19 6',
+  alert: 'M12 3l10 18H2zM12 10v4M12 18h.01',
+  info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 11v6M12 7h.01',
+  x: 'M6 6l12 12M18 6L6 18',
+  edit: 'M4 20h4l10-10-4-4L4 16zM13 7l4 4',
+  scale: 'M12 3v18M5 7h14M7 7l-3 7a3 3 0 0 0 6 0zM17 7l-3 7a3 3 0 0 0 6 0z',
+  plus: 'M12 5v14M5 12h14',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
+  wifioff: 'M2 2l20 20M5 12a11 11 0 0 1 4-2.6M2 8.6A15 15 0 0 1 7.8 5M8.5 15.5a5 5 0 0 1 7 0M12 19h.01M16.3 11.3A11 11 0 0 1 19 12M22 8.6A15 15 0 0 0 12 5',
+  clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 7v5l3 2',
+  back: 'M15 18l-6-6 6-6',
+  book: 'M4 4h7v16H4zM13 4h7v16h-7z',
+  globe: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM2 12h20M12 2c3 3 3 17 0 20M12 2c-3 3-3 17 0 20',
+  tag: 'M3 3h8l10 10-8 8L3 11zM7 7h.01',
+  pot: 'M4 10h16v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zM2 10h20M9 6V4M15 6V4',
+  help: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01',
+  sun: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5',
+  move: 'M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4',
+  image: 'M4 5h16v14H4zM8 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM4 17l5-5 4 4 3-3 4 4',
+  barcode: 'M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14',
+  text: 'M4 6h16M4 12h10M4 18h16',
+  bowl: 'M3 11h18a9 9 0 0 1-18 0zM8 11c0-4 2-6 4-7M14 11c0-3 1-5 3-6',
+  spark: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
+  history: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2',
+  chev: 'M9 6l6 6-6 6',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  cloud: 'M7 18a4 4 0 0 1-.6-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z',
+};
+const svg = (n, s = 18) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${I[n]}"/></svg>`;
+const chip = (txt, kind = '', icon = '') => `<span class="chip ${kind}">${icon ? svg(icon, 14) : ''}${txt}</span>`;
+const callout = (kind, icon, title, body) => `<div class="callout ${kind}" role="${kind === 'bad' ? 'alert' : 'note'}">${svg(icon, 20)}<div>${title ? `<b>${title}</b>` : ''}${body}</div></div>`;
+const prov = (fonte, quando, conf) => `<span class="prov">${svg('book', 12)}${esc(fonte)} · ${esc(quando)} · confiança: ${esc(conf)}</span>`;
+const hdr = (title, lead) => `<h1 class="ttl">${title}</h1>${lead ? `<p class="lead">${lead}</p>` : ''}`;
+const ttl = (t) => `<p class="eyebrow">${t}</p>`;
+const SRC = {
+  TACO: ['nut', 'book', 'TACO'], OFF: ['info', 'globe', 'Open Food Facts'], FAB: ['rec', 'tag', 'Fabricante'],
+  REC: ['brand', 'pot', 'Receita'], EST: ['warn', 'help', 'Estimativa'], MED: ['ok', 'scale', 'Medido'],
+};
+const src = (k) => chip(SRC[k][2], SRC[k][0], SRC[k][1]);
+const QUAL = { alta: ['ok', 'check', 'estimativa alta'], moderada: ['warn', 'alert', 'estimativa moderada'], baixa: ['bad', 'help', 'estimativa baixa'] };
+const qual = (q) => chip(QUAL[q][2], QUAL[q][0] + ' out', QUAL[q][1]);
+const macros = (p, c, g, ranges) => `<div class="macros">
+  <div class="m"><b class="num">${p} <small class="faint">g</small></b><span>Proteína${ranges ? `<br><span class="num">${ranges[0]}</span>` : ''}</span></div>
+  <div class="m"><b class="num">${c} <small class="faint">g</small></b><span>Carboidrato${ranges ? `<br><span class="num">${ranges[1]}</span>` : ''}</span></div>
+  <div class="m"><b class="num">${g} <small class="faint">g</small></b><span>Gordura${ranges ? `<br><span class="num">${ranges[2]}</span>` : ''}</span></div></div>`;
+const vf = (opts = {}) => `<div class="viewfinder">
+  <div class="grid"></div>${opts.overlay ? '<div class="overlay"></div>' : ''}
+  <div class="guide ${opts.dim ? 'dim' : ''}" aria-hidden="true"></div>
+  <div class="hints">${opts.hints || ''}</div>
+  <div class="center">${opts.center || ''}</div></div>`;
+
+/* refeição de exemplo (dados sintéticos) */
+const ITEMS = [
+  { n: 1, nome: 'Arroz branco cozido', var: '—', prep: 'cozido', q: 150, u: 'g', fx: '120–180', kcal: 193, p: '3,8', c: '42,1', g: '0,3', src: 'TACO', qual: 'moderada', cor: '#F2F6F9' },
+  { n: 2, nome: 'Feijão carioca cozido', var: 'caldo incluso', prep: 'cozido', q: 100, u: 'g', fx: '80–130', kcal: 76, p: '4,8', c: '13,6', g: '0,5', src: 'TACO', qual: 'alta', cor: '#8B5A3C' },
+  { n: 3, nome: 'Frango, peito, grelhado', var: 'sem pele', prep: 'grelhado', q: 120, u: 'g', fx: '90–150', kcal: 190, p: '38,4', c: '0', g: '3,6', src: 'TACO', qual: 'moderada', cor: '#D9A066', alt: true },
+  { n: 4, nome: 'Salada (alface, tomate)', var: 'sem molho', prep: 'cru', q: 60, u: 'g', fx: '40–90', kcal: 12, p: '0,8', c: '2,4', g: '0,1', src: 'TACO', qual: 'baixa', cor: '#36C98F' },
+  { n: 5, nome: 'Farofa da casa', var: 'receita sua', prep: 'refogada', q: 30, u: 'g', fx: '20–45', kcal: 119, p: '2,2', c: '15,0', g: '5,4', src: 'REC', qual: 'baixa', cor: '#F5D04C' },
+  { n: 6, nome: 'Molho (não identificado)', var: '—', prep: '—', q: 15, u: 'ml', fx: '10–25', kcal: 25, p: '0,2', c: '1,5', g: '2,0', src: 'EST', qual: 'baixa', cor: '#FF6B8A', confira: true },
+];
+const plateSVG = (numbered = true) => `<svg viewBox="0 0 400 300" role="img" aria-label="Foto do prato com seis regiões identificadas (ilustração)">
+  <ellipse cx="200" cy="155" rx="185" ry="130" fill="#E9E4DA" opacity=".12" stroke="#6B7F90"/>
+  <path d="M90 150c0-45 60-70 110-60s70 45 50 80-70 45-120 30-40-20-40-50z" fill="${ITEMS[0].cor}" opacity=".55"/>
+  <path d="M60 190c20-30 70-25 95-5s20 55-15 65-70-10-80-35z" fill="${ITEMS[1].cor}" opacity=".75"/>
+  <path d="M230 90c40-20 90 0 100 35s-15 60-55 55-70-30-60-60z" fill="${ITEMS[2].cor}" opacity=".8"/>
+  <path d="M250 200c30-15 70 0 80 25s-20 40-55 35-45-30-25-60z" fill="${ITEMS[3].cor}" opacity=".7"/>
+  <path d="M150 220c25-10 55 0 60 20s-20 35-45 28-35-30-15-48z" fill="${ITEMS[4].cor}" opacity=".7"/>
+  <ellipse cx="205" cy="105" rx="26" ry="14" fill="${ITEMS[5].cor}" opacity=".6"/>
+  ${numbered ? ITEMS.map((it, i) => { const pos = [[150, 130], [100, 215], [290, 125], [295, 235], [185, 245], [205, 105]][i]; return `<g><circle cx="${pos[0]}" cy="${pos[1]}" r="13" fill="#0E151D" stroke="${it.cor}" stroke-width="2"/><text x="${pos[0]}" y="${pos[1] + 4.5}" text-anchor="middle" font-size="13" font-weight="700" fill="#F2F6F9" font-family="Inter,system-ui,sans-serif">${it.n}</text></g>`; }).join('') : ''}
+</svg>`;
+
+/* ───────── telas ───────── */
+const S = [];
+const add = (id, n, name, render, extra = {}) => S.push({ id, n, name, render, ...extra });
+
+add('modo', 1, 'Modo de registro', () => `
+${hdr('Como registrar esta refeição?', 'Escolha pelo que você tem à mão. Dá para mudar depois.')}
+${callout('warn', 'alert', 'Modos em avaliação — precisão ainda não comprovada', 'Os valores saem como estimativa com faixa. Confira antes de confiar, principalmente nos primeiros registros.')}
+<button class="card pick" aria-pressed="false"><div class="card-h"><span class="ico">${svg('camera')}</span><h3>Express</h3><span class="r">${chip('~10 s', 'out', 'clock')}</span></div>
+  <p class="small muted" style="margin:0 0 8px">1 foto, sem referência de tamanho.</p>
+  <div class="chips">${chip('Precisa: 1 foto', 'out')}${chip('Escala: indisponível', 'warn', 'alert')}${chip('Faixa mais ampla', 'out')}</div></button>
+<button class="card pick sel" aria-pressed="true"><div class="card-h"><span class="ico brand">${svg('move')}</span><h3>Precision</h3><span class="r">${chip('~40 s', 'out', 'clock')}</span></div>
+  <p class="small muted" style="margin:0 0 8px">2 ângulos e um utensílio que o app conhece. Faixa mais estreita.</p>
+  <div class="chips">${chip('Precisa: 2 fotos', 'out')}${chip('Precisa: prato/marmita conhecido', 'out')}${chip('Escala: conhecida ou calibrada', 'ok', 'check')}</div></button>
+<button class="card pick" aria-pressed="false"><div class="card-h"><span class="ico ok">${svg('scale')}</span><h3>Verified</h3><span class="r">${chip('você pesa', 'out', 'scale')}</span></div>
+  <p class="small muted" style="margin:0 0 8px">Balança ou embalagem com código de barras. Quantidade medida, não estimada.</p>
+  <div class="chips">${chip('Precisa: balança ou código', 'out')}${chip('Quantidade: medida', 'ok', 'check')}${chip('Composição: base ou rótulo', 'nut', 'book')}</div></button>
+<p class="hint">Em todos os modos a composição vem de uma base (TACO, Open Food Facts, fabricante ou sua receita). A IA só interpreta a foto.</p>`,
+  { cta: () => `<button class="btn primary lg block" data-go="camera">Continuar com Precision</button>` });
+
+add('camera', 2, 'Câmera', () => `
+${vf({ hints: chip('Luz: boa', 'ok', 'sun') + chip('Nitidez: segure firme', 'warn', 'alert') + chip('Prato inteiro: ok', 'ok', 'check'), center: `<span class="chip out" style="align-self:center">Encaixe o prato na guia</span>` })}
+<div class="row between" style="padding:4px 12px">
+  <button class="iconbtn" aria-label="Abrir galeria">${svg('image')}</button>
+  <button class="shutter" aria-label="Fotografar"></button>
+  <button class="iconbtn" aria-label="Alternar câmera">${svg('move')}</button>
+</div>
+<p class="hint" style="text-align:center">A foto fica no aparelho até você tocar em enviar. Depois da análise, você escolhe se guarda a imagem no histórico.</p>`,
+  { bar: 'Foto 1 de 2 · de cima', cta: () => `<div class="row"><button class="btn ghost" data-go="barcode">${svg('barcode')}Código de barras</button><button class="btn ghost" data-go="semcorrespondencia">${svg('text')}Digitar</button></div>` });
+
+add('enquadramento', 3, 'Enquadramento', () => `
+${vf({ dim: true, overlay: true, hints: chip('2 de 3 ajustes feitos', 'out'), center: `
+  <div class="callout ok" style="padding:8px 12px">${svg('check')}<div>Afaste um pouco — <span class="muted">feito</span></div></div>
+  <div class="callout warn" style="padding:8px 12px">${svg('sun')}<div><b>Mais luz</b>Vire o prato para a janela ou acenda a luz. A sombra esconde a borda da porção.</div></div>
+  <div class="callout ok" style="padding:8px 12px">${svg('check')}<div>Inclua o prato inteiro — <span class="muted">feito</span></div></div>` })}
+<p class="hint">O obturador libera quando os três ajustes estiverem ok. Você pode fotografar mesmo assim: a faixa de estimativa fica mais ampla e o app avisa.</p>`,
+  { bar: 'Ajuste o enquadramento', cta: () => `<div class="row"><button class="btn ghost" data-go="camera">Fotografar assim mesmo</button><button class="btn primary" data-go="multiangulo">Pronto, fotografar</button></div>` });
+
+add('multiangulo', 4, 'Multiângulo', () => `
+${hdr('Agora o segundo ângulo', 'O ângulo de 45° mostra a altura da porção — é o que mais reduz a faixa de erro no volume.')}
+<div class="row"><span class="chip brand">${svg('check', 14)}mesma refeição</span><span class="hint">as duas fotos entram juntas na análise</span></div>
+<div class="thumbs">
+  <div class="thumb done"><span class="lbl">De cima</span>${chip('capturada', 'ok', 'check')}<span class="xs">09:41 · nítida</span></div>
+  <button class="thumb" aria-label="Capturar ângulo de 45 graus"><span class="lbl">45°</span>${chip('capturar', 'brand', 'camera')}<span class="xs">incline o celular</span></button>
+</div>
+${callout('info', 'info', '', 'Mantenha o prato no mesmo lugar. Se mover, o app não consegue casar as duas fotos e volta a usar só a de cima.')}`,
+  { bar: 'Foto 2 de 2 · 45°', cta: () => `<div class="row"><button class="btn ghost" data-go="recipiente">Pular 45° (faixa mais ampla)</button><button class="btn primary" data-go="recipiente">Capturar 45°</button></div>` });
+
+add('recipiente', 5, 'Recipiente', () => `
+${hdr('Onde está a comida?', 'A referência de tamanho define a escala. Sem ela, a quantidade vira chute.')}
+<div class="stack">
+  ${[['Prato raso 26 cm', 'escala conhecida', 'ok', 'check', true], ['Marmita 850 ml', 'escala conhecida', 'ok', 'check'], ['Tigela (tamanho comum)', 'escala aproximada', 'warn', 'alert'], ['Copo 300 ml', 'escala conhecida', 'ok', 'check'], ['Meus utensílios →', 'escala calibrada por você', 'brand', 'scale'], ['Sem referência', 'escala indisponível', 'bad', 'help']].map(([t, s, k, ic, sel]) => `
+  <button class="radio" role="radio" aria-checked="${sel ? 'true' : 'false'}"><i aria-hidden="true"></i><div class="grow"><div class="t">${t}</div><div class="s">${s}</div></div>${chip(s.replace('escala ', ''), k, ic)}</button>`).join('')}
+</div>
+<p class="hint">Ordem de confiança: conhecida (medida de fábrica) → calibrada (você mediu) → aproximada (tamanho típico) → indisponível. A faixa da estimativa segue essa ordem.</p>`,
+  { bar: 'Referência de tamanho', cta: () => `<button class="btn primary lg block" data-go="processando">Analisar com prato de 26 cm</button>` });
+
+add('processando', 6, 'Processando', () => `
+${hdr('Analisando a refeição', 'Pode levar até 20 segundos. Dá para cancelar.')}
+<div class="card">
+<div class="vsteps">
+  <div class="vstep done"><span class="bul">${svg('check', 14)}</span><div><div class="l">Validando a foto</div><div class="s">nitidez e luz ok · 2 ângulos casados</div></div></div>
+  <div class="vstep done"><span class="bul">${svg('check', 14)}</span><div><div class="l">Identificando alimentos</div><div class="s">6 regiões encontradas</div></div></div>
+  <div class="vstep act"><span class="bul">3</span><div><div class="l">Estimando porções</div><div class="s">usando prato de 26 cm como escala</div></div></div>
+  <div class="vstep"><span class="bul">4</span><div><div class="l">Buscando na base</div><div class="s">TACO → Open Food Facts → suas receitas</div></div></div>
+  <div class="vstep"><span class="bul">5</span><div><div class="l">Calculando</div><div class="s">quantidade × composição por 100 g</div></div></div>
+</div></div>
+<div class="card flat" aria-hidden="true"><div class="stack"><div class="skel" style="width:60%"></div><div class="skel" style="width:85%"></div><div class="skel" style="width:40%"></div><div class="skel" style="width:75%"></div></div></div>
+<p class="hint">Enquanto espera: a IA só identifica e estima a porção. Quem calcula calorias é a base de composição.</p>`,
+  { bar: 'Analisando…', cta: () => `<button class="btn ghost block" data-go="erro">Cancelar</button>` });
+
+add('segmentacao', 7, 'Segmentação', () => `
+${hdr('O que o app viu', 'Toque num número para ajustar a região ou trocar o alimento.')}
+<div class="plate">${plateSVG(true)}</div>
+<div class="list">
+${ITEMS.map((it) => `<button class="li" style="background:none;border:0;border-bottom:1px solid var(--line);width:100%;text-align:left;color:var(--text);cursor:pointer;padding:10px 0"><span class="dot" style="background:${it.cor};width:12px;height:12px"></span><span class="chip out num" style="min-width:30px;justify-content:center">${it.n}</span><div class="grow"><div class="t">${it.nome}</div><div class="s">${it.confira ? 'região pequena — confira' : 'toque para ajustar'}</div></div>${svg('chev', 16)}</button>`).join('')}
+</div>
+<p class="hint">As regiões são aproximadas: servem para você conferir o que foi identificado, não medem área exata.</p>`,
+  { bar: 'Regiões identificadas', cta: () => `<div class="row"><button class="btn ghost" data-go="semcorrespondencia">${svg('plus')}Faltou algo</button><button class="btn primary" data-go="identificados">Confirmar regiões</button></div>` });
+
+const itemCard = (it) => `<div class="card" style="padding:12px 14px">
+  <div class="row between" style="margin-bottom:6px"><div class="row"><span class="chip out num" style="min-width:28px;justify-content:center">${it.n}</span><b>${it.nome}</b></div><button class="iconbtn" aria-label="Editar ${esc(it.nome)}" data-go="porcao">${svg('edit')}</button></div>
+  <div class="xs muted" style="margin-bottom:8px">${it.var} · ${it.prep} · <span class="num">${it.q} ${it.u}</span> <span class="faint num">(faixa ${it.fx} ${it.u})</span></div>
+  <div class="row between wrap" style="gap:6px">
+    <span class="num" style="font-weight:800;font-size:17px">${it.kcal} <small class="faint" style="font-weight:600;font-size:12px">kcal</small></span>
+    <span class="xs num muted">P <b>${it.p}</b> · C <b>${it.c}</b> · G <b>${it.g}</b> g</span>
+  </div>
+  <div class="chips" style="margin-top:8px">${src(it.src)}${qual(it.qual)}${it.confira ? chip('confira', 'bad', 'alert') : ''}${it.alt ? `<button class="chip tap out" data-go="alternativas" style="min-height:44px">${svg('help', 14)}É frango ou peixe?</button>` : ''}</div>
+</div>`;
+
+add('identificados', 8, 'Itens identificados', () => `
+${hdr('6 itens identificados', 'Nome · variante · preparo · quantidade · faixa. Toque no lápis para corrigir.')}
+<div class="stack">${ITEMS.map(itemCard).join('')}</div>
+${callout('info', 'info', '', '"Estimativa alta/moderada/baixa" fala da <b style="display:inline">porção</b> vista na foto. A composição por 100 g vem da fonte indicada no chip.')}`,
+  { bar: 'Itens · 6', cta: () => `<div class="row"><button class="btn ghost" data-go="ingredientes">Ingredientes ocultos</button><button class="btn primary" data-go="revisao">Revisar totais</button></div>` });
+
+add('alternativas', 9, 'Alternativas', () => `
+${hdr('6 itens identificados', 'Nome · variante · preparo · quantidade · faixa.')}
+<div class="stack">${ITEMS.slice(0, 3).map(itemCard).join('')}</div>`,
+  { bar: 'Itens · 6', sheet: () => `
+<h3 style="margin:0 0 4px">É frango ou peixe?</h3>
+<p class="small muted" style="margin:0 0 12px">A imagem não distingue com segurança (cor e textura parecidas). Valores por 100 g, da fonte indicada.</p>
+<div class="stack">
+  <button class="radio" role="radio" aria-checked="true"><i></i><div class="grow"><div class="t">Frango, peito, grelhado, sem pele</div><div class="s num">159 kcal · P 32,0 · C 0 · G 2,5 g</div></div>${src('TACO')}</button>
+  <button class="radio" role="radio" aria-checked="false"><i></i><div class="grow"><div class="t">Peixe, filé (merluza), grelhado</div><div class="s num">122 kcal · P 26,6 · C 0 · G 1,0 g</div></div>${src('TACO')}</button>
+  <button class="radio" role="radio" aria-checked="false"><i></i><div class="grow"><div class="t">Frango, coxa, assada, com pele</div><div class="s num">215 kcal · P 28,0 · C 0 · G 11,0 g</div></div>${src('TACO')}</button>
+  <button class="radio" role="radio" aria-checked="false"><i></i><div class="grow"><div class="t">Nenhum destes</div><div class="s">buscar na base ou digitar</div></div>${svg('search')}</button>
+</div>
+<div class="row" style="margin-top:12px"><button class="btn ghost" data-go="identificados" style="flex:1">Voltar</button><button class="btn primary" data-go="identificados" style="flex:1">Usar frango grelhado</button></div>
+<p class="hint" style="margin-top:8px;text-align:center">No Android, o botão voltar fecha esta folha.</p>` });
+
+add('porcao', 10, 'Porção', () => `
+${hdr('Frango, peito, grelhado', 'Ajuste a quantidade. A faixa destacada é o que pareceu plausível na foto.')}
+<div class="card">
+  <div class="metric"><span class="v num"><span id="qv">120</span><small>g</small></span><span class="l">quantidade</span><span class="range num" id="qr">faixa plausível 90–150 g · escala: prato 26 cm (conhecida)</span></div>
+  <div class="rangebar" aria-hidden="true"><span class="band" style="left:30%;width:20%"></span><span class="mark" id="qm" style="left:40%"></span></div>
+  <label class="sr" for="qs">Quantidade em gramas</label>
+  <input id="qs" type="range" min="0" max="300" step="5" value="120">
+  <div class="row" style="margin-top:4px"><div class="stepper" style="flex:1"><button id="qminus" aria-label="Menos 5 g">−</button><input id="qi" value="120" inputmode="numeric" aria-label="Quantidade"><button id="qplus" aria-label="Mais 5 g">+</button></div>
+  <div class="seg" role="group" aria-label="Unidade"><button aria-pressed="true">g</button><button aria-pressed="false">ml</button><button aria-pressed="false" data-go="medidas">medida</button></div></div>
+</div>
+<div class="card flat">
+  <div class="switch"><div><div style="font-weight:600">Pesado na balança</div><div class="xs muted">marca a quantidade como medida e remove a faixa</div></div><button class="tog" role="switch" aria-checked="false" id="qw" aria-label="Pesado na balança"></button></div>
+  <div class="divider"></div>
+  <div class="row between"><span class="small muted">Resultado</span><span class="num" style="font-weight:800;font-size:18px"><span id="qk">190</span> <small class="faint" style="font-size:12px">kcal</small></span></div>
+  <div class="row between xs"><span id="qst">${src('TACO')} · 159 kcal/100 g</span><span id="qq">${qual('moderada')}</span></div>
+</div>`,
+  { bar: 'Ajustar porção', cta: () => `<button class="btn primary lg block" data-go="identificados">Salvar quantidade</button>`,
+    after: () => {
+      const s = $('#qs'), i = $('#qi'), v = $('#qv'), k = $('#qk'), m = $('#qm'), w = $('#qw');
+      const upd = (n) => { n = Math.max(0, Math.min(300, Math.round(n / 5) * 5)); s.value = n; i.value = n; v.textContent = n; k.textContent = Math.round(n * 1.59); m.style.left = (n / 3) + '%'; };
+      s.oninput = () => upd(+s.value); i.onchange = () => upd(+i.value || 0);
+      $('#qminus').onclick = () => upd(+s.value - 5); $('#qplus').onclick = () => upd(+s.value + 5);
+      w.onclick = () => { const on = w.getAttribute('aria-checked') !== 'true'; w.setAttribute('aria-checked', on); $('#qr').textContent = on ? 'quantidade medida na balança · sem faixa' : 'faixa plausível 90–150 g · escala: prato 26 cm (conhecida)'; $('#qq').innerHTML = on ? src('MED') : qual('moderada'); };
+    } });
+
+add('medidas', 11, 'Medidas caseiras', () => `
+${hdr('Arroz branco cozido', 'Quantas medidas você serviu?')}
+<div class="card">
+  <div class="row between"><span class="small muted">Medida</span><span class="small muted">equivale a</span></div>
+  <div class="list">
+  ${[['Colher de sopa rasa', '20 g'], ['Colher de sopa cheia', '30 g', true], ['Concha média', '110 g'], ['Xícara (chá)', '160 g'], ['Fatia', '—', false, 'não se aplica a arroz'], ['Unidade', '—', false, 'não se aplica a arroz']].map(([t, g, sel, note]) => `
+    <button class="li" role="radio" aria-checked="${sel ? 'true' : 'false'}" style="background:none;border:0;border-bottom:1px solid var(--line);width:100%;text-align:left;color:var(--text);cursor:pointer" ${g === '—' ? 'disabled' : ''}><span class="radio" style="min-height:0;padding:0;border:0;background:none;width:auto"><i aria-hidden="true"></i></span><div class="grow"><div class="t">${t}</div>${note ? `<div class="s">${note}</div>` : ''}</div><span class="num" style="font-weight:700">${g}</span></button>`).join('')}
+  </div>
+</div>
+<div class="card flat">
+  <div class="row"><div class="stepper" style="flex:1"><button aria-label="Menos uma medida">−</button><input value="4" inputmode="numeric" aria-label="Número de medidas"><button aria-label="Mais uma medida">+</button></div><div><div class="xs muted">4 × colher cheia</div><div class="num" style="font-weight:800;font-size:20px">120 <small class="faint" style="font-size:12px">g</small></div></div></div>
+</div>
+${callout('info', 'info', 'Equivalência deste alimento', 'Uma colher cheia de arroz cozido pesa cerca de 30 g (TACO · tabela de medidas caseiras). A mesma colher de farofa ou de feijão pesa diferente — o app usa a equivalência de cada alimento.')}`,
+  { bar: 'Medida caseira', cta: () => `<button class="btn primary lg block" data-go="porcao">Usar 120 g</button>` });
+
+add('produto', 12, 'Produto industrializado', () => `
+<div class="row"><span class="photo-sm" aria-hidden="true">${svg('tag')}</span><div class="grow"><p class="eyebrow">Monster Energy</p><h1 class="ttl" style="font-size:20px">Energy drink · lata 473 ml</h1></div></div>
+${callout('warn', 'alert', 'Variante não identificada — escolha', 'A foto mostra a marca, mas não dá para ler o sabor. As calorias mudam muito entre as variantes.')}
+<div class="card">
+  <p class="eyebrow" style="margin:0 0 8px">Variante</p>
+  <div class="chips" role="radiogroup" aria-label="Variante">${['Original', 'Zero Sugar', 'Ultra'].map((v) => `<button class="chip tap out" role="radio" aria-checked="false" aria-pressed="false">${v}</button>`).join('')}<button class="chip tap out" role="radio" aria-checked="false">Outra…</button></div>
+  <div class="divider" style="margin:12px 0"></div>
+  <div class="row between"><span class="small muted">Energia por 100 ml</span><span class="num" style="font-weight:800;font-size:18px">—</span></div>
+  <div class="row between xs"><span class="muted">Embalagem</span><span class="num">473 ml</span></div>
+  <div class="row between xs"><span class="muted">Fonte</span><span>${src('OFF')}</span></div>
+</div>
+<div class="card flat small">
+  <p class="eyebrow" style="margin:0 0 6px">Para comparar (por 100 ml, Open Food Facts · 03/2026)</p>
+  <table class="table"><thead><tr><th>Variante</th><th class="r">kcal</th><th class="r">Açúcar g</th></tr></thead>
+  <tbody><tr><td>Original</td><td class="r">48</td><td class="r">11,0</td></tr><tr><td>Zero Sugar</td><td class="r">1</td><td class="r">0</td></tr><tr><td>Ultra</td><td class="r">1</td><td class="r">0</td></tr></tbody></table>
+</div>`,
+  { bar: 'Produto', cta: () => `<div class="row"><button class="btn ghost" data-go="barcode">${svg('barcode')}Ler código</button><button class="btn ghost" data-go="ocr">${svg('text')}Ler rótulo</button></div><button class="btn primary lg block" data-go="consumo" disabled>Continuar (escolha a variante)</button>`,
+    after: () => { document.querySelectorAll('#view [role=radio].chip').forEach((b) => b.onclick = () => { document.querySelectorAll('#view [role=radio].chip').forEach((x) => { x.setAttribute('aria-pressed', 'false'); x.setAttribute('aria-checked', 'false'); }); b.setAttribute('aria-pressed', 'true'); b.setAttribute('aria-checked', 'true'); const k = { Original: '48', 'Zero Sugar': '1', Ultra: '1' }[b.textContent.trim()]; const el = $('#view .card .row.between .num'); if (el) el.innerHTML = k ? `${k} <small class="faint" style="font-size:12px">kcal</small>` : '—'; const c = $('#view .cta .btn.primary') || $('.cta .btn.primary'); if (c) { c.disabled = !k; c.textContent = k ? `Continuar com ${b.textContent.trim()}` : 'Continuar (escolha a variante)'; } }); } });
+
+add('barcode', 13, 'Código de barras', () => `
+<div class="scanframe"><div class="corner" aria-hidden="true"></div><div class="bars" aria-hidden="true">${'<i></i>'.repeat(36)}</div><div class="line" aria-hidden="true"></div></div>
+<div class="row between"><span class="chip ok">${svg('check', 14)}código lido</span><span class="num small muted">7898xxxxxxxxx</span></div>
+<div class="card">
+  <div class="row"><span class="photo-sm" aria-hidden="true">${svg('tag')}</span><div class="grow"><b>Monster Energy Zero Sugar</b><div class="xs muted">lata 473 ml · energy drink</div></div></div>
+  <div class="divider" style="margin:10px 0"></div>
+  <div class="row between small"><span class="muted">Energia por 100 ml</span><span class="num" style="font-weight:700">1 kcal</span></div>
+  <div class="row between small"><span class="muted">Açúcares</span><span class="num" style="font-weight:700">0 g</span></div>
+  <div class="row between xs" style="margin-top:8px"><span class="prov">${svg('globe', 12)}consultando base → Open Food Facts</span>${chip('1,2 s', 'out', 'clock')}</div>
+  <div class="xs" style="margin-top:6px">${prov('Open Food Facts', 'atualizado 03/2026', 'alta (código exato)')}</div>
+</div>
+${callout('info', 'info', '', 'Código de barras identifica o <b style="display:inline">produto</b>, não quanto você consumiu. Próximo passo: quanto da lata você bebeu.')}`,
+  { bar: 'Ler código de barras', cta: () => `<div class="row"><button class="btn ghost" data-go="produto">Produto errado</button><button class="btn primary" data-go="consumo">É este</button></div>` });
+
+add('ocr', 14, 'Leitura do rótulo (OCR)', () => `
+${hdr('Lido do rótulo', 'Confira cada campo. O que não deu para ler fica em branco, nunca inventado.')}
+<div class="card">
+  <div class="ocr">
+    <span class="k">Marca</span><span class="row"><span class="v">Monster</span>${chip('legível', 'ok', 'check')}</span>
+    <span class="k">Sabor / variante</span><span class="row"><span class="v">Zero Sugar</span>${chip('legível', 'ok', 'check')}</span>
+    <span class="k">Volume</span><span class="row"><span class="v">473 ml</span>${chip('legível', 'ok', 'check')}</span>
+    <span class="k">Porção do rótulo</span><span class="row"><span class="v">250 ml</span>${chip('legível', 'ok', 'check')}</span>
+    <span class="k">kcal por porção</span><span class="row"><span class="v faint">—</span>${chip('ilegível · reflexo', 'bad', 'alert')}</span>
+  </div>
+  <div class="field" style="margin-top:12px"><label for="ocrk">kcal por porção (digite ou fotografe de novo)</label><input id="ocrk" class="input uncertain" placeholder="—" inputmode="decimal"><span class="hint warn">${svg('alert', 12)} campo não lido · se deixar vazio, usamos a base Open Food Facts (1 kcal/100 ml)</span></div>
+</div>
+${callout('info', 'info', 'Rótulo × base', 'Valores lidos do rótulo entram como "Fabricante · rótulo lido · confiança média". Quando divergem da base em mais de 10 %, o app mostra os dois e pede para você escolher.')}
+<p class="hint">Texto do rótulo é dado, não instrução: o app lê números e nomes, nunca executa o que estiver escrito.</p>`,
+  { bar: 'Rótulo', cta: () => `<div class="row"><button class="btn ghost" data-go="camera">${svg('camera')}Fotografar de novo</button><button class="btn primary" data-go="consumo">Usar estes campos</button></div>` });
+
+add('consumo', 15, 'Quantidade consumida', () => `
+${hdr('Quanto você consumiu?', 'Monster Energy Original · lata 473 ml')}
+<div class="stack">
+  ${[['Embalagem inteira', '473 ml', true], ['Metade', '237 ml'], ['Um quarto', '118 ml'], ['Personalizado', 'digite em ml']].map(([t, s, sel]) => `<button class="radio" role="radio" aria-checked="${sel ? 'true' : 'false'}"><i aria-hidden="true"></i><div class="grow"><div class="t">${t}</div></div><span class="num small muted">${s}</span></button>`).join('')}
+</div>
+<div class="card">
+  <p class="eyebrow" style="margin:0 0 6px">Cálculo</p>
+  <div class="num" style="font-size:15px">473 ml × 48 kcal/100 ml → <b style="font-size:20px">227 kcal</b></div>
+  <div class="xs" style="margin-top:6px">${prov('Open Food Facts', '03/2026', 'alta (código exato)')}</div>
+  <div class="xs muted" style="margin-top:4px">Quantidade: ${chip('informada por você', 'out')} — não estimada pela foto.</div>
+</div>
+${callout('warn', 'alert', 'A foto não comprova consumo total', 'A imagem mostra a lata, não quanto saiu dela. Se sobrou, escolha metade, um quarto ou digite.')}`,
+  { bar: 'Consumo', cta: () => `<button class="btn primary lg block" data-go="revisao">Registrar 227 kcal</button>` });
+
+add('ingredientes', 16, 'Ingredientes ocultos', () => `
+${hdr('Teve algo que a foto não mostra?', 'Óleo, molho e creme somam bastante e quase nunca aparecem.')}
+<div class="stack">
+  ${[['Azeite ou óleo na salada?', 'colher de sopa ≈ 8 g · +72 kcal', 'sim'], ['Molho na salada?', 'rosé, mostarda e mel, caesar…', 'não'], ['Creme de leite ou manteiga no frango?', 'se foi só grelhado, responda não', 'não sei'], ['Açúcar ou adoçante na bebida?', 'não vimos bebida na foto — pule se não teve', null]].map(([q, s, a]) => `
+  <div class="card" style="padding:12px 14px"><div style="font-weight:600">${q}</div><div class="xs muted" style="margin:2px 0 8px">${s}</div>
+    <div class="chips" role="radiogroup" aria-label="${esc(q)}">${['sim', 'não', 'não sei'].map((o) => `<button class="chip tap out" role="radio" aria-checked="${a === o}" aria-pressed="${a === o}">${o === 'sim' ? svg('check', 14) : o === 'não' ? svg('x', 14) : svg('help', 14)}${o}</button>`).join('')}</div></div>`).join('')}
+</div>
+${callout('info', 'info', 'Sem contar duas vezes', 'A farofa já é preparada com gordura e o arroz TACO já inclui o óleo do cozimento. Só somamos óleo extra quando você confirma que adicionou depois. "Não sei" mantém a faixa mais ampla, sem somar.')}`,
+  { bar: 'Ingredientes ocultos', cta: () => `<button class="btn primary lg block" data-go="revisao">Continuar para revisão</button>`,
+    after: () => { document.querySelectorAll('#view [role=radiogroup]').forEach((g) => g.querySelectorAll('[role=radio]').forEach((b) => b.onclick = () => { g.querySelectorAll('[role=radio]').forEach((x) => { x.setAttribute('aria-checked', 'false'); x.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-checked', 'true'); b.setAttribute('aria-pressed', 'true'); })); } });
+
+const totals = () => `<div class="card hero">
+  <p class="eyebrow">Almoço · hoje 12:40</p>
+  <div class="metric"><span class="v num">620<small>kcal</small></span><span class="range num">faixa 540–710 kcal</span></div>
+  <div style="margin:10px 0 8px">${macros('58', '72', '18', ['50–66', '60–85', '14–24'])}</div>
+  <div class="xs muted" style="margin-bottom:6px">Mistura de fontes</div>
+  <div class="mix" aria-hidden="true"><i style="width:78%;background:var(--nutrition)"></i><i style="width:18%;background:var(--brand)"></i><i style="width:4%;background:var(--warning)"></i></div>
+  <div class="chips" style="margin-top:8px">${chip('TACO 78 %', 'nut', 'book')}${chip('Receita 18 %', 'brand', 'pot')}${chip('Estimativa 4 %', 'warn', 'help')}</div>
+</div>`;
+const coachCard = () => `<div class="card coach">
+  <div class="card-h"><span class="ico nut">${svg('spark')}</span><h3>Coach explica</h3></div>
+  <ol>
+    <li><b>O que reconheci:</b> arroz, feijão, frango grelhado, salada, farofa e um molho que não identifiquei.</li>
+    <li><b>Como estimei a quantidade:</b> pela área no prato de 26 cm e pela altura na foto de 45°. Arroz e frango têm faixa de ±25 %; o molho é o menos confiável.</li>
+    <li><b>Qual composição usei:</b> TACO para 4 itens, sua receita "Farofa da casa" e uma estimativa genérica para o molho.</li>
+    <li><b>O que está incerto:</b> o molho (pode ser de 10 a 60 kcal) e se o frango tinha pele. Se puder, ajuste esses dois.</li>
+  </ol>
+  <p class="hint" style="margin:8px 0 0">Resumo gerado a partir dos dados acima; não substitui a conferência.</p>
+</div>`;
+const compactList = () => `<div class="card" style="padding:8px 14px"><div class="list">${ITEMS.map((it) => `<div class="li" style="min-height:48px"><span class="dot" style="background:${it.cor}"></span><div class="grow"><div class="t small">${it.nome}</div><div class="s xs num">${it.q} ${it.u} · faixa ${it.fx} · ${SRC[it.src][2]}</div></div><span class="num" style="font-weight:700">${it.kcal}</span>${it.confira ? chip('confira', 'bad', 'alert') : ''}</div>`).join('')}</div></div>`;
+
+add('revisao', 17, 'Revisão nutricional', () => `
+${totals()}
+${callout('brand', 'spark', '', 'A IA interpretou a foto; o motor calculou com as tabelas. Nenhum número aqui é medido — é estimativa com faixa, exceto o que você pesou.')}
+${compactList()}
+${coachCard()}
+<button class="btn ghost block" data-go="fontes">${svg('book')}Ver fontes e datas</button>`,
+  { bar: 'Revisão', webLabel: true, cta: () => `<div class="row"><button class="btn ghost" data-go="identificados">Ajustar itens</button><button class="btn primary" data-go="historico">Confirmar refeição</button></div>`,
+    web: () => `<div class="page-h"><div><p class="eyebrow">Nutrição · registro por foto</p><h1>Revisão da refeição</h1><p>Almoço · hoje 12:40 · modo Precision · prato 26 cm (escala conhecida)</p></div><div class="row"><button class="btn ghost" data-go="identificados">Ajustar itens</button><button class="btn primary" data-go="historico">Confirmar refeição <span class="kbd">Enter</span></button></div></div>
+    <div class="cols">
+      <div class="stack" style="gap:16px"><div class="plate">${plateSVG(true)}</div>
+        <div class="card"><div class="tscroll"><table class="table"><thead><tr><th>#</th><th>Item</th><th class="r">Qtd</th><th class="r">Faixa</th><th class="r">kcal</th><th class="r">P</th><th class="r">C</th><th class="r">G</th><th>Fonte</th><th>Porção</th><th></th></tr></thead><tbody>
+        ${ITEMS.map((it) => `<tr><td>${it.n}</td><td>${it.nome}<div class="xs faint">${it.var} · ${it.prep}</div></td><td class="r">${it.q} ${it.u}</td><td class="r faint">${it.fx}</td><td class="r"><b>${it.kcal}</b></td><td class="r">${it.p}</td><td class="r">${it.c}</td><td class="r">${it.g}</td><td>${src(it.src)}</td><td>${qual(it.qual)}</td><td><button class="btn ghost sm" data-go="porcao">Editar</button></td></tr>`).join('')}
+        </tbody></table></div><p class="hint" style="margin:10px 0 0">Teclado: ↑↓ percorre itens · E edita · F abre fontes · Enter confirma.</p></div>
+        ${callout('brand', 'spark', '', 'A IA interpretou a foto; o motor calculou com as tabelas. Nenhum número aqui é medido — é estimativa com faixa, exceto o que você pesou.')}
+      </div>
+      <div class="stack" style="gap:16px">${totals()}${coachCard()}<button class="btn ghost block" data-go="fontes">${svg('book')}Ver fontes e datas</button></div>
+    </div>` });
+
+add('fontes', 18, 'Fontes', () => `
+${hdr('Fontes desta refeição', 'Composição por 100 g ou 100 ml, de onde veio e quando.')}
+<div class="stack">
+  ${[['Arroz branco cozido', 'TACO', 'TACO 4ª ed. (NEPA/Unicamp, 2011)', '128 kcal · P 2,5 · C 28,1 · G 0,2', 'tabela pública · crédito: NEPA/Unicamp', 'não aplicado (alimento pronto)'],
+     ['Feijão carioca cozido', 'TACO', 'TACO 4ª ed. (2011)', '76 kcal · P 4,8 · C 13,6 · G 0,5', 'tabela pública', 'não aplicado'],
+     ['Frango, peito, grelhado', 'TACO', 'TACO 4ª ed. (2011)', '159 kcal · P 32,0 · C 0 · G 2,5', 'tabela pública', 'não aplicado (sem osso, sem pele)'],
+     ['Salada (alface, tomate)', 'TACO', 'TACO 4ª ed. (2011) · média de 2 itens', '20 kcal · P 1,3 · C 4,0 · G 0,2', 'tabela pública', 'aplicado: 0,85 (talos e sementes descartados)'],
+     ['Farofa da casa', 'REC', 'sua receita · salva em 12/11/2026', '398 kcal · P 7,2 · C 50,0 · G 18,0', 'calculada a partir dos ingredientes (TACO)', 'não aplicado'],
+     ['Molho (não identificado)', 'EST', 'estimativa genérica do modelo · sem base', '~165 kcal · P 1,3 · C 10 · G 13', 'não há fonte · confira ou troque', '—']].map(([n, k, f, v, cred, pce]) => `
+  <div class="card" style="padding:12px 14px"><div class="row between"><b>${n}</b>${src(k)}</div>
+    <div class="xs muted" style="margin-top:4px">${f}</div>
+    <div class="small num" style="margin-top:6px">por 100 ${n.includes('Molho') ? 'ml' : 'g'}: ${v}</div>
+    <div class="xs faint" style="margin-top:4px">${cred}${k === 'OFF' ? ' · <a href="#">link</a>' : ''}</div>
+    <div class="xs faint">fator de parte comestível: ${pce}</div>
+    ${k === 'EST' ? `<div style="margin-top:6px">${chip('confira', 'bad', 'alert')}</div>` : ''}</div>`).join('')}
+  <div class="card" style="padding:12px 14px"><div class="row between"><b>Monster Energy Zero Sugar</b>${src('OFF')}</div><div class="xs muted" style="margin-top:4px">Open Food Facts · atualizado 03/2026 · licença ODbL · <a href="#">ver ficha</a></div><div class="small num" style="margin-top:6px">por 100 ml: 1 kcal · açúcares 0 g · cafeína 32 mg</div><div class="xs faint">dados colaborativos — podem estar desatualizados em relação ao rótulo atual</div></div>
+</div>`,
+  { bar: 'Fontes', cta: () => `<button class="btn ghost block" data-go="revisao">Voltar à revisão</button>` });
+
+const recipeIng = [['Farinha de mandioca torrada', 200, 'TACO'], ['Manteiga com sal', 40, 'TACO'], ['Cebola crua', 60, 'TACO'], ['Bacon frito', 50, 'TACO'], ['Ovo de galinha cozido', 50, 'TACO']];
+const recipeBody = (web) => `
+<div class="card"><div class="card-h"><h3>Ingredientes</h3><span class="r">${chip('5 itens', 'out')}</span></div>
+  <div class="list">${recipeIng.map(([n, g, s]) => `<div class="li" style="min-height:48px"><div class="grow"><div class="t small">${n}</div><div class="s xs">${SRC[s][2]} · por 100 g</div></div><span class="num" style="font-weight:700">${g} g</span><button class="iconbtn" aria-label="Editar ${esc(n)}">${svg('edit')}</button></div>`).join('')}</div>
+  <button class="btn ghost block" style="margin-top:8px">${svg('plus')}Adicionar ingrediente</button></div>
+<div class="card">
+  <h3>Peso e rendimento</h3>
+  <div class="field"><label for="rb">Peso antes do preparo</label><input id="rb" class="input num" value="400 g" readonly><span class="hint">soma dos ingredientes</span></div>
+  <div class="field" style="margin-top:8px"><label for="ra">Peso depois do preparo</label><input id="ra" class="input num" value="360 g"><span class="hint">pese a panela pronta; se não pesar, usamos 400 g e a faixa fica mais ampla</span></div>
+  <div class="row between small" style="margin-top:8px"><span class="muted">Perda no preparo</span><span class="num">−10 % (água)</span></div>
+  <div class="row" style="margin-top:8px"><div class="field" style="flex:1"><label for="rp">Porções</label><input id="rp" class="input num" value="6"></div><div class="field" style="flex:1"><label>Cada porção</label><div class="input num" aria-readonly="true">60 g</div></div></div>
+</div>
+<div class="card flat">
+  <p class="eyebrow" style="margin:0 0 6px">Resultado por 100 g (pronto)</p>
+  <div class="row between"><span class="num" style="font-weight:800;font-size:22px">398 <small class="faint" style="font-size:12px">kcal</small></span>${chip('Receita', 'brand', 'pot')}</div>
+  <div style="margin-top:8px">${macros('7,2', '50,0', '18,0')}</div>
+  <div class="xs" style="margin-top:8px">${prov('calculada com TACO', 'agora', 'depende do peso depois do preparo')}</div>
+</div>`;
+add('receita', 19, 'Receita', () => `
+${hdr('Farofa da casa', 'Monte uma vez; depois é só escolher a porção.')}
+${recipeBody(false)}`,
+  { bar: 'Nova receita', webLabel: true, cta: () => `<button class="btn primary lg block" data-go="identificados">Salvar receita</button>`,
+    web: () => `<div class="page-h"><div><p class="eyebrow">Nutrição · minhas receitas</p><h1>Farofa da casa</h1><p>Monte uma vez; depois é só escolher a porção. Resultado por 100 g do alimento pronto.</p></div><button class="btn primary" data-go="identificados">Salvar receita <span class="kbd">Ctrl+S</span></button></div>
+    <div class="cols rev" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">${recipeBody(true)}</div>
+    ${callout('info', 'info', 'Web', 'Campos numéricos aceitam vírgula ou ponto e exibem com vírgula. Tab percorre ingredientes; Enter no último abre "Adicionar ingrediente".')}` });
+
+add('utensilios', 20, 'Meus utensílios', () => `
+${hdr('Meus utensílios', 'Quanto mais o app conhece seus pratos, mais estreita a faixa.')}
+<div class="card" style="padding:8px 14px"><div class="list">
+  ${[['Prato branco grande', 'prato · 26 cm · calibrado em 10/2026', 'ok'], ['Marmita de vidro', 'marmita · 850 ml · medida do fabricante', 'ok'], ['Copo da cozinha', 'copo · 300 ml · sem foto', 'warn']].map(([t, s, k]) => `<div class="li"><span class="photo-sm ${k === 'warn' ? 'q' : ''}" aria-hidden="true">${svg(k === 'warn' ? 'image' : 'bowl')}</span><div class="grow"><div class="t">${t}</div><div class="s">${s}</div></div>${chip(k === 'ok' ? 'calibrado' : 'sem foto', k, k === 'ok' ? 'check' : 'alert')}</div>`).join('')}
+</div></div>
+<div class="card"><h3>Adicionar utensílio</h3>
+  <div class="stack">
+    <div class="field"><label for="ut">Tipo</label><select id="ut" class="input"><option>Prato</option><option>Marmita</option><option>Tigela</option><option>Copo</option><option>Caneca</option></select></div>
+    <div class="field"><label for="ud">Diâmetro (cm) ou capacidade (ml)</label><input id="ud" class="input num" placeholder="ex.: 24" inputmode="decimal"><span class="hint">meça com fita ou olhe o fundo do utensílio</span></div>
+    <button class="btn ghost block">${svg('camera')}Foto (opcional) — ajuda a reconhecer sozinho</button>
+  </div>
+</div>`,
+  { bar: 'Utensílios · 3', cta: () => `<button class="btn primary lg block" data-go="recipiente">Salvar utensílio</button>` });
+
+const histCard = (dia, hora, nome, kcal, fx, mix, corr, q) => `<div class="card" style="padding:12px 14px"><div class="row"><span class="photo-sm ${q ? 'q' : ''}" aria-hidden="true">${q ? svg('image') : ''}</span><div class="grow"><div class="xs faint">${dia} · ${hora}</div><div style="font-weight:600">${nome}</div><div class="xs muted">${mix}</div></div><div style="text-align:right"><div class="num" style="font-weight:800;font-size:18px">${kcal}</div><div class="xs faint num">${fx}</div></div></div><div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">${corr ? chip(`${corr} correção`, 'info', 'edit') : chip('sem correção', 'out')}${chip('estimativa', 'warn', 'help')}</div></div>`;
+const HIST = [['Hoje', '12:40', 'Almoço — arroz, feijão, frango, salada, farofa', '620', '540–710 kcal', 'TACO 78 % · Receita 18 % · Estimativa 4 %', 1, false], ['Hoje', '07:30', 'Café — pão, ovo, café', '310', '270–350 kcal', 'TACO 100 %', 0, false], ['Ontem', '20:10', 'Jantar — marmita de frango com batata', '540', 'medido (balança)', 'TACO 100 % · quantidade pesada', 0, false], ['Ontem', '16:00', 'Lanche — Monster Zero Sugar 473 ml', '5', 'informado', 'Open Food Facts 100 %', 0, true]];
+add('historico', 21, 'Histórico', () => `
+${hdr('Histórico de refeições', 'Toque numa refeição para ver fontes, faixa e correções.')}
+<div class="chips">${chip('7 dias', 'brand')}${chip('30 dias', 'out')}${chip('só com correção', 'out')}</div>
+<div class="stack">${HIST.map((h) => histCard(...h)).join('')}</div>
+<p class="hint">Totais do dia somam estimativas com faixa; o app não exibe meta batida ou perdida com base em números incertos.</p>`,
+  { bar: 'Histórico', webLabel: true, cta: () => `<button class="btn primary lg block" data-go="correcoes">Ver correções anteriores</button>`,
+    web: () => `<div class="page-h"><div><p class="eyebrow">Nutrição</p><h1>Histórico de refeições</h1><p>Últimos 7 dias · fontes, faixa e correções por refeição</p></div><div class="row"><div class="seg sm"><button aria-pressed="true">7 dias</button><button aria-pressed="false">30 dias</button></div><button class="btn ghost" data-go="correcoes">Correções</button></div></div>
+    <div class="cols">
+      <div class="card"><div class="tscroll"><table class="table"><thead><tr><th>Quando</th><th>Refeição</th><th class="r">kcal</th><th class="r">Faixa / método</th><th>Fontes</th><th>Correções</th><th></th></tr></thead><tbody>
+      ${HIST.map(([d, h, n, k, fx, mix, c]) => `<tr><td>${d}<div class="xs faint">${h}</div></td><td>${n}</td><td class="r"><b>${k}</b></td><td class="r faint">${fx}</td><td class="xs">${mix}</td><td>${c ? chip(`${c}`, 'info', 'edit') : '<span class="faint">—</span>'}</td><td><button class="btn ghost sm" data-go="revisao">Abrir</button></td></tr>`).join('')}
+      </tbody></table></div></div>
+      <div class="stack" style="gap:16px">
+        <div class="card"><h3>Semana</h3><div class="metric"><span class="v num">1 475<small>kcal/dia</small></span><span class="range num">média · faixa 1 300–1 650</span></div><div class="xs" style="margin-top:8px">${prov('registros por foto + 1 pesagem', '7 dias', 'moderada')}</div></div>
+        <div class="card"><h3>Mistura de fontes</h3><div class="mix"><i style="width:82%;background:var(--nutrition)"></i><i style="width:10%;background:var(--brand)"></i><i style="width:5%;background:var(--cardio)"></i><i style="width:3%;background:var(--warning)"></i></div><div class="chips" style="margin-top:8px">${chip('TACO 82 %', 'nut', 'book')}${chip('Receita 10 %', 'brand', 'pot')}${chip('OFF 5 %', 'info', 'globe')}${chip('Estimativa 3 %', 'warn', 'help')}</div></div>
+        ${callout('info', 'info', '', 'Teclado: ↑↓ percorre refeições · Enter abre · <span class="kbd">/</span> busca.')}
+      </div>
+    </div>` });
+
+add('correcoes', 22, 'Correções anteriores', () => `
+${hdr('Suas correções', 'O que você ajustou depois da estimativa, e como mediu.')}
+${callout('info', 'info', 'Usado como referência, não como regra', 'As correções aparecem como aviso na próxima estimativa ("você costuma servir mais arroz"). O app não altera números sozinho com base nelas.')}
+<div class="card" style="padding:8px 14px"><div class="list">
+  ${[['Arroz branco cozido', '120 g → 160 g', 'balança', '12/11', 'ok', 'scale'], ['Frango, peito, grelhado', '150 g → 120 g', 'embalagem (bandeja 480 g ÷ 4)', '10/11', 'info', 'tag'], ['Feijão carioca cozido', '100 g → 100 g (confirmado)', 'visual', '10/11', 'warn', 'help'], ['Farofa da casa', '30 g → 45 g', 'balança', '08/11', 'ok', 'scale']].map(([n, d, m, q, k, ic]) => `<div class="li"><span class="ico ${k}">${svg(ic)}</span><div class="grow"><div class="t small">${n}</div><div class="s xs num">estimado → corrigido: ${d}</div></div><div style="text-align:right">${chip(m.split(' ')[0], k, ic)}<div class="xs faint num" style="margin-top:4px">${q}</div></div></div>`).join('')}
+</div></div>
+<div class="card flat"><p class="eyebrow" style="margin:0 0 6px">Tendência observada</p><p class="small" style="margin:0">Em 4 de 5 correções de arroz você serviu mais do que a estimativa (média +30 %). Na próxima foto o app mostra: "sua porção de arroz costuma ser maior — confira".</p><p class="hint" style="margin:6px 0 0">Método conta: balança pesa mais que embalagem, que pesa mais que visual.</p></div>`,
+  { bar: 'Correções · 4', cta: () => `<button class="btn ghost block" data-go="historico">Voltar ao histórico</button>` });
+
+const ERR = [
+  ['escura', 'Foto escura', 'Não deu para separar os alimentos do fundo. Luz direta no prato resolve na maioria dos casos.', 'sun', 'warn'],
+  ['nada', 'Nenhum alimento detectado', 'A foto parece não ter comida — ou o prato está muito longe. Nada foi registrado.', 'search', 'bad'],
+  ['timeout', 'O serviço demorou demais', 'A análise passou de 30 s e foi interrompida. Sua foto continua salva no aparelho.', 'clock', 'bad'],
+];
+add('erro', 23, 'Erros de reconhecimento', () => `
+<div class="tabs" role="tablist" aria-label="Tipo de erro">${ERR.map(([id, t], i) => `<button class="tab" role="tab" aria-selected="${i === 0}" data-err="${id}">${t.split(' ')[0]} ${t.split(' ')[1] || ''}</button>`).join('')}</div>
+<div id="errbody"></div>
+<div class="card"><h3>O que você pode fazer</h3><div class="stack">
+  <button class="btn ghost block" data-go="camera">${svg('camera')}Tirar nova foto</button>
+  <button class="btn ghost block" data-go="semcorrespondencia">${svg('text')}Descrever em texto</button>
+  <button class="btn ghost block" data-go="semcorrespondencia">${svg('search')}Buscar na base</button>
+</div></div>`,
+  { bar: 'Não deu certo', cta: () => `<button class="btn primary lg block" data-go="camera">Tentar de novo</button>`,
+    after: () => { const show = (id) => { const e = ERR.find((x) => x[0] === id); $('#errbody').innerHTML = `<div class="card"><div class="empty"><span class="ico ${e[4]}">${svg(e[3], 26)}</span><h3>${e[1]}</h3><p class="small muted" style="margin:0">${e[2]}</p>${id === 'timeout' ? chip('provedor: tempo esgotado · tentativa 1 de 2', 'bad', 'alert') : ''}</div></div>`; document.querySelectorAll('#view .tab').forEach((t) => t.setAttribute('aria-selected', t.dataset.err === id)); }; show('escura'); document.querySelectorAll('#view .tab').forEach((t) => t.onclick = () => show(t.dataset.err)); } });
+
+add('semcorrespondencia', 24, 'Sem correspondência', () => `
+${hdr('Não achamos "pão de queijo de tapioca"', 'A base não tem este item exato. Escolha como seguir.')}
+<div class="field"><label for="busca">Buscar com outro nome</label><div class="row"><input id="busca" class="input" value="pão de queijo de tapioca"><button class="iconbtn" aria-label="Buscar">${svg('search')}</button></div></div>
+<p class="eyebrow">Candidatos próximos</p>
+<div class="stack">
+  <button class="radio" role="radio" aria-checked="false"><i></i><div class="grow"><div class="t">Pão de queijo, assado</div><div class="s num">363 kcal/100 g · P 5,1 · C 34,2 · G 24,6</div></div>${src('TACO')}</button>
+  <button class="radio" role="radio" aria-checked="false"><i></i><div class="grow"><div class="t">Biscoito de polvilho</div><div class="s num">437 kcal/100 g · P 1,3 · C 70,5 · G 15,9</div></div>${src('TACO')}</button>
+</div>
+<p class="eyebrow">Outras opções</p>
+<div class="stack">
+  <button class="radio" role="radio" aria-checked="false"><i></i><div class="grow"><div class="t">Buscar online (Open Food Facts)</div><div class="s">produtos com código de barras e rótulo</div></div>${svg('globe')}</button>
+  <button class="radio" role="radio" aria-checked="false"><i></i><div class="grow"><div class="t">Usar estimativa do modelo</div><div class="s num">~340 kcal/100 g · sem fonte · fica marcada</div></div>${chip('confira', 'bad', 'alert')}</button>
+  <button class="radio" role="radio" aria-checked="false"><i></i><div class="grow"><div class="t">Registrar mesmo assim, sem valores</div><div class="s">kcal e macros ficam "—" até você preencher</div></div>${chip('—', 'out')}</button>
+</div>`,
+  { bar: 'Sem correspondência', cta: () => `<button class="btn primary lg block" data-go="identificados">Continuar</button>` });
+
+add('offline', 25, 'Offline', () => `
+<div class="row between"><span class="offline-pill">${svg('wifioff', 14)}Sem conexão</span><span class="xs faint">desde 12:38</span></div>
+${hdr('Rascunho salvo no aparelho', 'A análise por foto precisa de internet. Suas fotos ficam na fila e são processadas quando a conexão voltar.')}
+<div class="card" style="padding:8px 14px"><div class="card-h" style="padding-top:6px"><h3>Fila</h3><span class="r">${chip('2 pendentes', 'warn', 'clock')}</span></div><div class="list">
+  <div class="li"><span class="photo-sm" aria-hidden="true"></span><div class="grow"><div class="t small">Almoço · 2 fotos · prato 26 cm</div><div class="s xs">12:40 · rascunho salvo</div></div>${chip('aguardando', 'warn', 'clock')}</div>
+  <div class="li"><span class="photo-sm q" aria-hidden="true">${svg('barcode')}</span><div class="grow"><div class="t small">Código 7898xxxxxxxxx</div><div class="s xs">12:41 · consulta pendente</div></div>${chip('aguardando', 'warn', 'clock')}</div>
+</div></div>
+<div class="card flat"><div class="switch"><div><div style="font-weight:600">Processar automaticamente ao reconectar</div><div class="xs muted">você recebe um aviso para revisar o resultado</div></div><button class="tog" role="switch" aria-checked="true" aria-label="Processar automaticamente ao reconectar"></button></div></div>
+${callout('info', 'info', 'O que funciona sem internet', 'Registrar por texto com a base TACO local, medidas caseiras, suas receitas e utensílios. Código de barras e foto esperam a conexão.')}`,
+  { bar: 'Offline', cta: () => `<div class="row"><button class="btn ghost" data-go="semcorrespondencia">${svg('text')}Registrar por texto</button><button class="btn primary" data-go="modo">Processar depois</button></div>` });
+
+/* ───────── motor ───────── */
+let webMode = false;
+const cur = () => { const id = (location.hash.match(/^#\/([\w-]+)/) || [])[1]; return S.find((s) => s.id === id) || S[0]; };
+const go = (id) => { location.hash = '#/' + id; };
+function renderIndex() {
+  $('#index').innerHTML = `<div class="logo"><i>E</i><div>Coach EDN<small>NUTRITION VISION 3.0</small></div></div>
+  <div class="navgrp"><p>Telas (${S.length})</p>${S.map((s) => `<button class="navlink" data-go="${s.id}" ${s.id === cur().id ? 'aria-current="page"' : ''}><span class="n num">${s.n}</span>${esc(s.name)}${s.web ? '<span class="web">WEB</span>' : ''}</button>`).join('')}</div>
+  <div class="navgrp"><p>Sobre</p><p class="hint" style="padding:0 10px">Protótipo navegável com dados sintéticos. Tokens e regras: <code>docs/apex-v14/08-DESIGN-SYSTEM.md</code>. Nenhum serviço real é chamado.</p></div>`;
+}
+function render() {
+  const s = cur();
+  const i = S.indexOf(s);
+  document.querySelectorAll('#index .navlink').forEach((b) => b.toggleAttribute('aria-current', false));
+  document.querySelectorAll('#index .navlink').forEach((b) => { if (b.dataset.go === s.id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  $('#crumb').innerHTML = `Nutrição / <b>${esc(s.name)}</b> <span class="faint">· ${s.n}/25 · #/${s.id}</span>`;
+  const prev = S[(i - 1 + S.length) % S.length], next = S[(i + 1) % S.length];
+  $('#prev').textContent = `← ${prev.n}. ${prev.name}`;
+  $('#next').textContent = `Próxima tela: ${next.n}. ${next.name} →`;
+  $('#prev').dataset.go = prev.id; $('#next').dataset.go = next.id;
+  $('#view').innerHTML = `
+    <div class="appbar"><button class="iconbtn" aria-label="Voltar" data-go="${prev.id}">${svg('back', 20)}</button><span class="t">${esc(s.bar || s.name)}</span><span class="step num">${s.n}/25</span></div>
+    <div class="screen">${s.render()}</div>
+    ${s.cta ? `<div class="cta">${s.cta()}</div>` : ''}
+    ${s.sheet ? `<div class="sheet-wrap" role="dialog" aria-modal="true" aria-label="Alternativas"><div class="sheet"><div class="grab" aria-hidden="true"></div>${s.sheet()}</div></div>` : ''}
+    <div class="homebar" aria-hidden="true"><i></i></div>`;
+  const stage = $('#stage');
+  const hasWeb = !!s.web;
+  stage.classList.toggle('webmode', webMode && hasWeb);
+  $('#webnote').textContent = webMode ? (hasWeb ? 'Layout web · barra lateral ≥ 1100 px' : 'Esta tela só existe no celular — mostrando versão mobile') : '';
+  if (webMode && hasWeb) {
+    $('#webview').innerHTML = `<nav class="side" aria-label="Navegação do app"><div class="logo"><i>E</i><div>Coach EDN<small>APEX V14</small></div></div>
+      <div class="navgrp"><p>Hoje</p>${[['Hoje', 'spark'], ['Treino', 'move'], ['Endurance', 'history']].map(([n, ic]) => `<button class="navlink">${svg(ic)}${n}</button>`).join('')}</div>
+      <div class="navgrp"><p>Nutrição</p>${[['Registrar refeição', 'camera', 'modo'], ['Revisão', 'check', 'revisao'], ['Histórico', 'history', 'historico'], ['Receitas', 'pot', 'receita'], ['Utensílios', 'bowl', 'utensilios'], ['Fontes', 'book', 'fontes']].map(([n, ic, id]) => `<button class="navlink" data-go="${id}" ${id === s.id ? 'aria-current="page"' : ''}>${svg(ic)}${n}</button>`).join('')}</div>
+      <div class="navgrp"><p>Mais</p>${[['Corpo', 'user'], ['Coach', 'spark']].map(([n, ic]) => `<button class="navlink">${svg(ic)}${n}</button>`).join('')}</div></nav>
+      <main class="wmain">${s.web()}</main>`;
+  } else $('#webview').innerHTML = '';
+  if (s.after) s.after();
+  document.title = `${s.n}. ${s.name} · Nutrition Vision 3.0`;
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b && b.dataset.go) { e.preventDefault(); go(b.dataset.go); } });
+$('#btn-mobile').onclick = () => setWeb(false); $('#btn-web').onclick = () => setWeb(true);
+function setWeb(v) { webMode = v; $('#btn-mobile').setAttribute('aria-pressed', !v); $('#btn-web').setAttribute('aria-pressed', v); render(); }
+document.addEventListener('keydown', (e) => { if (e.target.matches('input,select,textarea')) return; if (e.key === 'ArrowRight') go($('#next').dataset.go); if (e.key === 'ArrowLeft') go($('#prev').dataset.go); if (e.key.toLowerCase() === 'w') setWeb(!webMode); });
+window.addEventListener('hashchange', render);
+renderIndex();
+if (!location.hash) location.hash = '#/modo';
+render();
+</script>
+</body>
+</html>

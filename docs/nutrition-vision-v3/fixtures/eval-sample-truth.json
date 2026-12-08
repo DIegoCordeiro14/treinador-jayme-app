@@ -1,0 +1,12 @@
+{
+  "meal_id": "sample-0001", "date": "2026-12-08", "split": "dev", "context": "prato",
+  "container": { "kind": "prato", "diameter_cm": 24 }, "scale_reference": "known", "consumed_fraction": 1,
+  "photos": [{ "file": "top.jpg", "view": "top" }, { "file": "side.jpg", "view": "side" }],
+  "items": [
+    { "name": "arroz branco cozido", "synonyms": ["arroz", "arroz tipo 1 cozido"], "food_source": "taco", "edible_weight_g": 162, "preparation": "cozido", "household": { "measure": "colher_servir", "fill": "cheia", "count": 4 }, "hidden": [] },
+    { "name": "feijão carioca cozido", "synonyms": ["feijão", "feijao carioca"], "food_source": "taco", "edible_weight_g": 120, "preparation": "cozido", "household": { "measure": "concha", "fill": "cheia", "count": 1 } },
+    { "name": "frango peito grelhado", "synonyms": ["frango grelhado", "filé de frango"], "food_source": "taco", "edible_weight_g": 135, "preparation": "grelhado", "hidden": ["azeite 4 g"] },
+    { "name": "salada de alface e tomate", "synonyms": ["salada", "alface", "tomate"], "food_source": "edn_base", "edible_weight_g": 60, "preparation": "cru" }
+  ],
+  "notes": "exemplo sintetico — pesos plausiveis, NAO medidos; serve so para o modo --dry do harness", "consent": true
+}

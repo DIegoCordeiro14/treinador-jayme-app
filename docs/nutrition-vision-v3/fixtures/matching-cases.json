@@ -1,0 +1,15 @@
+[
+  { "id": "monster-cookies-vs-energy", "query": "bebida energética monster", "ctx": { "liquidHint": true }, "pool": ["Monster Energy|Monster|ml|48", "Monster Cookies, Monster|Gregory-s-foods|g|130"], "expect": "Monster Energy" },
+  { "id": "monster-ultra-sem-variante", "query": "monster ultra", "ctx": { "variant": "zero" }, "pool": ["Monster Energy|Monster|ml|48"], "expect": null },
+  { "id": "monster-ultra-com-variante", "query": "monster ultra", "ctx": { "variant": "zero" }, "pool": ["Monster Energy|Monster|ml|48", "Monster Ultra|Monster|ml|4"], "expect": "Monster Ultra" },
+  { "id": "agua-com-gas-ml", "query": "água com gás", "ctx": {}, "pool": ["Água Com Gás|Levity|?|0"], "expectUnit": "ml" },
+  { "id": "coca-zero-nao-vira-regular", "query": "coca cola zero", "ctx": { "variant": "zero" }, "pool": ["Coca-Cola|Coca-Cola|ml|42", "Coca-Cola Zero|Coca-Cola|ml|0"], "expect": "Coca-Cola Zero" },
+  { "id": "coca-regular-nao-vira-zero", "query": "coca cola", "ctx": { "variant": "tradicional" }, "pool": ["Coca-Cola|Coca-Cola|ml|42", "Coca-Cola Zero|Coca-Cola|ml|0"], "expect": "Coca-Cola" },
+  { "id": "frango-grelhado-nao-cru", "query": "frango grelhado", "ctx": { "preparation": "grelhado" }, "pool": ["Frango peito sem pele cru|taco|g|119", "Frango peito sem pele grelhado|taco|g|159", "Miojo Saladaria Frango Grelhado|Nissin|g|325"], "expect": "Frango peito sem pele grelhado" },
+  { "id": "arroz-cozido-nao-cru", "query": "arroz branco", "ctx": { "preparation": "cozido" }, "pool": ["Arroz tipo 1 cru|taco|g|358", "Arroz tipo 1 cozido|taco|g|128"], "expect": "Arroz tipo 1 cozido" },
+  { "id": "requeijao-light", "query": "requeijão light", "ctx": { "variant": "light" }, "pool": ["Requeijão cremoso|edn|g|257", "Requeijão light|edn|g|180"], "expect": "Requeijão light" },
+  { "id": "pao-frances-taco-antes-off", "query": "pão francês", "ctx": {}, "pool": ["Pão francês|Quitanda|g|266", "Pão trigo francês|taco|g|300"], "expect": "Pão trigo francês" },
+  { "id": "agua-mineral-0kcal", "query": "água", "ctx": {}, "pool": ["Água mineral|edn|ml|0", "Água tônica|Ambev|ml|21"], "expect": "Água mineral" },
+  { "id": "sem-correspondencia", "query": "pamonha de forno da vó", "ctx": {}, "pool": ["Arroz tipo 1 cozido|taco|g|128"], "expect": null },
+  { "id": "ambiguidade-duas-variantes", "query": "monster", "ctx": {}, "pool": ["Monster Energy|Monster|ml|48", "Monster Ultra|Monster|ml|4"], "expectAmbiguous": ["Monster Energy", "Monster Ultra"] }
+]

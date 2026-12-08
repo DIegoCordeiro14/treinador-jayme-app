@@ -1,0 +1,40 @@
+food_key,categoria,densidade_g_ml,fonte,nota,medida_caseira,rasa_g,cheia_g,fonte_medida
+arroz_branco_cozido,cereal,0.80,FAO/INFOODS Density DB v2 (cooked rice 0.75-0.85),solto a compactado,colher_sopa,20,25,IBGE POF 2008-09 Tabela de Medidas (a confirmar licenca)
+arroz_branco_cozido,cereal,0.80,,,colher_servir,30,45,IBGE POF 2008-09
+arroz_integral_cozido,cereal,0.78,FAO/INFOODS,,colher_sopa,20,25,IBGE POF 2008-09
+feijao_cozido_com_caldo,leguminosa,1.05,FAO/INFOODS (legumes cooked ~1.0-1.1),com caldo,concha_media,86,140,IBGE POF 2008-09
+feijao_tropeiro,preparacao,0.75,estimativa curadoria EDN,sem caldo,colher_servir,40,60,curadoria EDN (revisar)
+farofa,preparacao,0.55,estimativa curadoria EDN,,colher_sopa,12,18,IBGE POF 2008-09
+macarrao_cozido,cereal,0.65,FAO/INFOODS (pasta cooked 0.6-0.7),,pegador,80,110,curadoria EDN
+pure_de_batata,preparacao,1.00,FAO/INFOODS (mashed potato ~1.0),,colher_sopa,25,35,IBGE POF 2008-09
+batata_cozida,tuberculo,1.05,FAO/INFOODS,,unidade_media,90,120,TACO/IBGE
+mandioca_cozida,tuberculo,1.10,FAO/INFOODS (cassava),,pedaco_medio,60,90,IBGE POF 2008-09
+carne_bovina_grelhada,carne,1.05,FAO/INFOODS (meat ~1.0-1.1),bife,bife_medio,100,130,IBGE POF 2008-09
+frango_peito_grelhado,carne,1.05,FAO/INFOODS,,file_medio,100,140,IBGE POF 2008-09
+frango_coxa_com_osso,carne,1.05,FAO/INFOODS,fator parte comestivel 0.67-0.75 (TACO),unidade,80,110,TACO (peso bruto)
+carne_moida_refogada,carne,0.95,FAO/INFOODS,,colher_sopa,25,35,IBGE POF 2008-09
+ovo_cozido,ovo,1.03,FAO/INFOODS,casca fator 0.88,unidade,45,55,TACO
+salada_folhas,hortalica,0.20,FAO/INFOODS (leafy raw 0.15-0.3),muito variavel,pegador,20,35,IBGE POF 2008-09
+legumes_cozidos,hortalica,0.75,FAO/INFOODS,,colher_sopa,20,30,IBGE POF 2008-09
+molho_tomate,molho,1.03,FAO/INFOODS,,colher_sopa,15,20,IBGE POF 2008-09
+azeite,gordura,0.92,FAO/INFOODS (oil 0.91-0.92),,colher_sopa,8,13,TACO/IBGE
+manteiga,gordura,0.95,FAO/INFOODS,,ponta_de_faca,5,8,IBGE POF 2008-09
+maionese,molho,0.93,FAO/INFOODS,,colher_sopa,12,18,IBGE POF 2008-09
+requeijao,laticinio,1.02,estimativa curadoria EDN,,colher_sopa,20,30,IBGE POF 2008-09
+iogurte_natural,laticinio,1.03,FAO/INFOODS (yogurt 1.03-1.06),,copo_americano,170,190,IBGE POF 2008-09
+leite,bebida,1.03,FAO/INFOODS (milk 1.03),,copo_americano,190,200,IBGE POF 2008-09
+agua,bebida,1.00,fisica,,copo_americano,190,200,IBGE POF 2008-09
+refrigerante,bebida,1.04,FAO/INFOODS (soft drinks ~1.04),zero ~1.00,lata,350,350,rotulo
+energetico,bebida,1.04,estimativa (acucar) / zero 1.00,,lata,269,473,rotulo (BR 269 e 473 ml a confirmar)
+suco_natural,bebida,1.04,FAO/INFOODS (juice 1.04-1.06),,copo_americano,190,200,IBGE POF 2008-09
+cafe,bebida,1.00,fisica,,xicara_cafe,50,60,IBGE POF 2008-09
+cerveja,bebida,1.01,FAO/INFOODS,,lata,350,350,rotulo
+whey_po,suplemento,0.45,estimativa curadoria EDN (scoop 30 g),,scoop,28,32,rotulo
+pao_frances,panificado,0.30,estimativa (densidade aparente),,unidade,50,50,TACO
+pao_de_queijo,panificado,0.55,estimativa curadoria EDN,,unidade_media,25,45,IBGE POF 2008-09
+tapioca_pronta,preparacao,0.60,estimativa curadoria EDN,,unidade,60,90,IBGE POF 2008-09
+acai_polpa,fruta,1.00,estimativa (polpa congelada),,tigela_300ml,280,320,rotulo
+banana,fruta,0.95,FAO/INFOODS,casca fator 0.65,unidade_media,80,110,TACO (sem casca)
+cuscuz_milho,cereal,0.70,estimativa curadoria EDN,,fatia,80,120,IBGE POF 2008-09
+granola,cereal,0.45,FAO/INFOODS (muesli/granola 0.4-0.5),,colher_sopa,10,15,IBGE POF 2008-09
+aveia_flocos,cereal,0.40,FAO/INFOODS (rolled oats 0.35-0.45),,colher_sopa,8,15,IBGE POF 2008-09
