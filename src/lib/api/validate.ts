@@ -65,6 +65,19 @@ export const imageOrTextBody = z.object({
   text: shortText(15000).nullable().optional(), // fichas/documentos colados podem ser longos
 });
 
+/** Nutrition Vision 3.0: 1–3 fotos rotuladas, texto, OCR/código lido no aparelho, utensílio conhecido e modo. */
+export const analyzeMealBody = imageOrTextBody.extend({
+  images: z.array(z.object({
+    data: z.string().min(1).max(7_000_000).regex(/^[A-Za-z0-9+/=\s]*$/, 'base64'),
+    mediaType: shortText(40).nullable().optional(),
+    label: shortText(40).nullable().optional(),
+  })).max(3).optional(),
+  labelText: shortText(2000).nullable().optional(),
+  barcode: z.string().regex(/^\d{8,14}$/).nullable().optional(),
+  knownUtensil: shortText(120).nullable().optional(),
+  mode: z.enum(['fast', 'auto', 'precision']).optional(),
+});
+
 export const imageRequiredBody = imageOrTextBody.extend({
   image: z.string().min(1).max(7_000_000).regex(/^[A-Za-z0-9+/=\s]*$/, 'base64'),
 });

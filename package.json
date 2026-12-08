@@ -147,7 +147,8 @@
     "test:trainingblock": "node scripts/test-training-block.js",
     "test:nutrition-days": "npx tsx scripts/nutrition/test-nutrition-days.ts",
     "test:nv3-invariants": "npx tsx scripts/nutrition/test-nutrition-invariants.ts",
-    "audit:foods-quality": "npx tsx scripts/nutrition/audit-foods-quality.ts"
+    "audit:foods-quality": "npx tsx scripts/nutrition/audit-foods-quality.ts",
+    "test:vision-contract": "npx tsx scripts/nutrition/test-vision-contract.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.27.0",

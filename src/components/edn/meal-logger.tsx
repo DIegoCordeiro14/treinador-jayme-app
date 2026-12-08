@@ -17,7 +17,8 @@ interface Row { name: string; quantity: number; unit: string; preparation: strin
   serving_size: number; serving_unit: string; calories: number; protein: number; carbohydrates: number; fat: number; fiber: number | null; food_id?: string | null;
   /** quantidade/alimento como a IA entregou — para medir correção (items_corrected) e aprender só o que o atleta confirmou */
   aiQuantity?: number | null; aiResolvedName?: string | null; ambiguous?: boolean; quantity_low?: number | null; quantity_high?: number | null;
-  qualityLevel?: 'high' | 'medium' | 'low' | null; brand?: string | null; external_code?: string | null; }
+  qualityLevel?: 'high' | 'medium' | 'low' | null; brand?: string | null; external_code?: string | null;
+  itemId?: string | null; hidden?: string[]; evidence?: string[]; }
 
 const MEALS = [['cafe','Café'],['almoco','Almoço'],['lanche','Lanche'],['jantar','Jantar'],['ceia','Ceia'],['outro','Outro']] as const;
 // preparos reconhecidos pelo motor de cálculo (fator de óleo/empanado)
@@ -51,6 +52,11 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
   const [results, setResults] = useState<Food[]>([]);
   const [textInput, setTextInput] = useState('');
   const [onlineBusy, setOnlineBusy] = useState<number | null>(null);
+  // Nutrition Vision 3.0: resultado estruturado (perguntas, qualidade da imagem, rótulo) e metadados da análise
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [vision, setVision] = useState<any>(null);
+  const [analysis, setAnalysis] = useState<{ model: string; prompt_version: string; mode: string } | null>(null);
+  const [visionMode] = useState<'fast' | 'auto' | 'precision'>('auto');
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [fit, setFit] = useState<any>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -74,7 +80,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
     if (t.meal) setMeal(t.meal);
     toast('Refeição habitual carregada — ajuste se precisar.');
   }
-  const reset = () => { setRows([]); setNotes(''); setPhoto(null); setSearch(''); setResults([]); setTextInput(''); setSource('manual'); setFit(null); setDescription(''); };
+  const reset = () => { setRows([]); setNotes(''); setPhoto(null); setSearch(''); setResults([]); setTextInput(''); setSource('manual'); setFit(null); setDescription(''); setVision(null); setAnalysis(null); };
 
   // ── Busca na base ──
   const doSearch = useCallback(async (q: string) => {
@@ -120,20 +126,36 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
     if (best) addFood(best, qty); else toast('Não achei esse item na base — busque pelo nome.');
   }
 
-  async function analyze(payload: { image?: string; mediaType?: string; text?: string }, src: 'photo'|'voice'|'text') {
+  // resolve pelo nome de busca da IA (marca + linha + variante quando há evidência) e, se não casar, pelo nome genérico
+  async function resolveItem(it: { candidate_name: string; search_query?: string | null }) {
+    const q = (it.search_query ?? '').trim();
+    if (q && q.toLowerCase() !== (it.candidate_name ?? '').toLowerCase()) {
+      const first = await resolveCandidate(q);
+      if (first.best) return first;
+      const second = await resolveCandidate(it.candidate_name);
+      return { ...second, alternatives: [...first.alternatives, ...second.alternatives].slice(0, 6) };
+    }
+    return resolveCandidate(it.candidate_name);
+  }
+
+  async function analyze(payload: { image?: string; mediaType?: string; text?: string; images?: { data: string; mediaType: string; label?: string }[] }, src: 'photo'|'voice'|'text') {
     setBusy(true); setSource(src); analyzeStart.t = Date.now();
     try {
-      const r = await fetch('/api/nutrition/analyze-meal', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+      const r = await fetch('/api/nutrition/analyze-meal', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ...payload, mode: visionMode }) });
       const d = await r.json();
       if (!r.ok) { toast.error(d?.error ?? 'Não consegui analisar'); setBusy(false); return; }
+      setVision(d.vision ?? null); setAnalysis(d.analysis ?? null);
+      if (d.vision && d.vision.imageQuality && d.vision.imageQuality.usable === false) {
+        toast.error(d.vision.imageQuality.advice || 'Foto difícil de ler — tente com mais luz e mais perto.');
+      }
       // resolução em PARALELO (antes era sequencial: 5 itens = 5 buscas em fila)
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const items: any[] = d.items ?? [];
-      const resolved = await Promise.all(items.map((it) => resolveCandidate(it.candidate_name)));
+      const resolved = await Promise.all(items.map((it) => resolveItem(it)));
       const newRows: Row[] = items.map((it, k) => {
         const { best: f, alternatives, ambiguous } = resolved[k];
         const qty = it.estimated_quantity ?? f?.usual_quantity ?? 100;
-        const common = { aiName: it.candidate_name, alternatives, preparation: it.preparation ?? null, confidence: it.confidence, aiQuantity: qty, quantity_low: it.quantity_low ?? null, quantity_high: it.quantity_high ?? null };
+        const common = { aiName: it.candidate_name, alternatives, preparation: it.preparation ?? null, confidence: it.confidence, aiQuantity: qty, quantity_low: it.quantity_low ?? null, quantity_high: it.quantity_high ?? null, itemId: it.itemId ?? null, hidden: it.hidden ?? [], evidence: it.evidence ?? [] };
         // sem casamento forte, ou dois candidatos fortes com energia diferente: a linha fica para o atleta escolher
         if (!f || ambiguous) return { ...common, ambiguous, name: f?.name ?? it.candidate_name, aiResolvedName: null, quantity: qty, unit: it.unit ?? 'g', serving_size: 100, serving_unit: 'g', calories: 0, protein: 0, carbohydrates: 0, fat: 0, fiber: null };
         return { ...common, name: f.name, aiResolvedName: f.name, origin: f.origin, qualityLevel: f.quality?.level ?? null, brand: f.brand ?? null, external_code: f.external_code ?? null, quantity: qty, unit: (it.unit === 'g' || it.unit === 'ml' || !it.unit) ? (f.serving_unit ?? it.unit ?? 'g') : it.unit,
@@ -144,7 +166,9 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
       else if (!newRows.length) toast.error('Não consegui identificar alimentos na foto. Tente uma foto mais nítida ou registre por texto.');
       const confs = newRows.map(r => r.confidence).filter((c): c is number => c != null);
       const { data: { user } } = await supabase.auth.getUser();
-      if (user) supabase.from('nutrition_vision_events').insert({ user_id: user.id, kind: newRows.length ? 'photo_analysis_success' : 'photo_analysis_failure', source: src, items_detected: newRows.length, avg_confidence: confs.length ? confs.reduce((a,b)=>a+b,0)/confs.length : null, latency_ms: Date.now() - analyzeStart.t }).then(() => {}, () => {});
+      if (user) fitRowToSchema(supabase, 'nutrition_vision_events', { user_id: user.id, kind: newRows.length ? 'photo_analysis_success' : 'photo_analysis_failure', source: src, items_detected: newRows.length, avg_confidence: confs.length ? confs.reduce((a,b)=>a+b,0)/confs.length : null, latency_ms: Date.now() - analyzeStart.t,
+        model: d.analysis?.model ?? null, prompt_version: d.analysis?.prompt_version ?? null, mode: d.analysis?.mode ?? null }, ['model', 'prompt_version', 'mode'])
+        .then((ev) => supabase.from('nutrition_vision_events').insert(ev)).then(() => {}, () => {});
     } catch { toast.error('Erro ao analisar'); }
     setBusy(false);
   }
@@ -264,7 +288,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
     // Persistência idêntica ao peso/plano (escrita client-side com fila offline).
     const res = await insertOrQueue(supabase, [{ table: 'food_logs', rows: foodRows }], 'Refeição');
     if (res === 'error') { toast.error('Erro ao salvar refeição'); setBusy(false); return; }
-    fitRowToSchema(supabase, 'nutrition_vision_events', { user_id: user.id, kind: 'meal_logged', source, items_confirmed: foodRows.length, items_corrected: itemsCorrected, avg_confidence: calc.avgConfidence, analysis_id: analysisId, mode: source }, ['analysis_id', 'mode'])
+    fitRowToSchema(supabase, 'nutrition_vision_events', { user_id: user.id, kind: 'meal_logged', source, items_confirmed: foodRows.length, items_corrected: itemsCorrected, avg_confidence: calc.avgConfidence, analysis_id: analysisId, mode: analysis?.mode ?? source, model: analysis?.model ?? null, prompt_version: analysis?.prompt_version ?? null }, ['analysis_id', 'mode', 'model', 'prompt_version'])
       .then((ev) => supabase.from('nutrition_vision_events').insert(ev)).then(() => {}, () => {});
 
     // Aprendizado das quantidades habituais (best-effort, não bloqueia). Só aprende o que o ATLETA informou/corrigiu:
