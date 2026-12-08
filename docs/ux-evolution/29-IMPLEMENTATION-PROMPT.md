@@ -10,14 +10,16 @@ Você vai implementar a **UX Evolution V1.0 do Coach EDN** (repositório `C:\Coa
 
 ### 0. Aprovações (preencher antes de começar; o que não estiver marcado NÃO é implementado)
 
-- [ ] Quick wins QW-01..QW-18
-- [ ] Onda 1 (design system e feedback)
-- [ ] Onda 2 (navegação, "+", Início, folha de peso gravando como hoje) · [ ] remover o sino até haver notificações · [ ] busca global
-- [ ] Onda 3 (treinos) · [ ] T-01/T-03 escrita de plano fora da execução · [ ] T-05 excluir sessão (soft delete) · [ ] T-10 favoritos unificados
-- [ ] Onda 4 (calendário, atividade única, Dispositivos) · [ ] `performed_at` obrigatório · [ ] desconectar Strava · [ ] editar/pausar série na UI
-- [ ] Onda 5 (nutrição, metas, peso) · [ ] precedência de peso por data e hora · [ ] validade da TMB da bio (N dias = __) · [ ] recálculo via `pendingTargets` com confirmação · [ ] histórico de peso sem upsert · [ ] meta editável/pausável com faixa segura · [ ] refeição retroativa · [ ] edição no histórico de 7 dias · [ ] recentes/favoritos (onde: __)
-- [ ] Onda 6 (Coach e Evolução) · [ ] ações `log_weight` e `adjust_nutrition_target` · [ ] persistência de propostas · [ ] aposentar `/api/apply-action` · [ ] escrita em `recovery_logs`
-- [ ] Onda 7 (onboarding, offline, Android) · [ ] rota `/auth/callback` · [ ] XP no servidor · [ ] APK/OTA (data: __)
+- [x] Quick wins QW-01..QW-18 — feitos em `83ce6fe` (2026-12-08)
+- [x] Onda 1 (design system e feedback) — feita em `acfa359` (2026-12-08)
+- [x] Onda 2 (navegação, "+", Início, folha de peso gravando como hoje) · [x] remover o sino até haver notificações · [x] busca global
+- [x] Onda 3 (treinos) · [x] T-01/T-03 escrita de plano fora da execução · [x] T-05 excluir sessão (soft delete) · [x] T-10 favoritos unificados
+- [x] Onda 4 (calendário, atividade única, Dispositivos) · [x] `performed_at` obrigatório · [x] desconectar Strava · [x] editar/pausar série na UI
+- [x] Onda 5 (nutrição, metas, peso) · [x] precedência de peso por data e hora · [x] validade da TMB da bio (N dias = 30) · [x] recálculo via `pendingTargets` com confirmação · [x] histórico de peso sem upsert · [x] meta editável/pausável com faixa segura · [x] refeição retroativa · [x] edição no histórico de 7 dias · [x] recentes/favoritos (onde: lista local no aparelho, sem tabela nova)
+- [x] Onda 6 (Coach e Evolução) · [x] ações `log_weight` e `adjust_nutrition_target` · [x] persistência de propostas · [x] aposentar `/api/apply-action` · [x] escrita em `recovery_logs`
+- [x] Onda 7 (onboarding, offline, Android) · [x] rota `/auth/callback` · [x] XP no servidor · [ ] APK/OTA (data: a definir — publicação continua exigindo autorização explícita)
+
+> Aprovação dada pelo dono do produto em 2026-12-08 ("pode liberar"), registrada aqui pela sessão que implementa. Onde o §0 pedia um valor, foi adotado o padrão indicado (TMB da bio válida por 30 dias; recentes/favoritos em lista local). Migrações saem como `PROPOSAL_*.sql` para o dono aplicar; push autorizado em 2026-12-08.
 
 ### 1. Regras invioláveis
 
