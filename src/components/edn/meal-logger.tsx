@@ -8,13 +8,16 @@ import { newId, insertOrQueue } from '@/lib/offline-queue';
 import { localDateISO } from '@/lib/ui/local-date';
 import { getJSON } from '@/lib/ui/fetch-cache';
 import { pickBestDetailed, type FoodHit } from '@/lib/nutrition/food-search';
+import { fitRowToSchema } from '@/lib/supabase/schema-probe';
+import { sourceBadge } from '@/components/edn/nutrition-sources';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Food = any;
 interface Row { name: string; quantity: number; unit: string; preparation: string | null; confidence: number | null; alternatives?: Food[]; aiName?: string; origin?: string;
   serving_size: number; serving_unit: string; calories: number; protein: number; carbohydrates: number; fat: number; fiber: number | null; food_id?: string | null;
   /** quantidade/alimento como a IA entregou — para medir correção (items_corrected) e aprender só o que o atleta confirmou */
-  aiQuantity?: number | null; aiResolvedName?: string | null; ambiguous?: boolean; quantity_low?: number | null; quantity_high?: number | null; }
+  aiQuantity?: number | null; aiResolvedName?: string | null; ambiguous?: boolean; quantity_low?: number | null; quantity_high?: number | null;
+  qualityLevel?: 'high' | 'medium' | 'low' | null; brand?: string | null; external_code?: string | null; }
 
 const MEALS = [['cafe','Café'],['almoco','Almoço'],['lanche','Lanche'],['jantar','Jantar'],['ceia','Ceia'],['outro','Outro']] as const;
 // preparos reconhecidos pelo motor de cálculo (fator de óleo/empanado)
@@ -23,6 +26,13 @@ const PREPS: [string, string][] = [['', 'Cozido / grelhado / cru'], ['refogado',
 const HIDDEN = [['azeite', 'Azeite / óleo', 10], ['molho', 'Molho', 30], ['refrigerante', 'Bebida', 300]] as const;
 const CONSENT_KEY = 'edn-meal-photo-consent'; // 'keep' | 'nokeep'
 const confDot = (c: number | null) => c == null ? '' : c >= 0.8 ? '🟢' : c >= 0.55 ? '🟡' : '🔴';
+
+/** Selo de origem/qualidade da fonte (NV3 · Onda 2): verificado (TACO/base), não verificado (OFF), estimativa. */
+function Badge({ origin, level }: { origin?: string | null; level?: 'high' | 'medium' | 'low' | null }) {
+  const b = sourceBadge(origin, level);
+  const cls = b.tone === 'ok' ? 'text-edn-success' : b.tone === 'warn' ? 'text-amber-300' : 'text-sky-300';
+  return <span className={`ml-1 text-[10px] ${cls}`}>{b.label}</span>;
+}
 
 /** Registro inteligente de refeição: foto / voz / texto / manual → confirmação → cálculo determinístico. */
 export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: () => void; controlledOpen?: boolean; onClose?: () => void }) {
@@ -75,7 +85,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
 
   function addFood(f: Food, qty?: number) {
     const defQty = f.usual_quantity ?? qty ?? f.serving_size ?? 100;
-    setRows(r => [...r, { name: f.name, quantity: defQty, unit: f.serving_unit ?? 'g', preparation: f.usual_preparation ?? null, confidence: null, origin: f.origin,
+    setRows(r => [...r, { name: f.name, quantity: defQty, unit: f.serving_unit ?? 'g', preparation: f.usual_preparation ?? null, confidence: null, origin: f.origin, qualityLevel: f.quality?.level ?? null, brand: f.brand ?? null, external_code: f.external_code ?? null,
       serving_size: f.serving_size ?? 100, serving_unit: f.serving_unit ?? 'g', calories: f.calories ?? 0, protein: f.protein ?? 0, carbohydrates: f.carbohydrates ?? 0, fat: f.fat ?? 0, fiber: f.fiber ?? null, food_id: f.id ?? null }]);
     setSearch(''); setResults([]);
   }
@@ -98,12 +108,12 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
     const { best, alternatives } = await resolveCandidate(row.aiName ?? row.name, { online: true, estimate: true });
     setOnlineBusy(null);
     if (!best) { toast('Não achei esse alimento nem online — tente outro nome na busca acima.'); return; }
-    setRows((x) => x.map((y, j) => j === i ? { ...y, name: best.name, origin: best.origin, alternatives, serving_size: best.serving_size ?? 100, serving_unit: best.serving_unit ?? 'g', unit: y.unit === 'g' || y.unit === 'ml' ? (best.serving_unit ?? 'g') : y.unit, calories: best.calories ?? 0, protein: best.protein ?? 0, carbohydrates: best.carbohydrates ?? 0, fat: best.fat ?? 0, fiber: best.fiber ?? null, food_id: best.id ?? null } : y));
+    setRows((x) => x.map((y, j) => j === i ? { ...y, name: best.name, origin: best.origin, qualityLevel: best.quality?.level ?? null, brand: best.brand ?? null, external_code: best.external_code ?? null, alternatives, serving_size: best.serving_size ?? 100, serving_unit: best.serving_unit ?? 'g', unit: y.unit === 'g' || y.unit === 'ml' ? (best.serving_unit ?? 'g') : y.unit, calories: best.calories ?? 0, protein: best.protein ?? 0, carbohydrates: best.carbohydrates ?? 0, fat: best.fat ?? 0, fiber: best.fiber ?? null, food_id: best.id ?? null } : y));
     toast(best.origin === 'ai_estimate' ? `${best.name}: valores estimados — confira antes de confirmar.` : `${best.name}: encontrado online${best.brand ? ` (${best.brand})` : ''}.`);
   }
   // troca o alimento da base mantendo porção e preparo (o atleta escolhe entre as alternativas)
   function swapFood(i: number, food: Food) {
-    setRows((x) => x.map((y, j) => j === i ? { ...y, name: food.name, origin: food.origin, serving_size: food.serving_size ?? 100, serving_unit: food.serving_unit ?? 'g', calories: food.calories ?? 0, protein: food.protein ?? 0, carbohydrates: food.carbohydrates ?? 0, fat: food.fat ?? 0, fiber: food.fiber ?? null, food_id: food.id ?? null } : y));
+    setRows((x) => x.map((y, j) => j === i ? { ...y, name: food.name, origin: food.origin, qualityLevel: food.quality?.level ?? null, brand: food.brand ?? null, external_code: food.external_code ?? null, serving_size: food.serving_size ?? 100, serving_unit: food.serving_unit ?? 'g', calories: food.calories ?? 0, protein: food.protein ?? 0, carbohydrates: food.carbohydrates ?? 0, fat: food.fat ?? 0, fiber: food.fiber ?? null, food_id: food.id ?? null } : y));
   }
   async function addHidden(q: string, qty: number) {
     const { best } = await resolveCandidate(q);
@@ -126,7 +136,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
         const common = { aiName: it.candidate_name, alternatives, preparation: it.preparation ?? null, confidence: it.confidence, aiQuantity: qty, quantity_low: it.quantity_low ?? null, quantity_high: it.quantity_high ?? null };
         // sem casamento forte, ou dois candidatos fortes com energia diferente: a linha fica para o atleta escolher
         if (!f || ambiguous) return { ...common, ambiguous, name: f?.name ?? it.candidate_name, aiResolvedName: null, quantity: qty, unit: it.unit ?? 'g', serving_size: 100, serving_unit: 'g', calories: 0, protein: 0, carbohydrates: 0, fat: 0, fiber: null };
-        return { ...common, name: f.name, aiResolvedName: f.name, origin: f.origin, quantity: qty, unit: (it.unit === 'g' || it.unit === 'ml' || !it.unit) ? (f.serving_unit ?? it.unit ?? 'g') : it.unit,
+        return { ...common, name: f.name, aiResolvedName: f.name, origin: f.origin, qualityLevel: f.quality?.level ?? null, brand: f.brand ?? null, external_code: f.external_code ?? null, quantity: qty, unit: (it.unit === 'g' || it.unit === 'ml' || !it.unit) ? (f.serving_unit ?? it.unit ?? 'g') : it.unit,
           serving_size: f.serving_size ?? 100, serving_unit: f.serving_unit ?? 'g', calories: f.calories, protein: f.protein, carbohydrates: f.carbohydrates, fat: f.fat, fiber: f.fiber ?? null, food_id: f.id ?? null };
       });
       setRows(newRows); setNotes(d.notes ?? ''); setDescription(d.description ?? '');
@@ -231,16 +241,31 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
 
     const nowIso = new Date().toISOString();
     const logDate = localDateISO(); // dia LOCAL da refeição (em UTC, o jantar das 22h caía no dia seguinte)
-    const foodRows = calc.items.map((it, idx) => ({
+    const analysisId = newId(); // liga as linhas desta refeição entre si e à telemetria
+    const HOUSEHOLD = ['un', 'colher_sopa', 'colher_cha', 'xicara', 'copo', 'fatia', 'concha', 'file'];
+    const methodFor = (r: Row | undefined, it: { unit: string }): string => {
+      if (!r) return 'manual';
+      if (HOUSEHOLD.includes(it.unit)) return 'household';
+      if (r.aiQuantity == null) return 'manual';                 // digitado pelo atleta (busca/template)
+      return r.quantity !== r.aiQuantity ? 'visual_user' : (source === 'photo' ? 'visual_ai' : 'text_ai');
+    };
+    // colunas da migração 02 (food_source, quantity_method, faixa, analysis_id, brand): só entram se existirem no banco
+    const PROVENANCE_COLS = ['food_source', 'food_external_code', 'quantity_method', 'estimated_quantity', 'quantity_low', 'quantity_high', 'analysis_id', 'brand'];
+    const fullRows = calc.items.map((it, idx) => ({
       id: newId(), user_id: user.id, logged_at: nowIso, log_date: logDate, meal, food_id: rows[idx]?.food_id ?? null,
       name: it.name, quantity: it.quantity, unit: it.unit, preparation: it.preparation,
       calories_kcal: it.calories_kcal, protein_g: it.protein_g, carbs_g: it.carbs_g, fat_g: it.fat_g, fiber_g: it.fiber_g,
       source, confidence: it.confidence, photo_path: idx === 0 ? photoPath : null,
+      food_source: rows[idx]?.origin ?? (rows[idx]?.food_id ? 'edn_base' : 'unknown'), food_external_code: rows[idx]?.external_code ?? null,
+      quantity_method: methodFor(rows[idx], it), estimated_quantity: rows[idx]?.aiQuantity ?? null,
+      quantity_low: rows[idx]?.quantity_low ?? null, quantity_high: rows[idx]?.quantity_high ?? null, analysis_id: analysisId, brand: rows[idx]?.brand ?? null,
     }));
+    const foodRows = await Promise.all(fullRows.map((r) => fitRowToSchema(supabase, 'food_logs', r, PROVENANCE_COLS)));
     // Persistência idêntica ao peso/plano (escrita client-side com fila offline).
     const res = await insertOrQueue(supabase, [{ table: 'food_logs', rows: foodRows }], 'Refeição');
     if (res === 'error') { toast.error('Erro ao salvar refeição'); setBusy(false); return; }
-    supabase.from('nutrition_vision_events').insert({ user_id: user.id, kind: 'meal_logged', source, items_confirmed: foodRows.length, items_corrected: itemsCorrected, avg_confidence: calc.avgConfidence }).then(() => {}, () => {});
+    fitRowToSchema(supabase, 'nutrition_vision_events', { user_id: user.id, kind: 'meal_logged', source, items_confirmed: foodRows.length, items_corrected: itemsCorrected, avg_confidence: calc.avgConfidence, analysis_id: analysisId, mode: source }, ['analysis_id', 'mode'])
+      .then((ev) => supabase.from('nutrition_vision_events').insert(ev)).then(() => {}, () => {});
 
     // Aprendizado das quantidades habituais (best-effort, não bloqueia). Só aprende o que o ATLETA informou/corrigiu:
     // uma estimativa da IA aceita sem mexer não vira "quantidade habitual".
@@ -332,7 +357,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
           <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar alimento na base…" className="w-full bg-zinc-800 rounded-lg p-2 text-sm text-zinc-100" />
           {results.length > 0 && (
             <div className="absolute z-10 mt-1 w-full bg-zinc-800 border border-zinc-700 rounded-lg max-h-48 overflow-y-auto">
-              {results.map((f, i) => <button key={i} onClick={() => addFood(f)} className="w-full text-left px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-700 flex justify-between gap-2"><span className="min-w-0 truncate">{f.name}{f.brand?` · ${f.brand}`:''}{f.origin === 'off' && <span className="ml-1 text-[10px] text-sky-300">online</span>}{f.origin === 'taco' && <span className="ml-1 text-[10px] text-zinc-500">TACO</span>}{f.origin === 'ai_estimate' && <span className="ml-1 text-[10px] text-amber-300">estimativa</span>}</span><span className="shrink-0 text-[10px] text-zinc-500">{f.calories}kcal/100{f.serving_unit}</span></button>)}
+              {results.map((f, i) => <button key={i} onClick={() => addFood(f)} className="w-full text-left px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-700 flex justify-between gap-2"><span className="min-w-0 truncate">{f.name}{f.brand?` · ${f.brand}`:''}<Badge origin={f.origin} level={f.quality?.level} /></span><span className="shrink-0 text-[10px] text-zinc-500">{f.calories} kcal/{f.serving_size ?? 100}{f.serving_unit}</span></button>)}
             </div>
           )}
         </div>
@@ -370,7 +395,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
                   {(r.alternatives?.length ?? 0) > 1 && (
                     <select aria-label={`Trocar ${r.name} por outro alimento da base`} value="" onChange={(e) => { const alt = r.alternatives?.[Number(e.target.value)]; if (alt) swapFood(i, alt); }} className="mt-1 w-full rounded bg-zinc-800 p-1 text-[11px] text-zinc-200">
                       <option value="">Não é isso? Trocar por…</option>
-                      {r.alternatives!.map((a, k) => a.name !== r.name && <option key={k} value={k}>{a.name} · {a.calories} kcal/100{a.serving_unit ?? 'g'}</option>)}
+                      {r.alternatives!.map((a, k) => a.name !== r.name && <option key={k} value={k}>{a.name} · {a.calories} kcal/{a.serving_size ?? 100}{a.serving_unit ?? 'g'}</option>)}
                     </select>
                   )}
                   <div className="flex items-center gap-1 mt-1">
@@ -382,8 +407,8 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
                       {PREPS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                     </select>
                     {r.calories === 0 && !r.origin && <button type="button" onClick={() => fetchOnline(i)} disabled={onlineBusy === i} className="text-[11px] font-semibold text-sky-300 underline-offset-2 hover:underline min-h-[32px] px-1 disabled:opacity-50">{onlineBusy === i ? 'buscando…' : 'sem base — buscar online'}</button>}
-                    {r.origin === 'off' && <span className="text-[10px] text-sky-300">online</span>}
-                    {r.origin === 'ai_estimate' && <span className="text-[10px] text-amber-300">estimativa — confira</span>}
+                    {r.origin && <Badge origin={r.origin} level={r.qualityLevel} />}
+                    {r.ambiguous && r.calories === 0 && <span className="text-[10px] text-amber-300">dois candidatos parecidos — escolha acima</span>}
                   </div>
                 </div>
                 <button onClick={()=>setRows(x=>x.filter((_,j)=>j!==i))} aria-label={`Remover ${r.name}`} className="p-2 text-zinc-500 hover:text-red-400"><Trash2 className="h-4 w-4" /></button>

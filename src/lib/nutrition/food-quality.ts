@@ -22,7 +22,8 @@ export function assessFoodQuality(f: FoodHit): FoodQuality {
   if (f.calories === 0 && macros > 2) flags.push('zero_kcal_with_macros');
   if (atw > 20 && Math.abs(f.calories - atw) / atw > ATWATER_TOL) flags.push('atwater_mismatch');
   if (f.calories > 0 && atw === 0 && f.calories > 60) flags.push('kcal_without_macros'); // ex.: bebida alcoólica sem macros é legítimo até ~60
-  if (f.serving_unit === 'ml' && f.calories > 300) flags.push('implausible_liquid_kcal');
+  // bebida com > 300 kcal/100 ml não existe — exceto óleos/azeites (gordura ≈ 100 g/100 ml), que são líquidos legítimos
+  if (f.serving_unit === 'ml' && f.calories > 300 && (f.fat ?? 0) < 50) flags.push('implausible_liquid_kcal');
   if ((f.protein ?? 0) > 95 || (f.fat ?? 0) > 100.5 || (f.carbohydrates ?? 0) > 100.5) flags.push('macro_out_of_range');
   if (f.name.split(/\s+/).length > 12) flags.push('name_too_long');
   if (f.origin === 'off' && !f.brand) flags.push('no_brand');

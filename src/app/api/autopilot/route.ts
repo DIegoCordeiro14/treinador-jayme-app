@@ -1,4 +1,6 @@
 import { NextRequest } from 'next/server';
+import { summarizeIntakeDays, completeDays } from '@/lib/nutrition/nutrition-days';
+import { localDayISO } from '@/lib/edn/local-day';
 import { createClient } from '@/lib/supabase/server';
 import { computeNutritionTargets, detectNutritionAdjustments, computeNutritionScore, withConfirmedTarget } from '@/lib/edn/nutrition-autopilot';
 import { deriveAthleteCycle, computeTrainingDemand, recoveryNutritionAdvice, enduranceMode, simulateAdjustments, buildMoment, deriveSportProfile, type RecoveryCategory } from '@/lib/edn/nutrition-intelligence';
@@ -113,7 +115,7 @@ async function handleAutopilot(applyConfirmed: boolean) {
     supabase
       .from('food_logs')
       // NU-09: macros por dia, para medir a aderência À META (e não só o registro)
-      .select('logged_at, log_date, calories_kcal, protein_g, carbs_g, fat_g')
+      .select('logged_at, log_date, meal, source, confidence, calories_kcal, protein_g, carbs_g, fat_g')
       .eq('user_id', user.id)
       .gte('logged_at', new Date(Date.now() - 14 * 86400000).toISOString()),
     supabase
@@ -292,7 +294,11 @@ async function handleAutopilot(applyConfirmed: boolean) {
   ).strengthTrendPct;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const foodRows = (foodDays ?? []) as any[];
-  const loggedDays = new Set(foodRows.map((r) => String(r.log_date ?? r.logged_at).slice(0, 10))).size;
+  // NV3 §3: só dias COMPLETOS contam (hoje em curso e dias com menos da metade das refeições esperadas são parciais)
+  const intakeDays = summarizeIntakeDays(foodRows, { today: localDayISO(), mealsPerDay: profile?.meals_per_day ?? null });
+  const fullDays = completeDays(intakeDays);
+  const loggedDays = fullDays.length;
+  const partialDays = intakeDays.length - fullDays.length;
 
   const nutritionSignals = nutrition ? detectNutritionAdjustments({
     phase: nutrition.phase,
@@ -312,16 +318,10 @@ async function handleAutopilot(applyConfirmed: boolean) {
   // NU-09: aderência À META. O motor de aderência por macro existia e nunca era
   // chamado — `targetAdherence` chegava sempre nulo ao diagnóstico, que então
   // culpava a meta (platô) por quem simplesmente comia acima dela.
+  // dia parcial não altera targetAdherence (NV3 §3): só dias completos entram
   const intakeByDay = new Map<string, { dateISO: string; calories: number; protein: number; carbs: number; fat: number }>();
-  for (const r of foodRows) {
-    const d = String(r.log_date ?? r.logged_at).slice(0, 10);
-    const cur = intakeByDay.get(d) ?? { dateISO: d, calories: 0, protein: 0, carbs: 0, fat: 0 };
-    cur.calories += Number(r.calories_kcal ?? 0);
-    cur.protein += Number(r.protein_g ?? 0);
-    cur.carbs += Number(r.carbs_g ?? 0);
-    cur.fat += Number(r.fat_g ?? 0);
-    intakeByDay.set(d, cur);
-  }
+  for (const d of fullDays) intakeByDay.set(d.dateISO, { dateISO: d.dateISO, calories: d.calories, protein: d.protein, carbs: d.carbs, fat: d.fat });
+  void partialDays;
   const adherence = nutrition && intakeByDay.size >= 5
     ? analyzeNutritionAdherence([...intakeByDay.values()],
       { calories: nutrition.targetKcal, protein: nutrition.proteinG, carbs: nutrition.carbsG, fat: nutrition.fatG },

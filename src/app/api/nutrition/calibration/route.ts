@@ -6,6 +6,8 @@ import { buildNutritionInput } from '@/lib/edn/nutrition-input';
 import { calibrationTrend } from '@/lib/edn/nutrition-daily-cycle';
 import { logNutritionTelemetry } from '@/lib/edn/nutrition-telemetry';
 import { nutritionErrorPayload } from '@/lib/edn/nutrition-error-handler';
+import { summarizeIntakeDays, completeDays } from '@/lib/nutrition/nutrition-days';
+import { localDayISO } from '@/lib/edn/local-day';
 
 export const runtime = 'nodejs';
 export const maxDuration = 15;
@@ -27,21 +29,17 @@ export async function GET(_req: NextRequest) {
     // atleta é ruidosa — a série vem completa e `calibrationTrend` escolhe.
     const weighSinceIso = new Date(now - 90 * 86400000).toISOString();
     const [{ data: logs }, { data: profile }, { data: bio }, { data: wl }] = await Promise.all([
-      supabase.from('food_logs').select('logged_at, calories_kcal').eq('user_id', user.id).gte('logged_at', sinceIso),
+      supabase.from('food_logs').select('logged_at, log_date, meal, source, confidence, calories_kcal').eq('user_id', user.id).gte('logged_at', sinceIso),
       supabase.from('profiles').select('weight_kg, height_cm, age, gender, main_goal, weekly_frequency, work_type, cardio_frequency, meals_per_day').eq('id', user.id).maybeSingle(),
       supabase.from('bioimpedance_data').select('weight_kg, body_fat_pct, lean_mass_kg, basal_metabolic_rate_kcal, measured_at').eq('user_id', user.id).order('measured_at', { ascending: false }).limit(1).maybeSingle(),
       supabase.from('body_weight_logs').select('log_date, weight_kg').eq('user_id', user.id).gte('log_date', weighSinceIso.slice(0, 10)).order('log_date', { ascending: true }),
     ]);
 
-    // ingestão média por DIA registrado
+    // ingestão média por DIA COMPLETO (NV3 §3): dia parcial (hoje, ou poucas refeições) puxava a média para baixo
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const byDay = new Map<string, number>();
-    for (const l of (logs ?? []) as Record<string, number | string>[]) {
-      const d = String(l.logged_at).slice(0, 10);
-      byDay.set(d, (byDay.get(d) ?? 0) + Number(l.calories_kcal ?? 0));
-    }
-    const loggedDays = byDay.size;
-    const avgDailyIntakeKcal = loggedDays ? Math.round([...byDay.values()].reduce((a, b) => a + b, 0) / loggedDays) : null;
+    const fullDays = completeDays(summarizeIntakeDays((logs ?? []) as any[], { today: localDayISO(new Date(now)), mealsPerDay: profile?.meals_per_day ?? null }));
+    const loggedDays = fullDays.length;
+    const avgDailyIntakeKcal = loggedDays ? Math.round(fullDays.reduce((a, d) => a + d.calories, 0) / loggedDays) : null;
 
     // NU-06/07: variação de peso pela tendência ROBUSTA, e em janela à altura do
     // ruído da balança. Era "última − primeira" em 28 dias fixos: uma pesagem de

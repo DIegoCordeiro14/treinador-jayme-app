@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { NutritionSources } from '@/components/edn/nutrition-sources';
 import Link from 'next/link';
 import { Save, LogOut, Zap, Bell, Shield, Trash2, Activity, Target, Dumbbell, CalendarClock, HeartPulse, User, ChevronRight, Mail } from 'lucide-react';
 import { Label } from '@/components/ui/label';
@@ -741,6 +742,10 @@ export default function PerfilPage() {
             </div>
           </section>
           <p className="text-xs text-zinc-500">Privacidade e notificações valem depois de tocar em Salvar.</p>
+          <section aria-label="Fontes dos dados nutricionais" className={card}>
+            <h3 className={`${h2} mb-2`}>Fontes dos dados nutricionais</h3>
+            <NutritionSources />
+          </section>
         </div>
 
         <section aria-label="Conta" className={`${card} h-fit`}>

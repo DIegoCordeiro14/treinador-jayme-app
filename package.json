@@ -144,7 +144,10 @@
     "test:nutricycle": "node scripts/test-nutrition-cycle.js",
     "test:restengine": "node scripts/test-rest-engine.js",
     "test:recovintegr": "node scripts/test-recovery-integration.js",
-    "test:trainingblock": "node scripts/test-training-block.js"
+    "test:trainingblock": "node scripts/test-training-block.js",
+    "test:nutrition-days": "npx tsx scripts/nutrition/test-nutrition-days.ts",
+    "test:nv3-invariants": "npx tsx scripts/nutrition/test-nutrition-invariants.ts",
+    "audit:foods-quality": "npx tsx scripts/nutrition/audit-foods-quality.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.27.0",

@@ -8,6 +8,7 @@
 
 import type { DataSource } from './types';
 import { localDayISO } from '../edn/local-day';
+import { summarizeIntakeDays } from '../nutrition/nutrition-days';
 import type { MetricMeasurement } from './data-resolution-engine';
 import type { MetricKey } from './metric-catalog';
 import { collectBodyMeasurements } from './athlete-measurements-repo';
@@ -65,17 +66,32 @@ export function cardioToMetrics(rows: Row[]): MetricMeasurement[] {
 }
 
 /** Nutrição do dia: soma dos food_logs de uma data (source nutrition). */
-export function nutritionToMetrics(rows: Row[], logDate: string): MetricMeasurement[] {
+export function nutritionToMetrics(rows: Row[], logDate: string, mealsPerDay: number | null = null): MetricMeasurement[] {
   const today = (rows ?? []).filter((r) => (r.log_date ?? '').slice(0, 10) === logDate);
   if (today.length === 0) return [];
   const sum = (f: string) => today.reduce((a, r) => a + (num(r[f]) ?? 0), 0);
   const at = today[0].logged_at ?? `${logDate}T12:00:00Z`;
+  // NV3 §1/§2: confiança REAL do dia (itens + completude), não 'high' fixo. Dia em curso: completude parcial é esperada,
+  // então aqui a completude só rebaixa quando há item estimado/visual sem correção.
+  const day = summarizeIntakeDays(today, { today: null, mealsPerDay })[0];
+  const confidence = day ? day.confidence : undefined;
   return [
-    { metric: 'calories', value: Math.round(sum('calories_kcal')), source: 'nutrition', measuredAt: at },
-    { metric: 'protein', value: Math.round(sum('protein_g')), source: 'nutrition', measuredAt: at },
-    { metric: 'carbs', value: Math.round(sum('carbs_g')), source: 'nutrition', measuredAt: at },
-    { metric: 'fat', value: Math.round(sum('fat_g')), source: 'nutrition', measuredAt: at },
+    { metric: 'calories', value: Math.round(sum('calories_kcal')), source: 'nutrition', measuredAt: at, confidence },
+    { metric: 'protein', value: Math.round(sum('protein_g')), source: 'nutrition', measuredAt: at, confidence },
+    { metric: 'carbs', value: Math.round(sum('carbs_g')), source: 'nutrition', measuredAt: at, confidence },
+    { metric: 'fat', value: Math.round(sum('fat_g')), source: 'nutrition', measuredAt: at, confidence },
   ];
+}
+
+/** food_logs do dia com as colunas de proveniência da migração 02 quando existirem; senão as básicas. Nunca lança. */
+async function foodLogsForDay(supabase: DB, userId: string, logDate: string): Promise<Row[]> {
+  const basic = 'log_date, logged_at, meal, source, confidence, calories_kcal, protein_g, carbs_g, fat_g';
+  try {
+    const ext = await supabase.from('food_logs').select(`${basic}, food_source, quantity_method`).eq('user_id', userId).eq('log_date', logDate);
+    if (!ext.error) return (ext.data ?? []) as Row[];
+    const b = await supabase.from('food_logs').select(basic).eq('user_id', userId).eq('log_date', logDate);
+    return (b.data ?? []) as Row[];
+  } catch { return []; }
 }
 
 // mapeia BodyMetric (repo antigo) → MetricKey do catálogo
@@ -93,7 +109,7 @@ export async function collectAllMetrics(supabase: DB, userId: string, nowISO = n
     collectBodyMeasurements(supabase, userId).catch(() => []),
     q(() => supabase.from('wearable_metrics').select('recorded_at, created_at, source, resting_hr, hrv_ms, sleep_hours, training_readiness, body_battery, stress_score').eq('user_id', userId).order('recorded_at', { ascending: false }).limit(14)),
     q(() => supabase.from('cardio_sessions').select('performed_at, created_at, source_provider, distance_km, duration_min, avg_hr, avg_heart_rate, max_hr, max_heart_rate, calories_burned, elevation_gain_m, deleted_at').eq('user_id', userId).is('deleted_at', null).order('performed_at', { ascending: false }).limit(20)),
-    q(() => supabase.from('food_logs').select('log_date, logged_at, calories_kcal, protein_g, carbs_g, fat_g').eq('user_id', userId).eq('log_date', logDate)),
+    foodLogsForDay(supabase, userId, logDate),
   ]);
 
   const out: MetricMeasurement[] = [];
