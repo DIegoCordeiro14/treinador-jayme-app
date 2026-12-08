@@ -14,6 +14,8 @@ export const ALL_ACTION_TYPES: readonly WorkoutActionType[] = [
   'remove_training_restriction', 'start_training_block',
   // Fase 4 (17 §4): 6 ações do calendário esportivo unificado — todas exigem confirmação (invariante 11)
   'log_activity', 'schedule_activity', 'update_planned_activity', 'cancel_planned_activity', 'reclassify_activity', 'link_activities', 'unlink_activities',
+  // UX Onda 6 (17 CO-07): peso e meta de nutrição — sempre pelo portão
+  'log_weight', 'adjust_nutrition_target',
 ] as const;
 
 // AI-08b: "limitação" anotada na memória é informação de SAÚDE, não preferência.
@@ -74,7 +76,15 @@ export function isDestructive(a: Pick<WorkoutAction, 'type'>): boolean {
   return ['remove_exercise', 'permanently_delete_cardio_session', 'soft_delete_cardio_session', 'remove_physical_condition', 'remove_training_restriction', 'remove_cardio_recommendation', 'replace_workout_day', 'set_day_exercises', 'cancel_planned_activity', 'unlink_activities'].includes(a.type);
 }
 
-export type ActionDomain = 'treino' | 'cardio' | 'nutrição' | 'saúde' | 'calendário' | 'memória';
+export type ActionDomain = 'treino' | 'cardio' | 'nutrição' | 'saúde' | 'calendário' | 'memória' | 'corpo';
+
+/** UX Onda 6 · CO-07 — números vigentes que a prévia mostra ("1.964 → 2.200 kcal"). Vêm do contexto do atleta, nunca da IA. */
+export interface PreviewContext {
+  currentKcal?: number | null;
+  currentProteinG?: number | null;
+  /** Faixa segura do motor (target-policy.safeRange); fora dela a prévia avisa. */
+  safeRange?: { minKcal: number; maxKcal: number } | null;
+}
 
 export interface ActionPreview {
   domain: ActionDomain;
@@ -97,7 +107,7 @@ const reps = (a: WorkoutAction) => (a.sets ? `${a.sets} séries` : '') + (a.reps
 const why = (a: WorkoutAction) => (a.reason ? ` Motivo: ${a.reason}` : '');
 
 /** Descrição legível de uma ação. `names` resolve ids de exercício em nomes quando disponíveis. */
-export function describeAction(a: WorkoutAction, names: Record<string, string> = {}): ActionPreview {
+export function describeAction(a: WorkoutAction, names: Record<string, string> = {}, pctx: PreviewContext = {}): ActionPreview {
   const ex = (id?: string) => (id && names[id]) || 'exercício';
   const d = (domain: ActionDomain, title: string, detail = ''): ActionPreview => ({ domain, title, detail: (detail + why(a)).trim(), destructive: isDestructive(a) });
   switch (a.type) {
@@ -137,6 +147,29 @@ export function describeAction(a: WorkoutAction, names: Record<string, string> =
     case 'reclassify_activity': return d('cardio', `Reclassificar atividade como ${labelOf(a.modalityId) || '—'}`, (a.sessionType ? `tipo de sessão ${a.sessionType}. ` : '') + 'Confirma a modalidade e grava a preferência para este relógio.');
     case 'link_activities': return d('calendário', 'Associar planejado e realizado', 'Vira uma só atividade, contada uma vez.');
     case 'unlink_activities': return d('calendário', 'Separar planejado e realizado', 'A planejada volta a aguardar; a realizada continua no histórico.');
+    // UX Onda 6 · CO-07 — prévias: "Registrar peso 85,0 kg · hoje 14:10" e "Meta de calorias: 1.964 → 2.200 kcal · proteína mantida em 160 g"
+    case 'log_weight': {
+      const kg = Number(a.weightKg);
+      const when = a.measuredAt ? new Date(a.measuredAt) : null;
+      const isToday = !when || new Date().toDateString() === when.toDateString();
+      const whenTxt = when && !Number.isNaN(when.getTime()) ? `${isToday ? 'hoje' : fmtWhen(when.toISOString()).slice(0, 5)} ${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}` : 'agora';
+      return d('corpo', `Registrar peso ${Number.isFinite(kg) ? kg.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '—'} kg`, `${whenTxt}${a.bodyFatPct != null ? ` · gordura ${a.bodyFatPct}%` : ''}. Entra na mesma leitura de peso de Início, Nutrição e Evolução.`);
+    }
+    case 'adjust_nutrition_target': {
+      const kcalTxt = (v: number | null | undefined) => v == null ? '—' : Math.round(v).toLocaleString('pt-BR');
+      const parts: string[] = [];
+      if (a.calorieTarget != null) parts.push(`Meta de calorias: ${kcalTxt(pctx.currentKcal)} → ${kcalTxt(a.calorieTarget)} kcal`);
+      if (a.proteinG != null) parts.push(`proteína ${pctx.currentProteinG != null && Math.round(pctx.currentProteinG) === Math.round(a.proteinG) ? `mantida em ${Math.round(a.proteinG)} g` : `${pctx.currentProteinG != null ? `${Math.round(pctx.currentProteinG)} → ` : ''}${Math.round(a.proteinG)} g`}`);
+      else if (a.calorieTarget != null && pctx.currentProteinG != null) parts.push(`proteína mantida em ${Math.round(pctx.currentProteinG)} g`);
+      const title = a.calorieTarget != null ? parts.shift()! : (a.proteinG != null ? `Meta de proteína: ${pctx.currentProteinG != null ? `${Math.round(pctx.currentProteinG)} → ` : ''}${Math.round(a.proteinG)} g` : 'Ajustar meta de nutrição');
+      if (a.proteinG != null && a.calorieTarget == null) parts.length = 0;
+      let warn = '';
+      if (a.calorieTarget != null && pctx.safeRange) {
+        if (a.calorieTarget < pctx.safeRange.minKcal) warn = ` ⚠ Abaixo do piso seguro do motor (${kcalTxt(pctx.safeRange.minKcal)} kcal).`;
+        else if (a.calorieTarget > pctx.safeRange.maxKcal) warn = ` ⚠ Acima do teto do motor (${kcalTxt(pctx.safeRange.maxKcal)} kcal).`;
+      }
+      return d('nutrição', title, `${parts.join(' · ')}${parts.length ? '. ' : ''}Fica registrada como definida por você via Coach; o cálculo automático não sobrescreve.${warn}`);
+    }
     case 'set_training_restriction': return d('saúde', 'Adicionar restrição de treino', a.restrictedMovements?.join(', ') ?? '');
     case 'remove_training_restriction': return d('saúde', 'Remover restrição de treino', a.restrictedMovements?.join(', ') ?? '');
     default: return d('treino', 'Ação do Coach');

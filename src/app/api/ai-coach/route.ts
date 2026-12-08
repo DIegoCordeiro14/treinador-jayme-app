@@ -17,6 +17,9 @@ import {
   EDN_ACTION_MARKER,
 } from '@/lib/edn/workout-actions';
 import { limitationToConditionProposal, needsConfirmation, describeAction } from '@/lib/edn/coach-action-preview';
+import { actionFingerprint } from '@/lib/edn/workout-actions';
+import { safeRange } from '@/lib/nutrition/target-policy';
+import { uxWave } from '@/lib/ux-flags';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -31,7 +34,10 @@ export async function POST(req: NextRequest) {
     if (!parsed.ok) return parsed.response;
     const messages: AIMessage[] = parsed.data.messages;
     const conversationId = parsed.data.conversationId ?? undefined;
-    const agentHint = parsed.data.agentHint ?? undefined;
+    // CO-04: o roteador só é anulado quando o atleta ESCOLHEU um especialista. 'geral' ou um id
+    // desconhecido valem como "automático" (clientes antigos mandavam detectAgent() sempre).
+    const rawHint = parsed.data.agentHint ?? undefined;
+    const agentHint = rawHint && rawHint !== 'geral' && rawHint in AGENT_CONFIGS ? rawHint : undefined;
 
     // ── Multi-agent routing ────────────────────────────────────────────────────
     const lastUserMessage = [...messages].reverse().find(m => m.role === 'user');
@@ -236,6 +242,8 @@ INSTRUÇÕES CRÍTICAS:
               // até o atleta tocar em "Aplicar" (POST /api/coach-actions/apply). Só anotações
               // na memória do Coach são aplicadas direto.
               let hasPending = false;
+              let proposals: Array<{ id: string; action: (typeof actions)[number]; domain: string; title: string; detail: string; destructive: boolean; persisted?: boolean }> = [];
+              let pendingNote = '';
               if (actions.length > 0) {
                 const auto = actions.filter((a) => !needsConfirmation(a));
                 const pending = actions.filter((a) => needsConfirmation(a));
@@ -249,10 +257,15 @@ INSTRUÇÕES CRÍTICAS:
                     names = Object.fromEntries((exs ?? []).map((r: { id: string; name: string }) => [r.id, r.name]));
                   }
                   const stamp = Date.now().toString(36);
-                  const proposals = pending.map((a, i) => ({ id: `${stamp}-${i}`, action: a, ...describeAction(a, names) }));
-                  controller.enqueue(encoder.encode(`data: ${JSON.stringify({ proposals })}\n\n`));
+                  // CO-07: a prévia mostra os números vigentes ("1.964 → 2.200 kcal") e a faixa segura do motor.
+                  const pctx = {
+                    currentKcal: ctx.nutrition?.targetCalories ?? null,
+                    currentProteinG: ctx.nutrition?.targetProteinG ?? null,
+                    safeRange: safeRange({ tdee: ctx.nutrition?.tdee ?? null, bmr: ctx.bodyComposition?.tmb ?? null, weightKg: ctx.bodyComposition?.weightKg ?? null }),
+                  };
+                  proposals = pending.map((a, i) => ({ id: `${stamp}-${i}`, action: a, ...describeAction(a, names, pctx) }));
                   const note = `\n\n**${pending.length === 1 ? '1 alteração aguarda' : `${pending.length} alterações aguardam`} sua confirmação** — nada foi aplicado ainda:\n` + proposals.map((p) => `- ${p.title}`).join('\n');
-                  emit(note);
+                  pendingNote = note;
                   finalText = clean + note;
                 }
               }
@@ -262,17 +275,38 @@ INSTRUÇÕES CRÍTICAS:
               if (!hasPending && finalText.length > 50) setCached(cacheKey, finalText);
 
               // Salva a conversa
+              let savedConversationId: string | undefined = conversationId;
+              const assistantIndex = messages.length; // índice da mensagem do Coach em allMessages
               try {
                 const assistantMessage: AIMessage = { role: 'assistant', content: finalText };
                 const allMessages = [...messages, assistantMessage];
                 if (conversationId) {
                   await supabase.from('ai_conversations').update({ messages: allMessages, updated_at: new Date().toISOString() }).eq('id', conversationId).eq('user_id', user.id);
-                  controller.enqueue(encoder.encode(`data: ${JSON.stringify({ conversationId })}\n\n`));
                 } else {
                   const { data: newConv } = await supabase.from('ai_conversations').insert({ user_id: user.id, messages: allMessages }).select('id').single();
-                  if (newConv?.id) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ conversationId: newConv.id })}\n\n`));
+                  if (newConv?.id) savedConversationId = newConv.id as string;
                 }
               } catch (_err) { /* non-fatal */ }
+
+              // CO-03 (UX Onda 6): as propostas ficam gravadas em coach_proposals (status 'proposed') para
+              // reaparecer ao reabrir a conversa e serem aplicadas uma vez só. Com a flag desligada ou sem
+              // as colunas da migração, segue como antes (ids temporários, só nesta sessão).
+              if (proposals.length && uxWave(6)) {
+                try {
+                  const rows = proposals.map((p) => ({
+                    user_id: user.id, fingerprint: actionFingerprint(p.action), action_type: p.action.type, status: 'proposed',
+                    applied_at: null, conversation_id: savedConversationId ?? null,
+                    payload: { action: p.action, domain: p.domain, title: p.title, detail: p.detail, destructive: p.destructive, messageIndex: assistantIndex },
+                  }));
+                  const { data: ins, error: insErr } = await supabase.from('coach_proposals').insert(rows).select('id');
+                  if (!insErr && Array.isArray(ins) && ins.length === proposals.length) {
+                    proposals = proposals.map((p, i) => ({ ...p, id: String((ins[i] as { id: string | number }).id), persisted: true }));
+                  }
+                } catch { /* migração da Onda 6 ainda não aplicada — cartões só nesta sessão */ }
+              }
+              if (proposals.length) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ proposals })}\n\n`));
+              if (pendingNote) emit(pendingNote);
+              if (savedConversationId) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ conversationId: savedConversationId })}\n\n`));
 
               controller.enqueue(encoder.encode(`data: ${JSON.stringify({ agent: detectedAgent, agentLabel: agentConfig.label })}\n\n`));
               controller.enqueue(encoder.encode(`data: [DONE]\n\n`));

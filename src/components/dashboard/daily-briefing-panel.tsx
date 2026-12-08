@@ -9,6 +9,8 @@ import { useAthleteState } from '@/hooks/useAthleteState';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { MarkdownText } from '@/components/ai/markdown-text';
+// UX Onda 6 (17 CO-06): o briefing vira a saudação do dia; a ação primária do Início é uma só (NBA).
+import { uxWave } from '@/lib/ux-flags';
 
 interface Briefing {
   greeting: string;
@@ -72,7 +74,7 @@ export function DailyBriefingPanel() {
             <Brain className="h-5 w-5 text-edn-primary" />
           </div>
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-edn-primary">Briefing Diário · Coach EDN</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-edn-primary">{uxWave(6) ? 'Coach EDN · seu dia' : 'Briefing Diário · Coach EDN'}</p>
             <p className="font-semibold text-zinc-100 text-base leading-tight mt-0.5">{briefing.greeting}</p>
             <div className="flex items-center gap-1.5 mt-0.5">
               <span className={cn('text-xs font-bold', LEAGUE_COLOR[briefing.league])}>
@@ -130,11 +132,15 @@ export function DailyBriefingPanel() {
         );
       })()}
 
-      {/* Today's action */}
-      <div className="rounded-lg bg-zinc-800/60 border border-zinc-700/50 px-3 py-2.5 flex items-start gap-2">
-        <Zap className="h-3.5 w-3.5 text-edn-primary shrink-0 mt-0.5" />
-        <MarkdownText content={briefing.todayAction} className="text-sm text-zinc-200 leading-relaxed" />
-      </div>
+      {/* Today's action — com a Onda 6 vira texto corrido (a ação com botão é a "Sua próxima ação" do Início) */}
+      {uxWave(6) ? (
+        <MarkdownText content={briefing.todayAction} className="text-sm text-zinc-300 leading-relaxed" />
+      ) : (
+        <div className="rounded-lg bg-zinc-800/60 border border-zinc-700/50 px-3 py-2.5 flex items-start gap-2">
+          <Zap className="h-3.5 w-3.5 text-edn-primary shrink-0 mt-0.5" />
+          <MarkdownText content={briefing.todayAction} className="text-sm text-zinc-200 leading-relaxed" />
+        </div>
+      )}
 
       {/* Footer */}
       <div className="flex items-center justify-between pt-1">

@@ -4,16 +4,18 @@
 // barra de entrada com anexo/enviar; no desktop, coluna com Conversas e Decisões recentes.
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { Bot, Send, Plus, Trash2, RefreshCw, X, History, Paperclip, CloudOff, FileText, MessageSquare, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import type { AIMessage } from '@/lib/ai-coach';
-import { detectAgent } from '@/lib/ai-coach/agents';
+import { detectAgent, AGENT_CONFIGS, type AgentType } from '@/lib/ai-coach/agents';
+import { uxWave } from '@/lib/ux-flags';
+import { CoachAnswer } from '@/components/coach/coach-answer';
 import { MarkdownText } from '@/components/ai/markdown-text';
-import { ActionProposals, type CoachProposal } from '@/components/ai/action-proposals';
+import { type CoachProposal } from '@/components/ai/action-proposals';
 import { getJSON } from '@/lib/ui/fetch-cache';
 
 const QUICK_PROMPTS = [
@@ -26,6 +28,10 @@ const QUICK_PROMPTS = [
 ];
 
 type Conv = { id: string; created_at: string; updated_at?: string; messages: AIMessage[] };
+// CO-01: `/app/ia?contexto=<tela>&ask=<pergunta>` — a pergunta vem pré-preenchida e NÃO é enviada sozinha.
+const CONTEXT_LABEL: Record<string, string> = { treino: 'Treino', treinos: 'Treino', cardio: 'Cardio', calendario: 'Calendário', evolucao: 'Evolução', nutricao: 'Nutrição', inicio: 'Início', dashboard: 'Início', dados: 'Central de Dados', recuperacao: 'Recuperação' };
+// CO-04: especialistas que o atleta pode escolher de propósito; "Automático" deixa o roteador decidir.
+const SPECIALISTS: AgentType[] = ['treinador', 'nutricionista', 'analista', 'performance', 'recovery', 'periodizacao'];
 type Decision = { id: string; domain: string | null; decision: string; reason: string | null; created_at: string };
 
 const fmtDate = (iso: string) => {
@@ -99,6 +105,12 @@ export default function IAPage() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const searchParams = useSearchParams();
   const askSentRef = useRef(false);
+  const router = useRouter();
+  // CO-04: só vai `agentHint` quando o atleta escolheu um especialista (null = roteador decide).
+  const [specialist, setSpecialist] = useState<AgentType | null>(null);
+  // CO-01: tela de origem (chip no cabeçalho) quando o Coach foi aberto de dentro de outra tela.
+  const [contextLabel, setContextLabel] = useState<string | null>(null);
+  const wave6 = uxWave(6);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [central, setCentral] = useState<any>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -136,9 +148,21 @@ export default function IAPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Prompt pré-preenchido vindo de outra tela (?ask=...) — envia uma vez
+  // Prompt pré-preenchido vindo de outra tela (?ask=...).
+  // Onda 6 (CO-01 / DCo-3): só preenche a caixa — o atleta vê e toca enviar; a query sai da URL
+  // para não reenviar ao recarregar. Flag desligada: envia uma vez, como antes.
   useEffect(() => {
     const ask = searchParams.get('ask');
+    const contexto = searchParams.get('contexto');
+    if (wave6) {
+      if (contexto) setContextLabel(CONTEXT_LABEL[contexto.toLowerCase()] ?? contexto.slice(0, 24));
+      if ((ask || contexto) && !askSentRef.current) {
+        askSentRef.current = true;
+        if (ask) { setInput(ask); setTimeout(() => textareaRef.current?.focus(), 50); }
+        router.replace('/app/ia');
+      }
+      return;
+    }
     if (ask && !askSentRef.current) {
       askSentRef.current = true;
       sendMessage(ask);
@@ -186,7 +210,7 @@ export default function IAPage() {
       const response = await fetch('/api/ai-coach', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: newMessages, conversationId, agentHint: detectAgent(content) }),
+        body: JSON.stringify({ messages: newMessages, conversationId, agentHint: wave6 ? (specialist ?? undefined) : detectAgent(content) }),
       });
 
       if (!response.ok) throw new Error('Falha ao conectar com o treinador');
@@ -216,6 +240,9 @@ export default function IAPage() {
                 const idx = newMessages.length; // índice da mensagem do Coach que está chegando
                 setProposalsByMsg((prev) => ({ ...prev, [idx]: parsed.proposals as CoachProposal[] }));
               }
+              // A conversa gravada no servidor: sem isto cada envio abria uma conversa nova
+              // e os cartões persistidos (CO-03) não achariam a conversa ao reabrir.
+              if (typeof parsed.conversationId === 'string') setConversationId(parsed.conversationId);
               if (parsed.text) {
                 assistantText += parsed.text;
                 setMessages((prev) => {
@@ -259,6 +286,25 @@ export default function IAPage() {
     setProposalsByMsg({});
     setFailedAsk(null);
     setShowHistory(false);
+    if (wave6) void rehydrateProposals(conv.id);
+  }
+
+  // CO-03: os cartões de ação voltam do banco com o status gravado (aplicada/recusada/aguardando).
+  async function rehydrateProposals(convId: string) {
+    try {
+      const r = await fetch(`/api/coach-actions/proposals?conversationId=${encodeURIComponent(convId)}`);
+      if (!r.ok) return;
+      const d = await r.json();
+      const list: Array<CoachProposal & { messageIndex: number | null }> = Array.isArray(d?.proposals) ? d.proposals : [];
+      if (!list.length) return;
+      const byMsg: Record<number, CoachProposal[]> = {};
+      list.forEach((p) => {
+        const idx = p.messageIndex ?? -1;
+        if (idx < 0) return;
+        (byMsg[idx] ??= []).push({ id: p.id, action: p.action, domain: p.domain, title: p.title, detail: p.detail, destructive: p.destructive, persisted: true, status: p.status });
+      });
+      setProposalsByMsg(byMsg);
+    } catch { /* sem rede: os cartões voltam na próxima abertura */ }
   }
 
   function newConversation() {
@@ -298,7 +344,7 @@ export default function IAPage() {
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-edn-primary/15 text-edn-primary"><Bot className="h-5 w-5" aria-hidden="true" /></span>
             <div className="min-w-0 flex-1">
               <h1 className="text-base font-bold text-zinc-100">Coach EDN</h1>
-              <p className="truncate text-[11px] text-zinc-500">Interpreta seus dados; os números vêm dos motores EDN</p>
+              <p className="truncate text-[11px] text-zinc-500">{wave6 ? 'O Coach lê seus dados; os cálculos são do app' : 'Interpreta seus dados; os números vêm dos motores EDN'}</p>
             </div>
             <button type="button" onClick={() => setShowHistory(true)} className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg border border-zinc-700 px-3 text-xs font-semibold text-zinc-200 lg:hidden">
               <History className="h-4 w-4" aria-hidden="true" />Conversas
@@ -308,7 +354,18 @@ export default function IAPage() {
             </button>
           </div>
           {ctx && (
-            <div className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Contexto usado pelo Coach">
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5" aria-label="Contexto usado pelo Coach">
+              {contextLabel && <span className={cn(chip, 'border-edn-primary/50 text-edn-primary')}>Veio de: {contextLabel}</span>}
+              {wave6 && (
+                <label className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
+                  <span className="sr-only">Especialista</span>
+                  <select value={specialist ?? ''} onChange={(e) => setSpecialist((e.target.value || null) as AgentType | null)} aria-label="Escolher especialista (opcional)"
+                    className="min-h-[32px] rounded-full border border-zinc-700 bg-zinc-950 px-2.5 text-[11px] text-zinc-300 focus:outline-none focus:ring-2 focus:ring-edn-primary">
+                    <option value="">Especialista: automático</option>
+                    {SPECIALISTS.map((id) => <option key={id} value={id}>{AGENT_CONFIGS[id].label}</option>)}
+                  </select>
+                </label>
+              )}
               <span className={chip}>{ctx.plan ? `Plano ativo: ${ctx.plan.length > 28 ? ctx.plan.slice(0, 28) + '…' : ctx.plan}` : 'Sem plano ativo'}</span>
               {ctx.conditions > 0 && <span className={chip}>{ctx.conditions === 1 ? '1 restrição' : `${ctx.conditions} restrições`}</span>}
               {ctx.memory > 0 && <span className={chip}>{ctx.memory === 1 ? '1 nota na memória' : `${ctx.memory} notas na memória`}</span>}
@@ -334,8 +391,8 @@ export default function IAPage() {
               {brief && (brief.greeting || brief.alert || brief.todayAction) && (
                 <div className="rounded-xl border border-zinc-800 bg-zinc-950/40 p-3">
                   {brief.greeting && <p className="text-sm font-semibold text-zinc-100">{brief.greeting}</p>}
-                  {brief.alert && <p className="mt-1 text-xs text-edn-warning" dangerouslySetInnerHTML={{ __html: String(brief.alert).replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') }} />}
-                  {brief.todayAction && <p className="mt-1 text-xs text-zinc-300" dangerouslySetInnerHTML={{ __html: String(brief.todayAction).replace(/\*\*(.*?)\*\*/g, '<strong class="text-zinc-100">$1</strong>') }} />}
+                  {brief.alert && <MarkdownText content={String(brief.alert)} className="mt-1 text-xs text-edn-warning" />}
+                  {brief.todayAction && <MarkdownText content={String(brief.todayAction)} className="mt-1 text-xs text-zinc-300" />}
                 </div>
               )}
               {central?.edn360 && (
@@ -364,12 +421,9 @@ export default function IAPage() {
             ) : (
               <div key={i} className="max-w-[92%] rounded-2xl rounded-bl-sm border border-zinc-800 bg-zinc-950/50 px-4 py-3 text-sm leading-relaxed text-zinc-100">
                 {msg.content ? (
-                  <>
-                    <MarkdownText content={msg.content} />
-                    <ActionProposals proposals={proposalsByMsg[i] ?? []} />
-                  </>
+                  <CoachAnswer content={msg.content} proposals={proposalsByMsg[i] ?? []} structured={wave6} />
                 ) : (
-                  <div className="flex items-center gap-1 py-1" aria-label="Coach respondendo">
+                  <div className="flex items-center gap-1 py-1" aria-label="Coach respondendo" title="pensando com seus dados">
                     <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-edn-primary" style={{ animationDelay: '0ms' }} />
                     <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-edn-primary" style={{ animationDelay: '150ms' }} />
                     <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-edn-primary" style={{ animationDelay: '300ms' }} />

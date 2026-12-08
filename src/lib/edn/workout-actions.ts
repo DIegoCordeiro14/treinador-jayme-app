@@ -27,6 +27,11 @@ import { normalizeRegion, type PhysicalCondition, type ConditionStatus } from '@
 
 import type { WorkoutAction, WorkoutActionType } from './workout-action-types';
 import { blockModulation } from './training-block-engine';
+// UX Onda 6 (17 CO-07): peso e meta de nutrição passam pelo mesmo portão, usando as portas
+// únicas da Onda 5 (logWeight / setNutritionTarget). Atrás de uxWave(6) também no servidor.
+import { uxWave } from '@/lib/ux-flags';
+import { logWeight } from '@/lib/weight/log-weight';
+import { setNutritionTarget, getTargetPolicy, safeRange, targetWarning } from '@/lib/nutrition/target-policy';
 export type { WorkoutAction, WorkoutActionType } from './workout-action-types';
 
 export interface WorkoutActionResult {
@@ -751,6 +756,47 @@ async function applyOne(supabase: any, userId: string, a: WorkoutAction): Promis
       return { ok: true, message: 'Restrição removida.' };
     }
 
+    // ── UX Onda 6 · CO-07 ───────────────────────────────────────────────────────
+    case 'log_weight': {
+      if (!uxWave(6)) return { ok: false, message: 'Ainda não consigo registrar peso por aqui. Faça em Evolução › Registrar › Peso.' };
+      const kg = Number(a.weightKg);
+      if (!Number.isFinite(kg)) return { ok: false, message: 'Peso inválido — diga o valor em kg (ex.: 85,0).' };
+      const r = await logWeight(supabase, userId, { weightKg: kg, measuredAt: a.measuredAt, source: 'coach', bodyFatPct: a.bodyFatPct ?? null });
+      if (!r.ok) return { ok: false, message: r.message ?? 'Não foi possível registrar o peso.' };
+      try { await supabase.from('profiles').update({ weight_kg: Math.round(kg * 10) / 10 }).eq('id', userId); } catch { /* espelho opcional */ }
+      await logTimeline(supabase, userId, 'weight_change', `Peso ${kg.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg registrado pelo Coach`, a.reason ?? undefined, { weightKg: kg, source: 'coach' });
+      return { ok: true, message: `Peso ${kg.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg registrado. Início, Nutrição e Evolução já leem o novo valor.` };
+    }
+    case 'adjust_nutrition_target': {
+      if (!uxWave(6)) return { ok: false, message: 'Ainda não consigo mudar a meta por aqui. Faça em Nutrição › Ajustar meta.' };
+      const kcal = a.calorieTarget != null ? Math.round(Number(a.calorieTarget)) : undefined;
+      const prot = a.proteinG != null ? Math.round(Number(a.proteinG)) : undefined;
+      if (kcal === undefined && prot === undefined) return { ok: false, message: 'Diga a meta de calorias e/ou de proteína que quer usar.' };
+      if (kcal !== undefined && !Number.isFinite(kcal)) return { ok: false, message: 'Meta de calorias inválida.' };
+      if (prot !== undefined && !Number.isFinite(prot)) return { ok: false, message: 'Meta de proteína inválida.' };
+      const before = await getTargetPolicy(supabase, userId);
+      // Política de bloqueio da Nutrição (14 N-12): meta pausada não muda nem pelo Coach.
+      if (before.mode === 'paused') return { ok: false, message: 'Sua meta está pausada. Retome em Nutrição › Ajustar meta antes de alterar.' };
+      // Aviso do motor (faixa segura) — informa, não bloqueia: o atleta já viu a prévia e confirmou.
+      let warn = '';
+      if (kcal !== undefined) {
+        try {
+          const { data: prof } = await supabase.from('profiles').select('weight_kg, gender').eq('id', userId).maybeSingle();
+          const { data: bio } = await supabase.from('bioimpedance_data').select('basal_metabolic_rate_kcal').eq('user_id', userId).order('measured_at', { ascending: false }).limit(1).maybeSingle();
+          const w = targetWarning(kcal, safeRange({ bmr: (bio as any)?.basal_metabolic_rate_kcal ?? null, weightKg: (prof as any)?.weight_kg ?? null, gender: (prof as any)?.gender ?? null }));
+          if (w) warn = ` Aviso do motor: ${w}`;
+        } catch { /* sem faixa — segue */ }
+      }
+      const r = await setNutritionTarget(supabase, userId, { ...(kcal !== undefined ? { calorieTarget: kcal } : {}), ...(prot !== undefined ? { proteinG: prot } : {}), mode: 'manual', setBy: 'coach', note: a.reason ?? 'definida por você via Coach' });
+      if (!r.ok) return { ok: false, message: r.message ?? 'Não foi possível salvar a meta.' };
+      const desc = [kcal !== undefined ? `calorias ${before.calorieTarget != null ? `${before.calorieTarget.toLocaleString('pt-BR')} → ` : ''}${kcal.toLocaleString('pt-BR')} kcal` : '', prot !== undefined ? `proteína ${before.proteinG != null ? `${before.proteinG} → ` : ''}${prot} g` : ''].filter(Boolean).join(' · ');
+      try {
+        await supabase.from('nutrition_decisions').insert({ user_id: userId, source: 'coach_ia', reason: a.reason ?? null, change_applied: `Meta: ${desc}`, from_goal: null, to_goal: null });
+      } catch { /* tabela opcional */ }
+      await logTimeline(supabase, userId, 'nutrition_change', `Meta de nutrição ajustada pelo Coach`, desc, { calorieTarget: kcal ?? null, proteinG: prot ?? null, setBy: 'coach' });
+      await logCoachDecision(supabase, userId, 'nutrition', `Meta: ${desc}`, a.reason);
+      return { ok: true, message: `Meta atualizada (${desc}). Fica como definida por você via Coach; o cálculo automático não sobrescreve.${warn}` };
+    }
     default:
       return { ok: false, message: `Ação desconhecida: ${(a as any).type}` };
   }
@@ -760,9 +806,10 @@ async function applyOne(supabase: any, userId: string, a: WorkoutAction): Promis
 // PR-05: idempotência das ações que mudam volume/carga. A MESMA ação aplicada duas
 // vezes (duplo toque / repetição da proposta) é consumida uma só vez, via registro em
 // coach_proposals. Degrada com segurança se a tabela ainda não existir (migração).
-const DEDUPABLE: ReadonlySet<string> = new Set(['adjust_volume', 'create_deload', 'increase_muscle_volume', 'upgrade_training_level']);
+const DEDUPABLE: ReadonlySet<string> = new Set(['adjust_volume', 'create_deload', 'increase_muscle_volume', 'upgrade_training_level', 'log_weight', 'adjust_nutrition_target']);
 
-function actionFingerprint(a: WorkoutAction): string {
+/** Exportada para a Onda 6 (CO-03): a proposta persistida em coach_proposals usa a mesma impressão digital. */
+export function actionFingerprint(a: WorkoutAction): string {
   const rest: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(a as unknown as Record<string, unknown>)) { if (k !== 'reason') rest[k] = v; }
   return JSON.stringify(rest, Object.keys(rest).sort());

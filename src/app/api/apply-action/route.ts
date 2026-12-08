@@ -7,6 +7,7 @@ import { NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { applyWorkoutActions } from '@/lib/edn/workout-actions';
 import { invalidateAthleteContext } from '@/lib/edn/athlete-context';
+import { uxWave } from '@/lib/ux-flags';
 
 export const runtime = 'nodejs';
 
@@ -27,6 +28,15 @@ export interface ActionPayload {
 }
 
 export async function POST(req: NextRequest) {
+  // UX Onda 6 (17 CO-09): este caminho aplicava sem o portão de confirmação, respondia sucesso sem gravar
+  // (add_cardio_goal) e divergia do motor de deload. Com a onda ligada ele é aposentado: 410 + o caminho certo.
+  if (uxWave(6)) {
+    return Response.json({
+      error: 'Este caminho foi aposentado. Toda ação do Coach passa pelo portão de confirmação.',
+      code: 'gone',
+      use: '/api/coach-actions/apply',
+    }, { status: 410 });
+  }
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });

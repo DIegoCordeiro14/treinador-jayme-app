@@ -28,7 +28,9 @@ export type WorkoutActionType =
   // TR-27: iniciar um bloco de periodização (fase com início, duração e foco).
   | 'start_training_block'
   // Fase 4 (docs/multisport-intelligence/17 §4): calendário esportivo unificado — todas pelo portão de confirmação.
-  | 'log_activity' | 'schedule_activity' | 'update_planned_activity' | 'cancel_planned_activity' | 'reclassify_activity' | 'link_activities' | 'unlink_activities';
+  | 'log_activity' | 'schedule_activity' | 'update_planned_activity' | 'cancel_planned_activity' | 'reclassify_activity' | 'link_activities' | 'unlink_activities'
+  // UX Onda 6 (17 CO-07): peso e meta de nutrição pelo MESMO portão de confirmação.
+  | 'log_weight' | 'adjust_nutrition_target';
 
 export interface WorkoutAction {
   type: WorkoutActionType;
@@ -112,4 +114,11 @@ export interface WorkoutAction {
   customName?: string;
   recurrence?: { rrule: string; until?: string | null; count?: number | null };
   patch?: Record<string, unknown>;
+  /** UX Onda 6 · CO-07 — log_weight: peso em kg e, opcionalmente, data/hora ISO da pesagem. */
+  weightKg?: number;
+  measuredAt?: string;
+  bodyFatPct?: number;
+  /** UX Onda 6 · CO-07 — adjust_nutrition_target: meta de calorias e/ou proteína (valores absolutos). */
+  calorieTarget?: number;
+  proteinG?: number;
 }

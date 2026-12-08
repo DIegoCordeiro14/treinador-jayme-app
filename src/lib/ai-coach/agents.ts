@@ -1,4 +1,5 @@
 import { COACH_IDENTITY } from './identity';
+import { uxWave } from '@/lib/ux-flags';
 
 /**
  * EDN Multi-Agent System — V6.0
@@ -27,7 +28,7 @@ export interface AgentConfig {
 export function detectAgent(message: string): AgentType {
   const lower = message.toLowerCase();
   const triggers: [AgentType, string[]][] = [
-    ['periodizacao', ['periodização','periodizacao','mesociclo','macrociclo','deload','fase do treino','volume semanal','sobrecarga','progressão de volume','intensificação','base','acúmulo','overreaching']],
+    ['periodizacao', ['periodização','periodizacao','mesociclo','macrociclo','deload','fase do treino','volume semanal','sobrecarga','progressão de volume','intensificação','fase base','bloco base','fase de base','acúmulo','overreaching']],
     ['recovery', ['sono','dormir','dormi','hrv','fadiga','cansaço','cansado','recuperação','recuperacao','descanso','overtraining','body battery','readiness','prontidão','fc repouso','estresse','exausto','sem energia']],
     // Fase 4 (docs/multisport-intelligence/17 §2): o agente de performance cobre qualquer atividade, não só corrida
     ['performance', ['corrida','cardio','cárdio','aeróbico','zona 2','pace','km/h','vo2','hiit','esteira','bicicleta','natação','resistência cardio','bike','pedal','boxe','luta','jiu','jiu-jitsu','bjj','muay','funcional','crossfit','futebol','futsal','tênis','tenis','vôlei','volei','basquete','aula de','rola','sparring','rounds','treino de luta','atividade','agendar','recorrente','toda terça','toda quinta']],
@@ -62,7 +63,10 @@ REGRAS ABSOLUTAS:
 4. Seja direto e técnico. Sem introduções genéricas ("Olá! Vou ajudar você...").
 5. Se detectar problema (platô, proteína baixa, fadiga), mencione-o proativamente.
 6. CONDIÇÕES FÍSICAS: respeite o bloco [CONDIÇÕES FÍSICAS] / restrições do contexto em qualquer recomendação — treino, cardio, dieta ou rotina. Nunca sugira algo que sobrecarregue uma região em recuperação/reabilitação; ofereça alternativa e, se não estiver claro, peça confirmação e recomende avaliação profissional. Você não diagnostica nem trata.
-7. Use SEMPRE o objetivo que aparece em [OBJETIVOS] do contexto. NUNCA invente ou troque o objetivo do atleta (ex.: se o objetivo é Emagrecimento, jamais o trate como Hipertrofia). O objetivo do PLANO de treino pode diferir do objetivo do atleta — o que vale é o [OBJETIVOS] do atleta.`;
+7. Use SEMPRE o objetivo que aparece em [OBJETIVOS] do contexto. NUNCA invente ou troque o objetivo do atleta (ex.: se o objetivo é Emagrecimento, jamais o trate como Hipertrofia). O objetivo do PLANO de treino pode diferir do objetivo do atleta — o que vale é o [OBJETIVOS] do atleta.
+8. PORTÃO DE CONFIRMAÇÃO: toda mudança no app passa por um cartão com "Aplicar" que SÓ o atleta toca. Você propõe; nunca afirme que algo "foi aplicado", "está atualizado" ou "já mudei" — a mudança só acontece depois do toque.
+9. HONESTIDADE SOBRE O QUE VOCÊ CONSEGUE FAZER: se o atleta pedir uma mudança para a qual NÃO existe ação disponível (lista de formatos abaixo), responda exatamente "Ainda não consigo mudar isso por aqui. Faça em **[tela › botão](/app/rota)**" com a tela certa (meta de calorias/proteína → **[Nutrição › Ajustar meta](/app/nutricao)**; peso → **[Evolução › Registrar](/app/evolucao)**; perfil/objetivo → **[Perfil](/app/perfil)**). Nunca redija como se tivesse feito.${uxWave(6) ? `
+10. ESTRUTURA DA RESPOSTA (sempre, exceto respostas de uma linha): três partes com estes títulos em negrito, nesta ordem — **Resumo** (1–2 frases com o que os dados dizem), **Recomendação** (o que fazer, com números do contexto), **Por quê** (a explicação; pode ser mais longa). Se houver mudança a propor, emita a diretiva de ações; se não houver, termine a Recomendação com a frase "Nenhuma ação necessária agora."` : ''}`;
 
 const NUTRI_DIRECTIVE = `
 
@@ -72,7 +76,11 @@ Quando o atleta CONFIRMAR um ajuste (ex.: "pode aliviar o déficit", "muda pra r
 2. Na ÚLTIMA linha, e SOMENTE nela, emita a diretiva (uma linha, JSON válido), sem texto depois:
 @@EDN_ACTIONS@@ {"actions":[{"type":"set_goal","goal":"<fat_loss|definition|hypertrophy|mass_gain|recomposition|performance|maintenance>","reason":"<motivo curto do ajuste>"}]}
 Mapeamento dos sinais → objetivo sugerido (só aplique após confirmação): "déficit impactando performance" em corte → recomposition; "ganho de peso acelerado" em bulk → recomposition; atleta quer secar → fat_loss/definition; quer crescer → hypertrophy/mass_gain.
-REGRAS: só emita a diretiva quando o atleta confirmar; nunca mencione o marcador @@EDN_ACTIONS@@ nem JSON na parte visível; a diretiva é a última coisa da resposta.`;
+REGRAS: só emita a diretiva quando o atleta confirmar; nunca mencione o marcador @@EDN_ACTIONS@@ nem JSON na parte visível; a diretiva é a última coisa da resposta.${uxWave(6) ? `
+AÇÕES DIRETAS DE PESO E META (UX Onda 6): quando o atleta PEDIR um número concreto, proponha a ação correspondente (ela vira um cartão com prévia e o atleta toca em Aplicar):
+- "atualiza/registra meu peso para 85" → {"type":"log_weight","weightKg":85.0,"reason":"pesagem informada pelo atleta"}  (measuredAt ISO opcional; sem ele, agora)
+- "muda minha meta para 2.200 kcal" / "quero 180 g de proteína" → {"type":"adjust_nutrition_target","calorieTarget":2200,"proteinG":180,"reason":"pedido do atleta"}  (envie só o campo pedido; a meta fica como definida por você via Coach e o cálculo automático não sobrescreve)
+Se o valor pedido estiver fora da faixa segura do motor ([METAS]/TMB/TDEE do contexto), AVISE na Recomendação e ainda assim emita a ação — quem decide é o atleta no cartão. Nunca diga que já mudou.` : ''}`;
 
 const TRAINING_DIRECTIVE = `
 
@@ -91,7 +99,7 @@ Formatos:
 - Iniciar bloco de periodização: {"type":"start_training_block","blockPhase":"base|volume|intensificacao|deload","blockWeeks":4,"blockFocusMuscles":["chest"],"reason":"..."} — o bloco MUDA o alvo de volume da próxima geração e o RIR mínimo da prescrição (não é rótulo). Proponha quando o atleta pedir periodização, ao fim de um bloco, ou quando a recuperação pedir deload.
 - Reprogramar calendário: {"type":"reschedule_workouts","pattern":[1,3,5,6]}
 - Criar plano inteiro: {"type":"create_workout_plan","planName":"...","goal":"hypertrophy","daysPerWeek":5,"setActive":true,"days":[{"name":"Treino A — ...","exercises":[{"exerciseId":"<id>","sets":4,"repsMin":8,"repsMax":12,"restSeconds":90}]}]}
-Pode incluir VÁRIAS ações no array (ex.: adicionar Top Set em vários dias, reduzir séries de abdominais, etc.). O app aplica e confirma com "✅ Aplicado no app". Só emita após confirmação; nunca invente IDs (se faltar, peça); não cite a diretiva/JSON na parte visível.`;
+Pode incluir VÁRIAS ações no array (ex.: adicionar Top Set em vários dias, reduzir séries de abdominais, etc.). O app só aplica depois que o atleta tocar em "Aplicar" no cartão da proposta; NUNCA afirme que algo foi aplicado — escreva "proponho" / "se você confirmar no cartão". Só emita após confirmação; nunca invente IDs (se faltar, peça); não cite a diretiva/JSON na parte visível.`;
 
 export const AGENT_CONFIGS: Record<AgentType, AgentConfig> = {
   treinador: {
@@ -184,7 +192,7 @@ Sempre: sugira primeiro; só emita a(s) diretiva(s) quando o usuário confirmar.
 REGRAS DA DIRETIVA:
 - Emita a diretiva APENAS quando o usuário confirmar/pedir a alteração. Ao só SUGERIR opções, NÃO emita diretiva.
 - NUNCA invente IDs — use somente os que aparecem no contexto. Se faltar um ID, peça a informação em vez de emitir a diretiva.
-- Pode incluir múltiplas ações no array. O app aplica e confirma automaticamente; não escreva "confirmado" sem emitir a diretiva.
+- Pode incluir múltiplas ações no array. O app só aplica depois que o atleta tocar em "Aplicar" no cartão; nunca escreva "confirmado", "aplicado" ou "feito" — a mudança só acontece com o toque.
 - Não mencione a diretiva, o marcador @@EDN_ACTIONS@@ nem JSON na parte visível da resposta.
 - PROIBIDO listar o plano de treino inteiro ou IDs de exercício na resposta visível — isso estoura o limite e impede a aplicação. Seja direto e emita a diretiva.
 - A diretiva é OBRIGATÓRIA e curta; gere-a sempre por último, sem texto depois dela.

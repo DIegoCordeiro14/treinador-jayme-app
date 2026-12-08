@@ -15,6 +15,7 @@ import { buildEvolutionMemory } from '@/lib/edn/athlete-evolution-memory';
 import { analyzeRecoveryEvolution, type RecoveryEvolution, type RecoveryPoint } from '@/lib/edn/recovery-evolution-engine';
 import { analyzeCorrelation, CORRELATION_SPECS, type PairedSample } from '@/lib/edn/evolution-correlation-engine';
 import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
+import { uxWave } from '@/lib/ux-flags';
 
 export const runtime = 'nodejs';
 export const maxDuration = 20;
@@ -45,7 +46,8 @@ export async function GET(_req: NextRequest) {
         supabase.from('food_logs').select('logged_at').eq('user_id', user.id).gte('logged_at', new Date(now - 14 * 86400000).toISOString()),
         supabase.from('athlete_timeline').select('kind, title, detail, created_at').eq('user_id', user.id).order('created_at', { ascending: false }).limit(40),
         supabase.from('athlete_decisions').select('id, decision, domain, applied, outcome, baseline_metrics, outcome_metrics, created_at').eq('user_id', user.id).order('created_at', { ascending: false }).limit(30),
-        supabase.from('recovery_logs').select('log_date, sleep_hours, hrv_ms, resting_hr, recovery_score').eq('user_id', user.id).gte('log_date', date90).order('log_date', { ascending: true }),
+        // UX Onda 6 (16 E-06): com a flag, lê também o autorrelato (sono/dor/energia) gravado por /api/recovery.
+        supabase.from('recovery_logs').select(uxWave(6) ? 'log_date, sleep_hours, hrv_ms, resting_hr, recovery_score, source, soreness, energy, sleep_quality' : 'log_date, sleep_hours, hrv_ms, resting_hr, recovery_score').eq('user_id', user.id).gte('log_date', date90).order('log_date', { ascending: true }),
         supabase.from('cardio_sessions').select('duration_min, created_at').eq('user_id', user.id).is('deleted_at', null).gte('created_at', iso),
       ]);
 
@@ -110,6 +112,13 @@ export async function GET(_req: NextRequest) {
       recoveryScore = Number(lastRec.recovery_score);
       recoveryLabel = recoveryScore >= 70 ? 'boa' : recoveryScore >= 45 ? 'moderada' : 'baixa';
     }
+    // UX Onda 6 · E-06: o registro do atleta ("como me sinto") entra no lugar do substituto do perfil.
+    const selfReport = uxWave(6) ? (() => {
+      const last = REC.filter((r) => r.soreness != null || r.energy != null || r.sleep_quality != null).slice(-1)[0];
+      if (!last) return null;
+      const ageDays = Math.round((now - new Date(String(last.log_date) + 'T12:00:00').getTime()) / 86400000);
+      return { logDate: String(last.log_date), ageDays, sleepQuality: last.sleep_quality ?? null, soreness: last.soreness ?? null, energy: last.energy ?? null, sleepHours: last.sleep_hours ?? null, recoveryScore: last.recovery_score ?? null, source: last.source ?? 'manual' };
+    })() : null;
 
     const spanDays = Math.max(28, spanDaysOf(unified));
     const weeklyFreq = Number(p.weekly_frequency ?? 0);
@@ -283,7 +292,7 @@ export async function GET(_req: NextRequest) {
       decisions: decisionOutcomes, decisionStats,
     }) : null;
 
-    return Response.json({ state, matrix, muscleScores, scenarios, beforeAfter, report, timeline, decisions: decisionOutcomes, decisionStats, memory, recovery: recoveryEvo, correlations });
+    return Response.json({ state, matrix, muscleScores, scenarios, beforeAfter, report, timeline, decisions: decisionOutcomes, decisionStats, memory, recovery: recoveryEvo, correlations, recoveryScore, recoveryLabel, recoverySource: lastRec ? (selfReport && selfReport.logDate === String(lastRec.log_date) ? 'autorrelato' : 'registro') : (recoveryScore != null ? 'perfil' : null), selfReport });
   } catch (err) {
     return Response.json({ state: null, error: err instanceof Error ? err.message : 'Erro interno' }, { status: 200 });
   }

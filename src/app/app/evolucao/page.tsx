@@ -46,6 +46,9 @@ import { localDateISO } from '@/lib/ui/local-date';
 import { reviewBioForm, findDuplicate } from '@/lib/ui/bioimpedance-review';
 import { SafetyStatusCard } from '@/components/edn/safety-status-card';
 import { TwinScenariosCard } from '@/components/edn/twin-scenarios-card';
+// UX Onda 6 (16 E-01/E-05/E-06): primeira tela em quatro perguntas + Recuperação; detalhes no nível 2.
+import { EvolutionLevel1, type WeightPoint } from '@/components/evolution/evolution-level1';
+import { MarkdownText } from '@/components/ai/markdown-text';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 interface Measurement {
@@ -263,8 +266,8 @@ function ProjecoesTab() {
             : Math.abs(trend7d) < 0.1
             ? 'Peso estável — sem variação significativa nos últimos 14 dias.'
             : trend7d < 0
-            ? `Perda de ~${Math.abs(trend7d * 2).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}kg/semana. ${Math.abs(trend7d * 2) > 0.7 ? 'Ritmo acelerado — verifique proteína.' : 'Ritmo sustentável.'}`
-            : `Ganho de ~${(trend7d * 2).toFixed(2)}kg/semana.`}
+            ? `Perda de ~${Math.abs(trend7d).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg por semana. ${Math.abs(trend7d) > 0.7 ? 'Ritmo acelerado — verifique proteína.' : 'Ritmo sustentável.'}`
+            : `Ganho de ~${trend7d.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} kg por semana.`}
         </p>
       </div>
 
@@ -274,7 +277,7 @@ function ProjecoesTab() {
           <p className="text-xs font-semibold text-edn-primary-soft uppercase tracking-wide">Recomendações do Coach EDN</p>
           {state.recommendations.map((rec, i) => (
             <p key={i} className="text-sm text-zinc-300 flex items-start gap-2">
-              <span className="text-edn-primary shrink-0 mt-0.5">→</span><span dangerouslySetInnerHTML={{ __html: rec.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-zinc-100">$1</strong>') }} />
+              <span className="text-edn-primary shrink-0 mt-0.5">→</span><MarkdownText content={rec} className="inline" />
             </p>
           ))}
         </div>
@@ -317,6 +320,10 @@ function EvolucaoPageInner() {
   const [weightLogs, setWeightLogs] = useState<Array<{ log_date: string; weight_kg: number | null }>>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState(initialTab && TAB_VALUES.has(initialTab) ? initialTab : 'bioimpedancia');
+  // Onda 6: a primeira tela responde às quatro perguntas; as abas só aparecem quando o atleta pede um detalhe
+  // (ou veio por ?tab=). Flag desligada → abas sempre visíveis, como hoje.
+  const wave6 = uxWave(6);
+  const [showDetails, setShowDetails] = useState<boolean>(!!(initialTab && TAB_VALUES.has(initialTab)));
 
   // dialogs
   const [showMeasDialog, setShowMeasDialog] = useState(false);
@@ -588,6 +595,17 @@ function EvolucaoPageInner() {
     return cands[0];
   })();
   const br1 = (v: number) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+  // Onda 6: a mesma série de peso (manual + medidas + bio) com data real, para o bloco "4 semanas" e "Seus dados".
+  const weightPoints: WeightPoint[] = (() => {
+    const byDay = new Map<string, WeightPoint & { prio: number }>();
+    const put = (t: number, kg: number, fonte: string, prio: number) => { const k = format(new Date(t), 'yyyy-MM-dd'); const cur = byDay.get(k); if (!cur || prio >= cur.prio) byDay.set(k, { t, kg, fonte, prio }); };
+    weightLogs.forEach((w) => { if (w.weight_kg != null && w.log_date) put(parseISO(w.log_date).getTime(), Number(w.weight_kg), 'registro manual', 1); });
+    measurements.forEach((m) => { if (m.weight_kg != null) put(parseISO(m.date).getTime(), Number(m.weight_kg), 'medidas', 2); });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    bioList.forEach((b: any) => { if (b?.weight_kg != null && b?.measured_at) put(parseISO(b.measured_at).getTime(), Number(b.weight_kg), 'bioimpedância', 3); });
+    return Array.from(byDay.values()).map(({ t, kg, fonte }) => ({ t, kg, fonte }));
+  })();
+  const sessions28Done = sessions.filter((x) => Date.now() - parseISO(x.started_at).getTime() <= 28 * 86400000).length;
   const latestBio = bioList[Math.min(bioA, Math.max(0, bioList.length - 1))] ?? null;
   const prevBio = bioB >= 0 && bioB !== bioA ? (bioList[bioB] ?? null) : null;
   const bioDeviceDiffers = !!(latestBio && prevBio && (latestBio.source ?? '').trim().toLowerCase() !== (prevBio.source ?? '').trim().toLowerCase());
@@ -634,7 +652,7 @@ function EvolucaoPageInner() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-zinc-100">Evolução</h1>
-          <p className="text-sm text-zinc-500 mt-0.5">Progresso físico, composição corporal e treino</p>
+          <p className="text-sm text-zinc-500 mt-0.5">{wave6 ? 'Está evoluindo? O que mudou? O que precisa de atenção?' : 'Progresso físico, composição corporal e treino'}</p>
         </div>
         <Button size="sm" onClick={() => uxWave(2) ? setRegisterMenuOpen(true) : (activeTab === 'bioimpedancia' ? setShowBioDialog(true) : setShowMeasDialog(true))} className="gap-1.5" aria-haspopup={uxWave(2) ? 'dialog' : undefined}>
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -642,8 +660,25 @@ function EvolucaoPageInner() {
         </Button>
       </div>
 
+      {wave6 && !showDetails && (
+        <EvolutionLevel1
+          weightPoints={weightPoints}
+          sessions28Done={sessions28Done}
+          newestBioAt={newestBio?.measured_at ?? null}
+          onRegisterWeight={() => (uxWave(2) ? setWeightSheetOpen(true) : setShowMeasDialog(true))}
+          onRegisterBio={() => setShowBioDialog(true)}
+          onOpenTab={(tab) => { setActiveTab(tab); setShowDetails(true); }}
+        />
+      )}
+      {wave6 && !showDetails && <div className="mb-3 space-y-2"><SafetyStatusCard /></div>}
+      {wave6 && showDetails && (
+        <button type="button" onClick={() => setShowDetails(false)} className="inline-flex min-h-[44px] items-center gap-1 text-sm font-semibold text-edn-primary">
+          ← Voltar ao resumo
+        </button>
+      )}
+
       {/* Stats row */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      {!wave6 && <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
           { label: 'Peso', value: latestWeight ? `${br1(latestWeight.kg)} kg` : '—', source: latestWeight ? `${format(new Date(latestWeight.t), 'dd/MM')} · ${latestWeight.fonte}` : undefined, delta: weightDelta, icon: <Scale className="h-4 w-4" />, color: 'text-edn-primary' },
           { label: 'Gordura', value: newestBio?.body_fat_pct ? `${br1(newestBio.body_fat_pct)}%` : latest?.body_fat_pct ? `${br1(latest.body_fat_pct)}%` : '—', source: newestBio?.body_fat_pct ? `Bioimpedância · ${format(parseISO(newestBio.measured_at), 'dd/MM')}` : undefined, icon: <TrendingUp className="h-4 w-4" />, color: 'text-orange-400' },
@@ -662,11 +697,11 @@ function EvolucaoPageInner() {
             {'source' in stat && stat.source && <p className="mt-2 border-t border-zinc-800 pt-1.5 text-[11px] text-zinc-500">{stat.source}</p>}
           </div>
         ))}
-      </div>
+      </div>}
 
-      <EvolutionIntelligencePanel />
+      {!wave6 && <EvolutionIntelligencePanel />}
 
-      {progress?.diagnosis && progress.diagnosis.status !== 'dados_insuficientes' && (
+      {!wave6 && progress?.diagnosis && progress.diagnosis.status !== 'dados_insuficientes' && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-2">
           <div className="flex items-center gap-2">
             <Activity className="h-5 w-5 text-edn-success" />
@@ -696,7 +731,7 @@ function EvolucaoPageInner() {
         </div>
       )}
 
-      {timeline.length > 0 && (
+      {(!wave6 || showDetails) && timeline.length > 0 && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
           <p className="text-sm font-bold text-zinc-100 mb-2 flex items-center gap-1.5"><Activity className="h-4 w-4 text-edn-success-soft" />Linha do tempo</p>
           <div className="space-y-2">
@@ -713,9 +748,9 @@ function EvolucaoPageInner() {
         </div>
       )}
 
-      <div className="mb-3 space-y-2"><SafetyStatusCard /><TwinScenariosCard /></div>
+      {!wave6 && <div className="mb-3 space-y-2"><SafetyStatusCard /><TwinScenariosCard /></div>}
 
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
+      {(!wave6 || showDetails) && <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="bg-zinc-900 border border-zinc-800">
           <TabsTrigger value="bioimpedancia">Bioimpedância</TabsTrigger>
           <TabsTrigger value="peso">Peso</TabsTrigger>
@@ -728,7 +763,8 @@ function EvolucaoPageInner() {
         </TabsList>
 
         {/* ── Inteligência tab (Fases 1-3) ─────────────────── */}
-        <TabsContent value="inteligencia" className="mt-4">
+        <TabsContent value="inteligencia" className="mt-4 space-y-4">
+          {wave6 && <EvolutionIntelligencePanel />}
           <EvolutionIntelligenceTab />
         </TabsContent>
 
@@ -825,7 +861,7 @@ function EvolucaoPageInner() {
                       } />
                     ); })()}
                     <p className="text-xs text-zinc-500 mb-2">Gordura (%) e Músculo (kg)</p>
-                    <ResponsiveContainer width="100%" height={200}>
+                    <div role="img" aria-label="Gráfico de linhas: gordura corporal em % (verde-claro) e músculo esquelético em kg (verde-água) por avaliação de bioimpedância"><ResponsiveContainer width="100%" height={200}>
                       <LineChart data={bioChartData}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#2A3B4C" />
                         <XAxis dataKey="date" tick={{ fill: '#607D8B', fontSize: 11 }} />
@@ -837,11 +873,11 @@ function EvolucaoPageInner() {
                           <ReferenceLine y={gorduraMeta} stroke="#C8FA75" strokeDasharray="4 4" strokeOpacity={0.5} label={{ value: `Meta ${gorduraMeta?.toFixed(1)}%`, fill: '#C8FA75', fontSize: 10, position: 'insideTopRight' }} />
                         )}
                       </LineChart>
-                    </ResponsiveContainer>
+                    </ResponsiveContainer></div>
                   </div>
                   <div>
                     <p className="text-xs text-zinc-500 mb-2">Peso (kg)</p>
-                    <ResponsiveContainer width="100%" height={160}>
+                    <div role="img" aria-label="Gráfico de linhas: peso em kg por avaliação de bioimpedância"><ResponsiveContainer width="100%" height={160}>
                       <LineChart data={bioChartData}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#2A3B4C" />
                         <XAxis dataKey="date" tick={{ fill: '#607D8B', fontSize: 11 }} />
@@ -849,7 +885,7 @@ function EvolucaoPageInner() {
                         <Tooltip contentStyle={{ background: '#101923', border: '1px solid #4A5D6E', color: '#F0F4F6', fontSize: 12 }} />
                         <Line type="monotone" dataKey="peso" name="Peso kg" stroke="#C8FA75" strokeWidth={2} dot={{ r: 3, fill: '#C8FA75' }} connectNulls />
                       </LineChart>
-                    </ResponsiveContainer>
+                    </ResponsiveContainer></div>
                   </div>
                 </div>
               )}
@@ -873,7 +909,7 @@ function EvolucaoPageInner() {
                       </div>
                     ))}
                   </div>
-                  <ResponsiveContainer width="100%" height={170}>
+                  <div role="img" aria-label="Gráfico de linhas: histórico da nota geral por avaliação"><ResponsiveContainer width="100%" height={170}>
                     <LineChart data={scoreHist.series}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#2A3B4C" />
                       <XAxis dataKey="week" tick={{ fill: '#607D8B', fontSize: 11 }} />
@@ -882,7 +918,7 @@ function EvolucaoPageInner() {
                       <ReferenceLine y={60} stroke="#63D9C5" strokeDasharray="4 4" strokeOpacity={0.4} label={{ value: 'Bom', fill: '#63D9C5', fontSize: 10, position: 'insideTopRight' }} />
                       <Line type="monotone" dataKey="score" name="Score" stroke="#63D9C5" strokeWidth={2} dot={{ r: 3, fill: '#63D9C5' }} connectNulls />
                     </LineChart>
-                  </ResponsiveContainer>
+                  </ResponsiveContainer></div>
                 </div>
               )}
             </>
@@ -909,7 +945,7 @@ function EvolucaoPageInner() {
             {weightData.length < 2 ? (
               <p className="text-sm text-zinc-500 py-8 text-center">Registre pelo menos 2 medições para ver o gráfico</p>
             ) : (
-              <ResponsiveContainer width="100%" height={250}>
+              <div role="img" aria-label="Gráfico de linhas: evolução do peso em kg por data"><ResponsiveContainer width="100%" height={250}>
                 <LineChart data={weightData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#2A3B4C" />
                   <XAxis dataKey="date" tick={{ fill: '#607D8B', fontSize: 11 }} />
@@ -917,7 +953,7 @@ function EvolucaoPageInner() {
                   <Tooltip contentStyle={{ background: '#101923', border: '1px solid #4A5D6E', color: '#F0F4F6', fontSize: 12 }} />
                   <Line type="monotone" dataKey="peso" stroke="#C8FA75" strokeWidth={2} dot={{ r: 3, fill: '#C8FA75' }} />
                 </LineChart>
-              </ResponsiveContainer>
+              </ResponsiveContainer></div>
             )}
           </div>
         </TabsContent>
@@ -953,7 +989,7 @@ function EvolucaoPageInner() {
             {volumeData.length === 0 ? (
               <p className="text-sm text-zinc-500 py-8 text-center">Nenhuma sessão registrada ainda</p>
             ) : (
-              <ResponsiveContainer width="100%" height={250}>
+              <div role="img" aria-label="Gráfico de barras: volume de treino em kg por sessão"><ResponsiveContainer width="100%" height={250}>
                 <BarChart data={volumeData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#2A3B4C" />
                   <XAxis dataKey="date" tick={{ fill: '#607D8B', fontSize: 11 }} />
@@ -961,7 +997,7 @@ function EvolucaoPageInner() {
                   <Tooltip contentStyle={{ background: '#101923', border: '1px solid #4A5D6E', color: '#F0F4F6', fontSize: 12 }} />
                   <Bar dataKey="volume" fill="#C8FA75" radius={[4, 4, 0, 0]} />
                 </BarChart>
-              </ResponsiveContainer>
+              </ResponsiveContainer></div>
             )}
           </div>
         </TabsContent>
@@ -1183,10 +1219,12 @@ function EvolucaoPageInner() {
         </TabsContent>
 
         <TabsContent value="projecoes" className="mt-4 space-y-4">
+          {/* E-02: o Twin ("explorar cenários") e a comparação de cenários ficam juntos, no nível 3 */}
+          {wave6 && <TwinScenariosCard />}
           <ProjecoesTab />
         </TabsContent>
 
-      </Tabs>
+      </Tabs>}
 
       {/* Dialog: Medidas Corporais */}
       <Dialog open={showMeasDialog} onOpenChange={setShowMeasDialog}>

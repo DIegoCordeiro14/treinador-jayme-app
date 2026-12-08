@@ -10,6 +10,10 @@ import { createClient } from '@/lib/supabase/client';
 import { subscribeAthleteRealtime } from '@/lib/athlete-data';
 import { Activity, AlertTriangle, ArrowRight, Dumbbell, Brain } from 'lucide-react';
 import { getJSON } from '@/lib/ui/fetch-cache';
+// UX Onda 6 (17 CO-06): UMA "Sua próxima ação" no Início — o NBA é a fonte; limitador, AOS, briefing e
+// ponto fraco ficam em "Por quê" (nível 2). Só exibição: os motores seguem iguais.
+import { uxWave } from '@/lib/ux-flags';
+import { ChevronDown } from 'lucide-react';
 
 interface Edn360 {
   overall: number;
@@ -40,6 +44,8 @@ export function AthleteCentral() {
   const [nba, setNba] = useState<any>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [dataHealth, setDataHealth] = useState<any>(null);
+  const wave6 = uxWave(6);
+  const [showWhy, setShowWhy] = useState(false);
 
   useEffect(() => {
     const loadState = () => getJSON('/api/athlete-360').then(d => {
@@ -94,7 +100,7 @@ export function AthleteCentral() {
           <div className="rounded-xl border p-3 flex items-start gap-2" style={{ borderColor: c + '55', background: c + '11' }}>
             <span className="text-base shrink-0">{p.emoji}</span>
             <div className="min-w-0">
-              <p className="text-[10px] font-bold tracking-wide" style={{ color: c }}>{pt[p.priority]} · sua melhor ação agora</p>
+              <p className="text-[10px] font-bold tracking-wide" style={{ color: c }}>{pt[p.priority]} · {wave6 ? 'sua próxima ação' : 'sua melhor ação agora'}</p>
               <p className="text-[12px] font-semibold text-zinc-100">{p.title}</p>
               <p className="text-[11px] text-zinc-400">{p.detail}</p>
             </div>
@@ -109,7 +115,12 @@ export function AthleteCentral() {
           {dataHealth.topGap && <span className="truncate">· resolver: {dataHealth.topGap}</span>}
         </div>
       )}
-      {briefLine && <p className="text-[11px] text-zinc-400 leading-relaxed -mt-1">{briefLine}</p>}
+      {wave6 && (
+        <button type="button" onClick={() => setShowWhy((v) => !v)} aria-expanded={showWhy} className="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-edn-primary">
+          Por quê <ChevronDown className={`h-4 w-4 transition-transform ${showWhy ? 'rotate-180' : ''}`} aria-hidden="true" />
+        </button>
+      )}
+      {(!wave6 || showWhy) && briefLine && <p className="text-[11px] text-zinc-400 leading-relaxed -mt-1">{briefLine}</p>}
       {alertU && alertU.level !== 'normal' && (
         <p className={`text-[11px] font-semibold ${alertU.level==='block'?'text-red-300':alertU.level==='intervene'?'text-orange-300':'text-amber-300'}`}>
           {alertU.level==='block'?'🔴':alertU.level==='intervene'?'🟠':'🟡'} {alertU.items?.[0]?.message}
@@ -123,17 +134,17 @@ export function AthleteCentral() {
           </div>
         ))}
       </div>
-      <div className={`rounded-lg border p-2.5 ${sv2?.safetyLevel==='block' ? 'bg-red-500/10 border-red-500/30' : 'bg-edn-danger/10 border-edn-danger/30'}`}>
+      {(!wave6 || showWhy) && <div className={`rounded-lg border p-2.5 ${sv2?.safetyLevel==='block' ? 'bg-red-500/10 border-red-500/30' : 'bg-edn-danger/10 border-edn-danger/30'}`}>
         <p className="text-[11px] font-bold text-zinc-100 flex items-center gap-1.5"><AlertTriangle className="h-3.5 w-3.5 text-edn-danger-soft" />Principal limitador: {sv2?.limiter?.label ?? edn.limiterLabel}</p>
         <p className="text-[11px] text-zinc-300 mt-0.5">{sv2?.limiter ? '' : edn.limiterMessage}</p>
         <p className="text-[11px] text-edn-primary font-semibold mt-1 flex items-start gap-1"><ArrowRight className="h-3.5 w-3.5 shrink-0 mt-0.5" />{sv2?.limiter?.nextAction ?? edn.nextAction}</p>
         <a
-          href={`/app/ia?ask=${encodeURIComponent(`Meu EDN 360 está em ${edn.overall}/100 e o principal limitador hoje é ${sv2?.limiter?.label ?? edn.limiterLabel}. A próxima ação sugerida é: "${sv2?.limiter?.nextAction ?? edn.nextAction}". Analise meus dados e, se fizer sentido, aplique o ajuste.`)}`}
-          className="inline-flex items-center gap-1 mt-2 text-[11px] font-bold text-edn-primary hover:text-edn-primary-soft"
+          href={`/app/ia?${wave6 ? 'contexto=inicio&' : ''}ask=${encodeURIComponent(`Meu EDN 360 está em ${edn.overall}/100 e o principal limitador hoje é ${sv2?.limiter?.label ?? edn.limiterLabel}. A próxima ação sugerida é: "${sv2?.limiter?.nextAction ?? edn.nextAction}". Analise meus dados e, se fizer sentido, ${wave6 ? 'proponha o ajuste para eu confirmar' : 'aplique o ajuste'}.`)}`}
+          className="inline-flex items-center gap-1 mt-2 min-h-[44px] text-[11px] font-bold text-edn-primary hover:text-edn-primary-soft"
         >
-          <Brain className="h-3.5 w-3.5" /> Aplicar próxima ação com o Coach
+          <Brain className="h-3.5 w-3.5" /> {wave6 ? 'Perguntar ao Coach sobre isso' : 'Aplicar próxima ação com o Coach'}
         </a>
-      </div>
+      </div>}
       {session && session.intensity !== 'normal' && (
         <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5">
           <p className="text-[11px] font-bold text-edn-primary-soft flex items-center gap-1.5"><Activity className="h-3.5 w-3.5" />Seu momento — treino de hoje</p>
@@ -146,10 +157,10 @@ export function AthleteCentral() {
           </div>
         </div>
       )}
-      {aos?.nextBestAction && (
+      {(!wave6 || showWhy) && aos?.nextBestAction && (
         <div className="rounded-lg bg-edn-primary/10 border border-edn-primary/30 p-2.5">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-bold text-edn-primary-soft flex items-center gap-1.5"><Activity className="h-3.5 w-3.5" />Próxima melhor ação (AOS)</p>
+            <p className="text-[11px] font-bold text-edn-primary-soft flex items-center gap-1.5"><Activity className="h-3.5 w-3.5" />{wave6 ? 'O que o motor de decisão sugere' : 'Próxima melhor ação (AOS)'}</p>
             <span className="text-[11px] font-black text-edn-success-soft">{aos.nextBestAction.confidence}% confiança</span>
           </div>
           <p className="text-[12px] text-zinc-100 font-semibold mt-0.5">{aos.nextBestAction.action}</p>
@@ -162,7 +173,7 @@ export function AthleteCentral() {
           )}
         </div>
       )}
-      {wp?.recommendation && (
+      {(!wave6 || showWhy) && wp?.recommendation && (
         <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5">
           <p className="text-[11px] font-bold text-zinc-100 flex items-center gap-1.5"><Dumbbell className="h-3.5 w-3.5 text-edn-success-soft" />Ponto fraco muscular</p>
           <p className="text-[11px] text-zinc-300 mt-0.5">{wp.recommendation}</p>
