@@ -24,6 +24,10 @@ export interface FoodHit {
   external_code?: string | null;
   /** 0..1: quanto o nome casa com a consulta (só para ordenar) */
   score?: number;
+  /** qualidade da fonte (food-quality.ts): nível + bandeiras; 'low' nunca é gravado na base */
+  quality?: { level: 'high' | 'medium' | 'low'; flags: string[] };
+  /** densidade g/ml quando a base informa (coluna opcional) */
+  density_g_ml?: number | null;
 }
 
 /** Endpoint novo do Open Food Facts (o antigo cgi/search.pl responde 503 desde 2025). */
@@ -31,7 +35,12 @@ export const OFF_SEARCH_URL = 'https://search.openfoodfacts.org/search';
 export const OFF_FIELDS = 'code,product_name,product_name_pt,brands,nutriments,quantity,product_quantity_unit,countries_tags,categories_tags';
 
 const GENERIC_WORDS = new Set(['bebida', 'bebidas', 'energetico', 'energetica', 'energeticos', 'refrigerante', 'refri', 'suco', 'sucos', 'lata', 'latinha', 'garrafa', 'copo', 'unidade', 'un', 'de', 'da', 'do', 'das', 'dos', 'com', 'sem', 'e', 'um', 'uma', 'o', 'a', 'sabor', 'original', 'tradicional', 'barra', 'barrinha', 'pacote', 'pote', 'porcao', 'porção', 'ml', 'g', 'kg', 'l']);
-const LIQUID_WORDS = /\b(bebida|energ[eé]tic|refrigerante|suco|[aá]gua|leite|iogurte l[ií]quido|cerveja|vinho|ch[aá]|caf[eé]|isot[oô]nico|gatorade|powerade|monster|red bull|coca|guaran[aá]|pepsi|fanta|sprite|kombucha|shake|smoothie|vitamina de|whey pronto|drink|cola)\b/i;
+// testadas sobre texto SEM acento e em minúsculas (stripAccents) — "Água" com maiúscula acentuada não casava com \b
+const LIQUID_WORDS = /\b(bebida|energetic\w*|refrigerante|suco|agua|leite|iogurte liquido|cerveja|vinho|cha|cafe|isotonico|gatorade|powerade|monster|red bull|coca|guarana|pepsi|fanta|sprite|kombucha|shake|smoothie|vitamina de|whey pronto|drink|cola)\b/;
+// palavras que denunciam alimento SÓLIDO no nome do candidato (conflito de categoria com pedido de bebida)
+const SOLID_WORDS = /\b(cookie|cookies|biscoito|bolacha|barra|barrinha|chocolate|cereal|bolo|pao|chips|snack|salgadinho|bala|goma|pizza|hamburguer|sanduiche|wafer|granola|torta|sorvete|doce|pastel|coxinha)\b/;
+// variantes que mudam o produto: pedido com a variante nunca é satisfeito pelo produto sem ela (M2)
+const VARIANT_TOKENS = new Set(['zero', 'ultra', 'light', 'diet', 'integral', 'desnatado', 'semidesnatado', 'sem lactose', 'cru', 'crua', 'cozido', 'cozida', 'frito', 'frita', 'assado', 'assada', 'grelhado', 'grelhada', 'defumado', 'magro', 'gordo']);
 
 export function stripAccents(s: string): string { return s.normalize('NFD').replace(/[̀-ͯ]/g, ''); }
 export function tokens(s: string): string[] { return stripAccents(s.toLowerCase()).replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean); }
@@ -55,7 +64,21 @@ export function isLiquid(p: { product_quantity_unit?: string | null; quantity?: 
   if ((p.product_quantity_unit ?? '').toLowerCase() === 'ml') return true;
   if (/\b\d+([.,]\d+)?\s*(ml|l|cl|fl\.?\s*oz)\b/i.test(p.quantity ?? '')) return true;
   if ((p.categories_tags ?? []).some((c) => /beverage|drink|juice|water|soda|milk|beer|wine|energy/i.test(c))) return true;
-  return LIQUID_WORDS.test(p.name ?? '') || LIQUID_WORDS.test(query);
+  return LIQUID_WORDS.test(stripAccents((p.name ?? '').toLowerCase())) || LIQUID_WORDS.test(stripAccents(query.toLowerCase()));
+}
+
+/** Pedido "soa a bebida" mas o candidato é claramente sólido (biscoito, barra…) — conflito de categoria (M1). */
+export function categoryConflict(query: string, name: string): boolean {
+  const q = stripAccents(query.toLowerCase()), n = stripAccents(name.toLowerCase());
+  return LIQUID_WORDS.test(q) && !LIQUID_WORDS.test(n.replace(/\bmonster\b/g, '')) && SOLID_WORDS.test(n);
+}
+
+/** Variantes presentes só de um lado (pedido × candidato). */
+export function variantConflict(query: string, name: string): { missingInName: string[]; extraInName: string[] } {
+  const qt = new Set(tokens(query)), nt = new Set(tokens(name));
+  const missingInName = [...qt].filter((t) => VARIANT_TOKENS.has(t) && !nt.has(t));
+  const extraInName = [...nt].filter((t) => VARIANT_TOKENS.has(t) && !qt.has(t));
+  return { missingInName, extraInName };
 }
 
 export interface OffHit {
@@ -94,11 +117,22 @@ export function normalizeOffHit(p: OffHit, query = ''): FoodHit | null {
 export function matchScore(query: string, name: string, brand?: string | null): number {
   const qt = tokens(query).filter((t) => !GENERIC_WORDS.has(t) || tokens(query).length <= 2);
   if (!qt.length) return 0;
+  const nameToks = tokens(name);
   const hay = tokens(`${name} ${brand ?? ''}`);
-  const hit = qt.filter((t) => hay.some((h) => h === t || (t.length >= 4 && h.startsWith(t)))).length;
+  const match = (t: string, h: string) => h === t || (t.length >= 4 && h.startsWith(t));
+  const hit = qt.filter((t) => hay.some((h) => match(t, h))).length;
+  const hitInName = qt.filter((t) => nameToks.some((h) => match(t, h))).length;
   let s = hit / qt.length;
   if (stripAccents(name.toLowerCase()) === stripAccents(query.toLowerCase())) s += 0.3;
   if (hay.length > qt.length + 6) s -= 0.1; // nomes gigantes (listas de ingredientes) descem
+  // M2: pedido com variante (zero/ultra/cozido…) que o candidato não tem → cai abaixo do limiar
+  const vc = variantConflict(query, name);
+  if (vc.missingInName.length) s -= 0.45;
+  if (vc.extraInName.length) s -= 0.2 * vc.extraInName.length; // candidato com variante que ninguém pediu desce, mas pode ficar
+  // M1: bebida pedida, sólido oferecido
+  if (categoryConflict(query, name)) s -= 0.5;
+  // só a MARCA casou (nome do produto não): nunca cruza o limiar de aceitação sozinha
+  if (hit > 0 && hitInName === 0) s = Math.min(s, 0.45);
   return Math.max(0, Math.min(1.3, s));
 }
 
@@ -124,11 +158,34 @@ export function rankFoods(query: string, foods: FoodHit[], limit = 12): FoodHit[
 }
 function completeness(f: FoodHit): number { return (f.protein ? 1 : 0) + (f.carbohydrates ? 1 : 0) + (f.fat ? 1 : 0) + (f.fiber != null ? 1 : 0) + (f.brand ? 1 : 0); }
 
+export const MATCH_THRESHOLD = 0.5;
+
+export interface PickResult {
+  best: FoodHit | null;
+  /** dois candidatos fortes, nomes diferentes e energia que muda o resultado: a tela deve perguntar */
+  ambiguous: boolean;
+  candidates: FoodHit[];
+}
+
 /** Melhor candidato para resolver um item identificado pela IA: exige casamento mínimo; senão null (a tela pede escolha). */
 export function pickBest(query: string, foods: FoodHit[]): FoodHit | null {
+  return pickBestDetailed(query, foods).best;
+}
+
+/** Igual a pickBest, mas expõe ambiguidade: top-2 com pontuação próxima (< 0,1), nomes distintos e kcal/100 que diverge > 15%. */
+export function pickBestDetailed(query: string, foods: FoodHit[]): PickResult {
   const ranked = rankFoods(query, foods, 20);
-  const strong = ranked.filter((f) => (f.score ?? 0) >= 0.5);
-  return strong[0] ?? null;
+  const strong = ranked.filter((f) => (f.score ?? 0) >= MATCH_THRESHOLD);
+  const best = strong[0] ?? null;
+  let ambiguous = false;
+  if (best && strong[1]) {
+    const b = strong[1];
+    const sameName = stripAccents(best.name.toLowerCase()) === stripAccents(b.name.toLowerCase());
+    const close = Math.abs((best.score ?? 0) - (b.score ?? 0)) < 0.1 && best.origin === b.origin;
+    const kcalGap = Math.abs(best.calories - b.calories) / Math.max(best.calories, b.calories, 1);
+    ambiguous = !sameName && close && kcalGap > 0.15;
+  }
+  return { best, ambiguous, candidates: strong.slice(0, 6) };
 }
 
 /** Monta a URL do search-a-licious para uma variante. */

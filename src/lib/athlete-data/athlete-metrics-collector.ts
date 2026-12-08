@@ -7,6 +7,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { DataSource } from './types';
+import { localDayISO } from '../edn/local-day';
 import type { MetricMeasurement } from './data-resolution-engine';
 import type { MetricKey } from './metric-catalog';
 import { collectBodyMeasurements } from './athlete-measurements-repo';
@@ -85,7 +86,7 @@ const BODY_TO_METRIC: Record<string, MetricKey | undefined> = {
 
 /** Coleta unificada de TODAS as métricas do atleta (best-effort por query). */
 export async function collectAllMetrics(supabase: DB, userId: string, nowISO = new Date().toISOString()): Promise<MetricMeasurement[]> {
-  const logDate = nowISO.slice(0, 10);
+  const logDate = localDayISO(new Date(nowISO)); // dia LOCAL: food_logs.log_date é gravado pelo relógio do atleta
   const q = (fn: () => Row) => Promise.resolve(fn()).then((r: Row) => r?.data ?? []).catch(() => []);
 
   const [body, wearables, cardios, foods] = await Promise.all([

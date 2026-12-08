@@ -49,20 +49,31 @@ const STORAGE_BUCKETS = ['avatars', 'meal-photos', 'medical-docs'];
 
 async function purgeBucket(admin: SupabaseClient, bucket: string, userId: string) {
   // lista recursiva rasa: arquivos diretos + um nível de subpasta (medical-docs usa `${uid}/${condId}/...`)
+  // paginado: `list` devolve no máximo `limit` por chamada — uma pasta com > 1000 fotos deixava o resto para trás
+  const PAGE = 1000;
+  const listAll = async (prefix: string) => {
+    const out: { name: string; id: string | null }[] = [];
+    for (let offset = 0; ; offset += PAGE) {
+      const { data } = await admin.storage.from(bucket).list(prefix, { limit: PAGE, offset });
+      const page = (data ?? []) as { name: string; id: string | null }[];
+      out.push(...page);
+      if (page.length < PAGE) break;
+    }
+    return out;
+  };
   const removed: string[] = [];
-  const { data: top } = await admin.storage.from(bucket).list(userId, { limit: 1000 });
-  for (const entry of top ?? []) {
+  for (const entry of await listAll(userId)) {
     if (entry.id === null) {
       // é uma "pasta" (sem id) — desce um nível
       const sub = `${userId}/${entry.name}`;
-      const { data: inner } = await admin.storage.from(bucket).list(sub, { limit: 1000 });
-      for (const f of inner ?? []) removed.push(`${sub}/${f.name}`);
+      for (const f of await listAll(sub)) removed.push(`${sub}/${f.name}`);
     } else {
       removed.push(`${userId}/${entry.name}`);
     }
   }
-  if (removed.length) {
-    try { await admin.storage.from(bucket).remove(removed); } catch { /* best-effort */ }
+  // remove em lotes (o endpoint de remoção também tem teto por chamada)
+  for (let i = 0; i < removed.length; i += PAGE) {
+    try { await admin.storage.from(bucket).remove(removed.slice(i, i + PAGE)); } catch { /* best-effort */ }
   }
   return removed.length;
 }

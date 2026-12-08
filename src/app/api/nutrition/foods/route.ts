@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@/lib/supabase/server';
 import { nutritionErrorPayload } from '@/lib/edn/nutrition-error-handler';
 import { normalizeOffHit, offSearchUrl, queryVariants, rankFoods, toFoodsRow, isLiquid, type FoodHit, type OffHit } from '@/lib/nutrition/food-search';
+import { withQuality, isCacheable } from '@/lib/nutrition/food-quality';
 
 export const runtime = 'nodejs';
 export const maxDuration = 20;
@@ -10,7 +11,8 @@ export const maxDuration = 20;
 /**
  * GET /api/nutrition/foods?q=...&online=1&estimate=1
  * 1) base própria (edn_base + TACO + cache do Open Food Facts) e Open Food Facts em paralelo;
- * 2) o que veio de fora é gravado na base (source open_food_facts) para a próxima busca ser local;
+ * 2) o que veio de fora passa pelo crivo de qualidade (food-quality.ts); só 'high'/'medium' com código de barras é gravado
+ *    na base (RPC cache_off_food quando existir; senão insert direto) para a próxima busca ser local;
  * 3) só com `estimate=1` e nada encontrado: estimativa por IA, rotulada como estimativa (origin ai_estimate), nunca gravada.
  * Tudo por 100 g/ml. Nada é inventado: produto sem kcal fica de fora.
  */
@@ -37,10 +39,11 @@ export async function GET(req: NextRequest) { try {
   const base: FoodHit[] = ((baseRes.data ?? []) as any[]).map((f) => ({ ...f, serving_unit: f.serving_unit === 'ml' ? 'ml' : 'g', origin: f.source === 'taco' ? 'taco' : 'edn_base' }));
   const known = new Set(base.map((f) => `${f.name.toLowerCase()}|${(f.brand ?? '').toLowerCase()}`));
   // cache do OFF já gravado conta como base; o que ainda não existe entra como 'off' e é gravado agora
-  const fresh = offHits.filter((f) => !known.has(`${f.name.toLowerCase()}|${(f.brand ?? '').toLowerCase()}`));
+  // qualidade ANTES de ranquear/gravar: 'low' continua visível (com aviso) mas nunca entra na base
+  const fresh = offHits.filter((f) => !known.has(`${f.name.toLowerCase()}|${(f.brand ?? '').toLowerCase()}`)).map(withQuality);
   const useOnline = forceOnline || base.length < 4;
   const foods = rankFoods(q, useOnline ? [...base, ...fresh] : base, 12);
-  if (useOnline && fresh.length) void cacheInBase(supabase, fresh.slice(0, 6), q);
+  if (useOnline && fresh.length) void cacheInBase(supabase, fresh.filter(isCacheable).slice(0, 6), q);
 
   let estimate: FoodHit | null = null;
   if (allowEstimate && foods.length === 0) estimate = await aiEstimate(q);
@@ -65,16 +68,32 @@ async function searchOpenFoodFacts(variants: string[], query: string): Promise<F
   return out;
 }
 
-/** Grava na base o que veio de fora (precisa da policy de INSERT — docs/nutrition/migrations/PROPOSAL_foods_online.sql). Nunca lança. */
+/**
+ * Grava na base o que veio de fora. Caminho preferido: RPC `cache_off_food` (SECURITY DEFINER, valida, dedup por código,
+ * limite diário — docs/nutrition-vision-v3/sql/PROPOSAL_nv3_01_foods_quality.sql). Se a RPC ainda não existe, cai no insert
+ * direto (policy de docs/nutrition/migrations/PROPOSAL_foods_online.sql). Nunca lança.
+ */
+let rpcAvailable: boolean | null = null; // memoizado por instância: evita bater numa função inexistente a cada busca
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function cacheInBase(supabase: any, foods: FoodHit[], query: string): Promise<void> {
-  try {
-    for (const f of foods) {
+  for (const f of foods) {
+    try {
+      if (rpcAvailable !== false) {
+        const { error } = await supabase.rpc('cache_off_food', {
+          p_code: f.external_code, p_name: f.name.slice(0, 120), p_brand: f.brand, p_unit: f.serving_unit,
+          p_kcal: f.calories, p_protein: f.protein, p_carbs: f.carbohydrates, p_fat: f.fat, p_fiber: f.fiber,
+          p_sodium: f.sodium ?? null, p_sugar: f.sugar ?? null, p_sat_fat: f.saturated_fat ?? null, p_country: null, p_query: query.toLowerCase(),
+        });
+        if (!error) { rpcAvailable = true; continue; }
+        // 42883 = função não existe; PGRST202 = RPC não encontrada no schema cache → usa o caminho antigo
+        if (error.code === '42883' || error.code === 'PGRST202' || /function .*cache_off_food/i.test(error.message ?? '')) rpcAvailable = false;
+        else continue; // recusado pela validação/limite da RPC: não insere por fora
+      }
       const { data: dup } = await supabase.from('foods').select('id').ilike('name', f.name).eq('source', 'open_food_facts').limit(1);
       if (dup?.length) continue;
       await supabase.from('foods').insert(toFoodsRow(f, query));
-    }
-  } catch { /* sem policy/offline: só não cresce a base */ }
+    } catch { /* sem policy/offline: só não cresce a base */ }
+  }
 }
 
 /** Último recurso: estimativa típica por 100 g/ml, rotulada como estimativa. Sem chave: null. */

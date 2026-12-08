@@ -42,7 +42,8 @@ check('CALC.quantidade-implausivel', huge.calories_kcal < 3000, `5000 g de arroz
 const inconsist: FoodBaseItem = { name: 'produto OFF', serving_size: 100, serving_unit: 'g', calories: 50, protein: 20, carbohydrates: 30, fat: 10 };
 const inc = calculateItem({ food: inconsist, quantity: 100, unit: 'g' });
 const atw = inc.protein_g * 4 + inc.carbs_g * 4 + inc.fat_g * 9;
-check('CALC.valida-atwater', Math.abs(atw - inc.calories_kcal) / atw < 0.25, `item com kcal ${inc.calories_kcal} mas macros somam ${atw} kcal — aceito sem aviso`);
+// Vision 3.0 (C1): a energia da fonte é preservada e a divergência vira FLAG — nunca substituição silenciosa
+check('CALC.valida-atwater', inc.calories_kcal === 50 && inc.flags.includes('atwater_mismatch'), `item com kcal ${inc.calories_kcal} e macros somando ${atw} kcal → flags ${inc.flags.join(',')}`);
 
 // 6) incerteza: confiança média, mas totais retornados como número único
 const meal = calculateMeal([{ food: frango, quantity: 150, confidence: 0.4 }, { food: arroz, quantity: 200, confidence: 0.5 }]);

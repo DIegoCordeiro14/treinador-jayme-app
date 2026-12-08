@@ -7,12 +7,14 @@ import { calculateMeal, compareToTargets, type MealItemInput } from '@/lib/edn/n
 import { newId, insertOrQueue } from '@/lib/offline-queue';
 import { localDateISO } from '@/lib/ui/local-date';
 import { getJSON } from '@/lib/ui/fetch-cache';
-import { pickBest, type FoodHit } from '@/lib/nutrition/food-search';
+import { pickBestDetailed, type FoodHit } from '@/lib/nutrition/food-search';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Food = any;
 interface Row { name: string; quantity: number; unit: string; preparation: string | null; confidence: number | null; alternatives?: Food[]; aiName?: string; origin?: string;
-  serving_size: number; serving_unit: string; calories: number; protein: number; carbohydrates: number; fat: number; fiber: number | null; food_id?: string | null; }
+  serving_size: number; serving_unit: string; calories: number; protein: number; carbohydrates: number; fat: number; fiber: number | null; food_id?: string | null;
+  /** quantidade/alimento como a IA entregou — para medir correção (items_corrected) e aprender só o que o atleta confirmou */
+  aiQuantity?: number | null; aiResolvedName?: string | null; ambiguous?: boolean; quantity_low?: number | null; quantity_high?: number | null; }
 
 const MEALS = [['cafe','Café'],['almoco','Almoço'],['lanche','Lanche'],['jantar','Jantar'],['ceia','Ceia'],['outro','Outro']] as const;
 // preparos reconhecidos pelo motor de cálculo (fator de óleo/empanado)
@@ -80,13 +82,14 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
 
   // resolve um candidato (nome) para um alimento: base própria → Open Food Facts (gravado na base) → estimativa rotulada.
   // O melhor só é aceito quando o nome casa de verdade com o pedido; senão a linha fica para o atleta escolher.
-  async function resolveCandidate(name: string, opts: { online?: boolean; estimate?: boolean } = {}): Promise<{ best: Food | null; alternatives: Food[] }> {
+  async function resolveCandidate(name: string, opts: { online?: boolean; estimate?: boolean } = {}): Promise<{ best: Food | null; alternatives: Food[]; ambiguous: boolean }> {
     try {
       const r = await fetch(`/api/nutrition/foods?q=${encodeURIComponent(name)}${opts.online ? '&online=1' : ''}${opts.estimate ? '&estimate=1' : ''}`);
       const d = await r.json(); const list = (d.foods ?? []) as FoodHit[];
-      const best = list.length === 1 && list[0].origin === 'ai_estimate' ? list[0] : pickBest(name, list);
-      return { best, alternatives: list.slice(0, 6) };
-    } catch { return { best: null, alternatives: [] }; }
+      if (list.length === 1 && list[0].origin === 'ai_estimate') return { best: list[0], alternatives: list, ambiguous: false };
+      const pick = pickBestDetailed(name, list);
+      return { best: pick.best, alternatives: list.slice(0, 6), ambiguous: pick.ambiguous };
+    } catch { return { best: null, alternatives: [], ambiguous: false }; }
   }
   // linha sem valores: busca online de novo (com estimativa rotulada se nem o Open Food Facts tiver) e substitui
   async function fetchOnline(i: number) {
@@ -113,13 +116,19 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
       const r = await fetch('/api/nutrition/analyze-meal', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
       const d = await r.json();
       if (!r.ok) { toast.error(d?.error ?? 'Não consegui analisar'); setBusy(false); return; }
-      const newRows: Row[] = [];
-      for (const it of (d.items ?? [])) {
-        const { best: f, alternatives } = await resolveCandidate(it.candidate_name);
-        if (!f) { newRows.push({ aiName: it.candidate_name, alternatives, name: it.candidate_name, quantity: it.estimated_quantity ?? 100, unit: it.unit ?? 'g', preparation: it.preparation ?? null, confidence: it.confidence, serving_size:100, serving_unit:'g', calories:0, protein:0, carbohydrates:0, fat:0, fiber:null }); continue; }
-        newRows.push({ aiName: it.candidate_name, alternatives, name: f.name, origin: f.origin, quantity: it.estimated_quantity ?? f.usual_quantity ?? 100, unit: (it.unit === 'g' || it.unit === 'ml' || !it.unit) ? (f.serving_unit ?? it.unit ?? 'g') : it.unit, preparation: it.preparation ?? null, confidence: it.confidence,
-          serving_size: f.serving_size ?? 100, serving_unit: f.serving_unit ?? 'g', calories: f.calories, protein: f.protein, carbohydrates: f.carbohydrates, fat: f.fat, fiber: f.fiber ?? null, food_id: f.id ?? null });
-      }
+      // resolução em PARALELO (antes era sequencial: 5 itens = 5 buscas em fila)
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const items: any[] = d.items ?? [];
+      const resolved = await Promise.all(items.map((it) => resolveCandidate(it.candidate_name)));
+      const newRows: Row[] = items.map((it, k) => {
+        const { best: f, alternatives, ambiguous } = resolved[k];
+        const qty = it.estimated_quantity ?? f?.usual_quantity ?? 100;
+        const common = { aiName: it.candidate_name, alternatives, preparation: it.preparation ?? null, confidence: it.confidence, aiQuantity: qty, quantity_low: it.quantity_low ?? null, quantity_high: it.quantity_high ?? null };
+        // sem casamento forte, ou dois candidatos fortes com energia diferente: a linha fica para o atleta escolher
+        if (!f || ambiguous) return { ...common, ambiguous, name: f?.name ?? it.candidate_name, aiResolvedName: null, quantity: qty, unit: it.unit ?? 'g', serving_size: 100, serving_unit: 'g', calories: 0, protein: 0, carbohydrates: 0, fat: 0, fiber: null };
+        return { ...common, name: f.name, aiResolvedName: f.name, origin: f.origin, quantity: qty, unit: (it.unit === 'g' || it.unit === 'ml' || !it.unit) ? (f.serving_unit ?? it.unit ?? 'g') : it.unit,
+          serving_size: f.serving_size ?? 100, serving_unit: f.serving_unit ?? 'g', calories: f.calories, protein: f.protein, carbohydrates: f.carbohydrates, fat: f.fat, fiber: f.fiber ?? null, food_id: f.id ?? null };
+      });
       setRows(newRows); setNotes(d.notes ?? ''); setDescription(d.description ?? '');
       if (d.description) toast(`Identifiquei: ${d.description}`);
       else if (!newRows.length) toast.error('Não consegui identificar alimentos na foto. Tente uma foto mais nítida ou registre por texto.');
@@ -200,9 +209,13 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
 
     // Cálculo DETERMINÍSTICO no cliente (mesmo motor da API) — permite offline-first.
     const inputs: MealItemInput[] = rows.map(r => ({
-      food: { name: r.name, serving_size: r.serving_size, serving_unit: r.serving_unit, calories: r.calories, protein: r.protein, carbohydrates: r.carbohydrates, fat: r.fat, fiber: r.fiber },
+      food: { name: r.name, serving_size: r.serving_size, serving_unit: r.serving_unit, calories: r.calories, protein: r.protein, carbohydrates: r.carbohydrates, fat: r.fat, fiber: r.fiber, origin: r.origin ?? null },
       quantity: r.quantity, unit: r.unit, preparation: r.preparation, confidence: r.confidence,
+      quantity_low: r.quantity_low ?? null, quantity_high: r.quantity_high ?? null,
     }));
+    // quantas linhas o atleta corrigiu em relação ao que a IA entregou (quantidade ou alimento)
+    const wasCorrected = (r: Row) => r.aiQuantity != null && (r.quantity !== r.aiQuantity || (r.aiResolvedName != null && r.name !== r.aiResolvedName) || (r.aiResolvedName == null && r.food_id != null));
+    const itemsCorrected = rows.filter(wasCorrected).length;
     const calc = calculateMeal(inputs);
 
     // Foto (opcional) — só quando online; falha não impede o registro.
@@ -227,12 +240,16 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
     // Persistência idêntica ao peso/plano (escrita client-side com fila offline).
     const res = await insertOrQueue(supabase, [{ table: 'food_logs', rows: foodRows }], 'Refeição');
     if (res === 'error') { toast.error('Erro ao salvar refeição'); setBusy(false); return; }
-    supabase.from('nutrition_vision_events').insert({ user_id: user.id, kind: 'meal_logged', source, items_confirmed: foodRows.length, avg_confidence: calc.avgConfidence }).then(() => {}, () => {});
+    supabase.from('nutrition_vision_events').insert({ user_id: user.id, kind: 'meal_logged', source, items_confirmed: foodRows.length, items_corrected: itemsCorrected, avg_confidence: calc.avgConfidence }).then(() => {}, () => {});
 
-    // Aprendizado das quantidades habituais (best-effort, não bloqueia).
-    for (const it of calc.items) {
+    // Aprendizado das quantidades habituais (best-effort, não bloqueia). Só aprende o que o ATLETA informou/corrigiu:
+    // uma estimativa da IA aceita sem mexer não vira "quantidade habitual".
+    calc.items.forEach((it, idx) => {
+      const r = rows[idx]; if (!r) return;
+      const athleteChose = r.aiQuantity == null || r.quantity !== r.aiQuantity;
+      if (!athleteChose) return;
       supabase.from('user_food_preferences').upsert({ user_id: user.id, food_name: it.name.toLowerCase(), usual_quantity: it.quantity, usual_unit: it.unit, usual_preparation: it.preparation, updated_at: nowIso }, { onConflict: 'user_id,food_name' }).then(() => {}, () => {});
-    }
+    });
     // Refeição recorrente como template reutilizável (§25).
     supabase.from('user_meal_templates').upsert({ user_id: user.id, meal, signature: calc.items.map(i => i.name.toLowerCase()).sort().join('|'), items: foodRows.map(r => ({ name: r.name, quantity: r.quantity, unit: r.unit, food_id: r.food_id, serving_size: rows.find(x=>x.name===r.name)?.serving_size ?? 100, serving_unit: rows.find(x=>x.name===r.name)?.serving_unit ?? 'g', calories: rows.find(x=>x.name===r.name)?.calories ?? 0, protein: rows.find(x=>x.name===r.name)?.protein ?? 0, carbohydrates: rows.find(x=>x.name===r.name)?.carbohydrates ?? 0, fat: rows.find(x=>x.name===r.name)?.fat ?? 0, fiber: rows.find(x=>x.name===r.name)?.fiber ?? null })), last_used: nowIso }, { onConflict: 'user_id,signature' }).then(() => {}, () => {});
 

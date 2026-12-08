@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
 import { localDateISO } from '@/lib/ui/local-date';
 
-interface FoodLog { id: string; meal: string | null; name: string; quantity: number | null; unit: string | null; calories_kcal: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null; logged_at: string }
+interface FoodLog { id: string; meal: string | null; name: string; quantity: number | null; unit: string | null; calories_kcal: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null; logged_at: string; photo_path?: string | null }
 const MEAL_PT: Record<string, string> = { cafe: 'Café da manhã', almoco: 'Almoço', lanche: 'Lanche', jantar: 'Jantar', ceia: 'Ceia', outro: 'Outro' };
 const ORDER = ['cafe', 'almoco', 'lanche', 'jantar', 'ceia', 'outro'];
 
@@ -24,7 +24,7 @@ export function TodayMeals({ refreshKey = 0, onChanged }: { refreshKey?: number;
   const load = useCallback(async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
-    const { data } = await supabase.from('food_logs').select('id, meal, name, quantity, unit, calories_kcal, protein_g, carbs_g, fat_g, logged_at').eq('user_id', user.id).eq('log_date', localDateISO()).order('logged_at', { ascending: true });
+    const { data } = await supabase.from('food_logs').select('id, meal, name, quantity, unit, calories_kcal, protein_g, carbs_g, fat_g, logged_at, photo_path').eq('user_id', user.id).eq('log_date', localDateISO()).order('logged_at', { ascending: true });
     setLogs((data ?? []) as FoodLog[]);
   }, [supabase]);
   useEffect(() => { load(); }, [load, refreshKey]);
@@ -47,6 +47,8 @@ export function TodayMeals({ refreshKey = 0, onChanged }: { refreshKey?: number;
     const { error } = await supabase.from('food_logs').delete().eq('id', l.id);
     setBusy(false); setConfirmDel(null);
     if (error) { toast.error('Não foi possível excluir'); return; }
+    // a foto da refeição é do atleta: excluir o registro exclui a foto (best-effort; o bucket é privado e só ele acessa)
+    if (l.photo_path) { try { await supabase.storage.from('meal-photos').remove([l.photo_path]); } catch { /* best-effort */ } }
     toast('Item excluído'); await load(); onChanged?.();
   }
 

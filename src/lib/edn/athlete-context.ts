@@ -260,7 +260,7 @@ export async function buildAthleteContext(userId: string): Promise<AthleteContex
       .order('recorded_at', { ascending: false }),
 
     supabase.from('food_logs')
-      .select('logged_at, calories_kcal, protein_g, carbs_g, fat_g, target_protein_g')
+      .select('logged_at, log_date, calories_kcal, protein_g, carbs_g, fat_g, target_protein_g')
       .eq('user_id', userId).gte('logged_at', format(d14, 'yyyy-MM-dd')),
 
     supabase.from('cardio_sessions')
@@ -422,7 +422,8 @@ export async function buildAthleteContext(userId: string): Promise<AthleteContex
 
   // ── Nutrition ─────────────────────────────────────────────────────────────
   const food = foodLogs14 ?? [];
-  const daysLogged = new Set(food.map((l: any) => l.logged_at)).size;
+  // dias distintos por DIA (log_date = dia local; antes contava timestamps → 3 itens = 3 "dias")
+  const daysLogged = new Set(food.map((l: any) => String(l.log_date ?? l.logged_at ?? '').slice(0, 10))).size;
   const nutritionAdherence = Math.min(100, Math.round((daysLogged / 14) * 100));
   const avgCal = food.length > 0 ? Math.round(food.reduce((s: number, l: any) => s + (l.calories_kcal ?? 0), 0) / Math.max(daysLogged, 1)) : null;
   const avgProt = food.length > 0 ? Math.round(food.reduce((s: number, l: any) => s + (l.protein_g ?? 0), 0) / Math.max(daysLogged, 1)) : null;
