@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Coach EDN · APEX Performance V14 (protótipo)</title>
+<meta name="description" content="Protótipo navegável da proposta APEX V14 do Coach EDN. Dados sintéticos; nenhuma chamada a serviços reais.">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="../logo/coach-edn-simbolo-laranja.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="sr" href="#view">Pular para o conteúdo</a>
+<div class="app">
+  <nav class="side" id="side" aria-label="Navegação principal"></nav>
+  <div class="main">
+    <header class="topbar">
+      <span class="crumb" id="crumb"></span><span class="spacer"></span>
+      <span class="offline-pill" id="net" hidden>Sem conexão</span>
+      <div class="seg" role="group" aria-label="Tema da marca"><button class="theme-btn" data-theme="ember" aria-pressed="true">Laranja EDN</button><button class="theme-btn" data-theme="volt" aria-pressed="false">Volt</button></div>
+      <button class="btn sm ghost" data-go="LOGO">Logo</button>
+      <button class="btn sm ghost" data-go="DS">Design system</button>
+      <button class="btn sm ghost" data-go="GAL">Galeria</button>
+    </header>
+    <header class="mobilebar">
+      <button class="iconbtn" id="mback" hidden aria-label="Voltar" data-go=""><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <span class="t" id="mtitle">Coach EDN</span><span class="spacer"></span>
+      <button class="iconbtn" aria-label="Notificações" data-toast="Sem notificações novas (simulação)" data-kind="info"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></button>
+    </header>
+    <main class="content" id="view" tabindex="-1"></main>
+  </div>
+</div>
+<nav class="bottomnav" id="bottomnav" aria-label="Navegação inferior"></nav>
+<div class="sheet-wrap" id="sheet"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="core.js"></script>
+<script src="logo.js"></script>
+<script src="j-hoje-treino.js"></script>
+<script src="j-endurance-nutricao.js"></script>
+<script src="j-corpo-saude.js"></script>
+<script src="j-coach-social-sistema.js"></script>
+<script src="j-meta.js"></script>
+</body>
+</html>

@@ -1,4 +1,4 @@
--- PROPOSAL_foods_taco_seed — parte 1 de 3 (mesmo conteudo do arquivo unico, dividido para colar no SQL Editor). Idempotente.
+-- PROPOSAL_foods_taco_seed — parte 1 de 3 (mesmo conteudo do arquivo unico, dividido para colar no SQL Editor). Idempotente. Macros/fibra/sodio ausentes na TACO viram 0 (colunas NOT NULL).
 insert into public.foods (name, brand, serving_size, serving_unit, calories, protein, carbohydrates, fat, fiber, sodium, sugar, saturated_fat, source, search_terms) values
 ('Arroz integral cozido', NULL, 100, 'g', 124.0, 2.6, 25.8, 1.0, 2.7, 1.2, NULL, 0.3, 'taco', 'arroz integral cozido cereais e derivados taco'),
 ('Arroz integral cru', NULL, 100, 'g', 360.0, 7.3, 77.5, 1.9, 4.8, 1.6, NULL, 0.3, 'taco', 'arroz integral cru cereais e derivados taco'),

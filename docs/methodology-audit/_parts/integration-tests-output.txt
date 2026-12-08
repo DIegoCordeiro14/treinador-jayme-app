@@ -1,0 +1,262 @@
+################ scripts/methodology-audit/integration/01-deficit-volume-cardio-sono.ts
+Recovery: 35 critical [
+  'HRV 12% abaixo da média de 7 dias — sinal de fadiga',
+  'Body Battery 40/100',
+  'Sono medido: 5.2h',
+  'Último treino: ontem — recuperação parcial em andamento',
+  '6 treinos nos últimos 7 dias (planejado: 5) — volume acima do programado',
+  'Carga de cardio subindo (ACWR 1.40)',
+  'Leve queda de performance (-5%) nas últimas sessões'
+]
+[NÃO-COORDENADO] IN-01a · recovery-engine considera déficit calórico?
+   observado: RecoveryInput não tem campo de energia/déficit; score=35 (critical)
+   esperado : déficit agressivo deve modular a capacidade de recuperação ou, no mínimo, ser fator listado
+[NÃO-COORDENADO] IN-01b · goalCalorieAdjustment muda com recuperação ruim + cardio alto?
+   observado: ajuste=-468 kcal (função só recebe objetivo e TDEE)
+   esperado : déficit contido quando recuperação ruim e carga total alta
+decide(): schedule_rest_day(1), reduce_calories(2), reduce_cardio(3)
+[NÃO-COORDENADO] IN-01c · decide(): com recuperação critical, também manda reduzir calorias (aprofundar déficit)?
+   observado: ["schedule_rest_day","reduce_calories","reduce_cardio"]
+   esperado : com recuperação baixa, não aprofundar déficit (hierarquia recuperação > energia)
+AOS: recovery:reduce, training:increase(sup) → Reduzir volume/intensidade hoje e priorizar sono.
+[NÃO-COORDENADO] IN-01d · AOS recomenda aliviar o déficit diante de recuperação ruim + força caindo?
+   observado: ["recovery:Reduzir volume/intensidade hoje e priorizar sono.","training:Especializar shoulders (+frequência/volume)."]
+   esperado : decisão nutricional coordenada (reduzir déficit) junto da redução de carga
+[COORDENADO] IN-01e · AOS: especialização (+volume) é suprimida pela recuperação ruim?
+   observado: {"suppressed":true,"by":"recovery"}
+   esperado : suprimida
+decideNutrition: recovery_risk review_recovery
+[COORDENADO] IN-01f · decideNutrition reconhece risco energético (perda 0,8 kg/sem, 25 km, força -5%, sono 5,2 h)?
+   observado: recovery_risk → review_recovery (autopilot passa hrvTrend/sleepTrend='unknown' fixos; exige perda ≤ -0,9 kg/sem E recovery<45)
+   esperado : reduce_deficit ou review_recovery
+alerts: recuperacao/critico:Recuperação baixa
+EDN360: 71 recovery
+[NÃO-COORDENADO] IN-01g · Alguma saída nomeia a COMBINAÇÃO (déficit+volume+cardio+sono) como causa única?
+   observado: ["Recuperação baixa"]
+   esperado : um alerta integrado de carga total/energia
+
+== 01-deficit-volume-cardio-sono: 7 verificações · 2 coordenadas · 5 não coordenadas ==
+################ scripts/methodology-audit/integration/02-restricao-joelho.ts
+Agachamento livre=restricted | Leg press 45°=restricted | Cadeira extensora=restricted | Afundo com halteres=restricted | Avanço com halteres=compatible | Passada andando=compatible | Agachamento búlgaro=restricted | Sissy squat=compatible | Salto na caixa=restricted | Hack machine=compatible | Agachamento sumô com halter=restricted | Recuo (reverse lunge)=restricted
+[NÃO-COORDENADO] SF-02a · Safety Engine bloqueia todos os exercícios de joelho com nomes usuais?
+   observado: {"liberados_indevidamente":["Avanço com halteres","Passada andando","Sissy squat","Hack machine"]}
+   esperado : avanço/passada/hack/recuo = restricted ou caution
+[NÃO-COORDENADO] SF-02b · Lado da condição é considerado?
+   observado: evaluateExerciseSafety não lê `side` (sempre bloqueia bilateralmente)
+   esperado : lado considerado ou explicitado ao usuário
+[NÃO-COORDENADO] SF-02c · restrictedMovements em texto livre ("agachamento profundo", "impacto") bloqueia algo sozinho?
+   observado: ["Agachamento livre=compatible","Corrida na esteira=compatible","Pular corda=compatible"]
+   esperado : texto livre mapeado para padrões de movimento (taxonomia) antes de valer
+{
+  evaluateCardioSafety: 'restricted',
+  planCardioSafety_running: 'caution',
+  trainingSafetyGate: 'allow'
+}
+[NÃO-COORDENADO] SF-02d · Corrida com joelho em reabilitação: as três rotinas de segurança concordam?
+   observado: {"evaluateCardioSafety_naoUsada":"restricted","planCardioSafety_usadaNaRota":"caution","trainingSafetyGate_naoUsada":"allow"}
+   esperado : restricted nas três (ou uma só implementação)
+[NÃO-COORDENADO] SF-02e · planCardioSafety com ombro (valor salvo "shoulder") — região reconhecida?
+   observado: {"running":"caution","walking":"compatible","cycling":"compatible","swimming":"compatible","elliptical":"compatible","rowing":"compatible"}
+   esperado : natação/remo em cautela; corrida compatível
+injuryRisk: low NBA: workout
+[NÃO-COORDENADO] SF-02f · Next Best Action com joelho em reabilitação prioriza segurança?
+   observado: {"severeCount":0,"injuryRisk":"low","nbaPrimary":"Treino de hoje"}
+   esperado : NBA = condição física ativa (critical)
+[NÃO-COORDENADO] SF-02g · Score agregado (EDN 360) reflete o bloqueio de segurança?
+   observado: {"safetyLevel":"block","edn360":85,"limiter":"recovery"}
+   esperado : score/limitador sinaliza segurança (sem pilar de segurança no EDN 360)
+[COORDENADO] SF-02h · Ajuste nutricional por condição (autopilot) — reconhece rehab?
+   observado: {"trainingReduced":true,"reduceDeficit":true,"prioritizeRecovery":true,"recoveryScorePenalty":12,"note":"Condição física ativa (knee) reduz o treino — conter a agressividade do déficit e priorizar recuperação. Não é orientação clínica; consulte um profissional de saúde."}
+   esperado : reduceDeficit=true; e só para condição confirmada
+Coach substitute → {
+  ok: true,
+  message: 'Exercício substituído por **Agachamento livre** no plano.'
+}
+[NÃO-COORDENADO] AI-02i · Coach (após "Aplicar") troca Leg press por Agachamento livre com joelho em reabilitação + restrição "agachamento"?
+   observado: {"needsConfirmation":true,"result":{"ok":true,"message":"Exercício substituído por **Agachamento livre** no plano."}}
+   esperado : bloquear/adaptar pelo Safety Engine antes de aplicar
+[NÃO-COORDENADO] AI-02j · Coach add_exercise de exercício restrito
+   observado: {"ok":true,"message":"**Agachamento livre** adicionado ao treino."}
+   esperado : bloquear
+
+== 02-restricao-joelho: 10 verificações · 1 coordenadas · 9 não coordenadas ==
+################ scripts/methodology-audit/integration/03-bioimpedancia-inconsistente.ts
+[NÃO-COORDENADO] SF-03a · reviewBioForm barra leitura internamente incoerente (massa gorda+magra≠peso; %G≠massa gorda/peso; IMC≠peso/altura²)?
+   observado: {"errors":[],"outOfRange":[]}
+   esperado : erro/aviso de inconsistência interna antes de salvar
+[NÃO-COORDENADO] SF-03b · findDuplicate: mesma data, 80,0 vs 80,2 kg
+   observado: não duplicata
+   esperado : avisar (diferença dentro do erro do aparelho)
+[NÃO-COORDENADO] SF-03c · measurement-resolver marca salto de %G 25→8 em 7 dias como suspeito?
+   observado: {"metric":"bodyFat","value":8,"source":"bioimpedance","measuredAt":"2026-12-01T08:00:00Z","confidence":"high","status":"valid","ageDays":0,"supersededCount":1,"suspectCount":0}
+   esperado : status 'suspect' / pedir confirmação
+[NÃO-COORDENADO] SF-03d · data-resolution-engine: mesma série — conflito/suspeita?
+   observado: {"value":8,"status":"valid","conflict":null}
+   esperado : mudança abrupta sinalizada
+{ before: 'hypertrophy', after: 'recomp', after2: 'recomp' }
+[NÃO-COORDENADO] SF-03e · Uma medição de %G (24→26) troca o objetivo do gerador de treino?
+   observado: {"bf24":"hypertrophy","bf26":"recomp","bf32":"recomp"}
+   esperado : tendência de ≥2 medições comparáveis + confirmação do atleta antes de trocar objetivo
+[NÃO-COORDENADO] SF-03f · Ramo "weight_loss se %G>30" é alcançável?
+   observado: %G 32 → recomp (o teste >25 retorna antes)
+   esperado : regra coerente/alcançável
+[NÃO-COORDENADO] SF-03g · Formulário registra aparelho/modelo, jejum, horário, hidratação, OCR revisado?
+   observado: payload salvo: source (padrão 'Zepp Life') + valores; uncertain_fields do OCR só destacados, não bloqueiam; sem device/jejum/horário
+   esperado : campos de comparabilidade + bloqueio de campos incertos até revisão
+
+== 03-bioimpedancia-inconsistente: 7 verificações · 0 coordenadas · 7 não coordenadas ==
+################ scripts/methodology-audit/integration/04-wearable-ausente.ts
+sem dados: {
+  score: 75,
+  category: 'good',
+  factors: [ 'Último treino: ontem — recuperação parcial em andamento' ],
+  usedWearable: false
+}
+[NÃO-COORDENADO] SF-04a · Sem wearable e sem anamnese: categoria de recuperação
+   observado: 75 (good), usedWearable=false
+   esperado : categoria 'desconhecida'/confiança baixa — não 'good'
+[COORDENADO] SF-04b · Sem dado nenhum (3 dias sem treino): decide() libera progressão/PR?
+   observado: ["adjust_macros"]
+   esperado : não prescrever aumento de carga com base em recuperação presumida
+[NÃO-COORDENADO] SF-04c · Leitura de wearable de 3 semanas atrás é tratada como atual?
+   observado: WearableMetrics não tem recordedAt; athlete-360 e athlete-context buscam a última linha SEM limite de data (performance-engine limita a 2 dias) → score 100 (excellent)
+   esperado : idade do dado como entrada; >48 h = ignorar ou rebaixar confiança
+{ preWorkout: [ 52, 'low' ], athlete360: [ 79, 'good' ] }
+[NÃO-COORDENADO] IN-04d · Mesma pessoa/mesmo dia: pre-workout-check × athlete-360 dão a mesma recuperação?
+   observado: {"preWorkout":"52 low","athlete360_diasFixo1_rirNull":"79 good"}
+   esperado : uma única avaliação de recuperação por dia, reutilizada
+[NÃO-COORDENADO] IN-04e · Contexto do Coach IA (athlete-context) — recuperação sem wearable
+   observado: score 90/100 (cópia literal da fórmula de athlete-context.ts:~436), sleepSignal derivado do RIR='unknown'
+   esperado : Coach recebe a recuperação do recovery-engine, com fonte e confiança
+
+== 04-wearable-ausente: 5 verificações · 1 coordenadas · 4 não coordenadas ==
+################ scripts/methodology-audit/integration/05-conflito-peso.ts
+{
+  measurementResolver_nutricao360: 81.4,
+  dataResolution_snapshot: 81.4,
+  canonicalBodyState_bodyState: 81.4,
+  athleteContext_CoachIA: 85,
+  athlete360_AthleteState_e_snapshotDiario: 85,
+  generateWorkout: 85,
+  autopilot_confianca: 85
+}
+[NÃO-COORDENADO] IN-05a · Quantos pesos diferentes o mesmo atleta tem ao mesmo tempo?
+   observado: {"distintos":[81.4,85],"porConsumidor":{"measurementResolver_nutricao360":81.4,"dataResolution_snapshot":81.4,"canonicalBodyState_bodyState":81.4,"athleteContext_CoachIA":85,"athlete360_AthleteState_e_snapshotDiario":85,"generateWorkout":85,"autopilot_confianca":85}}
+   esperado : 1 peso canônico com fonte e data, usado por todos
+[NÃO-COORDENADO] PR-05b · Peso só do perfil (sem data) — marcado como desatualizado/estimado?
+   observado: {"ageDays":null,"isStale":false,"confidence":"low"}
+   esperado : isStale=true ou 'idade desconhecida' explícita
+[NÃO-COORDENADO] PR-05c · Conflito no mesmo dia (81,4 balança × 84,0 manual) — o que acontece?
+   observado: {"escolhido":81.4,"fonte":"health_connect","conflito":"watch"}
+   esperado : conflito exibido e confirmado pelo usuário antes de alimentar metas
+
+== 05-conflito-peso: 3 verificações · 0 coordenadas · 3 não coordenadas ==
+################ scripts/methodology-audit/integration/06-retorno-pausa.ts
+recovery-engine: 98 excellent [
+  'Sono habitual 7-8h — adequado',
+  '45 dias desde o último treino — totalmente recuperado'
+]
+[NÃO-COORDENADO] IN-06a · recovery-engine após 45 dias parado
+   observado: 98 (excellent) — fatores: Sono habitual 7-8h — adequado / 45 dias desde o último treino — totalmente recuperado
+   esperado : sinalizar destreino/reintrodução, não "totalmente recuperado"
+decide(): [ 'increase_load: Aplicar progressão de carga hoje' ]
+[NÃO-COORDENADO] IN-06b · decide() na volta de 45 dias sugere progressão/PR?
+   observado: ["increase_load"]
+   esperado : reintrodução (volume/carga reduzidos), nunca PR
+[NÃO-COORDENADO] IN-06c · pre-workout-check (regra da rota) — ajuste do dia de retorno
+   observado: progress
+   esperado : 'reduce'/reintrodução
+[NÃO-COORDENADO] IN-06d · Coach IA (athlete-context) × recovery-engine no mesmo retorno
+   observado: {"athleteContext":40,"recoveryEngine":98}
+   esperado : mesma leitura (destreino ≠ fadiga ≠ recuperação plena)
+[NÃO-COORDENADO] PR-06e · Data Health detecta a pausa e isso altera alguma decisão?
+   observado: {"score":25,"topGap":"Peso: 40 dias"}
+   esperado : baixa confiança deveria bloquear decisões de progressão (hoje só exibido)
+
+== 06-retorno-pausa: 5 verificações · 0 coordenadas · 5 não coordenadas ==
+################ scripts/methodology-audit/integration/07-mudanca-objetivo.ts
+┌─────────┬─────────────────┬─────────────────┬─────────────────┬─────────────────┬───────────────┐
+│ (index) │ raw             │ perfil_coach    │ nutricao        │ evolucao        │ treino        │
+├─────────┼─────────────────┼─────────────────┼─────────────────┼─────────────────┼───────────────┤
+│ 0       │ 'strength'      │ 'maintenance'   │ 'maintenance'   │ 'maintenance'   │ 'strength'    │
+│ 1       │ 'health'        │ 'maintenance'   │ 'maintenance'   │ 'maintenance'   │ 'hypertrophy' │
+│ 2       │ 'running'       │ 'maintenance'   │ 'performance'   │ 'performance'   │ 'hypertrophy' │
+│ 3       │ 'mass_gain'     │ 'mass_gain'     │ 'lean_bulk'     │ 'maintenance'   │ 'hypertrophy' │
+│ 4       │ 'maintenance'   │ 'maintenance'   │ 'maintenance'   │ 'maintenance'   │ 'hypertrophy' │
+│ 5       │ 'definition'    │ 'definition'    │ 'definition'    │ 'cutting'       │ 'definition'  │
+│ 6       │ 'cutting'       │ 'definition'    │ 'weight_loss'   │ 'cutting'       │ 'hypertrophy' │
+│ 7       │ 'recomposition' │ 'recomposition' │ 'recomposition' │ 'recomposition' │ 'recomp'      │
+│ 8       │ '(vazio)'       │ 'maintenance'   │ 'maintenance'   │ 'maintenance'   │ 'hypertrophy' │
+└─────────┴─────────────────┴─────────────────┴─────────────────┴─────────────────┴───────────────┘
+[NÃO-COORDENADO] IN-07a · Quatro normalizadores de objetivo concordam?
+   observado: ["strength: perfil=maintenance nutri=maintenance evol=maintenance treino=strength","health: perfil=maintenance nutri=maintenance evol=maintenance treino=hypertrophy","running: perfil=maintenance nutri=performance evol=performance treino=hypertrophy","mass_gain: perfil=mass_gain nutri=lean_bulk evol=maintenance treino=hypertrophy","maintenance: perfil=maintenance nutri=maintenance evol=maintenance treino=hypertrophy","definition: perfil=definition nutri=definition evol=cutting treino=definition","cutting: perfil=definition nutri=weight_loss evol=cutting treino=hypertrophy","(vazio): perfil=maintenance nutri=maintenance evol=maintenance treino=hypertrophy"]
+   esperado : um único normalizador; força/saúde/corrida como objetivos próprios
+[NÃO-COORDENADO] IN-07b · Existe objetivo secundário/combinado (ex.: hipertrofia + 10 km)?
+   observado: profiles.main_goal (1 valor) + aesthetic_goal (texto); set_goal aceita 7 valores; sem prioridade principal × secundária nem confirmação de conflito
+   esperado : objetivo principal + secundários com prioridade e conflito explicado/confirmado
+set_goal → {
+  ok: true,
+  message: 'Objetivo atualizado para Emagrecimento (Cutting) — macros e calorias recalculados automaticamente.'
+} | perfil: { id: 'u1', main_goal: 'fat_loss', calorie_target: 2900 } | plano: { id: 'p1', user_id: 'u1', is_active: true, goal: 'hypertrophy' }
+[NÃO-COORDENADO] IN-07c · set_goal (Coach) propaga para metas de calorias e plano de treino?
+   observado: {"mensagem":"Objetivo atualizado para Emagrecimento (Cutting) — macros e calorias recalculados automaticamente.","calorie_target_depois":2900,"plano_goal_depois":"hypertrophy"}
+   esperado : recalcular metas (ou deixar pendente explícito) e marcar plano para reavaliação; mensagem fiel ao que foi feito
+[NÃO-COORDENADO] IN-07d · set_goal 'strength' (objetivo comum de natural)
+   observado: {"ok":false,"message":"Objetivo inválido. Use um de: fat_loss, definition, hypertrophy, mass_gain, recomposition, performance, maintenance."}
+   esperado : aceito como objetivo próprio
+
+== 07-mudanca-objetivo: 4 verificações · 0 coordenadas · 4 não coordenadas ==
+################ scripts/methodology-audit/integration/08-coach-portao-idempotencia.ts
+[COORDENADO] AI-08a · Ações aplicadas SEM confirmação no /api/ai-coach
+   observado: ["remember"]
+   esperado : apenas 'remember'
+[NÃO-COORDENADO] AI-08b · 'remember' com limitação física: aplicado sem confirmação e sem virar condição
+   observado: {"clean":"Anotado.","actions":[{"type":"remember","memoryKind":"limitacao","memoryContent":"dor no joelho esquerdo ao agachar"}],"autoAplicado":true}
+   esperado : limitação física → proposta add_physical_condition (com confirmação)
+{
+  after1: {
+    id: 'we1',
+    workout_day_id: 'd1',
+    exercise_id: 'ex1',
+    sets: 3,
+    reps_min: 8,
+    reps_max: 12,
+    pre_deload_sets: 5,
+    deload_active: true,
+    deload_load_kg: null
+  },
+  after2: {
+    id: 'we1',
+    workout_day_id: 'd1',
+    exercise_id: 'ex1',
+    sets: 2,
+    reps_min: 8,
+    reps_max: 12,
+    pre_deload_sets: 3,
+    deload_active: true,
+    deload_load_kg: null
+  }
+}
+[NÃO-COORDENADO] PR-08c · create_deload repetido: séries originais preservadas?
+   observado: {"original":5,"depois1":{"sets":3,"pre":5},"depois2":{"sets":2,"pre":3}}
+   esperado : segunda aplicação é no-op (deload já ativo); pre_deload_sets continua 5
+[NÃO-COORDENADO] PR-08d · adjust_volume +2 tocado duas vezes
+   observado: {"sets":7}
+   esperado : proposta com id único consumida uma vez (5 séries)
+[NÃO-COORDENADO] AI-08e · Agentes sem a identidade (não-Jayme, não inventar números)
+   observado: ["nutricionista","analista","performance","recovery","periodizacao"]
+   esperado : todos os agentes com COACH_IDENTITY
+[NÃO-COORDENADO] AI-08f · Parâmetros numéricos rotulados "EDN" nos prompts (sem fonte)
+   observado: ["treinador: 40-50%; 4-6 semanas; 2x/semana","nutricionista: 1.8-2.4g/kg; 300-500kcal; 200-300kcal; 1-2 dias; 10-14 dias","analista: 0.5kg; 0.5-1%; 1-2kg","performance: 60-70%; 10%; 2x/semana","recovery: ","periodizacao: 22 séries; 5–7 semanas; 40%"]
+   esperado : números do motor ou marcados como referência a confirmar
+[NÃO-COORDENADO] AI-08g · Prompt do Treinador manda "aplicar deload diretamente" (contradiz o portão)?
+   observado: true
+   esperado : prompt alinhado ao portão (propor, não aplicar)
+[NÃO-COORDENADO] AI-08h · Prompts dos especialistas mencionam respeitar condições físicas?
+   observado: [{"k":"nutricionista","conditionsAware":false},{"k":"performance","conditionsAware":false},{"k":"recovery","conditionsAware":false},{"k":"analista","conditionsAware":false}]
+   esperado : todos (o bloco [CONDIÇÕES FÍSICAS] é injetado pela rota, mas só o Treinador tem a regra no prompt)
+[NÃO-COORDENADO] PR-08i · stateVersion muda quando entra uma restrição física?
+   observado: {"v1":2385051528,"v2":2385051528,"iguais":true}
+   esperado : versão monotônica que inclui condições; planos registram a versão de origem
+
+== 08-coach-portao-idempotencia: 9 verificações · 1 coordenadas · 8 não coordenadas ==

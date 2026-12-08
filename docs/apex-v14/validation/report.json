@@ -1,0 +1,4041 @@
+{
+ "gerado_em": "2026-12-01T15:34:58.281Z",
+ "telas": [
+  {
+   "modo": "android",
+   "id": "LOGO",
+   "estado": "proposta",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "LOGO",
+   "estado": "aplicações",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "LOGO",
+   "estado": "antes e depois",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "LOGO",
+   "estado": "construção",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J04",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J04",
+   "estado": "sessão ativa",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J04",
+   "estado": "dia de descanso",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J04",
+   "estado": "primeiro acesso",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J04",
+   "estado": "carregando",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J04",
+   "estado": "dados desatualizados",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J04",
+   "estado": "erro parcial",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J04",
+   "estado": "offline",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J05",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J05",
+   "estado": "dados insuficientes",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J06",
+   "estado": "mês",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J06",
+   "estado": "semana",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J06",
+   "estado": "dia selecionado",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J06",
+   "estado": "interferência",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J06",
+   "estado": "programar treinos",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J06",
+   "estado": "sem plano",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J07",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J07",
+   "estado": "sessão ativa",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J07",
+   "estado": "sem plano",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J07",
+   "estado": "deload ativo",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J07",
+   "estado": "carregando",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J08",
+   "estado": "configuração",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J08",
+   "estado": "gerando",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J08",
+   "estado": "prévia e explicação",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J08",
+   "estado": "erro",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J09",
+   "estado": "escolher",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J09",
+   "estado": "processando",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J09",
+   "estado": "revisão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J09",
+   "estado": "ilegível",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J10",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J10",
+   "estado": "editando",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J10",
+   "estado": "adicionar exercício",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J10",
+   "estado": "substituir exercício",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J10",
+   "estado": "versões",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J11",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J11",
+   "estado": "ajuste sugerido",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J12",
+   "estado": "série atual",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J12",
+   "estado": "mídia aberta",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J12",
+   "estado": "série registrada",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J12",
+   "estado": "série extra",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J12",
+   "estado": "exercício concluído",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J12",
+   "estado": "pausado",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J12",
+   "estado": "isométrico",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J12",
+   "estado": "retomado após fechar",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J12",
+   "estado": "desconforto",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J12",
+   "estado": "offline",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J12",
+   "estado": "sair do treino",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J13",
+   "estado": "contando",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J13",
+   "estado": "pausado em segundo plano",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J13",
+   "estado": "terminou",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J14",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J14",
+   "estado": "salvando",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J14",
+   "estado": "salvo offline",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J15",
+   "estado": "progressão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J15",
+   "estado": "deload sugerido",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J15",
+   "estado": "avaliação de fim de bloco",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J16",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J17",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J17",
+   "estado": "sessão expandida",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J17",
+   "estado": "vazio",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J18",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J18",
+   "estado": "sem resultado",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J18",
+   "estado": "carregando",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J19",
+   "estado": "com mídia",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J19",
+   "estado": "sem mídia",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J19",
+   "estado": "mídia com erro",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J20",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J20",
+   "estado": "sessão ativa",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J20",
+   "estado": "registro manual",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J20",
+   "estado": "sem atividades",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J20",
+   "estado": "sem meta",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J20",
+   "estado": "lixeira",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J21",
+   "estado": "correndo",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J21",
+   "estado": "sinal GPS fraco",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J21",
+   "estado": "permissão negada",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J21",
+   "estado": "pausada",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J21",
+   "estado": "restaurada",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J21",
+   "estado": "voltar pressionado",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J21",
+   "estado": "resumo da corrida",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J22",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J22",
+   "estado": "importada (excluir)",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J22",
+   "estado": "auditoria GPS",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J23",
+   "estado": "pronto",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J23",
+   "estado": "importando",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J23",
+   "estado": "resultado",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J23",
+   "estado": "permissão pendente",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J23",
+   "estado": "só no Android",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J24",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J24",
+   "estado": "sessão ativa",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J24",
+   "estado": "sem registros hoje",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J24",
+   "estado": "sem meta",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J25",
+   "estado": "escolher modo",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J25",
+   "estado": "voz",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J25",
+   "estado": "texto",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J25",
+   "estado": "busca",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J25",
+   "estado": "histórico",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J25",
+   "estado": "câmera negada",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J26",
+   "estado": "consentimento",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J26",
+   "estado": "analisando",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J26",
+   "estado": "itens identificados",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J26",
+   "estado": "não é comida",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J26",
+   "estado": "tempo esgotado",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J26",
+   "estado": "salvo na fila offline",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J27",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J27",
+   "estado": "ajuste proposto",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J27",
+   "estado": "dados insuficientes",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J51",
+   "estado": "plano",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J51",
+   "estado": "timing",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J51",
+   "estado": "nutricionista IA",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J51",
+   "estado": "sem plano",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J28",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J28",
+   "estado": "pouco histórico",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J29",
+   "estado": "registrar peso",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J29",
+   "estado": "antes e depois",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J29",
+   "estado": "conflito de fontes",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J30",
+   "estado": "histórico",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J30",
+   "estado": "lendo relatório",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J30",
+   "estado": "revisão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J30",
+   "estado": "duplicata",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J30",
+   "estado": "comparar",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J31",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J32",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J33",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J33",
+   "estado": "sem condições",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J33",
+   "estado": "sugestão do Coach pendente",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J33",
+   "estado": "adicionar",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J34",
+   "estado": "consentimento",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J34",
+   "estado": "lendo",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J34",
+   "estado": "revisão das orientações",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J34",
+   "estado": "ilegível",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J35",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J36",
+   "estado": "proposta",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J36",
+   "estado": "visualizador",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J37",
+   "estado": "conversa",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J37",
+   "estado": "pergunta pré-preenchida",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J37",
+   "estado": "respondendo",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J37",
+   "estado": "ação proposta",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J37",
+   "estado": "ação aplicada",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J37",
+   "estado": "conversas",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J37",
+   "estado": "erro",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J37",
+   "estado": "offline",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J38",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J38",
+   "estado": "IA indisponível",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J39",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J39",
+   "estado": "conflito",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J39",
+   "estado": "sem dados",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J40",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J40",
+   "estado": "sem relógio",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J41",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J41",
+   "estado": "fora do ranking",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J42",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J42",
+   "estado": "comentários abertos",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J42",
+   "estado": "vazio",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J43",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J44",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J44",
+   "estado": "sem equipe",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J45",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J01",
+   "estado": "landing",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J01",
+   "estado": "entrar",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J01",
+   "estado": "criar conta",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J01",
+   "estado": "recuperar senha",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J01",
+   "estado": "redefinir senha",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J01",
+   "estado": "link inválido",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J01",
+   "estado": "erro de credencial",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J01",
+   "estado": "sessão expirada",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J02",
+   "estado": "notificações",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J02",
+   "estado": "Health Connect",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J02",
+   "estado": "localização",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J02",
+   "estado": "bateria",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J02",
+   "estado": "tudo pronto",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J03",
+   "estado": "básico",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J03",
+   "estado": "objetivos",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J03",
+   "estado": "experiência",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J03",
+   "estado": "rotina",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J03",
+   "estado": "saúde",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J46",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J46",
+   "estado": "excluir conta",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J47",
+   "estado": "atualizado",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J47",
+   "estado": "nova versão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J47",
+   "estado": "baixando",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J47",
+   "estado": "só no Android",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J48",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J49",
+   "estado": "sem conexão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J49",
+   "estado": "enviando pendentes",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J49",
+   "estado": "registro recusado",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J49",
+   "estado": "conflito de sincronização",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J50",
+   "estado": "página não encontrada",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J50",
+   "estado": "erro inesperado",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "J50",
+   "estado": "manutenção",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "MAIS",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "DS",
+   "estado": "tokens",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "DS",
+   "estado": "componentes",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "DS",
+   "estado": "estados",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "GAL",
+   "estado": "jornadas",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "GAL",
+   "estado": "comparativos android",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "android",
+   "id": "GAL",
+   "estado": "comparativos web",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "LOGO",
+   "estado": "proposta",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "LOGO",
+   "estado": "aplicações",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "LOGO",
+   "estado": "antes e depois",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "LOGO",
+   "estado": "construção",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J04",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J04",
+   "estado": "sessão ativa",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J04",
+   "estado": "dia de descanso",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J04",
+   "estado": "primeiro acesso",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J04",
+   "estado": "carregando",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J04",
+   "estado": "dados desatualizados",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J04",
+   "estado": "erro parcial",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J04",
+   "estado": "offline",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J05",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J05",
+   "estado": "dados insuficientes",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J06",
+   "estado": "mês",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J06",
+   "estado": "semana",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J06",
+   "estado": "dia selecionado",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J06",
+   "estado": "interferência",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J06",
+   "estado": "programar treinos",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J06",
+   "estado": "sem plano",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J07",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J07",
+   "estado": "sessão ativa",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J07",
+   "estado": "sem plano",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J07",
+   "estado": "deload ativo",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J07",
+   "estado": "carregando",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J08",
+   "estado": "configuração",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J08",
+   "estado": "gerando",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J08",
+   "estado": "prévia e explicação",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J08",
+   "estado": "erro",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J09",
+   "estado": "escolher",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J09",
+   "estado": "processando",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J09",
+   "estado": "revisão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J09",
+   "estado": "ilegível",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J10",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J10",
+   "estado": "editando",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J10",
+   "estado": "adicionar exercício",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J10",
+   "estado": "substituir exercício",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J10",
+   "estado": "versões",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J11",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J11",
+   "estado": "ajuste sugerido",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J12",
+   "estado": "série atual",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J12",
+   "estado": "mídia aberta",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J12",
+   "estado": "série registrada",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J12",
+   "estado": "série extra",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J12",
+   "estado": "exercício concluído",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J12",
+   "estado": "pausado",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J12",
+   "estado": "isométrico",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J12",
+   "estado": "retomado após fechar",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J12",
+   "estado": "desconforto",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J12",
+   "estado": "offline",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J12",
+   "estado": "sair do treino",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J13",
+   "estado": "contando",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J13",
+   "estado": "pausado em segundo plano",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J13",
+   "estado": "terminou",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J14",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J14",
+   "estado": "salvando",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J14",
+   "estado": "salvo offline",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J15",
+   "estado": "progressão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J15",
+   "estado": "deload sugerido",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J15",
+   "estado": "avaliação de fim de bloco",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J16",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J17",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J17",
+   "estado": "sessão expandida",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J17",
+   "estado": "vazio",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J18",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J18",
+   "estado": "sem resultado",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J18",
+   "estado": "carregando",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J19",
+   "estado": "com mídia",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J19",
+   "estado": "sem mídia",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J19",
+   "estado": "mídia com erro",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J20",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J20",
+   "estado": "sessão ativa",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J20",
+   "estado": "registro manual",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J20",
+   "estado": "sem atividades",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J20",
+   "estado": "sem meta",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J20",
+   "estado": "lixeira",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J21",
+   "estado": "correndo",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J21",
+   "estado": "sinal GPS fraco",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J21",
+   "estado": "permissão negada",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J21",
+   "estado": "pausada",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J21",
+   "estado": "restaurada",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J21",
+   "estado": "voltar pressionado",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J21",
+   "estado": "resumo da corrida",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J22",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J22",
+   "estado": "importada (excluir)",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J22",
+   "estado": "auditoria GPS",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J23",
+   "estado": "pronto",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J23",
+   "estado": "importando",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J23",
+   "estado": "resultado",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J23",
+   "estado": "permissão pendente",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J23",
+   "estado": "só no Android",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J24",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J24",
+   "estado": "sessão ativa",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J24",
+   "estado": "sem registros hoje",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J24",
+   "estado": "sem meta",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J25",
+   "estado": "escolher modo",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J25",
+   "estado": "voz",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J25",
+   "estado": "texto",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J25",
+   "estado": "busca",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J25",
+   "estado": "histórico",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J25",
+   "estado": "câmera negada",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J26",
+   "estado": "consentimento",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J26",
+   "estado": "analisando",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J26",
+   "estado": "itens identificados",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J26",
+   "estado": "não é comida",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J26",
+   "estado": "tempo esgotado",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J26",
+   "estado": "salvo na fila offline",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J27",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J27",
+   "estado": "ajuste proposto",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J27",
+   "estado": "dados insuficientes",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J51",
+   "estado": "plano",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J51",
+   "estado": "timing",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J51",
+   "estado": "nutricionista IA",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J51",
+   "estado": "sem plano",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J28",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J28",
+   "estado": "pouco histórico",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J29",
+   "estado": "registrar peso",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J29",
+   "estado": "antes e depois",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J29",
+   "estado": "conflito de fontes",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J30",
+   "estado": "histórico",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J30",
+   "estado": "lendo relatório",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J30",
+   "estado": "revisão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J30",
+   "estado": "duplicata",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J30",
+   "estado": "comparar",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J31",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J32",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J33",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J33",
+   "estado": "sem condições",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J33",
+   "estado": "sugestão do Coach pendente",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J33",
+   "estado": "adicionar",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J34",
+   "estado": "consentimento",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J34",
+   "estado": "lendo",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J34",
+   "estado": "revisão das orientações",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J34",
+   "estado": "ilegível",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J35",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J36",
+   "estado": "proposta",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J36",
+   "estado": "visualizador",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J37",
+   "estado": "conversa",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J37",
+   "estado": "pergunta pré-preenchida",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J37",
+   "estado": "respondendo",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J37",
+   "estado": "ação proposta",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J37",
+   "estado": "ação aplicada",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J37",
+   "estado": "conversas",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J37",
+   "estado": "erro",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J37",
+   "estado": "offline",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J38",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J38",
+   "estado": "IA indisponível",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J39",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J39",
+   "estado": "conflito",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J39",
+   "estado": "sem dados",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J40",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J40",
+   "estado": "sem relógio",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J41",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J41",
+   "estado": "fora do ranking",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J42",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J42",
+   "estado": "comentários abertos",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J42",
+   "estado": "vazio",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J43",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J44",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J44",
+   "estado": "sem equipe",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J45",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J01",
+   "estado": "landing",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J01",
+   "estado": "entrar",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J01",
+   "estado": "criar conta",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J01",
+   "estado": "recuperar senha",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J01",
+   "estado": "redefinir senha",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J01",
+   "estado": "link inválido",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J01",
+   "estado": "erro de credencial",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J01",
+   "estado": "sessão expirada",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J02",
+   "estado": "notificações",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J02",
+   "estado": "Health Connect",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J02",
+   "estado": "localização",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J02",
+   "estado": "bateria",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J02",
+   "estado": "tudo pronto",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J03",
+   "estado": "básico",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J03",
+   "estado": "objetivos",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J03",
+   "estado": "experiência",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J03",
+   "estado": "rotina",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J03",
+   "estado": "saúde",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J46",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J46",
+   "estado": "excluir conta",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J47",
+   "estado": "atualizado",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J47",
+   "estado": "nova versão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J47",
+   "estado": "baixando",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J47",
+   "estado": "só no Android",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J48",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J49",
+   "estado": "sem conexão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J49",
+   "estado": "enviando pendentes",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J49",
+   "estado": "registro recusado",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J49",
+   "estado": "conflito de sincronização",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J50",
+   "estado": "página não encontrada",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J50",
+   "estado": "erro inesperado",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "J50",
+   "estado": "manutenção",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "MAIS",
+   "estado": "padrão",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "DS",
+   "estado": "tokens",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "DS",
+   "estado": "componentes",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "DS",
+   "estado": "estados",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "GAL",
+   "estado": "jornadas",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "GAL",
+   "estado": "comparativos android",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  },
+  {
+   "modo": "web",
+   "id": "GAL",
+   "estado": "comparativos web",
+   "overflow": 0,
+   "btns": 0,
+   "inputs": 0,
+   "small": 0,
+   "tiny": 0
+  }
+ ],
+ "larguras_extra": [
+  {
+   "largura": 320,
+   "telas_com_overflow": []
+  },
+  {
+   "largura": 360,
+   "telas_com_overflow": []
+  },
+  {
+   "largura": 390,
+   "telas_com_overflow": []
+  },
+  {
+   "largura": 768,
+   "telas_com_overflow": []
+  },
+  {
+   "largura": 1024,
+   "telas_com_overflow": []
+  },
+  {
+   "largura": 1920,
+   "telas_com_overflow": []
+  }
+ ],
+ "erros_js": [],
+ "resumo": {
+  "capturas": 400,
+  "overflow": 0,
+  "botoes_sem_nome": 0,
+  "campos_sem_rotulo": 0,
+  "textos_menores_11px": 0,
+  "alvos_menores_24px": 0,
+  "erros_js": 0
+ }
+}
