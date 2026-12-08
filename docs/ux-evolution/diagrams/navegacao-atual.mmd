@@ -1,0 +1,24 @@
+%% Navegação atual — main@dd873e5 (src/components/layout/nav-config.ts, bottom-nav.tsx, header.tsx, mobile-drawer.tsx)
+flowchart TB
+  subgraph Mobile["Celular: barra inferior (bottom-nav.tsx:11-16)"]
+    B1[Início] --- B2[Treinos] --- B3[Coach] --- B4[Evolução] --- B5[Mais ≡]
+  end
+  H[Header ☰ hambúrguer\nheader.tsx:21] -->|mesma gaveta| D
+  B5 -->|mesma gaveta| D
+  subgraph D["Gaveta 'Mais' = sidebar Web (nav-config.ts: 9 grupos, 18 itens)"]
+    G1[Hoje: Início, Calendário]
+    G2[Treino: Treinos, Exercícios, Histórico]
+    G3[Endurance: Cardio]
+    G4[Nutrição: Nutrição]
+    G5[Corpo e evolução: Evolução]
+    G6[Saúde: Condições físicas]
+    G7[Coach e dados: Coach EDN, Central de Dados]
+    G8[Comunidade: Feed, Ranking, Equipes, Desafios, Conquistas]
+    G9[Conta: Perfil, Atualizações]
+  end
+  G2 --> T1["/app/treinos/[id] (detalhe, sem edição)"]
+  T1 --> T2["/app/treinos/[id]/executar"]
+  G2 -. só por atalho .-> T3["/app/treinos/importar"]
+  X["/app/debug/health (sem link, sem guarda)"]
+  G9 -->|"Atualizar peso"| G5
+  G5 -->|abre aba Bioimpedância| BIO["Registrar Bioimpedância (11 campos)"]

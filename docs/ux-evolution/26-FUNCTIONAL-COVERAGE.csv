@@ -1,0 +1,211 @@
+﻿ID;Domínio;Funcionalidade;Preservada na proposta;Tipo de mudança;Onde fica na nova arquitetura;Exige aprovação (motor/dados/contrato);Teste de regressão (27);Mockup/Protótipo (21/22/23);Observação
+F-001;Acesso;Landing pública;Sim;Nenhuma (preservar);Acesso (fora do app);Não;R-01 Acesso;J15;
+F-002;Acesso;Login por e-mail e senha;Sim;Nenhuma (preservar);Acesso (fora do app);Não;R-01 Acesso;J15;
+F-003;Acesso;Entrar/cadastrar com Google;Sim;Correção de defeito;Acesso (fora do app);Não;R-01 Acesso;J15;"18: OAuth sem rota /auth/callback (P0 provável, validar); WebView bloqueia OAuth embutido"
+F-004;Acesso;Criar conta;Sim;Nenhuma (preservar);Acesso (fora do app);Não;R-01 Acesso;J15;
+F-005;Acesso;Solicitar recuperação de senha;Sim;Nenhuma (preservar);Acesso (fora do app);Não;R-01 Acesso;J15;
+F-006;Acesso;Redefinir senha pelo link;Sim;Nenhuma (preservar);Acesso (fora do app);Não;R-01 Acesso;J15;
+F-007;Acesso;Proteção de rotas e sessão expirada;Sim;Correção de defeito;Acesso (fora do app);Não;R-01 Acesso;J15;18: redirectTo ignorado no login
+F-008;Conta;Sair da conta;Sim;Nenhuma (preservar);Mais › Perfil;Não;R-02 Perfil;J15;
+F-009;Conta;Excluir conta;Sim;Correção de defeito;Mais › Perfil;Não;R-02 Perfil;J15;"18: 500/401 ainda desloga e mostra tela inicial (falso ""excluída"")"
+F-010;Conta;Anamnese/perfil em 5 abas;Sim;Interação;Mais › Perfil;Não;R-02 Perfil;J15;"18: sem wizard; gate 80 % sem lista do que falta; texto contradiz 412"
+F-011;Conta;Prioridades musculares;Sim;Nenhuma (preservar);Mais › Perfil;Não;R-02 Perfil;J15;
+F-012;Conta;Preferências de exercícios no perfil;Sim;Nenhuma (preservar);Mais › Perfil;Não;R-02 Perfil;J15;
+F-013;Conta;Foto de perfil;Sim;Nenhuma (preservar);Mais › Perfil;Não;R-02 Perfil;J15;
+F-014;Conta;Peso canônico no perfil;Sim;Correção de defeito;"Início › card Peso / ""+"" › Registrar peso";Não;R-02 Perfil;J15;"11: ""Atualizar peso"" abre Registrar Bioimpedância"
+F-015;Conta;Aparecer no ranking público;Sim;Nenhuma (preservar);Mais › Perfil;Não;R-02 Perfil;J15;
+F-016;Conta;Preferências de notificação;Sim;Nenhuma (preservar);Mais › Perfil;Não;R-02 Perfil;J15;"18: toggles ""Desafio perto do prazo"" e ""Subiu de nível"" não consumidos"
+F-017;Navegação;Navegação principal;Sim;Interação / arquitetura;"Barra: Início · Treinos · Calendário · Nutrição · Mais + ""+""";Não;R-03 Navegação;J01;"04: Nutrição e Calendário fora da barra; ☰ e Mais abrem o mesmo menu; header sempre ""Coach EDN"""
+F-018;Navegação;Barra de sessão ativa;Sim;Nenhuma (preservar);Shell (barra inferior / sidebar);Não;R-03 Navegação;J01;
+F-019;Navegação;Modo imersivo da execução;Sim;Nenhuma (preservar);Shell (barra inferior / sidebar);Não;R-03 Navegação;J01;
+F-020;Hoje;Saudação e atalho Novo treino;Sim;Correção de defeito;Início;Não;R-04 Início;J01;"04: ""Ver plano"" leva à lista; duplo CTA Iniciar; dois cálculos de ""hoje"" (UTC × local)"
+F-021;Hoje;Treino de hoje;Sim;Interação / arquitetura;Início;Não;R-04 Início;J01;04: lógica de dia duplicada
+F-022;Hoje;Faixa semanal;Sim;Nenhuma (preservar);Início;Não;R-04 Início;J01;
+F-023;Hoje;Primeiros passos;Sim;Nenhuma (preservar);Início;Não;R-04 Início;J01;
+F-024;Hoje;Indicadores com contexto;Sim;Interação;Início;Não;R-04 Início;J01;"04: StatsCards não clicáveis; peso de 3 fontes vs composição corporal da bio"
+F-025;Hoje;Central do Atleta (EDN 360);Sim;Só visual / texto;Início;Não;R-04 Início;J01;"04: 5 pontuações e até 6 próximas ações concorrentes; jargão AOS/Working/RIR"
+F-026;Hoje;Próxima melhor ação → Coach;Sim;Só visual / texto;Início;Não;R-04 Início;J01;"04: rótulo ""Aplicar"" envia prompt sozinho"
+F-027;Hoje;Ponto fraco muscular → especializar;Sim;Nenhuma (preservar);Início;Não;R-04 Início;J01;
+F-028;Hoje;Briefing diário;Sim;Interação / arquitetura;Início;Não;R-04 Início;J01;"04/17: concorre com NBA; dangerouslySetInnerHTML"
+F-029;Hoje;Painel de 3 camadas e alertas;Sim;Só visual / texto;Início;Não;R-04 Início;J01;"04: duplo colapso; ""Camada 1/2/3""; sem aria-expanded"
+F-030;Hoje;Card de condições ativas;Sim;Nenhuma (preservar);Início;Não;R-04 Início;J01;
+F-031;Hoje;Composição corporal no dashboard;Sim;Correção de defeito;Início;Não;R-04 Início;J01;11: mostra peso da bio sem data
+F-032;Hoje;Análise detalhada recolhível;Sim;Nenhuma (preservar);Início;Não;R-04 Início;J01;
+F-033;Força;Listar e ativar planos;Sim;Interação;Treinos;Não;R-05 Treinos;J04/J05;"12: 2º plano nasce inativo; sem arquivar/desativar"
+F-034;Força;Criar plano;Sim;Nenhuma (preservar);Treinos;Não;R-05 Treinos;J04/J05;"12: plano nasce vazio; 7–8 etapas até ter exercícios"
+F-035;Força;Detalhe do plano;Sim;Mudança funcional;Treinos;Sim;R-05 Treinos;J04/J05;"12 P0: ""Editar plano"" não edita nada (séries/reps/descanso/ordem/nome)"
+F-036;Força;Montar treino com o Coach EDN;Sim;Correção de defeito;Treinos;Não;R-05 Treinos;J04/J05;"12 P1: ""Substituir"" marcado por padrão apaga tudo; prévia não editável"
+F-037;Força;Explicação da geração;Sim;Nenhuma (preservar);Treinos;Não;R-05 Treinos;J04/J05;
+F-038;Força;Adicionar exercício ao dia;Sim;Interação;Treinos;Não;R-05 Treinos;J04/J05;12: min/max não validados
+F-039;Força;Remover exercício do dia;Sim;Correção de defeito;Treinos;Não;R-05 Treinos;J04/J05;12 P1: ícone sem rótulo, sem confirmação, sem desfazer, erro não tratado
+F-040;Força;Excluir plano;Sim;Correção de defeito;Treinos;Não;R-05 Treinos;J04/J05;"12 P1: ícone sem texto/aria-label; diálogo diz que remove treinos mas sessões ficam"
+F-041;Força;Curtir/não curtir exercício no plano;Sim;Nenhuma (preservar);Treinos;Não;R-05 Treinos;J04/J05;
+F-042;Força;Progressão automática sugerida;Sim;Correção de defeito;Treinos;Não;R-05 Treinos;J04/J05;"12 P1: ""Aplicar"" só mostra toast, não grava"
+F-043;Força;Evolução do treino (no plano);Sim;Nenhuma (preservar);Treinos;Não;R-05 Treinos;J04/J05;
+F-044;Força;Agendar treinos / gerar plano completo;Sim;Nenhuma (preservar);Treinos;Não;R-05 Treinos;J04/J05;
+F-045;Força;Deload;Sim;Nenhuma (preservar);Treinos;Não;R-05 Treinos;J04/J05;"Termo ""deload"" exposto"
+F-046;Execução;Pré-treino com prontidão automática;Sim;Correção de defeito;Treinos › Executar;Não;R-06 Execução;J06;"12: ""Prontidão N/100"", ""Working −N%"", ""RIR ≥""; definição errada de RIR"
+F-047;Execução;Cronômetro com pausar/retomar/encerrar;Sim;Nenhuma (preservar);Treinos › Executar;Não;R-06 Execução;J06;
+F-048;Execução;Navegar entre exercícios;Sim;Nenhuma (preservar);Treinos › Executar;Não;R-06 Execução;J06;
+F-049;Execução;Registrar série;Sim;Interação;Treinos › Executar;Não;R-06 Execução;J06;12: histórico da última vez não aparece
+F-050;Execução;Desfazer série concluída;Sim;Nenhuma (preservar);Treinos › Executar;Não;R-06 Execução;J06;
+F-051;Execução;Carga sugerida por série;Sim;Nenhuma (preservar);Treinos › Executar;Não;R-06 Execução;J06;
+F-052;Execução;Tipo de série;Sim;Nenhuma (preservar);Treinos › Executar;Não;R-06 Execução;J06;12 P2: técnica só por toque longo
+F-053;Execução;Adicionar série dinâmica;Sim;Nenhuma (preservar);Treinos › Executar;Não;R-06 Execução;J06;
+F-054;Execução;Remover série adicionada;Sim;Nenhuma (preservar);Treinos › Executar;Não;R-06 Execução;J06;
+F-055;Execução;Salvar estrutura no plano;Sim;Correção de defeito;Treinos › Executar;Não;R-06 Execução;J06;"12 P2: target_rir gravado do relatado; técnica não gravada"
+F-056;Execução;Exercício isométrico;Sim;Nenhuma (preservar);Treinos › Executar;Não;R-06 Execução;J06;
+F-057;Execução;Dica do Coach por exercício;Sim;Nenhuma (preservar);Treinos › Executar;Não;R-06 Execução;J06;
+F-058;Execução;Análise do Coach ao concluir exercício;Sim;Nenhuma (preservar);Treinos › Executar;Não;R-06 Execução;J06;
+F-059;Execução;FC ao vivo do relógio;Sim;Nenhuma (preservar);Treinos › Executar;Não;R-06 Execução;J06;
+F-060;Execução;Persistência e retomada do treino;Sim;Nenhuma (preservar);Treinos › Executar;Não;R-06 Execução;J06;
+F-061;Execução;Timer de descanso adaptativo;Sim;Interação;Treinos › Executar;Não;R-06 Execução;J06;"12 P3: sem pausar; 3 motivos; doc desatualizado"
+F-062;Execução;Resumo pós-treino;Sim;Nenhuma (preservar);Treinos › Executar;Não;R-06 Execução;J06;
+F-063;Execução;Registrar desconforto pós-treino;Sim;Correção de defeito;Treinos › Executar;Não;R-06 Execução;J06;"18 P1: cada toque insere uma linha (duplica); fora da fila offline"
+F-064;Execução;Salvar ou descartar treino;Sim;Interação;Treinos › Executar;Não;R-06 Execução;J06;12: Descartar com window.confirm
+F-065;Execução;Sair da execução;Sim;Nenhuma (preservar);Treinos › Executar;Não;R-06 Execução;J06;
+F-066;Exercícios;Biblioteca com busca e filtros;Sim;Nenhuma (preservar);Treinos › Biblioteca;Não;R-05 Treinos;J05;12: filtros sem antebraço/corpo todo
+F-067;Exercícios;Favoritos locais;Sim;Mudança funcional;Treinos › Biblioteca;Sim;R-05 Treinos;J05;12 P3: favoritos em localStorage, separados do 👍/👎
+F-068;Exercícios;Detalhe do exercício;Sim;Nenhuma (preservar);Treinos › Biblioteca;Não;R-05 Treinos;J05;"12: 0/134 animações aprovadas; fallback textual"
+F-069;Histórico;Histórico de sessões de força;Sim;Mudança funcional;Treinos › Histórico (Web: Acompanhamento › Histórico);Sim;R-07 Histórico;J07;"12 P0: não há excluir sessão; sem filtro/busca; músculo em inglês"
+F-070;Histórico;Detalhe da sessão no histórico;Sim;Nenhuma (preservar);Treinos › Histórico (Web: Acompanhamento › Histórico);Não;R-07 Histórico;J07;
+F-071;Planejamento;Calendário mensal;Sim;Interação;Calendário (barra inferior);Não;R-08 Calendário;J08/J09;"13: sem visão Dia; tudo cardio em laranja; painel abaixo da grade"
+F-072;Planejamento;Detalhe do dia;Sim;Correção de defeito;Calendário;Não;R-08 Calendário;J08/J09;"13 P2: cardio realizado duplicado no painel; sem editar ocorrência"
+F-073;Planejamento;Plano completo: cardio e nutrição por dia;Sim;Nenhuma (preservar);Calendário;Não;R-08 Calendário;J08/J09;
+F-074;Planejamento;Semana do atleta, linha do tempo e interferência;Sim;Nenhuma (preservar);Calendário;Não;R-08 Calendário;J08/J09;
+F-075;Planejamento;Consistência e recuperação;Sim;Nenhuma (preservar);Calendário;Não;R-08 Calendário;J08/J09;
+F-076;Cardio;Visão geral do cardio;Sim;Nenhuma (preservar);Mais › Cardio e corrida (Web: Acompanhamento);Não;R-09 Cardio;J12;
+F-077;Cardio;Registrar atividade manual;Sim;Interação / arquitetura;Mais › Cardio e corrida (Web: Acompanhamento);Não;R-09 Cardio;J12;"15 P1: sem data/hora; 13 rótulos vs 78 modalidades; duração 0 aceita"
+F-078;Cardio;Corrida GPS ao vivo;Sim;Nenhuma (preservar);Mais › Cardio e corrida (Web: Acompanhamento);Não;R-09 Cardio;J12;15: grava sempre type Corrida
+F-079;Cardio;Pausar, retomar e finalizar corrida;Sim;Nenhuma (preservar);Mais › Cardio e corrida (Web: Acompanhamento);Não;R-09 Cardio;J12;
+F-080;Cardio;Retomar corrida interrompida;Sim;Correção de defeito;Mais › Cardio e corrida (Web: Acompanhamento);Não;R-09 Cardio;J12;"15 P2: bloco ""Corrida não finalizada"" é código morto (setResumable nunca setado)"
+F-081;Cardio;Voltar do Android durante a corrida;Sim;Nenhuma (preservar);Mais › Cardio e corrida (Web: Acompanhamento);Não;R-09 Cardio;J12;
+F-082;Cardio;Resumo da corrida;Sim;Correção de defeito;Mais › Cardio e corrida (Web: Acompanhamento);Não;R-09 Cardio;J12;15 P2: calorias do resumo diferem das salvas
+F-083;Cardio;Replay da rota;Sim;Nenhuma (preservar);Mais › Cardio e corrida (Web: Acompanhamento);Não;R-09 Cardio;J12;
+F-084;Cardio;Detalhe da atividade;Sim;Nenhuma (preservar);Mais › Cardio e corrida (Web: Acompanhamento);Não;R-09 Cardio;J12;
+F-085;Cardio;Exportar vídeo/imagem para Story;Sim;Nenhuma (preservar);Mais › Cardio e corrida (Web: Acompanhamento);Não;R-09 Cardio;J12;
+F-086;Cardio;Importar corridas do relógio;Sim;Interação / arquitetura;Mais › Cardio e corrida (Web: Acompanhamento);Não;R-09 Cardio;J12;"15 P1: Strava só dentro deste modal; na web fecha antes"
+F-087;Cardio;Excluir corrida;Sim;Correção de defeito;Mais › Cardio e corrida (Web: Acompanhamento);Não;R-09 Cardio;J12;"15 P1: lixo no Histórico só marca; modal só no detalhe"
+F-088;Cardio;Restaurar ou excluir definitivamente;Sim;Interação;Mais › Cardio e corrida (Web: Acompanhamento);Não;R-09 Cardio;J12;15 P3: confirm() nativo
+F-089;Cardio;Análise do Coach de cardio;Sim;Nenhuma (preservar);Mais › Cardio e corrida (Web: Acompanhamento);Não;R-09 Cardio;J12;
+F-090;Cardio;Inteligência de cardio;Sim;Só visual / texto;Mais › Cardio e corrida (Web: Acompanhamento);Não;R-09 Cardio;J12;15: ACWR, Z2, au, phase cru
+F-091;Cardio;Autopilot de cardio;Sim;Nenhuma (preservar);Mais › Cardio e corrida (Web: Acompanhamento);Não;R-09 Cardio;J12;
+F-092;Cardio;Projeção de tempo de prova;Sim;Nenhuma (preservar);Mais › Cardio e corrida (Web: Acompanhamento);Não;R-09 Cardio;J12;
+F-093;Cardio;Fila de enriquecimento de FC;Sim;Nenhuma (preservar);Mais › Cardio e corrida (Web: Acompanhamento);Não;R-09 Cardio;J12;
+F-094;Nutrição;Painel do dia;Sim;Interação;Nutrição (barra inferior);Não;R-10 Nutrição;J10/J11;"14: loading nunca renderizado; card do Início não é link"
+F-095;Nutrição;Abrir registro e escolher refeição;Sim;Correção de defeito;Nutrição;Não;R-10 Nutrição;J10/J11;"14 P0 (confirmar): 2ª abertura mostra tela da refeição anterior; linhas novas ocultas; refeição padrão sempre Almoço"
+F-096;Nutrição;Registrar refeição por foto;Sim;Nenhuma (preservar);Nutrição;Não;R-10 Nutrição;J10/J11;
+F-097;Nutrição;Registrar refeição por voz;Sim;Nenhuma (preservar);Nutrição;Não;R-10 Nutrição;J10/J11;
+F-098;Nutrição;Registrar refeição por texto;Sim;Correção de defeito;Nutrição;Não;R-10 Nutrição;J10/J11;"14 P2: botão Texto acima do campo; Enter não envia"
+F-099;Nutrição;Buscar alimento na base;Sim;Nenhuma (preservar);Nutrição;Não;R-10 Nutrição;J10/J11;
+F-100;Nutrição;Editar porções e remover itens;Sim;Correção de defeito;Nutrição;Não;R-10 Nutrição;J10/J11;"14 P2: unidade troca sem converter; fração só para embalagem; rótulos crus colher_sopa"
+F-101;Nutrição;Refeições habituais;Sim;Mudança funcional;Nutrição;Sim;R-10 Nutrição;J10/J11;"14: só templates; sem recentes/favoritos"
+F-102;Nutrição;Salvar refeição;Sim;Mudança funcional;Nutrição;Sim;R-10 Nutrição;J10/J11;"14 P1: sempre hoje/agora; sem retroativo"
+F-103;Nutrição;Registrar peso;Sim;Interação / arquitetura;Nutrição;Não;R-10 Nutrição;J10/J11;"11: grava body_weight_logs com upsert por dia; não recalcula"
+F-104;Nutrição;Decisão nutricional única;Sim;Nenhuma (preservar);Nutrição;Não;R-10 Nutrição;J10/J11;
+F-105;Nutrição;Metas automáticas (autopilot);Sim;Correção de defeito;Nutrição;Não;R-10 Nutrição;J10/J11;"14 P1: nova meta ""aguarda confirmação"" sem botão (AutopilotCard não renderizado na Nutrição)"
+F-106;Nutrição;Simulador de ajustes;Sim;Nenhuma (preservar);Nutrição;Não;R-10 Nutrição;J10/J11;
+F-107;Nutrição;Consistência alimentar;Sim;Nenhuma (preservar);Nutrição;Não;R-10 Nutrição;J10/J11;
+F-108;Nutrição;Calibração metabólica;Sim;Só visual / texto;Nutrição;Não;R-10 Nutrição;J10/J11;"Termo ""Calibração metabólica"", ""TDEE real"""
+F-109;Nutrição;Nutricionista IA;Sim;Correção de defeito;Nutrição;Não;R-10 Nutrição;J10/J11;"14 P1: metas divergentes (sem meta confirmada; peso padrão 80); aba padrão vazia; sem botão de ação"
+F-110;Nutrição;Plano nutricional;Sim;Nenhuma (preservar);Nutrição;Não;R-10 Nutrição;J10/J11;
+F-111;Nutrição;Refeições do plano;Sim;Correção de defeito;Nutrição;Não;R-10 Nutrição;J10/J11;"14 P2: estado vazio cita ""+ Refeição"" que não existe; modal morto"
+F-112;Nutrição;Evolução de peso na nutrição;Sim;Nenhuma (preservar);Nutrição;Não;R-10 Nutrição;J10/J11;
+F-113;Nutrição;Timing de nutrientes;Sim;Nenhuma (preservar);Nutrição;Não;R-10 Nutrição;J10/J11;
+F-114;Nutrição;Decisões da IA (nutrição);Sim;Nenhuma (preservar);Nutrição;Não;R-10 Nutrição;J10/J11;
+F-115;Nutrição;Nutrition Score e histórico;Sim;Nenhuma (preservar);Nutrição;Não;R-10 Nutrição;J10/J11;"""Nutrition Score"""
+F-116;Evolução;Registrar bioimpedância manual;Sim;Nenhuma (preservar);Mais › Evolução (Web: Acompanhamento);Não;R-11 Evolução;J13;"11: aceita só peso; é o único caminho que recalcula nutrição"
+F-117;Evolução;Importar bioimpedância por foto/PDF;Sim;Nenhuma (preservar);Mais › Evolução (Web: Acompanhamento);Não;R-11 Evolução;J13;
+F-118;Evolução;Aba Bioimpedância;Sim;Nenhuma (preservar);Mais › Evolução (Web: Acompanhamento);Não;R-11 Evolução;J13;
+F-119;Evolução;Aba Peso;Sim;Correção de defeito;Mais › Evolução (Web: Acompanhamento);Não;R-11 Evolução;J13;"11 P0: cabeçalho usa bio sem comparar datas; ignora body_weight_logs"
+F-120;Evolução;Medidas corporais;Sim;Correção de defeito;Mais › Evolução (Web: Acompanhamento);Não;R-11 Evolução;J13;"11: não envia date (UTC); não recalcula"
+F-121;Evolução;Aba Volume;Sim;Nenhuma (preservar);Mais › Evolução (Web: Acompanhamento);Não;R-11 Evolução;J13;
+F-122;Evolução;Aba Performance;Sim;Nenhuma (preservar);Mais › Evolução (Web: Acompanhamento);Não;R-11 Evolução;J13;
+F-123;Evolução;Relatório semanal IA;Sim;Nenhuma (preservar);Mais › Evolução (Web: Acompanhamento);Não;R-11 Evolução;J13;
+F-124;Evolução;Estado atual do atleta;Sim;Nenhuma (preservar);Mais › Evolução (Web: Acompanhamento);Não;R-11 Evolução;J13;16: quatro motores de projeção na mesma tela
+F-125;Evolução;Painel de inteligência da evolução;Sim;Nenhuma (preservar);Mais › Evolução (Web: Acompanhamento);Não;R-11 Evolução;J13;
+F-126;Evolução;Aba Inteligência;Sim;Nenhuma (preservar);Mais › Evolução (Web: Acompanhamento);Não;R-11 Evolução;J13;
+F-127;Evolução;Avaliação do bloco atual;Sim;Nenhuma (preservar);Mais › Evolução (Web: Acompanhamento);Não;R-11 Evolução;J13;
+F-128;Evolução;Projeções comparadas e ação recomendada;Sim;Correção de defeito;Mais › Evolução (Web: Acompanhamento);Não;R-11 Evolução;J13;16 P2: taxa ×2 rotulada kg/semana
+F-129;Evolução;Digital Twin 'E se…';Sim;Correção de defeito;Mais › Evolução (Web: Acompanhamento);Não;R-11 Evolução;J13;"16 P2: leanKg = massa muscular esquelética; usa só bio"
+F-130;Saúde;Listar condições físicas;Sim;Nenhuma (preservar);Mais › Condições físicas (Web: Acompanhamento);Não;R-12 Condições;J15;
+F-131;Saúde;Adicionar condição manual;Sim;Interação;Mais › Condições físicas (Web: Acompanhamento);Não;R-12 Condições;J15;"18 P2: modal sem role/Esc/focus trap; sem editar"
+F-132;Saúde;Analisar documento médico;Sim;Correção de defeito;Mais › Condições físicas (Web: Acompanhamento);Não;R-12 Condições;J15;"18 P1: input hidden inacessível; LGPD via window.confirm"
+F-133;Saúde;Remover condição;Sim;Nenhuma (preservar);Mais › Condições físicas (Web: Acompanhamento);Não;R-12 Condições;J15;
+F-134;Saúde;Restrições aplicadas ao treino;Sim;Mudança funcional;Mais › Condições físicas (Web: Acompanhamento);Sim;R-12 Condições;J15;18 P2: execução não avisa exercício restrito quando o plano já existe
+F-135;Dados;Central de Dados;Sim;Nenhuma (preservar);Mais › Central de Dados (Web: Inteligência);Não;R-13 Dados;J13;"16: sem método/histórico/ação; quebra de tendência sem confirmar"
+F-136;Dados;Resolver divergência de fontes;Sim;Correção de defeito;Mais › Central de Dados (Web: Inteligência);Não;R-13 Dados;J13;11 P1: confirmar grava em athlete_measurements que as telas não leem
+F-137;Dados;Atualização em tempo real;Sim;Nenhuma (preservar);Mais › Central de Dados (Web: Inteligência);Não;R-13 Dados;J13;
+F-138;Dados;Diagnóstico Health Connect (rota oculta);Sim;Interação / arquitetura;Mais › Central de Dados (Web: Inteligência);Não;R-13 Dados;J13;"04: acessível a qualquer logado; chave da fila errada"
+F-139;Dados;Sincronização automática de métricas do relógio;Sim;Interação / arquitetura;Mais › Central de Dados (Web: Inteligência);Não;R-13 Dados;J13;"15/18: componente WearableAutoSync órfão; sync silenciosa"
+F-140;Coach IA;Chat com o Coach EDN;Sim;Correção de defeito;Ícone no cabeçalho + Mais;Não;R-14 Coach;J14;"17 P1: roteador anulado pelo agentHint; erros de infraestrutura ao usuário"
+F-141;Coach IA;Atalhos e notificações in-app no Coach;Sim;Nenhuma (preservar);Ícone Coach no cabeçalho + botões contextuais + Mais (Web: Inteligência);Não;R-14 Coach;J14;
+F-142;Coach IA;Pergunta pré-preenchida (?ask=);Sim;Correção de defeito;Ícone Coach no cabeçalho + botões contextuais + Mais (Web: Inteligência);Não;R-14 Coach;J14;17 P3: ?ask= fica na URL e reenvia ao recarregar
+F-143;Coach IA;Histórico de conversas;Sim;Nenhuma (preservar);Ícone Coach no cabeçalho + botões contextuais + Mais (Web: Inteligência);Não;R-14 Coach;J14;
+F-144;Coach IA;Excluir conversa e limpar histórico;Sim;Nenhuma (preservar);Ícone Coach no cabeçalho + botões contextuais + Mais (Web: Inteligência);Não;R-14 Coach;J14;
+F-145;Coach IA;Importar ficha de treino (foto/PDF);Sim;Nenhuma (preservar);Ícone Coach no cabeçalho + botões contextuais + Mais (Web: Inteligência);Não;R-14 Coach;J14;
+F-146;Coach IA;Ações aplicadas pelo Coach;Sim;Correção de defeito;Ícone Coach no cabeçalho + botões contextuais + Mais (Web: Inteligência);Não;R-14 Coach;J14;"17 P2: cartões somem ao reabrir conversa; prompt diz ""✅ Aplicado"""
+F-147;Coach IA;Aplicar ação recomendada em 1 toque;Sim;Mudança funcional;Ícone Coach no cabeçalho + botões contextuais + Mais (Web: Inteligência);Sim;R-14 Coach;J14;"/api/apply-action sem confirmação; add_cardio_goal stub; deload 50 % fixo"
+F-148;Coach IA;Substituir exercício;Sim;Nenhuma (preservar);Ícone Coach no cabeçalho + botões contextuais + Mais (Web: Inteligência);Não;R-14 Coach;J14;12 P1: trocar exercício só pelo chat
+F-149;Coach IA;Alterar cardio recomendado do calendário;Sim;Nenhuma (preservar);Ícone Coach no cabeçalho + botões contextuais + Mais (Web: Inteligência);Não;R-14 Coach;J14;
+F-150;Comunidade;Feed de atividades;Sim;Nenhuma (preservar);Mais › Comunidade;Não;R-15 Comunidade;—;
+F-151;Comunidade;Curtir atividade;Sim;Nenhuma (preservar);Mais › Comunidade;Não;R-15 Comunidade;—;
+F-152;Comunidade;Comentar atividade;Sim;Nenhuma (preservar);Mais › Comunidade;Não;R-15 Comunidade;—;
+F-153;Comunidade;Ranking semanal/mensal;Sim;Interação;Mais › Comunidade;Não;R-15 Comunidade;—;18 P2: refresh_leaderboards_now a cada visita
+F-154;Comunidade;Equipes: entrar e sair;Sim;Nenhuma (preservar);Mais › Comunidade;Não;R-15 Comunidade;—;
+F-155;Comunidade;Criar equipe e convite por código;Sim;Correção de defeito;Mais › Comunidade;Não;R-15 Comunidade;—;"18 P2: sem loading (duplo envio); sem pública/privada; dono pode sair"
+F-156;Comunidade;Gerar desafios pessoais;Sim;Correção de defeito;Mais › Comunidade;Não;R-15 Comunidade;—;"18 P1: desativa desafios antes da IA; perde se falhar"
+F-157;Comunidade;Participar de desafio e ganhar XP;Sim;Mudança funcional;Mais › Comunidade;Sim;R-15 Comunidade;—;18 P2: XP concedido no cliente
+F-158;Comunidade;Conquistas e XP;Sim;Nenhuma (preservar);Mais › Comunidade;Não;R-15 Comunidade;—;
+F-159;Sistema;PWA e service worker;Sim;Correção de defeito;Mais › Dispositivos e sincronização / Atualizações (Android);Não;R-16 Sistema/offline;J12;18 P2: SW guarda HTML autenticado e não limpa no logout
+F-160;Sistema;Indicador offline e reenvio automático;Sim;Correção de defeito;Mais › Dispositivos e sincronização / Atualizações (Android);Não;R-16 Sistema/offline;J12;"18 P1: fila global sem escopo de usuário; RLS tratado como retry"
+F-161;Sistema;Gravação offline por fluxo;Sim;Nenhuma (preservar);Mais › Dispositivos e sincronização / Atualizações (Android);Não;R-16 Sistema/offline;J12;
+F-162;Sistema;Permissões de primeiro uso;Sim;Nenhuma (preservar);Mais › Dispositivos e sincronização / Atualizações (Android);Não;R-16 Sistema/offline;J12;"18 P2: pede tudo de uma vez; ""Agora não"" permanente"
+F-163;Sistema;Banner de atualização do APK;Sim;Nenhuma (preservar);Mais › Dispositivos e sincronização / Atualizações (Android);Não;R-16 Sistema/offline;J12;
+F-164;Sistema;Central de atualizações (OTA);Sim;Interação / arquitetura;Mais › Dispositivos e sincronização / Atualizações (Android);Não;R-16 Sistema/offline;J12;18 P2: aparece na web e oferece instalar
+F-165;Sistema;Isenção de otimização de bateria;Sim;Nenhuma (preservar);Mais › Dispositivos e sincronização / Atualizações (Android);Não;R-16 Sistema/offline;J12;
+F-166;Sistema;Sincronização Health Connect em segundo plano;Sim;Nenhuma (preservar);Mais › Dispositivos e sincronização / Atualizações (Android);Não;R-16 Sistema/offline;J12;
+F-167;Sistema;HealthKit (iOS);Sim;Nenhuma (preservar);Mais › Dispositivos e sincronização / Atualizações (Android);Não;R-16 Sistema/offline;J12;15: sem import de treinos
+F-168;Atleta;Check-in manual de recuperação;Sim;Nenhuma (preservar);Mais › Evolução › Recuperação;Não;R-11 Evolução;J13;
+F-169;Atleta;Tela de conexões de wearables;Não existe hoje (proposta nova);Mudança funcional;Mais › Evolução › Recuperação;Sim;R-11 Evolução;J13;15 P1: status de relógio só em /app/debug/health
+F-170;Saúde;Central de exames;Sim;Nenhuma (preservar);Mais › Condições físicas (Web: Acompanhamento);Não;R-12 Condições;J15;
+F-171;Saúde;Captura de raio-X;Sim;Nenhuma (preservar);Mais › Condições físicas (Web: Acompanhamento);Não;R-12 Condições;J15;
+F-172;Saúde;Visualizador de radiografia;Sim;Nenhuma (preservar);Mais › Condições físicas (Web: Acompanhamento);Não;R-12 Condições;J15;
+F-173;Saúde;Associar laudo a exame;Sim;Nenhuma (preservar);Mais › Condições físicas (Web: Acompanhamento);Não;R-12 Condições;J15;
+F-174;Saúde;Revisão de metadados do exame;Sim;Nenhuma (preservar);Mais › Condições físicas (Web: Acompanhamento);Não;R-12 Condições;J15;
+F-175;Saúde;Histórico médico de documentos;Sim;Nenhuma (preservar);Mais › Condições físicas (Web: Acompanhamento);Não;R-12 Condições;J15;
+F-176;Corpo;Comparar bioimpedâncias por datas escolhidas;Sim;Nenhuma (preservar);Mais › Evolução;Não;R-11 Evolução;J13;
+F-177;Nutrição;Histórico de fotos de refeição;Sim;Nenhuma (preservar);Nutrição;Não;R-10 Nutrição;J10/J11;
+F-178;Nutrição;Listar/editar/excluir refeições registradas;Sim;Mudança funcional;Nutrição;Sim;R-10 Nutrição;J10/J11;"14: só quantidade e exclusão de hoje; histórico 7 dias só leitura"
+F-179;Força;Versões do plano (UI);Sim;Nenhuma (preservar);Treinos;Não;R-05 Treinos;J04/J05;12: workout_plan_versions só na execução
+F-180;Nutrição;Editar preferências alimentares;Sim;Nenhuma (preservar);Nutrição;Não;R-10 Nutrição;J10/J11;
+F-181;Força;Periodização visível;Sim;Nenhuma (preservar);Treinos;Não;R-05 Treinos;J04/J05;
+F-182;Força;Auditoria de cobertura de mídia;Sim;Nenhuma (preservar);Treinos;Não;R-05 Treinos;J04/J05;0/134 animações aprovadas
+F-183;Força;Cache offline de demonstrações;Sim;Nenhuma (preservar);Treinos;Não;R-05 Treinos;J04/J05;
+F-184;Cardio;Briefing pré-corrida;Sim;Nenhuma (preservar);Mais › Cardio e corrida (Web: Acompanhamento);Não;R-09 Cardio;J12;
+F-185;Cardio;Parciais por km;Sim;Nenhuma (preservar);Mais › Cardio e corrida (Web: Acompanhamento);Não;R-09 Cardio;J12;
+F-186;Sistema;Revisar/descartar itens da fila offline;Sim;Nenhuma (preservar);Mais › Dispositivos e sincronização / Atualizações (Android);Não;R-16 Sistema/offline;J12;18: mensagens cruas do Supabase nos recusados
+F-187;Coach IA;Portão de confirmação de ações do Coach;Sim;Nenhuma (preservar);Ícone Coach no cabeçalho + botões contextuais + Mais (Web: Inteligência);Não;R-14 Coach;J14;17: existe para todas as ações exceto remember
+F-188;Conta;Entrega de notificações;Sim;Interação / arquitetura;Mais › Perfil;Não;R-02 Perfil;J15;"04: sino sem ação; notificações não entregues (APEX)"
+F-189;Força;Tela de alternativas de exercício;Não existe hoje (proposta nova);Mudança funcional;Treinos;Sim;R-05 Treinos;J04/J05;12 P2: sem substituir na execução
+F-190;Força;Histórico e última carga no detalhe do exercício;Não existe hoje (proposta nova);Interação;Treinos;Não;R-05 Treinos;J04/J05;12 P2: prevLoads carregado mas não exibido
+F-191;Planejamento;Edição direta do cardio recomendado;Não existe hoje (proposta nova);Mudança funcional;Calendário;Sim;R-08 Calendário;J08/J09;13: editar campos de ocorrência só na API
+F-192;Planejamento;Calendário unificado multiesporte (planejado × realizado × agendado);Sim;Interação;Calendário;Não;R-08 Calendário;J08/J09;"13: tudo realizado em laranja; sem visão Dia"
+F-193;Planejamento;Registrar atividade realizada (78 modalidades, 9 famílias);Sim;Interação / arquitetura;"Calendário / ""+"" › Registrar atividade";Não;R-08 Calendário;J08/J09;"13: sem distância/FC; obrigatórios sem marcação"
+F-194;Planejamento;Agendar atividade avulsa ou recorrente (RRULE);Sim;Só visual / texto;"Calendário / ""+"" › Agendar";Não;R-08 Calendário;J08/J09;"13 P2: local/objetivo perdidos em série; flexibilidade sobrescrita; RRULE crua no Coach"
+F-195;Planejamento;Cancelar / reagendar com escopo (só esta, esta e próximas, toda a série);Sim;Correção de defeito;Calendário;Não;R-08 Calendário;J08/J09;13 P1: Reagendar → Toda a série não faz nada
+F-196;Planejamento;Arrastar para reagendar;Sim;Nenhuma (preservar);Calendário;Não;R-08 Calendário;J08/J09;13 P3: só drag HTML5
+F-197;Planejamento;Marcar como feita;Sim;Interação;Calendário;Não;R-08 Calendário;J08/J09;"13 P2: sem informar duração/RPE; sem desfazer"
+F-198;Planejamento;"Reconciliação ""É a mesma?"" (planejado × importado)";Sim;Correção de defeito;Calendário;Não;R-08 Calendário;J08/J09;"13 P1: quebra em ocorrência virtual; ""São diferentes"" não persiste"
+F-199;Cardio;Completar / classificar atividade importada;Sim;Só visual / texto;Cardio e corrida;Não;R-09 Cardio;J12;"15: ""Tipo original: EXERCISE_TYPE_xx"" cru"
+F-200;Cardio;Strava: conectar e sincronizar;Sim;Interação / arquitetura;Mais › Dispositivos e sincronização;Não;R-09 Cardio;J12;"15 P1: inacessível na web; sem desconectar; erro mostra JSON cru"
+F-201;Cardio;Revisão de possível duplicidade (Strava × Health Connect);Parcial;Mudança funcional;Dispositivos / Histórico;Sim;R-09 Cardio;J12;"15 P2: ""N com possível duplicidade a revisar"" sem tela"
+F-202;Nutrição;Registrar por código de barras;Sim;Nenhuma (preservar);Nutrição;Não;R-10 Nutrição;J10/J11;14: fração inteira/metade/quarto
+F-203;Nutrição;Revisão da refeição (faixa, fonte, perguntas, ingredientes ocultos, multi-foto);Sim;Correção de defeito;Nutrição;Não;R-10 Nutrição;J10/J11;14: total some se alguma linha tiver 0 kcal
+F-204;Nutrição;Receitas próprias;Sim;Nenhuma (preservar);Nutrição › nível 2;Não;R-10 Nutrição;J10/J11;14: mensagem de migração ao usuário
+F-205;Nutrição;Meus utensílios;Sim;Interação / arquitetura;Nutrição › nível 2;Não;R-10 Nutrição;J10/J11;14: acima das metas detalhadas
+F-206;Nutrição;Histórico de 7 dias com fontes e correções de porção;Sim;Mudança funcional;Nutrição;Sim;R-10 Nutrição;J10/J11;14: só leitura
+F-207;Nutrição;Rascunhos offline de refeição;Sim;Nenhuma (preservar);Nutrição;Não;R-10 Nutrição;J10/J11;"14 P3: processamento manual; slice(-5) silencioso"
+F-208;Nutrição;Fontes de dados nutricionais (Base EDN, TACO, TBCA, Open Food Facts);Sim;Nenhuma (preservar);"Nutrição › ""Fontes"" / Perfil";Não;R-10 Nutrição;J10/J11;14: fora da Nutrição
+F-209;Sistema;Diagnóstico de qualidade do GPS pós-corrida;Sim;Só visual / texto;Cardio e corrida;Não;R-16 Sistema/offline;J12;"15: ""GPS spikes corrigidos"""
+F-210;Sistema;Token pessoal para Atalhos/Tasker (API);Parcial;Nenhuma (preservar);Dispositivos;Não;R-16 Sistema/offline;J12;15: sem UI

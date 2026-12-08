@@ -1,0 +1,47 @@
+ID;Jornada;Módulo;Atrito;Tipo de causa;Severidade;Frequência de uso;Impacto no usuário;Esforço de correção;Prioridade (impacto×freq/esforço);Achado (04);Proposta (doc);Quick win?
+FR-01;J02 Atualizar peso;Peso;"""Atualizar peso"" abre bioimpedância; peso simples a 4–5 toques em abas secundárias";Difícil de achar + etapas;P0;Semanal;Alto (conclui que precisa de bio);P;Alta;H-004;11 §6;Sim
+FR-02;J02 Atualizar peso;Peso;Peso antigo da bio exibido na Evolução e no card Composição corporal (89 × 85);Defeito;P0;Semanal;Alto (desconfiança nos dados);M;Alta;H-003, H-024, H-028;11 §7 D1–D2;Parcial
+FR-03;J02 Atualizar peso;Nutrição;Peso manual não recalcula metas; só a bio recalcula; TMB da bio sem validade;Defeito (regra ausente);P0;Semanal;Alto;M (motor: aprovação);Alta;H-005;11 §6.3, 14 N-12;Não
+FR-04;J05 Editar exercício;Treinos;Editar séries/reps/descanso/ordem não existe (9 etapas por exclusão/recriação);Inexistente;P0;Diária;Alto;G;Alta;H-001, H-017;12 T-01;Não
+FR-05;J07 Excluir sessão;Histórico;Excluir treino realizado não existe;Inexistente;P0;Semanal;Médio;M (funcional: aprovação);Média;H-002;12;Não
+FR-06;J07 Excluir;Treinos;Remover exercício e excluir plano: ícone sem rótulo, sem confirmação padrão, sem desfazer;Sem feedback;P1;Semanal;Médio;P;Alta;H-019, H-022, H-048;12, 19 DS;Sim
+FR-07;J04 Criar plano;Treinos;"""Substituir"" marcado por padrão apaga todos os exercícios";Defeito;P1;Mensal;Alto (perda de dados);P;Alta;H-020;12 TD;Sim
+FR-08;J04 Criar plano;Treinos;Plano nasce vazio; 7–8 etapas; 2º plano inativo;Excesso de etapas;P1;Mensal;Médio;M;Média;H-023;12 T-04;Não
+FR-09;J06 Executar;Execução;"""Aplicar"" da progressão automática não grava";Defeito;P1;Semanal;Médio (feedback falso);P;Alta;H-021;12 TD;Sim
+FR-10;J06 Executar;Execução;RIR com definição errada e ""RIR 2"" fixo; jargão Working/Top Set/Feeder;Jargão + defeito;P1;Diária;Médio;P;Alta;H-050, H-012;12 glossário, 19;Sim
+FR-11;J06 Executar;Execução;""Última vez"" não aparece; técnica só por toque longo; sem substituir na execução;Inexistente;P2;Diária;Médio;M;Média;H-062, H-063, H-064;12;Parcial
+FR-12;J01 Início;Início;6 próximas ações e 5 pontuações concorrentes; jargão AOS/Camada;Jargão + excesso;P1;Diária;Alto (""não tô sabendo"");M;Alta;H-010, H-011, H-012;10;Parcial
+FR-13;J01 Início;Início;Cards de Peso e Nutrição não clicáveis;Inexistente;P2;Diária;Médio;P;Alta;H-024 (P3 card);10 §5;Sim
+FR-14;J01 Início;Início;""Hoje"" em UTC × local; 2 CTAs; ""Ver plano"" com 2 destinos;Defeito;P1;Diária;Médio;P;Alta;H-013, H-052, H-053;10 DD;Sim
+FR-15;J01 Início;Início;Sem loading/erro; cards somem em erro;Sem feedback;P1;Diária;Médio (""não é dinâmico"");M;Alta;H-015, H-016;10 §6, 19;Parcial
+FR-16;Todas;Navegação;Nutrição e Calendário em ""Mais""; sem botão global de registro;Difícil de achar;P1;Diária;Alto;M;Alta;H-031, IA-1, IA-2;09;Não
+FR-17;Todas;Navegação;Cabeçalho sempre ""Coach EDN""; ☰ duplica ""Mais""; sino sem função;Sem feedback;P2;Diária;Baixo;P;Média;H-056, H-014;09 §1.3;Sim
+FR-18;J03 Registrar refeição;Nutrição;2ª abertura mostra tela da refeição anterior; linhas novas ocultas;Defeito;P0 (runtime);Diária;Alto;P;Alta;H-006;14 DN-1;Sim
+FR-19;J03 Registrar refeição;Nutrição;Refeição padrão ""Almoço""; botão Texto acima do campo; Enter não envia; sem recentes/favoritos;Interação;P2;Diária;Médio;P–M;Alta;H-083, H-087;14 N-02/03;Parcial
+FR-20;J11 Corrigir refeição;Nutrição;Sem data retroativa; edição pós-registro só quantidade; unidade sem conversão;Inexistente + defeito;P1;Diária;Médio;M (funcional: aprovação);Média;H-032, H-084, H-088;14 N-05/06;Parcial
+FR-21;J10 Confirmar meta;Nutrição;Nova meta ""aguarda confirmação"" sem botão; meta não editável/pausável; Coach não altera (feedback ""ele não muda"");Inexistente;P1;Semanal;Alto;M (funcional: aprovação);Alta;H-030, H-050b, H-082;14 N-12, 17 CO-07;Parcial
+FR-22;J10 Confirmar meta;Nutrição;Metas divergentes entre Hoje/Plano/Coach IA (peso padrão 80 kg);Defeito;P1;Semanal;Alto (desconfiança);M;Alta;H-029;14;Não
+FR-23;J10;Nutrição;""Déficit forte"" com 0 kcal e badge ""Dados insuficientes"";Defeito de apresentação;P2;Diária;Médio;P;Alta;H-050b;14 DN-9;Sim
+FR-24;J08 Agendar;Calendário;11–12 toques; RRULE crua; flexibilidade sobrescrita; local/objetivo perdidos;Excesso de etapas + defeito;P1;Semanal;Médio;M;Média;H-073;13 C-02/03;Parcial
+FR-25;J08 Agendar;Calendário;""Reagendar → Toda a série"" não faz nada;Defeito;P0;Mensal;Alto (feedback falso);P;Alta;H-009;13 CD-1;Sim
+FR-26;J09 Registrar atividade;Calendário/Cardio;Dois formulários, dois catálogos; Cardio sem data/hora;Duplicidade + inexistente;P1;Semanal;Médio;M;Alta;H-037, H-072;13 C-01, 15 CW-04;Não
+FR-27;J09;Calendário;""É a mesma?"" falha em ocorrência de série;Defeito;P1;Semanal (quem usa relógio);Médio;P;Alta;H-035;13 CD-2;Sim
+FR-28;J09;Calendário;Tudo realizado em ""Cardio feito"" laranja; duplicado no painel do dia; sem visão Dia;Consistência;P2;Semanal;Baixo–Médio;P–M;Média;H-070, H-071;13 C-04;Parcial
+FR-29;J12 Relógio;Wearables;Status de sincronização invisível (só /app/debug/health); sync silenciosa;Inexistente;P1;Diária (quem usa relógio);Alto;M (funcional: aprovação);Alta;H-038, H-049;15 CW-01;Não
+FR-30;J12 Relógio;Cardio;Strava inacessível na web; sem desconectar; erro em JSON cru;Defeito;P1;Mensal;Médio;P;Alta;H-036;15 CW-02;Sim
+FR-31;J07 Excluir;Cardio;Lixeira do Histórico só marca; modal só no detalhe;Defeito;P0;Semanal;Alto;P;Alta;H-008;15 DC-1;Sim
+FR-32;J12;Cardio;Outras modalidades no formato corrida; km de bike na meta de corrida;Consistência;P2;Semanal;Baixo;M;Baixa;H-074;15 CW-05;Não
+FR-33;J13 Evolução;Evolução;Quatro motores de projeção; jargão Lean Bulk/BF/Twin; sem frescor do peso;Excesso + jargão;P1;Semanal;Médio;M;Média;H-025, H-095;16 E-01/02;Parcial
+FR-34;J13;Dados;Quebra de tendência ""fora da faixa"" sem confirmar; meta congela;Inexistente;P1;Mensal;Alto;P–M;Alta;H-026;16 E-07, 11 §6.3;Parcial
+FR-35;J14 Coach;Coach;Roteador anulado; cartões somem ao reabrir; prompt ""✅ Aplicado""; erros de infraestrutura;Defeito;P1;Diária;Médio;P–M;Alta;H-033, H-034, H-080, H-081;17 CO-03/04/05;Parcial
+FR-36;J14 Coach;Coach;Sem entradas contextuais em Treino/Cardio/Evolução;Difícil de achar;P2;Diária;Médio;P;Alta;17 CO-01;17;Sim
+FR-37;J15 Onboarding;Perfil;Sem wizard; gate 80 % sem lista; peso trava em 75 %; texto contradiz 412;Defeito + etapas;P1;Uma vez (crítico na adoção);Alto;M;Alta;H-040, H-041;18 O-01/02;Parcial
+FR-38;J15;Acesso;Login Google sem callback (validar);Defeito;P0 (runtime);Uma vez;Alto;P–M;Alta;H-007;18 O-D1;Sim (após validar)
+FR-39;Conta;Perfil;Falso ""conta excluída"" em erro;Defeito;P1;Rara;Alto;P;Média;H-042;18;Sim
+FR-40;Comunidade;Desafios;Desafios desativados antes da IA; perdem-se se falhar;Defeito;P1;Mensal;Alto;P;Alta;H-043;18;Sim
+FR-41;Todas;Offline;Skeleton infinito sem sessão/rede; fila global sem escopo; pendentes invisíveis por item;Sem feedback + defeito;P1;Ocasional;Médio;M;Média;H-044, H-047, H-079;18, 19;Parcial
+FR-42;Todas;Design system;11 window.confirm; 6 bottom sheets manuais; sem EmptyState/ErrorState; toast top-right no celular;Inconsistência;P2;Diária;Médio;M;Alta;H-048, H-108;19 DS;Parcial
+FR-43;Todas;Design system;Avisos na cor do CTA (orange→Volt); 238 textos de 10 px; alvos < 44 px;A11y;P2;Diária;Médio;M;Média;H-057, H-059, H-060;19, 20;Parcial
+FR-44;Todas;Linguagem;Mensagens de infraestrutura (SQL, env, API key, JSON) e ids em inglês na tela;Infra;P1;Ocasional;Alto (confiança);P;Alta;H-034;19 microcopy;Sim
+FR-45;Android;Permissões;Pedidas todas de uma vez; ""Agora não"" permanente;Interação;P2;Uma vez;Médio;P–M;Média;H-099;18 O-05;Parcial
+FR-46;Execução;Segurança;Desconforto duplicado a cada toque; sem aviso de exercício restrito na execução;Defeito;P1;Semanal;Médio–Alto;P–M;Alta;H-046, H-101;12 TD;Parcial

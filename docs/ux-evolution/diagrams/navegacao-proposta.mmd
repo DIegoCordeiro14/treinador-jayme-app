@@ -1,0 +1,28 @@
+%% Navegação proposta — UX Evolution V1.0 (docs/ux-evolution/09)
+flowchart TB
+  subgraph Mobile["Celular: barra inferior"]
+    M1[Início] --- M2[Treinos] --- M3[Calendário] --- M4[Nutrição] --- M5[Mais]
+  end
+  FAB(("+ Registrar")) --> QA
+  TOP["Cabeçalho: título da tela · ✦ Coach · 🔔"] --> COACH
+  subgraph QA["Ações rápidas (folha)"]
+    Q1[Peso] & Q2[Refeição] & Q3[Atividade feita] & Q4[Agendar] & Q5[Bioimpedância] & Q6[Condição/exame] & Q7[Perguntar ao Coach]
+  end
+  subgraph Web["Web: sidebar 240 px + '+ Registrar' + busca Ctrl+K"]
+    W1[Principal: Início, Treinos, Calendário, Nutrição]
+    W2[Acompanhamento: Evolução, Cardio e corrida, Histórico, Condições físicas]
+    W3[Inteligência: Coach EDN, Central de Dados]
+    W4[Comunidade: Feed, Ranking, Equipes, Desafios, Conquistas]
+    W5[Configurações: Perfil, Dispositivos e sincronização]
+  end
+  M5 --> W2 & W3 & W4 & W5
+  M5 --> UPD["Atualizações do app (só Android)"]
+  M2 --> TD["Treino do dia: edição inline + menu ⋯"]
+  TD --> EX["Execução (imersiva)"]
+  TD --> SW["Trocar exercício (folha)"]
+  M1 -->|card Peso| Q1
+  M1 -->|card Nutrição| Q2
+  M1 -->|"Ver análise completa"| L3["Nível 3: EDN 360, prontidão, camadas"]
+  Q1 --> AFT["Peso registrado: Está correto? · Recalcular metas?"]
+  COACH["Coach contextual: Resumo → Recomendação → Ação (Aplicar/Recusar)"]
+  W5 -->|"Atualizar peso"| Q1

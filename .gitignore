@@ -32,3 +32,4 @@ scripts/.tmp
 .v10-shots/
 /test-results/
 /playwright-report/
+.env*
