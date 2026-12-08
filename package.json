@@ -133,7 +133,7 @@
     "test:strength-trend": "tsc scripts/test-strength-trend.ts src/lib/edn/strength-trend.ts --outDir scripts/.tmp/st --module commonjs --target es2019 --skipLibCheck --esModuleInterop && node scripts/.tmp/st/scripts/test-strength-trend.js",
     "test:nutrition-confirmed": "tsc scripts/test-nutrition-confirmed.ts src/lib/edn/nutrition-autopilot.ts --outDir scripts/.tmp/nc2 --module commonjs --target es2019 --skipLibCheck --esModuleInterop && node scripts/.tmp/nc2/scripts/test-nutrition-confirmed.js",
     "test:deload-expiry": "tsc scripts/test-deload-expiry.ts src/lib/edn/deload-expiry.ts --outDir scripts/.tmp/dx --module commonjs --target es2019 --skipLibCheck --esModuleInterop && node scripts/.tmp/dx/scripts/test-deload-expiry.js",
-    "test:db-selects": "node scripts/v10/check-selects.mjs scripts/v10/schema-columns.json",
+    "test:db-selects": "node scripts/v10/check-selects.mjs scripts/v10/schema-columns.json scripts/v10/schema-proposed-nv3.json",
     "test:coach-actions": "tsc scripts/test-coach-action-preview.ts src/lib/edn/coach-action-preview.ts src/lib/edn/workout-action-types.ts --outDir scripts/.tmp/cap --module commonjs --target es2019 --skipLibCheck --esModuleInterop && node scripts/.tmp/cap/scripts/test-coach-action-preview.js",
     "test:bio-review": "tsc scripts/test-bioimpedance-review.ts src/lib/ui/bioimpedance-review.ts --outDir scripts/.tmp/bior --module commonjs --target es2019 --skipLibCheck --esModuleInterop && node scripts/.tmp/bior/scripts/test-bioimpedance-review.js",
     "test:workout-summary": "tsc scripts/test-workout-summary.ts src/lib/ui/workout-summary.ts --outDir scripts/.tmp/ws --module commonjs --target es2019 --skipLibCheck --esModuleInterop && node scripts/.tmp/ws/scripts/test-workout-summary.js",
@@ -148,7 +148,8 @@
     "test:nutrition-days": "npx tsx scripts/nutrition/test-nutrition-days.ts",
     "test:nv3-invariants": "npx tsx scripts/nutrition/test-nutrition-invariants.ts",
     "audit:foods-quality": "npx tsx scripts/nutrition/audit-foods-quality.ts",
-    "test:vision-contract": "npx tsx scripts/nutrition/test-vision-contract.ts"
+    "test:vision-contract": "npx tsx scripts/nutrition/test-vision-contract.ts",
+    "test:portion-engine": "npx tsx scripts/nutrition/test-portion-engine.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.27.0",

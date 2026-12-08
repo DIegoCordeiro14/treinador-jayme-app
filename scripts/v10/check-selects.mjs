@@ -4,7 +4,11 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-const schema = JSON.parse(readFileSync(process.argv[2] ?? 'scripts/v10/schema-columns.json', 'utf8'));
+// Vários arquivos podem ser passados: o 1º é o schema REAL exportado; os demais, tabelas/colunas PROPOSTAS (migrações ainda
+// não aplicadas, lidas pelo app de forma tolerante — ex.: scripts/v10/schema-proposed-nv3.json). Mesclados por tabela.
+const schemaFiles = process.argv.length > 2 ? process.argv.slice(2) : ['scripts/v10/schema-columns.json'];
+const schema = {};
+for (const f of schemaFiles) for (const [t, cols] of Object.entries(JSON.parse(readFileSync(f, 'utf8')))) schema[t] = Array.from(new Set([...(schema[t] ?? []), ...cols]));
 const files = [];
 (function walk(d) {
   for (const f of readdirSync(d)) {

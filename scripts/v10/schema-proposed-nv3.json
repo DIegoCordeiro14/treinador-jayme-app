@@ -1,0 +1,81 @@
+{
+  "_comment": "Tabelas/colunas PROPOSTAS pelo Nutrition Vision 3.0 (docs/nutrition-vision-v3/sql/PROPOSAL_nv3_01..03). O app lê tudo isto de forma tolerante (schema-probe / try-fallback). Quando as migrações forem aplicadas, re-exporte schema-columns.json e remova daqui.",
+  "foods": [
+    "external_code",
+    "external_source_id",
+    "country",
+    "source_date",
+    "updated_at",
+    "verified",
+    "state",
+    "edible_portion_factor",
+    "density_g_ml",
+    "quality_flags"
+  ],
+  "food_logs": [
+    "food_source",
+    "food_external_code",
+    "quantity_method",
+    "estimated_quantity",
+    "quantity_low",
+    "quantity_high",
+    "analysis_id",
+    "brand",
+    "variant"
+  ],
+  "nutrition_vision_events": [
+    "analysis_id",
+    "model",
+    "prompt_version",
+    "mode",
+    "scale_reference"
+  ],
+  "user_food_preferences": [
+    "quantity_method",
+    "n_corrections",
+    "last_estimated",
+    "last_corrected"
+  ],
+  "user_utensils": [
+    "id",
+    "user_id",
+    "kind",
+    "label",
+    "diameter_cm",
+    "length_cm",
+    "width_cm",
+    "height_cm",
+    "capacity_ml",
+    "is_default",
+    "created_at"
+  ],
+  "user_recipes": [
+    "id",
+    "user_id",
+    "name",
+    "method",
+    "raw_weight_g",
+    "cooked_weight_g",
+    "servings",
+    "per_100g",
+    "ingredients",
+    "created_at",
+    "updated_at"
+  ],
+  "food_portion_corrections": [
+    "id",
+    "user_id",
+    "analysis_id",
+    "food_name",
+    "food_id",
+    "estimated_quantity",
+    "corrected_quantity",
+    "unit",
+    "method",
+    "model",
+    "prompt_version",
+    "scale_reference",
+    "utensil_id",
+    "created_at"
+  ]
+}

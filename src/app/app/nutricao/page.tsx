@@ -22,6 +22,8 @@ import { newId, insertOrQueue, flushQueue } from '@/lib/offline-queue';
 import { emitWeightUpdated } from '@/lib/athlete-data';
 import { MealLogger } from '@/components/edn/meal-logger';
 import { TodayMeals } from '@/components/edn/today-meals';
+import { MyUtensils } from '@/components/edn/my-utensils';
+import { MyRecipes } from '@/components/edn/my-recipes';
 import { FoodConsistencyCard } from '@/components/edn/food-consistency-card';
 import { MetabolicCalibrationCard } from '@/components/edn/metabolic-calibration-card';
 import { NutritionDecisionCard } from '@/components/edn/nutrition-decision-card';
@@ -394,6 +396,11 @@ export default function NutricaoPage() {
       <MealLogger controlledOpen={showLogger} onClose={() => setShowLogger(false)} onLogged={() => { setShowLogger(false); loadConsumedToday(); setMealsKey((k) => k + 1); }} />
 
       <NutritionDecisionCard decision={nutriDecision} state={nutriStateObj} condition={nutriCondition} />
+      {/* NV3 · Onda 4: escala conhecida e receitas próprias */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <MyUtensils />
+        <MyRecipes />
+      </div>
       {/* ════ Plano Nutricional EDN — card único ════ */}
       <div className={cn('rounded-2xl bg-gradient-to-br p-4 text-zinc-100', gradientClass)}>
         {/* Cabeçalho */}

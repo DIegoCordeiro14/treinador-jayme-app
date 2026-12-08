@@ -2,7 +2,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
-import { Camera, Mic, Plus, Search, Loader2, X, Trash2, CheckCircle2, UtensilsCrossed } from 'lucide-react';
+import { Camera, Mic, Plus, Search, Loader2, X, Trash2, CheckCircle2, UtensilsCrossed, Barcode } from 'lucide-react';
 import { calculateMeal, compareToTargets, type MealItemInput } from '@/lib/edn/nutrition-calculation-engine';
 import { newId, insertOrQueue } from '@/lib/offline-queue';
 import { localDateISO } from '@/lib/ui/local-date';
@@ -10,6 +10,10 @@ import { getJSON } from '@/lib/ui/fetch-cache';
 import { pickBestDetailed, type FoodHit } from '@/lib/nutrition/food-search';
 import { fitRowToSchema } from '@/lib/supabase/schema-probe';
 import { sourceBadge } from '@/components/edn/nutrition-sources';
+import { BarcodeInput, type BarcodeHit } from '@/components/edn/barcode-input';
+import { householdGrams } from '@/lib/nutrition/portion-engine';
+import { recipeAsFood, type Recipe } from '@/components/edn/my-recipes';
+import { schemaHas } from '@/lib/supabase/schema-probe';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Food = any;
@@ -18,7 +22,9 @@ interface Row { name: string; quantity: number; unit: string; preparation: strin
   /** quantidade/alimento como a IA entregou — para medir correção (items_corrected) e aprender só o que o atleta confirmou */
   aiQuantity?: number | null; aiResolvedName?: string | null; ambiguous?: boolean; quantity_low?: number | null; quantity_high?: number | null;
   qualityLevel?: 'high' | 'medium' | 'low' | null; brand?: string | null; external_code?: string | null;
-  itemId?: string | null; hidden?: string[]; evidence?: string[]; }
+  itemId?: string | null; hidden?: string[]; evidence?: string[];
+  /** método de quantidade já conhecido (ex.: 'package' quando veio do código de barras) */
+  method?: string | null; }
 
 const MEALS = [['cafe','Café'],['almoco','Almoço'],['lanche','Lanche'],['jantar','Jantar'],['ceia','Ceia'],['outro','Outro']] as const;
 // preparos reconhecidos pelo motor de cálculo (fator de óleo/empanado)
@@ -57,6 +63,8 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
   const [vision, setVision] = useState<any>(null);
   const [analysis, setAnalysis] = useState<{ model: string; prompt_version: string; mode: string } | null>(null);
   const [visionMode] = useState<'fast' | 'auto' | 'precision'>('auto');
+  const [showBarcode, setShowBarcode] = useState(false);
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [fit, setFit] = useState<any>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -72,6 +80,8 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
     if (!user) return;
     const { data } = await supabase.from('user_meal_templates').select('meal, signature, items, times_used').eq('user_id', user.id).order('last_used', { ascending: false }).limit(4);
     setTemplates(data ?? []);
+    // receitas do atleta (migração 03) entram na busca como alimento próprio
+    try { if (await schemaHas(supabase, 'user_recipes', ['id', 'name', 'per_100g'])) { const { data: rc } = await supabase.from('user_recipes').select('id, name, method, raw_weight_g, cooked_weight_g, servings, per_100g, ingredients').eq('user_id', user.id).limit(30); setRecipes((rc ?? []) as Recipe[]); } } catch { /* sem tabela */ }
   }, [supabase]);
   useEffect(() => { if (open) loadTemplates(); }, [open, loadTemplates]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -85,8 +95,12 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
   // ── Busca na base ──
   const doSearch = useCallback(async (q: string) => {
     if (q.trim().length < 2) { setResults([]); return; }
-    try { const r = await fetch(`/api/nutrition/foods?q=${encodeURIComponent(q)}`); const d = await r.json(); setResults(d.foods ?? []); } catch { /* */ }
-  }, []);
+    try {
+      const r = await fetch(`/api/nutrition/foods?q=${encodeURIComponent(q)}`); const d = await r.json();
+      const mine = recipes.filter((rc) => rc.name.toLowerCase().includes(q.trim().toLowerCase())).map(recipeAsFood).filter(Boolean) as Food[];
+      setResults([...mine, ...(d.foods ?? [])]);
+    } catch { /* */ }
+  }, [recipes]);
   useEffect(() => { const t = setTimeout(() => doSearch(search), 300); return () => clearTimeout(t); }, [search, doSearch]);
 
   function addFood(f: Food, qty?: number) {
@@ -121,6 +135,28 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
   function swapFood(i: number, food: Food) {
     setRows((x) => x.map((y, j) => j === i ? { ...y, name: food.name, origin: food.origin, qualityLevel: food.quality?.level ?? null, brand: food.brand ?? null, external_code: food.external_code ?? null, serving_size: food.serving_size ?? 100, serving_unit: food.serving_unit ?? 'g', calories: food.calories ?? 0, protein: food.protein ?? 0, carbohydrates: food.carbohydrates ?? 0, fat: food.fat ?? 0, fiber: food.fiber ?? null, food_id: food.id ?? null } : y));
   }
+  // entrada do motor para uma linha: medida caseira resolvida POR ALIMENTO pelo motor de porção (doc 10/11), faixa da IA e origem
+  function rowInput(r: Row): MealItemInput {
+    const isHousehold = !['g', 'ml'].includes(r.unit);
+    const h = isHousehold ? householdGrams(r.name, r.unit, 'media') : null;
+    return {
+      food: { name: r.name, serving_size: r.serving_size, serving_unit: r.serving_unit, calories: r.calories, protein: r.protein, carbohydrates: r.carbohydrates, fat: r.fat, fiber: r.fiber, origin: r.origin ?? null },
+      quantity: r.quantity, unit: r.unit, preparation: r.preparation, confidence: r.confidence,
+      quantity_low: r.quantity_low ?? null, quantity_high: r.quantity_high ?? null,
+      unit_grams: h && h.specific ? h.grams : null,
+    };
+  }
+  function onBarcode(hit: BarcodeHit) {
+    if (!hit.food) return;
+    const m = /(\d+(?:[.,]\d+)?)\s*(ml|g|l|kg)/i.exec(hit.quantity ?? '');
+    let qty: number | undefined;
+    if (m) { const v = parseFloat(m[1].replace(',', '.')); qty = /^l$/i.test(m[2]) ? v * 1000 : /^kg$/i.test(m[2]) ? v * 1000 : v; }
+    addFood({ ...hit.food, external_code: hit.code }, qty);
+    setRows((x) => x.map((y, i) => (i === x.length - 1 ? { ...y, method: 'package', external_code: hit.code } : y)));
+    setShowBarcode(false);
+    toast.success(`${hit.food.name}${hit.food.brand ? ` (${hit.food.brand})` : ''}: embalagem ${hit.quantity ?? ''} — ajuste quanto você consumiu.`);
+  }
+
   async function addHidden(q: string, qty: number) {
     const { best } = await resolveCandidate(q);
     if (best) addFood(best, qty); else toast('Não achei esse item na base — busque pelo nome.');
@@ -242,11 +278,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
     if (!user) { toast.error('Sessão expirada'); setBusy(false); return; }
 
     // Cálculo DETERMINÍSTICO no cliente (mesmo motor da API) — permite offline-first.
-    const inputs: MealItemInput[] = rows.map(r => ({
-      food: { name: r.name, serving_size: r.serving_size, serving_unit: r.serving_unit, calories: r.calories, protein: r.protein, carbohydrates: r.carbohydrates, fat: r.fat, fiber: r.fiber, origin: r.origin ?? null },
-      quantity: r.quantity, unit: r.unit, preparation: r.preparation, confidence: r.confidence,
-      quantity_low: r.quantity_low ?? null, quantity_high: r.quantity_high ?? null,
-    }));
+    const inputs: MealItemInput[] = rows.map(rowInput);
     // quantas linhas o atleta corrigiu em relação ao que a IA entregou (quantidade ou alimento)
     const wasCorrected = (r: Row) => r.aiQuantity != null && (r.quantity !== r.aiQuantity || (r.aiResolvedName != null && r.name !== r.aiResolvedName) || (r.aiResolvedName == null && r.food_id != null));
     const itemsCorrected = rows.filter(wasCorrected).length;
@@ -269,6 +301,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
     const HOUSEHOLD = ['un', 'colher_sopa', 'colher_cha', 'xicara', 'copo', 'fatia', 'concha', 'file'];
     const methodFor = (r: Row | undefined, it: { unit: string }): string => {
       if (!r) return 'manual';
+      if (r.method) return r.method;
       if (HOUSEHOLD.includes(it.unit)) return 'household';
       if (r.aiQuantity == null) return 'manual';                 // digitado pelo atleta (busca/template)
       return r.quantity !== r.aiQuantity ? 'visual_user' : (source === 'photo' ? 'visual_ai' : 'text_ai');
@@ -288,6 +321,13 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
     // Persistência idêntica ao peso/plano (escrita client-side com fila offline).
     const res = await insertOrQueue(supabase, [{ table: 'food_logs', rows: foodRows }], 'Refeição');
     if (res === 'error') { toast.error('Erro ao salvar refeição'); setBusy(false); return; }
+    // correções de porção (doc 16): estimado × corrigido, com método — só quando a tabela da migração 03 existe
+    try {
+      const corr = rows.filter((r) => r.aiQuantity != null && r.quantity !== r.aiQuantity);
+      if (corr.length && (await schemaHas(supabase, 'food_portion_corrections', ['id', 'food_name', 'corrected_quantity']))) {
+        void supabase.from('food_portion_corrections').insert(corr.map((r) => ({ user_id: user.id, analysis_id: analysisId, food_name: r.name.toLowerCase(), food_id: r.food_id ?? null, estimated_quantity: r.aiQuantity, corrected_quantity: r.quantity, unit: r.unit, method: HOUSEHOLD.includes(r.unit) ? 'household' : 'visual_user', model: analysis?.model ?? null, prompt_version: analysis?.prompt_version ?? null }))).then(() => {}, () => {});
+      }
+    } catch { /* best-effort */ }
     fitRowToSchema(supabase, 'nutrition_vision_events', { user_id: user.id, kind: 'meal_logged', source, items_confirmed: foodRows.length, items_corrected: itemsCorrected, avg_confidence: calc.avgConfidence, analysis_id: analysisId, mode: analysis?.mode ?? source, model: analysis?.model ?? null, prompt_version: analysis?.prompt_version ?? null }, ['analysis_id', 'mode', 'model', 'prompt_version'])
       .then((ev) => supabase.from('nutrition_vision_events').insert(ev)).then(() => {}, () => {});
 
@@ -321,9 +361,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
     setBusy(false); onLogged?.();
   }
 
-  const preview = rows.length && rows.every((r) => r.calories > 0)
-    ? calculateMeal(rows.map((r) => ({ food: { name: r.name, serving_size: r.serving_size, serving_unit: r.serving_unit, calories: r.calories, protein: r.protein, carbohydrates: r.carbohydrates, fat: r.fat, fiber: r.fiber }, quantity: r.quantity, unit: r.unit, preparation: r.preparation, confidence: r.confidence })))
-    : null;
+  const preview = rows.length && rows.every((r) => r.calories > 0) ? calculateMeal(rows.map(rowInput)) : null;
 
   if (!open) return controlledOpen !== undefined ? null : (
     <div className="grid grid-cols-3 gap-2">
@@ -366,14 +404,16 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
         )}
 
         {/* entradas */}
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-4 gap-2">
           <label className="flex flex-col items-center gap-1 py-2 rounded-lg bg-zinc-800 text-zinc-200 text-[11px] font-semibold cursor-pointer">
             {busy && source==='photo' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}Foto
             <input type="file" accept="image/*" capture="environment" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) onPhoto(f); }} />
           </label>
           <button onClick={onVoice} className="flex flex-col items-center gap-1 py-2 rounded-lg bg-zinc-800 text-zinc-200 text-[11px] font-semibold"><Mic className="h-4 w-4" />Voz</button>
           <button onClick={() => analyze({ text: textInput }, 'text')} disabled={!textInput.trim()||busy} className="flex flex-col items-center gap-1 py-2 rounded-lg bg-zinc-800 text-zinc-200 text-[11px] font-semibold disabled:opacity-50">{busy&&source==='text'?<Loader2 className="h-4 w-4 animate-spin" />:<Search className="h-4 w-4" />}Texto</button>
+          <button type="button" onClick={() => setShowBarcode((v) => !v)} aria-pressed={showBarcode} className="flex flex-col items-center gap-1 py-2 rounded-lg bg-zinc-800 text-zinc-200 text-[11px] font-semibold"><Barcode className="h-4 w-4" />Código</button>
         </div>
+        {showBarcode && <BarcodeInput onFound={onBarcode} onClose={() => setShowBarcode(false)} />}
         <input value={textInput} onChange={e=>setTextInput(e.target.value)} placeholder='ex.: 150g arroz, 180g frango, 100g feijão' className="w-full bg-zinc-800 rounded-lg p-2 text-sm text-zinc-100" />
 
         {/* busca manual */}
@@ -430,6 +470,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
                     <select aria-label={`Preparo de ${r.name}`} value={PREPS.find(([k]) => k && (r.preparation ?? '').toLowerCase().includes(k.slice(0, 5)))?.[0] ?? ''} onChange={e=>setRows(x=>x.map((y,j)=>j===i?{...y,preparation:e.target.value||null}:y))} className="bg-zinc-800 rounded p-1 text-xs text-zinc-100">
                       {PREPS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                     </select>
+                    {!['g', 'ml'].includes(r.unit) && (() => { const h = householdGrams(r.name, r.unit, 'media'); return h ? <span className={`text-[10px] ${h.specific ? 'text-zinc-400' : 'text-amber-300'}`} title={h.label}>≈ {Math.round(h.grams * (r.quantity || 0))} g{h.specific ? '' : ' (genérico)'}</span> : null; })()}
                     {r.calories === 0 && !r.origin && <button type="button" onClick={() => fetchOnline(i)} disabled={onlineBusy === i} className="text-[11px] font-semibold text-sky-300 underline-offset-2 hover:underline min-h-[32px] px-1 disabled:opacity-50">{onlineBusy === i ? 'buscando…' : 'sem base — buscar online'}</button>}
                     {r.origin && <Badge origin={r.origin} level={r.qualityLevel} />}
                     {r.ambiguous && r.calories === 0 && <span className="text-[10px] text-amber-300">dois candidatos parecidos — escolha acima</span>}

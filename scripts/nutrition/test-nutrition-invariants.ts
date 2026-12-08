@@ -3,6 +3,7 @@
 // (nao falha a suite; vira "ok" quando a correcao entrar). Falha real = "FAIL".
 import { calculateMeal, calculateItem } from '../../src/lib/edn/nutrition-calculation-engine';
 import { normalizeOffHit, pickBest, rankFoods, isLiquid, type FoodHit } from '../../src/lib/nutrition/food-search';
+import { householdGrams } from '../../src/lib/nutrition/portion-engine';
 
 let fail = 0, gaps = 0;
 const ok = (c: unknown, msg: string) => { if (!c) { console.error('FAIL:', msg); fail++; } else console.log('ok:  ', msg); };
@@ -29,8 +30,9 @@ const milanesa = calculateItem({ food: { name: 'Frango filé à milanesa', servi
 ok(milanesa.calories_kcal === 221, `I4 item ja empanado nao recebe fator de oleo de novo (${milanesa.calories_kcal} kcal)`);
 
 // I5 medida caseira por alimento (hoje universal)
-const colherArroz = calculateItem({ food: { name: 'Arroz cozido', serving_size: 100, serving_unit: 'g', calories: 128, protein: 2.5, carbohydrates: 28.1, fat: 0.2 }, quantity: 1, unit: 'colher_sopa' });
-const colherAzeite = calculateItem({ food: { name: 'Azeite', serving_size: 100, serving_unit: 'ml', calories: 884, protein: 0, carbohydrates: 0, fat: 100 }, quantity: 1, unit: 'colher_sopa' });
+// Onda 4: o motor de porção resolve a medida POR ALIMENTO (unit_grams); a tabela universal fica só como fallback marcado
+const colherArroz = calculateItem({ food: { name: 'Arroz cozido', serving_size: 100, serving_unit: 'g', calories: 128, protein: 2.5, carbohydrates: 28.1, fat: 0.2 }, quantity: 1, unit: 'colher_sopa', unit_grams: householdGrams('Arroz cozido', 'colher_sopa')?.grams ?? null });
+const colherAzeite = calculateItem({ food: { name: 'Azeite', serving_size: 100, serving_unit: 'ml', calories: 884, protein: 0, carbohydrates: 0, fat: 100 }, quantity: 1, unit: 'colher_sopa', unit_grams: householdGrams('Azeite', 'colher_sopa')?.grams ?? null });
 gap(Math.round(colherArroz.calories_kcal / 128 * 100) !== Math.round(colherAzeite.calories_kcal / 884 * 100), `I5 colher de sopa tem gramas por alimento (hoje ${Math.round(colherArroz.calories_kcal / 1.28)} g arroz e ${Math.round(colherAzeite.calories_kcal / 8.84)} g azeite: mesmo valor universal)`);
 
 // I6 faixa cresce com menor confianca
