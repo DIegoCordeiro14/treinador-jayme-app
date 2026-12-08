@@ -18,6 +18,23 @@ import { MealReview } from '@/components/edn/meal-review';
 import { ClarificationQuestions, HiddenIngredientQuestions, ConsumptionFraction, pickQuestions, type ClarificationQuestion } from '@/components/edn/meal-questions';
 import { describeUtensil, type Utensil } from '@/components/edn/my-utensils';
 import { listDrafts, saveDraft, removeDraft, isOnline, DRAFTS_EVENT, type MealDraft } from '@/lib/nutrition/meal-drafts';
+import { uxWave } from '@/lib/ux-flags';
+import { Star, CalendarDays } from 'lucide-react';
+
+// DN-7: unidades com nome de gente (antes: "colher_sopa", "file")
+const UNIT_PT: Record<string, string> = { g: 'g', ml: 'ml', un: 'unidade', colher_sopa: 'colher de sopa', colher_cha: 'colher de chá', xicara: 'xícara', copo: 'copo', fatia: 'fatia', concha: 'concha', file: 'filé' };
+const UNITS = Object.keys(UNIT_PT);
+const FAV_KEY = 'edn-food-favorites';
+const readFavs = (): string[] => { try { return JSON.parse(localStorage.getItem(FAV_KEY) ?? '[]'); } catch { return []; } };
+// DN-2: converte a quantidade ao trocar a unidade (200 g → ~13 colheres de sopa, não "200 colheres")
+function convertQty(name: string, qty: number, from: string, to: string): number {
+  if (from === to || !Number.isFinite(qty)) return qty;
+  const gramsOf = (u: string) => (u === 'g' || u === 'ml') ? 1 : (householdGrams(name, u, 'media')?.grams ?? null);
+  const gf = gramsOf(from), gt = gramsOf(to);
+  if (gf == null || gt == null || gt <= 0) return qty;
+  const out = (qty * gf) / gt;
+  return gt === 1 ? Math.round(out) : Math.round(out * 2) / 2; // meia colher/xícara é o menor passo que faz sentido
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Food = any;
@@ -30,7 +47,9 @@ interface Row { name: string; quantity: number; unit: string; preparation: strin
   /** método de quantidade já conhecido (ex.: 'package' quando veio do código de barras) */
   method?: string | null;
   /** conteúdo da embalagem (código de barras) — para as frações "inteira / metade / um quarto" */
-  packageQty?: number | null; }
+  packageQty?: number | null;
+  /** Onda 5: quantidade de referência (porção inteira) para as frações "comi metade / 3/4" */
+  baseQty?: number | null; }
 
 const MEALS = [['cafe','Café'],['almoco','Almoço'],['lanche','Lanche'],['jantar','Jantar'],['ceia','Ceia'],['outro','Outro']] as const;
 // QW-07: refeição do horário pré-selecionada (<10h café · 10–14h almoço · 14–18h lanche · depois jantar).
@@ -90,6 +109,29 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
   const [consent, setConsent] = useState<string | null>(() => { try { return typeof window !== 'undefined' ? localStorage.getItem(CONSENT_KEY) : null; } catch { return null; } });
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [keepPhoto, setKeepPhoto] = useState(true);
+  // ── UX Evolution · Onda 5 (N-02/N-03/N-04): recentes, favoritos, data retroativa ──
+  const wave5 = uxWave(5);
+  const [logDate, setLogDate] = useState<string>(() => localDateISO());
+  const [showDate, setShowDate] = useState(false);
+  const [recents, setRecents] = useState<{ name: string; quantity: number | null; unit: string | null; food_id: string | null }[]>([]);
+  const [favs, setFavs] = useState<string[]>([]);
+  const [recentBusy, setRecentBusy] = useState<string | null>(null);
+  const minDate = localDateISO(new Date(Date.now() - 7 * 86400000));
+  function toggleFav(name: string) {
+    const k = name.toLowerCase();
+    const next = favs.includes(k) ? favs.filter((f) => f !== k) : [k, ...favs].slice(0, 30);
+    setFavs(next); try { localStorage.setItem(FAV_KEY, JSON.stringify(next)); } catch { /* */ }
+  }
+  /** Recente/favorito → resolve na base (mesma busca de sempre) e entra com a última quantidade usada. */
+  async function addRecent(r: { name: string; quantity: number | null; unit: string | null }) {
+    setRecentBusy(r.name);
+    try {
+      const { best } = await resolveCandidate(r.name);
+      if (!best) { toast(`Não achei "${r.name}" na base agora — busque pelo nome.`); return; }
+      addFood(best, r.quantity ?? undefined);
+      if (r.unit) setRows((x) => x.map((y, i) => (i === x.length - 1 ? { ...y, unit: r.unit as string } : y)));
+    } finally { setRecentBusy(null); }
+  }
   const analyzeStart = { t: 0 };
 
   const loadTemplates = useCallback(async () => {
@@ -97,6 +139,17 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
     if (!user) return;
     const { data } = await supabase.from('user_meal_templates').select('meal, signature, items, times_used').eq('user_id', user.id).order('last_used', { ascending: false }).limit(4);
     setTemplates(data ?? []);
+    // Onda 5 · N-02: recentes = últimos 14 dias de food_logs (sem tabela nova); favoritos = lista local
+    if (uxWave(5)) {
+      setFavs(readFavs());
+      try {
+        const since = localDateISO(new Date(Date.now() - 14 * 86400000));
+        const { data: fl } = await supabase.from('food_logs').select('name, quantity, unit, food_id, logged_at').eq('user_id', user.id).gte('log_date', since).order('logged_at', { ascending: false }).limit(200);
+        const seen = new Set<string>(); const out: typeof recents = [];
+        for (const r of (fl ?? []) as typeof recents) { const k = r.name.toLowerCase(); if (seen.has(k)) continue; seen.add(k); out.push(r); if (out.length >= 12) break; }
+        setRecents(out);
+      } catch { setRecents([]); }
+    }
     // receitas do atleta (migração 03) entram na busca como alimento próprio
     try { if (await schemaHas(supabase, 'user_utensils', ['id', 'kind', 'is_default'])) { const { data: ut } = await supabase.from('user_utensils').select('id, kind, label, diameter_cm, capacity_ml, length_cm, width_cm, height_cm, is_default').eq('user_id', user.id).eq('is_default', true).limit(1); setUtensil(((ut ?? [])[0] as Utensil) ?? null); } } catch { /* sem tabela */ }
     try { if (await schemaHas(supabase, 'user_recipes', ['id', 'name', 'per_100g'])) { const { data: rc } = await supabase.from('user_recipes').select('id, name, method, raw_weight_g, cooked_weight_g, servings, per_100g, ingredients').eq('user_id', user.id).limit(30); setRecipes((rc ?? []) as Recipe[]); } } catch { /* sem tabela */ }
@@ -120,7 +173,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
   // nem os itens da refeição anterior.
   const prevControlledOpen = useRef<boolean | undefined>(controlledOpen);
   useEffect(() => {
-    if (controlledOpen && !prevControlledOpen.current) { reset(); setMeal(defaultMealByHour()); }
+    if (controlledOpen && !prevControlledOpen.current) { reset(); setMeal(defaultMealByHour()); setLogDate(localDateISO()); setShowDate(false); }
     prevControlledOpen.current = controlledOpen;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [controlledOpen]);
@@ -138,7 +191,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
 
   function addFood(f: Food, qty?: number) {
     const defQty = f.usual_quantity ?? qty ?? f.serving_size ?? 100;
-    setRows(r => [...r, { name: f.name, quantity: defQty, unit: f.serving_unit ?? 'g', preparation: f.usual_preparation ?? null, confidence: null, origin: f.origin, qualityLevel: f.quality?.level ?? null, brand: f.brand ?? null, external_code: f.external_code ?? null,
+    setRows(r => [...r, { name: f.name, quantity: defQty, unit: f.serving_unit ?? 'g', baseQty: defQty, preparation: f.usual_preparation ?? null, confidence: null, origin: f.origin, qualityLevel: f.quality?.level ?? null, brand: f.brand ?? null, external_code: f.external_code ?? null,
       serving_size: f.serving_size ?? 100, serving_unit: f.serving_unit ?? 'g', calories: f.calories ?? 0, protein: f.protein ?? 0, carbohydrates: f.carbohydrates ?? 0, fat: f.fat ?? 0, fiber: f.fiber ?? null, food_id: f.id ?? null }]);
     setSearch(''); setResults([]);
   }
@@ -371,8 +424,11 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
       } catch { /* foto opcional */ }
     }
 
-    const nowIso = new Date().toISOString();
-    const logDate = localDateISO(); // dia LOCAL da refeição (em UTC, o jantar das 22h caía no dia seguinte)
+    // Onda 5 · N-04: data retroativa (até 7 dias). Hoje → agora; outro dia → mesma hora do relógio nesse dia.
+    const today = localDateISO();
+    const useDate = wave5 && logDate && logDate !== today && logDate >= minDate ? logDate : today;
+    const nowIso = useDate === today ? new Date().toISOString() : (() => { const d = new Date(`${useDate}T12:00:00`); const n = new Date(); d.setHours(n.getHours(), n.getMinutes(), 0, 0); return d.toISOString(); })();
+    const logDateSave = useDate; // dia LOCAL da refeição (em UTC, o jantar das 22h caía no dia seguinte)
     const analysisId = newId(); // liga as linhas desta refeição entre si e à telemetria
     const HOUSEHOLD = ['un', 'colher_sopa', 'colher_cha', 'xicara', 'copo', 'fatia', 'concha', 'file'];
     const methodFor = (r: Row | undefined, it: { unit: string }): string => {
@@ -385,7 +441,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
     // colunas da migração 02 (food_source, quantity_method, faixa, analysis_id, brand): só entram se existirem no banco
     const PROVENANCE_COLS = ['food_source', 'food_external_code', 'quantity_method', 'estimated_quantity', 'quantity_low', 'quantity_high', 'analysis_id', 'brand'];
     const fullRows = calc.items.map((it, idx) => ({
-      id: newId(), user_id: user.id, logged_at: nowIso, log_date: logDate, meal, food_id: rows[idx]?.food_id ?? null,
+      id: newId(), user_id: user.id, logged_at: nowIso, log_date: logDateSave, meal, food_id: rows[idx]?.food_id ?? null,
       name: it.name, quantity: it.quantity, unit: it.unit, preparation: it.preparation,
       calories_kcal: it.calories_kcal, protein_g: it.protein_g, carbs_g: it.carbs_g, fat_g: it.fat_g, fiber_g: it.fiber_g,
       source, confidence: it.confidence, photo_path: idx === 0 ? photoPath : null,
@@ -420,7 +476,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
 
     // "Como isso se encaixa no seu dia" (§35) — consumido do dia vs meta.
     try {
-      const { data: fl } = await supabase.from('food_logs').select('calories_kcal, protein_g, carbs_g, fat_g').eq('user_id', user.id).eq('log_date', logDate);
+      const { data: fl } = await supabase.from('food_logs').select('calories_kcal, protein_g, carbs_g, fat_g').eq('user_id', user.id).eq('log_date', logDateSave);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const all = (fl ?? []) as any[];
       const consumed = { kcal: all.reduce((a, r) => a + (r.calories_kcal ?? 0), 0) + (res === 'queued' ? calc.totals.calories_kcal : 0),
@@ -433,11 +489,18 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
       setFit({ totals: calc.totals, status: cmp.status, messages: cmp.messages });
     } catch { setFit({ totals: calc.totals, status: {}, messages: [] }); }
 
-    toast.success(res === 'queued' ? 'Refeição salva offline — será enviada ao reconectar.' : `Refeição registrada — ${calc.totals.calories_kcal} kcal · ${calc.totals.protein_g}g P`);
+    toast.success(res === 'queued' ? 'Refeição salva offline — será enviada ao reconectar.' : `Refeição registrada${useDate !== today ? ` em ${useDate.slice(8, 10)}/${useDate.slice(5, 7)}` : ''} — ${calc.totals.calories_kcal} kcal · ${calc.totals.protein_g} g de proteína`);
     setBusy(false); onLogged?.();
   }
 
-  const preview = rows.length && rows.every((r) => r.calories > 0) ? calculateMeal(rows.map(rowInput)) : null;
+  // DN-5: um item sem valor não pode esconder o total dos outros. Sob a flag, a prévia soma só os
+  // itens com valor e avisa quantos ficaram de fora; sem a flag, mantém o comportamento antigo.
+  const pricedIdx = rows.map((r, i) => (r.calories > 0 ? i : -1)).filter((i) => i >= 0);
+  const preview = wave5
+    ? (pricedIdx.length ? calculateMeal(pricedIdx.map((i) => rowInput(rows[i]))) : null)
+    : (rows.length && rows.every((r) => r.calories > 0) ? calculateMeal(rows.map(rowInput)) : null);
+  const previewItemFor = (i: number) => (wave5 ? (pricedIdx.indexOf(i) >= 0 ? preview?.items[pricedIdx.indexOf(i)] : undefined) : preview?.items[i]);
+  const unpricedCount = rows.length - pricedIdx.length;
 
   if (!open) return controlledOpen !== undefined ? null : (
     <div className="grid grid-cols-3 gap-2">
@@ -457,7 +520,43 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
 
         <div className="flex flex-wrap gap-1.5">
           {MEALS.map(([k,l]) => <button key={k} onClick={() => setMeal(k)} className={`text-[11px] font-semibold px-2 py-1 rounded-full border ${meal===k?'border-edn-primary bg-edn-primary/10 text-edn-primary-soft':'border-zinc-700 text-zinc-400'}`}>{l}</button>)}
+          {wave5 && !fit && (
+            <button type="button" onClick={() => setShowDate((v) => !v)} aria-expanded={showDate} className={`ml-auto inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-full border ${logDate !== localDateISO() ? 'border-edn-primary text-edn-primary' : 'border-zinc-700 text-zinc-400'}`}>
+              <CalendarDays className="h-3.5 w-3.5" aria-hidden /> {logDate === localDateISO() ? 'Hoje' : `${logDate.slice(8, 10)}/${logDate.slice(5, 7)}`}
+            </button>
+          )}
         </div>
+        {wave5 && !fit && showDate && (
+          <label className="flex items-center gap-2 text-xs text-zinc-300">
+            Dia da refeição
+            <input type="date" value={logDate} min={minDate} max={localDateISO()} onChange={(e) => { if (e.target.value) setLogDate(e.target.value); }} className="h-10 rounded-lg border border-zinc-700 bg-zinc-900 px-2 text-sm text-zinc-100" />
+            <span className="text-zinc-500">até 7 dias atrás</span>
+          </label>
+        )}
+        {wave5 && !fit && rows.length === 0 && (favs.length > 0 || recents.length > 0) && (
+          <div className="space-y-1.5">
+            {favs.length > 0 && (
+              <div>
+                <p className="text-xs text-zinc-500">Favoritos</p>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {favs.slice(0, 8).map((f) => { const r = recents.find((x) => x.name.toLowerCase() === f); return (
+                    <button key={f} type="button" disabled={recentBusy != null} onClick={() => addRecent(r ?? { name: f, quantity: null, unit: null })} className="inline-flex items-center gap-1 min-h-[32px] rounded-full border border-edn-primary/40 px-2.5 text-xs text-zinc-200 disabled:opacity-50"><Star className="h-3 w-3 text-edn-primary" fill="currentColor" aria-hidden />{recentBusy === f ? 'adicionando…' : f}</button>
+                  ); })}
+                </div>
+              </div>
+            )}
+            {recents.filter((r) => !favs.includes(r.name.toLowerCase())).length > 0 && (
+              <div>
+                <p className="text-xs text-zinc-500">Recentes (14 dias)</p>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {recents.filter((r) => !favs.includes(r.name.toLowerCase())).slice(0, 8).map((r) => (
+                    <button key={r.name} type="button" disabled={recentBusy != null} onClick={() => addRecent(r)} className="min-h-[32px] rounded-full border border-zinc-700 px-2.5 text-xs text-zinc-300 disabled:opacity-50">{recentBusy === r.name ? 'adicionando…' : `${r.name}${r.quantity ? ` · ${r.quantity} ${UNIT_PT[r.unit ?? 'g'] ?? r.unit ?? 'g'}` : ''}`}</button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
         {!fit && templates.length > 0 && rows.length === 0 && (
           <div className="space-y-1">
             <p className="text-[10px] text-zinc-500">Refeições habituais</p>
@@ -566,8 +665,8 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
                   )}
                   <div className="flex items-center gap-1 mt-1">
                     <input type="number" inputMode="decimal" aria-label={`Quantidade de ${r.name}`} value={r.quantity} onChange={e=>setRows(x=>x.map((y,j)=>j===i?{...y,quantity:Number(e.target.value)}:y))} className="w-16 bg-zinc-800 rounded p-1 text-xs text-zinc-100" />
-                    <select aria-label={`Unidade de ${r.name}`} value={r.unit} onChange={e=>setRows(x=>x.map((y,j)=>j===i?{...y,unit:e.target.value}:y))} className="bg-zinc-800 rounded p-1 text-xs text-zinc-100">
-                      {['g','ml','un','colher_sopa','colher_cha','xicara','copo','fatia','concha','file'].map(u=><option key={u} value={u}>{u}</option>)}
+                    <select aria-label={`Unidade de ${r.name}`} value={r.unit} onChange={e=>{ const to = e.target.value; setRows(x=>x.map((y,j)=>j===i?{...y,unit:to,quantity: wave5 ? convertQty(y.name, y.quantity, y.unit, to) : y.quantity, baseQty: wave5 && y.baseQty != null ? convertQty(y.name, y.baseQty, y.unit, to) : y.baseQty}:y)); }} className="bg-zinc-800 rounded p-1 text-xs text-zinc-100">
+                      {UNITS.map(u=><option key={u} value={u}>{UNIT_PT[u]}</option>)}
                     </select>
                     <select aria-label={`Preparo de ${r.name}`} value={PREPS.find(([k]) => k && (r.preparation ?? '').toLowerCase().includes(k.slice(0, 5)))?.[0] ?? ''} onChange={e=>setRows(x=>x.map((y,j)=>j===i?{...y,preparation:e.target.value||null}:y))} className="bg-zinc-800 rounded p-1 text-xs text-zinc-100">
                       {PREPS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -577,12 +676,22 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
                     {r.origin && <Badge origin={r.origin} level={r.qualityLevel} />}
                     {r.ambiguous && r.calories === 0 && <span className="text-[10px] text-amber-300">dois candidatos parecidos — escolha acima</span>}
                   </div>
-                  {(() => { const c = preview?.items[i]; if (!c) return null; const low = c.confidence != null && c.confidence < 0.55; return (
+                  {(() => { const c = previewItemFor(i); if (!c) return null; const low = c.confidence != null && c.confidence < 0.55; return (
                     <p className="mt-0.5 text-[10px] tabular-nums text-zinc-400">{c.calories_kcal} kcal{c.range ? ` · ${c.range.calories_kcal[0]}–${c.range.calories_kcal[1]}` : ''} · {c.protein_g} g P{low ? <span className="ml-1 text-amber-300">· confira a porção</span> : null}{r.evidence?.length ? <span className="ml-1 text-zinc-600">· {r.evidence.slice(0, 2).join(', ')}</span> : null}</p>
                   ); })()}
-                  {r.method === 'package' && r.packageQty ? <ConsumptionFraction packageQty={r.packageQty} unit={r.unit} value={r.quantity} onChange={(q) => setRows((x) => x.map((y, j) => (j === i ? { ...y, quantity: q } : y)))} /> : null}
+                  {r.method === 'package' && r.packageQty ? <ConsumptionFraction packageQty={r.packageQty} unit={r.unit} value={r.quantity} onChange={(q) => setRows((x) => x.map((y, j) => (j === i ? { ...y, quantity: q } : y)))} />
+                    : wave5 && (r.baseQty ?? 0) > 0 ? (
+                      /* Onda 5 · N-03: "comi metade" sem fazer conta */
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label={`Quanto de ${r.name} você comeu`}>
+                        <span className="text-xs text-zinc-500">comi:</span>
+                        {([['tudo', 1], ['¾', 0.75], ['metade', 0.5], ['¼', 0.25]] as [string, number][]).map(([l, f]) => { const q = (r.unit === 'g' || r.unit === 'ml') ? Math.round((r.baseQty as number) * f) : Math.round((r.baseQty as number) * f * 4) / 4; const on = Math.abs(q - r.quantity) < 0.01; return (
+                          <button key={l} type="button" role="radio" aria-checked={on} onClick={() => setRows((x) => x.map((y, j) => (j === i ? { ...y, quantity: q } : y)))} className={`rounded-full border px-2.5 min-h-[32px] text-xs ${on ? 'border-edn-primary text-edn-primary' : 'border-zinc-700 text-zinc-300'}`}>{l}</button>
+                        ); })}
+                      </div>
+                    ) : null}
                 </div>
-                <button onClick={()=>setRows(x=>x.filter((_,j)=>j!==i))} aria-label={`Remover ${r.name}`} className="p-2 text-zinc-500 hover:text-red-400"><Trash2 className="h-4 w-4" /></button>
+                {wave5 && <button type="button" onClick={() => toggleFav(r.name)} aria-pressed={favs.includes(r.name.toLowerCase())} aria-label={favs.includes(r.name.toLowerCase()) ? `Tirar ${r.name} dos favoritos` : `Favoritar ${r.name}`} className={`p-2 min-h-[44px] ${favs.includes(r.name.toLowerCase()) ? 'text-edn-primary' : 'text-zinc-500 hover:text-zinc-200'}`}><Star className="h-4 w-4" fill={favs.includes(r.name.toLowerCase()) ? 'currentColor' : 'none'} /></button>}
+                <button onClick={()=>setRows(x=>x.filter((_,j)=>j!==i))} aria-label={`Remover ${r.name}`} className="p-2 min-h-[44px] text-zinc-500 hover:text-red-400"><Trash2 className="h-4 w-4" /></button>
               </div>
             ))}
             {vision?.clarificationQuestions?.length ? <ClarificationQuestions questions={pickQuestions(vision.clarificationQuestions, 2).filter((q) => rows.some((r) => r.itemId === q.itemId))} answered={answered} onAnswer={answerClarification} /> : null}
@@ -601,7 +710,8 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
                 <input type="file" accept="image/*" capture="environment" className="hidden" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) onExtraPhoto(f); }} />
               </label>
             )}
-            {preview && <MealReview calc={preview} rows={rows} source={source} description={description} notes={notes} knownScale={utensil ? `escala: ${utensil.label}` : (vision?.scaleReferences?.length ? `escala: ${vision.scaleReferences[0]}` : null)} />}
+            {wave5 && unpricedCount > 0 && preview && <p className="text-xs text-amber-300">{unpricedCount === 1 ? '1 item ainda sem valor não entra no total.' : `${unpricedCount} itens ainda sem valor não entram no total.`} Escolha o alimento na base ou busque online.</p>}
+            {preview && <MealReview calc={preview} rows={wave5 ? pricedIdx.map((i) => rows[i]) : rows} source={source} description={description} notes={notes} knownScale={utensil ? `escala: ${utensil.label}` : (vision?.scaleReferences?.length ? `escala: ${vision.scaleReferences[0]}` : null)} />}
             <button onClick={save} disabled={busy || rows.some(r=>r.calories===0)} className="w-full py-2.5 rounded-xl bg-edn-primary text-edn-on-primary font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50">{busy?<Loader2 className="h-4 w-4 animate-spin" />:<CheckCircle2 className="h-4 w-4" />}Confirmar refeição</button>
           </div>
         )}

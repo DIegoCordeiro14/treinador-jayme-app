@@ -19,9 +19,13 @@ import type {
   PlausibilityRange, ResolvedMeasurement,
 } from './types';
 import { isTrendBreak, trendBreakNote } from './trend-break';
+import { uxWave } from '@/lib/ux-flags';
 
 const MS_DAY = 86_400_000;
 const RECENCY_WINDOW_MS = MS_DAY / 2; // 12h: dentro disso, desempata por confiança
+// Onda 5 (11 §6.3): para PESO a precedência é por data e hora; só empate de <1 min
+// desempata pela fonte (bioimpedância > manual). Antes, 12 h viravam "empate".
+const WEIGHT_RECENCY_WINDOW_MS = 60_000;
 
 // Confiança default por fonte quando o registro não a traz explícita.
 const SOURCE_CONFIDENCE: Record<DataSource, DataConfidence> = {
@@ -110,8 +114,9 @@ export function resolveMeasurement(metric: BodyMetric, all: Measurement[], nowMs
   // sobre o conjunto completo, mas o status final carrega 'suspect'.
   const pool = plausible.length > 0 ? plausible : tagged;
 
+  const recencyWindow = metric === 'weight' && uxWave(5) ? WEIGHT_RECENCY_WINDOW_MS : RECENCY_WINDOW_MS;
   const best = pool.reduce((a, b) => {
-    if (Math.abs(a.t - b.t) > RECENCY_WINDOW_MS) return b.t > a.t ? b : a;          // mais recente
+    if (Math.abs(a.t - b.t) > recencyWindow) return b.t > a.t ? b : a;          // mais recente
     return CONF_RANK[confOf(b.m)] > CONF_RANK[confOf(a.m)] ? b : a;                 // empate → confiança
   });
 

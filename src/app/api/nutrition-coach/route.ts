@@ -6,6 +6,11 @@ import { buildNutritionInput } from '@/lib/edn/nutrition-input';
 import { robustWeightTrend } from '@/lib/edn/weight-trend';
 import { deriveSportProfile } from '@/lib/edn/nutrition-intelligence';
 import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
+import { withConfirmedTarget } from '@/lib/edn/nutrition-autopilot';
+import { collectBodyMeasurements } from '@/lib/athlete-data/athlete-measurements-repo';
+import { canonicalWeight } from '@/lib/athlete-data/canonical-weight';
+import { getTargetPolicy } from '@/lib/nutrition/target-policy';
+import { uxWave } from '@/lib/ux-flags';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -49,12 +54,20 @@ export async function POST(_req: NextRequest) {
     // correu 40) e não usava o peso canônico — o Nutricionista IA mostrava um
     // TDEE diferente do card Autopilot para o mesmo atleta, no mesmo instante.
     const nutritionInput = await buildNutritionInput(supabase, user.id);
-    const targets = nutritionInput ? computeNutritionTargets(nutritionInput) : null;
-    if (!targets) return Response.json({ error: 'Sem peso registrado — complete o perfil ou importe uma bioimpedância.' }, { status: 422 });
+    const calculated = nutritionInput ? computeNutritionTargets(nutritionInput) : null;
+    if (!calculated) return Response.json({ error: 'Sem peso registrado — complete o perfil ou importe uma bioimpedância.' }, { status: 422 });
+    // Onda 5 (N-09): o Nutricionista IA lê a META VIGENTE (a mesma do card Hoje e do
+    // Autopilot), não o recálculo cru — antes a mesma pessoa via dois números na mesma tela.
+    const policy = uxWave(5) ? await getTargetPolicy(supabase, user.id) : null;
+    const standingKcal = policy?.calorieTarget ?? (uxWave(5) ? null : (profile as any)?.calorie_target ?? null);
+    const targets = standingKcal != null && standingKcal > 0 ? withConfirmedTarget(calculated, standingKcal, policy?.waterMl ?? null) : calculated;
+    // Peso canônico (mesma cadeia do Autopilot) — nunca mais "80 kg" quando falta dado.
+    const canonW = canonicalWeight(await collectBodyMeasurements(supabase, user.id), (profile as any)?.weight_kg ?? null, Date.now());
+    if (canonW.kg == null) return Response.json({ error: 'Sem peso registrado — registre uma pesagem para a análise.' }, { status: 422 });
 
     const goalMap: Record<string, string> = { hypertrophy: 'Hipertrofia', weight_loss: 'Emagrecimento', fat_loss: 'Emagrecimento', definition: 'Definição', strength: 'Força', recomposition: 'Recomposição', performance: 'Performance' };
     const goal = (profile as any)?.main_goal ?? (profile as any)?.goal ?? 'hypertrophy';
-    const currentWeight = bio?.weight_kg ?? weightLogs?.[0]?.weight_kg ?? profile?.weight_kg ?? 80;
+    const currentWeight = canonW.kg;
     const targetWeight = (profile as any)?.target_weight_kg;
     const weekWorkouts = workoutSessions?.length ?? 0;
     const weekCardioKm = (cardioSessions ?? []).reduce((s, c) => s + (c.distance_km ?? 0), 0);
@@ -182,6 +195,8 @@ Escreva os textos com base na análise; mantenha os números como estão. APENAS
       why_this_plan: targets.whyThisPlan,
       day_types: targets.dayTypes,
       current_weight: currentWeight,
+      current_weight_source: canonW.source,
+      target_mode: policy?.mode ?? 'auto',
       target_weight: targetWeight ?? null,
       weight_trend: weightTrend,
       bio: bio ? { bf: bio.body_fat_pct, muscle: bio.skeletal_muscle_mass_kg, tmb: bio.basal_metabolic_rate_kcal } : null,

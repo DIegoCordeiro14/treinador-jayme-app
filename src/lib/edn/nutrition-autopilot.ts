@@ -15,6 +15,29 @@
 
 // ── Fases nutricionais ──────────────────────────────────────────────────────
 import { deriveGoalPhase as deriveGoalPhaseFromMap } from './nutrition-goal-map';
+import { uxWave } from '@/lib/ux-flags';
+
+// UX Evolution · Onda 5 (11 §6.3): a bioimpedância vale 30 dias; se o peso atual
+// divergir mais de 3% do peso medido nela, a TMB/massa magra medidas já não
+// descrevem o corpo de hoje e a conta cai para a fórmula, com aviso.
+export const BIO_VALID_DAYS = 30;
+export const BIO_WEIGHT_DIVERGENCE = 0.03;
+export interface BioValidity { usable: boolean; stale: boolean; diverged: boolean; ageDays: number | null; divergencePct: number | null; note: string | null }
+/** Puro. Decide se a bioimpedância ainda pode alimentar a TMB para o peso atual. */
+export function bioValidity(bio: NutritionAutopilotInput['bio'], currentWeightKg: number | null, nowMs = Date.now()): BioValidity {
+  if (!bio) return { usable: false, stale: false, diverged: false, ageDays: null, divergencePct: null, note: null };
+  const t = bio.measured_at ? new Date(bio.measured_at).getTime() : NaN;
+  const ageDays = Number.isFinite(t) ? Math.max(0, Math.floor((nowMs - t) / 86400000)) : null;
+  const stale = ageDays != null && ageDays > BIO_VALID_DAYS;
+  const divergencePct = bio.weight_kg && currentWeightKg ? Math.round(Math.abs(currentWeightKg - bio.weight_kg) / bio.weight_kg * 1000) / 10 : null;
+  const diverged = divergencePct != null && divergencePct > BIO_WEIGHT_DIVERGENCE * 100;
+  const usable = !stale && !diverged;
+  const note = usable ? null
+    : stale && diverged ? `Bioimpedância de ${ageDays} dias atrás e peso ${divergencePct}% diferente: a TMB medida não vale mais — usando a fórmula até uma nova medição.`
+      : stale ? `Bioimpedância com mais de ${BIO_VALID_DAYS} dias (${ageDays}): a TMB medida foi substituída pela fórmula até você medir de novo.`
+        : `Seu peso mudou ${divergencePct}% desde a bioimpedância: a TMB medida foi substituída pela fórmula até uma nova medição.`;
+  return { usable, stale, diverged, ageDays, divergencePct, note };
+}
 
 export type NutritionPhase =
   | 'cutting'
@@ -53,6 +76,8 @@ export interface NutritionAutopilotInput {
   canonicalWeightKg?: number | null;
   /** true quando o peso veio de estimativa/fallback (não de medição real). */
   weightIsAssumed?: boolean;
+  /** Instante de referência (testes). Padrão: agora. */
+  nowMs?: number;
   // Bioimpedância (mais recente — pode ser null)
   bio: {
     weight_kg: number | null;
@@ -163,11 +188,15 @@ export function computeNutritionTargets(input: NutritionAutopilotInput): Nutriti
   let tmb: number;
   let source: NutritionTargets['source'];
 
-  if (bio?.basal_metabolic_rate_kcal) {
+  // Onda 5: bio vencida (30 d) ou peso >3% diferente dela não alimenta a TMB (fórmula igual à de sempre).
+  const bioOk = uxWave(5) ? bioValidity(bio, weight, input.nowMs) : { usable: true, note: null } as Pick<BioValidity, 'usable' | 'note'>;
+  if (bio && !bioOk.usable && bioOk.note) explanation.push(bioOk.note);
+
+  if (bioOk.usable && bio?.basal_metabolic_rate_kcal) {
     tmb = bio.basal_metabolic_rate_kcal;
     source = 'bioimpedance_tmb';
     explanation.push(`TMB ${Math.round(tmb)}kcal medida pela bioimpedância${bio.measured_at ? ` (${bio.measured_at.slice(0, 10)})` : ''}.`);
-  } else if (bio?.body_fat_pct != null || bio?.lean_mass_kg != null) {
+  } else if (bioOk.usable && bio && (bio.body_fat_pct != null || bio.lean_mass_kg != null)) {
     const leanMass = bio.lean_mass_kg ?? weight * (1 - (bio.body_fat_pct ?? 20) / 100);
     tmb = 370 + 21.6 * leanMass;
     source = 'katch_mcardle';

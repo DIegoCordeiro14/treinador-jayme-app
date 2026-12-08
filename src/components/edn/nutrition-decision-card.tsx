@@ -28,7 +28,7 @@ const ACTION_PT: Record<string, string> = {
   reduce_calorie_surplus: 'Reduzir o superávit', collect_more_data: 'Coletar mais dados',
 };
 
-export function NutritionDecisionCard({ decision, state, condition, onLogMeal }: { decision: Decision | null; state: NutritionState | null; condition: ConditionAdj | null; onLogMeal?: () => void }) {
+export function NutritionDecisionCard({ decision, state, condition, onLogMeal, title = 'Decisão nutricional' }: { decision: Decision | null; state: NutritionState | null; condition: ConditionAdj | null; onLogMeal?: () => void; /** Onda 5 (DN-9): "Próxima ação" */ title?: string }) {
   if (!decision) return null;
   // QW-16: sem dados suficientes o motor não tem diagnóstico. Não mostrar "Déficit forte"
   // nem "Principal limitador" com 0 kcal registradas; dizer o que falta e dar o atalho.
@@ -37,7 +37,7 @@ export function NutritionDecisionCard({ decision, state, condition, onLogMeal }:
       <div className="rounded-2xl border border-zinc-700/60 p-4 space-y-3" style={{ background: 'linear-gradient(135deg,#18242F,#101923)' }}>
         <div className="flex items-center gap-2">
           <Info className="h-5 w-5 text-zinc-400" />
-          <span className="text-base font-extrabold italic text-zinc-100">Decisão nutricional</span>
+          <span className="text-base font-extrabold italic text-zinc-100">{title}</span>
           <span className="ml-auto text-[10px] px-2 py-0.5 rounded-full font-bold bg-zinc-800 text-zinc-300">Ainda sem diagnóstico</span>
         </div>
         <p className="text-[13px] text-zinc-200 leading-relaxed">Registre refeições por 3 dias (e o peso) para o app calcular seu balanço calórico.</p>
@@ -57,7 +57,7 @@ export function NutritionDecisionCard({ decision, state, condition, onLogMeal }:
     <div className="rounded-2xl border p-4 space-y-3" style={{ borderColor: color + '55', background: 'linear-gradient(135deg,#18242F,#101923)' }}>
       <div className="flex items-center gap-2">
         <Icon className="h-5 w-5" style={{ color }} />
-        <span className="text-base font-extrabold italic text-zinc-100">Decisão nutricional</span>
+        <span className="text-base font-extrabold italic text-zinc-100">{title}</span>
         <span className="ml-auto text-[10px] px-2 py-0.5 rounded-full font-bold" style={{ background: color + '22', color }}>{decision.primarySignal.title}</span>
       </div>
       <p className="text-[13px] text-zinc-200 leading-relaxed">{decision.primarySignal.message}</p>

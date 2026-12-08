@@ -5,7 +5,7 @@ import {
   Utensils, Apple, Zap, Droplets, Clock, CheckCircle2, Sparkles,
   RefreshCw, ChevronDown, ChevronUp, TrendingUp, TrendingDown,
   AlertTriangle, Target, Scale, Activity, BarChart2, Plus, X,
-  Flame, Info, ArrowRight, Award, Brain, Heart, ChevronRight,
+  Flame, Info, ArrowRight, Award, Brain, Heart, ChevronRight, SlidersHorizontal, Wrench,
 } from 'lucide-react';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -32,6 +32,9 @@ import { MealHistory } from '@/components/edn/meal-history';
 import { FoodConsistencyCard } from '@/components/edn/food-consistency-card';
 import { MetabolicCalibrationCard } from '@/components/edn/metabolic-calibration-card';
 import { NutritionDecisionCard } from '@/components/edn/nutrition-decision-card';
+import { PendingTargetBanner, type PendingTargets } from '@/components/nutrition/pending-target-banner';
+import { TargetMenuSheet } from '@/components/nutrition/target-menu-sheet';
+import { MODE_LABEL, SET_BY_LABEL, type TargetMode, type TargetSetBy } from '@/lib/nutrition/target-policy';
 import { format, subDays, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { localDateISO } from '@/lib/ui/local-date';
@@ -156,6 +159,15 @@ export default function NutricaoPage() {
   const [decisions, setDecisions] = useState<{ id: string; decided_at: string; change_applied: string; reason: string | null; result: string | null }[]>([]);
   const [showWhy, setShowWhy] = useState(false);
   const [showSim, setShowSim] = useState(false);
+  // ── UX Evolution · Onda 5: proposta de meta, política (auto/manual/pausada), origem do peso ──
+  const wave5 = uxWave(5);
+  const [pendingTargets, setPendingTargets] = useState<PendingTargets | null>(null);
+  const [targetPolicy, setTargetPolicy] = useState<{ mode: TargetMode; setBy: TargetSetBy | null; setAt: string | null; note: string | null; hasPolicyColumns?: boolean } | null>(null);
+  const [weightMeta, setWeightMeta] = useState<{ kg: number | null; source: string | null; measuredAt: string | null; needsConfirmation: boolean; note: string | null } | null>(null);
+  const [bioInfo, setBioInfo] = useState<{ usable: boolean; note: string | null } | null>(null);
+  const [calculatedKcal, setCalculatedKcal] = useState<number | null>(null);
+  const [targetMenuOpen, setTargetMenuOpen] = useState(false);
+  const WEIGHT_SRC_PT: Record<string, string> = { manual: 'registro manual', evolution: 'registro manual', bioimpedance: 'balança de bioimpedância', wearable: 'relógio', health_connect: 'Health Connect', profile: 'perfil (sem pesagem)', coach_action: 'Coach', import: 'importação' };
   const [raceDate, setRaceDate] = useState('');
   const [raceName, setRaceName] = useState('');
   const [savingRace, setSavingRace] = useState(false);
@@ -184,6 +196,11 @@ export default function NutricaoPage() {
       setNutriStateObj(d?.nutritionState ?? null);
       setNutriCondition(d?.conditionAdjustment ?? null);
       setIntel(d?.intelligence ?? null);
+      setPendingTargets(d?.pendingTargets ?? null);
+      setTargetPolicy(d?.targetPolicy ?? null);
+      setWeightMeta({ kg: d?.weightKg ?? null, source: d?.weightSource ?? null, measuredAt: d?.weightMeasuredAt ?? null, needsConfirmation: !!d?.weightNeedsConfirmation, note: d?.weightNote ?? null });
+      setBioInfo(d?.bioValidity ?? null);
+      setCalculatedKcal(d?.calculatedTargetKcal ?? null);
       if (d?.intelligence?.race) { setRaceDate(d.intelligence.race.date ?? ''); setRaceName(d.intelligence.race.name ?? ''); }
     }).catch(() => {});
   }, []);
@@ -352,6 +369,193 @@ export default function NutricaoPage() {
   const analysis = coachData?.analysis;
   const smartMacros = coachData?.smart_macros;
 
+  // Card de metas (Onda 5 o move para depois de "Próxima ação"/"Nova meta"; sem a flag fica onde estava)
+  const planoCard = (
+    <>
+      {/* ════ Plano Nutricional EDN — card único ════ */}
+      <div className={cn('rounded-2xl bg-gradient-to-br p-4 text-zinc-100', gradientClass)}>
+        {/* Cabeçalho */}
+        <div className="flex flex-wrap items-center gap-2 mb-3">
+          <Utensils className="h-5 w-5 text-edn-primary" />
+          <span className="text-base font-extrabold italic">{wave5 ? 'Metas' : 'Plano nutricional'}</span>
+          {wave5 && (
+            <button type="button" onClick={() => setTargetMenuOpen(true)} aria-label="Opções da meta: ajustar, usar meta calculada ou pausar" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-zinc-700 px-3 text-xs font-semibold text-zinc-200 hover:border-edn-primary/60">
+              <SlidersHorizontal className="h-4 w-4" aria-hidden /> Meta
+            </button>
+          )}
+          <div className="ml-auto flex flex-wrap gap-1.5 justify-end">
+            {autoNutri?.phaseLabel && <span className="text-[10px] bg-edn-success/20 text-edn-success-soft px-2 py-0.5 rounded-full font-bold">Fase: {autoNutri.phaseLabel}</span>}
+            {nutriConfidence && (
+              <span title={nutriConfidence.recommendations.join(' ')} className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${nutriConfidence.level==='high'?'bg-edn-success/20 text-edn-success-soft':nutriConfidence.level==='moderate'?'bg-edn-warning/20 text-[#F5D04C]':'bg-edn-danger/20 text-edn-danger-soft'}`}>{nutriConfidence.level==='high'?'🟢':nutriConfidence.level==='moderate'?'🟡':'🔴'} Precisão {nutriConfidence.score}%</span>
+            )}
+            {plan && <span className="text-[10px] bg-edn-primary/15 text-edn-primary px-2 py-0.5 rounded-full font-semibold">{plan.strategy}</span>}
+            {autoNutri?.source === 'bioimpedance_tmb' && (
+              <span className="text-[10px] text-zinc-500 bg-black/30 px-2 py-0.5 rounded-full">{wave5 ? 'gasto em repouso medido na balança' : 'TMB medida pela bioimpedância'}</span>
+            )}
+            {wave5 && targetPolicy && targetPolicy.mode !== 'auto' && (
+              <span className={cn('text-[10px] px-2 py-0.5 rounded-full font-bold', targetPolicy.mode === 'paused' ? 'bg-edn-warning/20 text-[#F5D04C]' : 'bg-edn-primary/15 text-edn-primary')}>{targetPolicy.mode === 'paused' ? 'Meta pausada' : 'Meta sua'}</span>
+            )}
+          </div>
+        </div>
+        {/* Onda 5 · N-10: origem visível — quem definiu a meta, de que peso e de que balança */}
+        {wave5 && (autoNutri || weightMeta?.kg != null) && (
+          <p className="mb-3 text-xs text-zinc-400 leading-relaxed">
+            Meta {MODE_LABEL[targetPolicy?.mode ?? 'auto']}{targetPolicy?.setBy ? ` por ${SET_BY_LABEL[targetPolicy.setBy]}` : ''}{targetPolicy?.setAt ? ` em ${new Date(targetPolicy.setAt).toLocaleDateString('pt-BR')}` : ''}
+            {targetPolicy?.note ? ` · ${targetPolicy.note}` : ''}
+            {weightMeta?.kg != null ? ` · peso ${weightMeta.kg.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kg (${WEIGHT_SRC_PT[weightMeta.source ?? ''] ?? weightMeta.source ?? 'sem fonte'}${weightMeta.measuredAt ? `, ${format(new Date(weightMeta.measuredAt), 'dd/MM')}` : ''})` : ''}
+            {bioInfo && !bioInfo.usable && bioInfo.note ? <span className="block mt-1 text-edn-warning">{bioInfo.note}</span> : null}
+            {weightMeta?.needsConfirmation ? <span className="block mt-1 text-edn-warning">{weightMeta.note ?? 'Duas pesagens recentes não combinam.'} <a href="/app/dados" className="font-semibold text-edn-primary underline-offset-2 hover:underline">Confirmar na Central de dados</a></span> : null}
+          </p>
+        )}
+
+        {(() => {
+          const targetKcal = autoNutri?.targetKcal ?? smartMacros?.target_calories ?? null;
+          const tdee = autoNutri?.tdeeKcal ?? smartMacros?.tdee ?? null;
+          const proteinG = autoNutri?.proteinG ?? smartMacros?.protein_g ?? null;
+          const carbsG = autoNutri?.carbsG ?? smartMacros?.carbs_g ?? null;
+          const fatG = autoNutri?.fatG ?? smartMacros?.fat_g ?? null;
+          const waterL = autoNutri ? (autoNutri.waterMl / 1000).toFixed(1) : null;
+          const pct = (g: number | null, mult: number) =>
+            g != null && targetKcal ? Math.round(((g * mult) / targetKcal) * 100) : null;
+          // DN-4: g/kg × 4 não é porcentagem; sem meta em kcal a fatia fica sem número
+          const pPct = pct(proteinG, 4);
+          const cPct = pct(carbsG, 4) ?? plan?.carbs_pct ?? 0;
+          const fPct = pct(fatG, 9) ?? plan?.fat_pct ?? 0;
+
+          if (!targetKcal && !plan) {
+            return (
+              <div className="text-center py-4 opacity-60">
+                <p className="text-sm">Nenhum plano gerado</p>
+                <p className="text-xs mt-1">Use o Coach IA abaixo</p>
+              </div>
+            );
+          }
+
+          return (
+            <>
+              {/* Meta de calorias em destaque + anel kcal */}
+              <div className="flex items-center justify-between gap-4 mb-3">
+                <div className="min-w-0">
+                  <p className="text-2xl font-black italic text-zinc-100 leading-none">
+                    {targetKcal ?? '—'}<span className="text-sm font-bold text-zinc-400 ml-1">kcal/dia</span>
+                  </p>
+                  <p className="text-[11px] text-zinc-400 mt-1.5">
+                    {autoNutri
+                      ? wave5
+                        ? <>Gasto em repouso {autoNutri.tmbKcal} kcal · gasto diário estimado {autoNutri.tdeeKcal} kcal · {autoNutri.goalAdjustmentKcal === 0 ? 'manutenção' : `${autoNutri.goalAdjustmentKcal > 0 ? '+' : ''}${autoNutri.goalAdjustmentKcal} kcal pelo objetivo`}</>
+                        : <>TMB {autoNutri.tmbKcal} kcal · TDEE {autoNutri.tdeeKcal} kcal (×{autoNutri.activityFactor}) · {autoNutri.goalAdjustmentKcal === 0 ? 'manutenção' : `${autoNutri.goalAdjustmentKcal > 0 ? '+' : ''}${autoNutri.goalAdjustmentKcal} kcal pelo objetivo`}</>
+                      : <>{wave5 ? 'Gasto diário estimado' : 'TDEE estimado'}: {tdee ?? '—'} kcal</>}
+                  </p>
+                  {((autoNutri?.whyThisPlan && autoNutri.whyThisPlan.length > 0) || (autoNutri?.explanation && autoNutri.explanation.length > 0)) && (
+                    <button onClick={() => setShowWhy(v => !v)} className="mt-2 text-[11px] text-edn-primary hover:text-edn-primary-soft flex items-center gap-1">
+                      <ChevronDown className={cn('h-3 w-3 transition-transform', showWhy && 'rotate-180')} />
+                      Por que esse plano?
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {showWhy && autoNutri && (
+                <div className="mb-3 rounded-lg bg-black/25 border border-white/[0.06] p-3 space-y-2">
+                  {autoNutri.whyThisPlan && autoNutri.whyThisPlan.length > 0 && (
+                    <div className="space-y-1">
+                      <p className="text-[10px] uppercase tracking-wide text-edn-success-soft font-bold">Estratégia para você</p>
+                      {autoNutri.whyThisPlan.map((e, i) => (
+                        <p key={i} className="text-[11px] text-zinc-300 leading-relaxed">{e}</p>
+                      ))}
+                    </div>
+                  )}
+                  {autoNutri.explanation && autoNutri.explanation.length > 0 && (
+                    <div className="space-y-1 pt-1 border-t border-white/[0.06]">
+                      <p className="text-[10px] uppercase tracking-wide text-zinc-500 font-bold">Como chegamos nos números</p>
+                      {autoNutri.explanation.map((e, i) => (
+                        <p key={i} className="text-[11px] text-zinc-400 leading-relaxed">• {e}</p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Metas do dia (o progresso de consumo fica no card "Hoje"; antes os anéis daqui mostravam
+                  a distribuição dos macros e eram confundidos com consumo) */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                {[
+                  { label: 'Proteína', value: proteinG != null ? `${proteinG} g` : '—', sub: autoNutri ? `${autoNutri.proteinGPerKg} g/kg${pPct != null ? ` · ${pPct}% das kcal` : ''}` : pPct != null ? `${pPct}% das kcal` : (plan ? `${plan.protein_g_per_kg} g/kg` : ''), color: 'text-edn-success' },
+                  { label: 'Carboidrato', value: carbsG != null ? `${carbsG} g` : '—', sub: `${cPct}% das kcal`, color: 'text-edn-warning' },
+                  { label: 'Gordura', value: fatG != null ? `${fatG} g` : '—', sub: `${fPct}% das kcal`, color: 'text-edn-danger' },
+                  { label: 'Água', value: waterL ? `${waterL} L` : '—', sub: 'por dia', color: 'text-edn-cardio' },
+                ].map(m => (
+                  <div key={m.label} className="rounded-lg bg-black/25 border border-white/[0.06] p-2.5">
+                    <p className={cn('text-xs font-semibold', m.color)}>{m.label}</p>
+                    <p className="text-lg font-bold text-zinc-100 tabular-nums">{m.value}</p>
+                    <p className="text-[11px] text-zinc-400">{m.sub}</p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Day types — periodização nutricional */}
+              {autoNutri?.dayTypes && autoNutri.dayTypes.length === 3 && (
+                <div className="mt-4 grid grid-cols-3 gap-2">
+                  {autoNutri.dayTypes.map((d) => (
+                    <div key={d.kind} className="rounded-lg bg-black/25 border border-white/[0.06] p-2 text-center">
+                      <p className="text-[10px] font-bold text-zinc-300 leading-tight">{d.label}</p>
+                      <p className="text-sm font-black italic text-edn-primary mt-1">{d.kcal}<span className="text-[10px] font-bold text-zinc-500"> kcal</span></p>
+                      <p className="text-[10px] text-edn-warning mt-0.5">{d.carbsG}g carbo</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Nutrition Score */}
+              {nutriScore && (
+                <div className="mt-4 rounded-lg bg-black/25 border border-white/[0.06] p-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[11px] font-bold text-zinc-300 uppercase tracking-wide">{wave5 ? 'Nota do dia' : 'Nutrition Score'}</span>
+                    <span className="text-lg font-black italic text-edn-success">{nutriScore.score}<span className="text-[10px] text-zinc-500 font-bold">/100 · {nutriScore.label}</span></span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {nutriScore.breakdown.map((b, i) => (
+                      <div key={i}>
+                        <div className="flex justify-between text-[10px] text-zinc-400 mb-0.5"><span>{b.label}</span><span>{b.points}/{b.max}</span></div>
+                        <div className="h-1.5 rounded-full bg-zinc-800 overflow-hidden">
+                          <div className="h-full rounded-full bg-edn-success" style={{ width: `${Math.round((b.points / b.max) * 100)}%` }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Sinais de ajuste automático (Onda 5: a proposta de meta vive no banner "Nova meta") */}
+              {nutriSignals.length > 0 && nutriSignals[0].title !== 'Sem ajustes necessários' && (
+                <div className="mt-3 space-y-2">
+                  {nutriSignals.map((sig, i) => (
+                    <div key={i} className={cn('rounded-lg border p-2.5',
+                      sig.level === 'positivo' ? 'bg-edn-success/10 border-edn-success/30' :
+                      sig.level === 'atencao' ? 'bg-edn-danger/10 border-edn-danger/30' :
+                      'bg-black/25 border-white/[0.06]')}>
+                      <p className="text-[11px] font-bold text-zinc-200">{sig.title}</p>
+                      <p className="text-[11px] text-zinc-400 leading-relaxed mt-0.5">{sig.message}</p>
+                      {sig.level === 'atencao' && (
+                        <a
+                          href={`/app/ia?ask=${encodeURIComponent(`Detectei este sinal na minha nutrição: "${sig.title} — ${sig.message}". Considerando meu objetivo e meus dados, o que você recomenda ajustar? Se fizer sentido, pode aplicar a mudança.`)}`}
+                          className="inline-flex items-center gap-1 mt-2 text-[11px] font-bold text-edn-primary hover:text-edn-primary-soft"
+                        >
+                          <Brain className="h-3 w-3" /> Ajustar com o Coach
+                        </a>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          );
+        })()}
+      </div>
+
+    </>
+  );
+
   return (
     <div className="space-y-5 animate-in fade-in-0 duration-300 pb-6">
 
@@ -359,7 +563,9 @@ export default function NutricaoPage() {
       <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-zinc-100">Nutrição</h1>
-          <p className="text-sm text-zinc-400 mt-0.5">Metas do dia, registro e análise</p>
+          <p className="text-sm text-zinc-400 mt-0.5">{wave5 && weightMeta?.kg != null
+            ? `Peso ${weightMeta.kg.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kg · ${WEIGHT_SRC_PT[weightMeta.source ?? ''] ?? 'sem fonte'}${weightMeta.measuredAt ? ` · ${format(new Date(weightMeta.measuredAt), 'dd/MM')}` : ''}`
+            : 'Metas do dia, registro e análise'}</p>
         </div>
         <Button size="sm" variant="outline" onClick={openWeight} className="gap-1.5">
           <Scale className="h-3.5 w-3.5" aria-hidden="true" /> Peso
@@ -403,174 +609,41 @@ export default function NutricaoPage() {
       })()}
       <MealLogger controlledOpen={showLogger} onClose={() => setShowLogger(false)} onLogged={() => { loadConsumedToday(); setMealsKey((k) => k + 1); }} />
 
-      <NutritionDecisionCard decision={nutriDecision} state={nutriStateObj} condition={nutriCondition} onLogMeal={() => setShowLogger(true)} />
-      {/* NV3 · Onda 4: escala conhecida e receitas próprias */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <MyUtensils />
-        <MyRecipes />
-      </div>
-      <MealHistory days={7} />
-      <PortionCorrectionsCard />
-      {/* ════ Plano Nutricional EDN — card único ════ */}
-      <div className={cn('rounded-2xl bg-gradient-to-br p-4 text-zinc-100', gradientClass)}>
-        {/* Cabeçalho */}
-        <div className="flex flex-wrap items-center gap-2 mb-3">
-          <Utensils className="h-5 w-5 text-edn-primary" />
-          <span className="text-base font-extrabold italic">Plano nutricional</span>
-          <div className="ml-auto flex flex-wrap gap-1.5 justify-end">
-            {autoNutri?.phaseLabel && <span className="text-[10px] bg-edn-success/20 text-edn-success-soft px-2 py-0.5 rounded-full font-bold">Fase: {autoNutri.phaseLabel}</span>}
-            {nutriConfidence && (
-              <span title={nutriConfidence.recommendations.join(' ')} className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${nutriConfidence.level==='high'?'bg-edn-success/20 text-edn-success-soft':nutriConfidence.level==='moderate'?'bg-edn-warning/20 text-[#F5D04C]':'bg-edn-danger/20 text-edn-danger-soft'}`}>{nutriConfidence.level==='high'?'🟢':nutriConfidence.level==='moderate'?'🟡':'🔴'} Precisão {nutriConfidence.score}%</span>
-            )}
-            {plan && <span className="text-[10px] bg-edn-primary/15 text-edn-primary px-2 py-0.5 rounded-full font-semibold">{plan.strategy}</span>}
-            {autoNutri?.source === 'bioimpedance_tmb' && (
-              <span className="text-[10px] text-zinc-500 bg-black/30 px-2 py-0.5 rounded-full">TMB medida pela bioimpedância</span>
-            )}
+      {wave5 ? (
+        <>
+          {/* Onda 5 · 14 §4.1: Hoje → Próxima ação → Nova meta → Metas → 7 dias → Ferramentas → Análise avançada */}
+          <NutritionDecisionCard decision={nutriDecision} state={nutriStateObj} condition={nutriCondition} onLogMeal={() => setShowLogger(true)} title="Próxima ação" />
+          <PendingTargetBanner pending={pendingTargets} onApplied={() => { invalidateJSON('/api/autopilot'); loadAutopilot(); }} />
+          {planoCard}
+          <MealHistory days={7} />
+          <details className="group rounded-xl border border-zinc-800 bg-zinc-900">
+            <summary className="flex items-center gap-2 px-4 min-h-[52px] cursor-pointer list-none text-sm font-semibold text-zinc-200">
+              <Wrench className="h-4 w-4 text-edn-primary" aria-hidden="true" />
+              Ferramentas · utensílios, receitas e correções de porção
+              <ChevronRight className="h-4 w-4 ml-auto text-zinc-500 transition-transform group-open:rotate-90" aria-hidden="true" />
+            </summary>
+            <div className="space-y-4 px-3 pb-3">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <MyUtensils />
+                <MyRecipes />
+              </div>
+              <PortionCorrectionsCard />
+            </div>
+          </details>
+        </>
+      ) : (
+        <>
+          <NutritionDecisionCard decision={nutriDecision} state={nutriStateObj} condition={nutriCondition} onLogMeal={() => setShowLogger(true)} />
+          {/* NV3 · Onda 4: escala conhecida e receitas próprias */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <MyUtensils />
+            <MyRecipes />
           </div>
-        </div>
-
-        {(() => {
-          const targetKcal = autoNutri?.targetKcal ?? smartMacros?.target_calories ?? null;
-          const tdee = autoNutri?.tdeeKcal ?? smartMacros?.tdee ?? null;
-          const proteinG = autoNutri?.proteinG ?? smartMacros?.protein_g ?? null;
-          const carbsG = autoNutri?.carbsG ?? smartMacros?.carbs_g ?? null;
-          const fatG = autoNutri?.fatG ?? smartMacros?.fat_g ?? null;
-          const waterL = autoNutri ? (autoNutri.waterMl / 1000).toFixed(1) : null;
-          const pct = (g: number | null, mult: number) =>
-            g != null && targetKcal ? Math.round(((g * mult) / targetKcal) * 100) : null;
-          const pPct = pct(proteinG, 4) ?? Math.min(Math.round((plan?.protein_g_per_kg ?? 0) * 4), 100);
-          const cPct = pct(carbsG, 4) ?? plan?.carbs_pct ?? 0;
-          const fPct = pct(fatG, 9) ?? plan?.fat_pct ?? 0;
-
-          if (!targetKcal && !plan) {
-            return (
-              <div className="text-center py-4 opacity-60">
-                <p className="text-sm">Nenhum plano gerado</p>
-                <p className="text-xs mt-1">Use o Coach IA abaixo</p>
-              </div>
-            );
-          }
-
-          return (
-            <>
-              {/* Meta de calorias em destaque + anel kcal */}
-              <div className="flex items-center justify-between gap-4 mb-3">
-                <div className="min-w-0">
-                  <p className="text-2xl font-black italic text-zinc-100 leading-none">
-                    {targetKcal ?? '—'}<span className="text-sm font-bold text-zinc-400 ml-1">kcal/dia</span>
-                  </p>
-                  <p className="text-[11px] text-zinc-400 mt-1.5">
-                    {autoNutri
-                      ? <>TMB {autoNutri.tmbKcal} kcal · TDEE {autoNutri.tdeeKcal} kcal (×{autoNutri.activityFactor}) · {autoNutri.goalAdjustmentKcal === 0 ? 'manutenção' : `${autoNutri.goalAdjustmentKcal > 0 ? '+' : ''}${autoNutri.goalAdjustmentKcal} kcal pelo objetivo`}</>
-                      : <>TDEE estimado: {tdee ?? '—'} kcal</>}
-                  </p>
-                  {((autoNutri?.whyThisPlan && autoNutri.whyThisPlan.length > 0) || (autoNutri?.explanation && autoNutri.explanation.length > 0)) && (
-                    <button onClick={() => setShowWhy(v => !v)} className="mt-2 text-[11px] text-edn-primary hover:text-edn-primary-soft flex items-center gap-1">
-                      <ChevronDown className={cn('h-3 w-3 transition-transform', showWhy && 'rotate-180')} />
-                      Por que esse plano?
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {showWhy && autoNutri && (
-                <div className="mb-3 rounded-lg bg-black/25 border border-white/[0.06] p-3 space-y-2">
-                  {autoNutri.whyThisPlan && autoNutri.whyThisPlan.length > 0 && (
-                    <div className="space-y-1">
-                      <p className="text-[10px] uppercase tracking-wide text-edn-success-soft font-bold">Estratégia para você</p>
-                      {autoNutri.whyThisPlan.map((e, i) => (
-                        <p key={i} className="text-[11px] text-zinc-300 leading-relaxed">{e}</p>
-                      ))}
-                    </div>
-                  )}
-                  {autoNutri.explanation && autoNutri.explanation.length > 0 && (
-                    <div className="space-y-1 pt-1 border-t border-white/[0.06]">
-                      <p className="text-[10px] uppercase tracking-wide text-zinc-500 font-bold">Como chegamos nos números</p>
-                      {autoNutri.explanation.map((e, i) => (
-                        <p key={i} className="text-[11px] text-zinc-400 leading-relaxed">• {e}</p>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Metas do dia (o progresso de consumo fica no card "Hoje"; antes os anéis daqui mostravam
-                  a distribuição dos macros e eram confundidos com consumo) */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-                {[
-                  { label: 'Proteína', value: proteinG != null ? `${proteinG} g` : '—', sub: autoNutri ? `${autoNutri.proteinGPerKg} g/kg · ${pPct}% das kcal` : `${pPct}% das kcal`, color: 'text-edn-success' },
-                  { label: 'Carboidrato', value: carbsG != null ? `${carbsG} g` : '—', sub: `${cPct}% das kcal`, color: 'text-edn-warning' },
-                  { label: 'Gordura', value: fatG != null ? `${fatG} g` : '—', sub: `${fPct}% das kcal`, color: 'text-edn-danger' },
-                  { label: 'Água', value: waterL ? `${waterL} L` : '—', sub: 'por dia', color: 'text-edn-cardio' },
-                ].map(m => (
-                  <div key={m.label} className="rounded-lg bg-black/25 border border-white/[0.06] p-2.5">
-                    <p className={cn('text-xs font-semibold', m.color)}>{m.label}</p>
-                    <p className="text-lg font-bold text-zinc-100 tabular-nums">{m.value}</p>
-                    <p className="text-[11px] text-zinc-400">{m.sub}</p>
-                  </div>
-                ))}
-              </div>
-
-              {/* Day types — periodização nutricional */}
-              {autoNutri?.dayTypes && autoNutri.dayTypes.length === 3 && (
-                <div className="mt-4 grid grid-cols-3 gap-2">
-                  {autoNutri.dayTypes.map((d) => (
-                    <div key={d.kind} className="rounded-lg bg-black/25 border border-white/[0.06] p-2 text-center">
-                      <p className="text-[10px] font-bold text-zinc-300 leading-tight">{d.label}</p>
-                      <p className="text-sm font-black italic text-edn-primary mt-1">{d.kcal}<span className="text-[10px] font-bold text-zinc-500"> kcal</span></p>
-                      <p className="text-[10px] text-edn-warning mt-0.5">{d.carbsG}g carbo</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Nutrition Score */}
-              {nutriScore && (
-                <div className="mt-4 rounded-lg bg-black/25 border border-white/[0.06] p-3">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[11px] font-bold text-zinc-300 uppercase tracking-wide">Nutrition Score</span>
-                    <span className="text-lg font-black italic text-edn-success">{nutriScore.score}<span className="text-[10px] text-zinc-500 font-bold">/100 · {nutriScore.label}</span></span>
-                  </div>
-                  <div className="space-y-1.5">
-                    {nutriScore.breakdown.map((b, i) => (
-                      <div key={i}>
-                        <div className="flex justify-between text-[10px] text-zinc-400 mb-0.5"><span>{b.label}</span><span>{b.points}/{b.max}</span></div>
-                        <div className="h-1.5 rounded-full bg-zinc-800 overflow-hidden">
-                          <div className="h-full rounded-full bg-edn-success" style={{ width: `${Math.round((b.points / b.max) * 100)}%` }} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Sinais de ajuste automático */}
-              {nutriSignals.length > 0 && nutriSignals[0].title !== 'Sem ajustes necessários' && (
-                <div className="mt-3 space-y-2">
-                  {nutriSignals.map((sig, i) => (
-                    <div key={i} className={cn('rounded-lg border p-2.5',
-                      sig.level === 'positivo' ? 'bg-edn-success/10 border-edn-success/30' :
-                      sig.level === 'atencao' ? 'bg-edn-danger/10 border-edn-danger/30' :
-                      'bg-black/25 border-white/[0.06]')}>
-                      <p className="text-[11px] font-bold text-zinc-200">{sig.title}</p>
-                      <p className="text-[11px] text-zinc-400 leading-relaxed mt-0.5">{sig.message}</p>
-                      {sig.level === 'atencao' && (
-                        <a
-                          href={`/app/ia?ask=${encodeURIComponent(`Detectei este sinal na minha nutrição: "${sig.title} — ${sig.message}". Considerando meu objetivo e meus dados, o que você recomenda ajustar? Se fizer sentido, pode aplicar a mudança.`)}`}
-                          className="inline-flex items-center gap-1 mt-2 text-[11px] font-bold text-edn-primary hover:text-edn-primary-soft"
-                        >
-                          <Brain className="h-3 w-3" /> Ajustar com o Coach
-                        </a>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </>
-          );
-        })()}
-      </div>
-
+          <MealHistory days={7} />
+          <PortionCorrectionsCard />
+        </>
+      )}
+      {wave5 ? null : planoCard}
       {/* V10 Bloco 33: análises recolhidas — o card "Hoje" e a decisão respondem o essencial */}
       <details className="group rounded-xl border border-zinc-800 bg-zinc-900">
         <summary className="flex items-center gap-2 px-4 min-h-[52px] cursor-pointer list-none text-sm font-semibold text-zinc-200">
@@ -696,6 +769,7 @@ export default function NutricaoPage() {
 
         </div>
       </details>
+      {wave5 && <h2 className="px-1 text-xs font-bold uppercase tracking-wider text-zinc-500">Análise avançada</h2>}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="bg-zinc-900 border border-zinc-800 w-full">
           <TabsTrigger value="coach" className="flex-1 text-xs gap-1"><Brain className="h-3 w-3" />Coach IA</TabsTrigger>
@@ -921,12 +995,13 @@ export default function NutricaoPage() {
               <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
                 <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wide">Macros do Plano</p>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-zinc-500">Calorias diarias</span>
+                  <span className="text-zinc-500">Calorias diárias</span>
                   <span className="text-zinc-200 font-medium">{plan.daily_calories}</span>
                 </div>
                 {[
                   { label: 'Carboidratos', pct: plan.carbs_pct, color: 'bg-yellow-500' },
-                  { label: 'Proteínas', pct: Math.min(Math.round(plan.protein_g_per_kg * 4), 100), color: 'bg-edn-primary' },
+                  // DN-4: porcentagem real quando há meta em kcal; senão não inventa número
+                  { label: 'Proteínas', pct: autoNutri && autoNutri.targetKcal ? Math.round((autoNutri.proteinG * 4 / autoNutri.targetKcal) * 100) : 0, color: 'bg-edn-primary' },
                   { label: 'Gorduras', pct: plan.fat_pct, color: 'bg-pink-500' },
                 ].map(m => (
                   <div key={m.label} className="space-y-1">
@@ -1114,7 +1189,7 @@ export default function NutricaoPage() {
             </div>
             <div className="grid grid-cols-2 gap-3 text-center mb-3">
               {[
-                { label: 'Agua base', value: '35-40ml/kg' },
+                { label: 'Água base', value: '35-40 ml/kg' },
                 { label: 'Por hora de treino', value: '+500-750ml' },
                 { label: 'Pré-treino', value: '400-600ml' },
                 { label: 'Pós-treino', value: '150% perdido' },
@@ -1224,7 +1299,16 @@ export default function NutricaoPage() {
           </div>
         </div>
       )}
-      {uxWave(2) && <WeightSheet open={weightSheetOpen} onOpenChange={setWeightSheetOpen} onSaved={() => { load(); }} />}
+      {uxWave(2) && <WeightSheet open={weightSheetOpen} onOpenChange={setWeightSheetOpen} onSaved={() => { load(); if (wave5) { invalidateJSON('/api/autopilot'); loadAutopilot(); } }} onTargetApplied={() => { invalidateJSON('/api/autopilot'); loadAutopilot(); }} />}
+      {wave5 && (
+        <TargetMenuSheet
+          open={targetMenuOpen}
+          onOpenChange={setTargetMenuOpen}
+          current={{ kcal: autoNutri?.targetKcal ?? null, proteinG: autoNutri?.proteinG ?? null, tdee: autoNutri?.tdeeKcal ?? null, bmr: autoNutri?.tmbKcal ?? null, weightKg: weightMeta?.kg ?? currentWeight, gender, calculatedKcal }}
+          policy={targetPolicy}
+          onChanged={() => { invalidateJSON('/api/autopilot'); loadAutopilot(); }}
+        />
+      )}
     </div>
   );
 }

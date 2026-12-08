@@ -21,6 +21,9 @@ import { resolveMeasurement } from '@/lib/athlete-data';
 import { collectBodyMeasurements } from '@/lib/athlete-data/athlete-measurements-repo';
 import { canonicalWeight } from '@/lib/athlete-data/canonical-weight';
 import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
+import { uxWave } from '@/lib/ux-flags';
+import { getTargetPolicy, autopilotMayPropose, type TargetPolicy } from '@/lib/nutrition/target-policy';
+import { bioValidity } from '@/lib/edn/nutrition-autopilot';
 
 export const runtime = 'nodejs';
 export const maxDuration = 15;
@@ -166,6 +169,27 @@ async function handleAutopilot(applyConfirmed: boolean) {
     if (extra) extraProfile = extra as typeof extraProfile;
   } catch { /* colunas ainda não existem */ }
 
+  // ── Onda 5: política da meta (auto/manual/pausada) e aceite de quebra de tendência ──
+  const wave5 = uxWave(5);
+  const policy: TargetPolicy | null = wave5 ? await getTargetPolicy(supabase, user.id) : null;
+  // E-07: o atleta confirmou a pesagem fora da curva ("Confirmar e salvar"). Fica em
+  // athlete_measurements (verified_by_user=true, status='valid'); vale se for tão ou mais
+  // recente que a pesagem canônica — então ela deixa de travar a meta.
+  let trendBreakAccepted = false;
+  if (wave5 && canonW.needsConfirmation && canonW.measuredAt) {
+    try {
+      const { data: acc } = await supabase.from('athlete_measurements')
+        .select('measured_at, numeric_value')
+        .eq('user_id', user.id).eq('metric_type', 'weight').eq('status', 'valid').eq('verified_by_user', true)
+        .order('measured_at', { ascending: false }).limit(1).maybeSingle();
+      if (acc?.measured_at) {
+        const dt = new Date(acc.measured_at).getTime() - new Date(canonW.measuredAt).getTime();
+        trendBreakAccepted = dt >= -60_000 && (canonW.kg == null || Math.abs(Number(acc.numeric_value) - canonW.kg) < 0.05);
+      }
+    } catch { /* tabela unificada opcional */ }
+  }
+  const weightUnconfirmed = canonW.needsConfirmation && !trendBreakAccepted;
+
   const nutritionProfile = {
     weight_kg: profile?.weight_kg ?? null,
     height_cm: profile?.height_cm ?? null,
@@ -205,9 +229,16 @@ async function handleAutopilot(applyConfirmed: boolean) {
   // Tudo daqui em diante (telas, comparação de refeições, decisão) usa a meta
   // VIGENTE. A proposta de mudança é decidida mais abaixo, depois do
   // diagnóstico — é ele que diz se há motivo para mexer no número.
-  const nutrition = calculated && profile?.calorie_target != null
+  let nutrition = calculated && profile?.calorie_target != null
     ? withConfirmedTarget(calculated, profile.calorie_target, profile?.water_target_ml ?? null)
     : calculated;
+  // Onda 5: proteína fixada pelo atleta (meta manual) entra no lugar da calculada; o carbo fecha a conta.
+  if (nutrition && policy?.mode === 'manual' && policy.proteinG != null && policy.proteinG > 0) {
+    const proteinG = Math.round(policy.proteinG);
+    const carbsG = Math.max(0, Math.round((nutrition.targetKcal - proteinG * 4 - nutrition.fatG * 9) / 4));
+    nutrition = { ...nutrition, proteinG, carbsG, explanation: [...nutrition.explanation, `Proteína fixada por você em ${proteinG} g; o carboidrato fecha a meta.`] };
+  }
+  const bioCheck = wave5 ? bioValidity(bio ?? null, weightTrend.smoothedKg ?? canonicalW?.value ?? null) : null;
 
   // ── Pilar 7: Cardio autônomo ────────────────────────────────────────────
   const daysSince = sessions7?.[0]
@@ -391,14 +422,20 @@ async function handleAutopilot(applyConfirmed: boolean) {
     adjustmentAllowed: decision?.adjustmentAllowed ?? false,
     predictedTdee: calculated.tdeeKcal,
     floorKcal: Math.max(calculated.tmbKcal, profile?.gender === 'female' ? 1200 : 1500),
-    weightUnconfirmed: canonW.needsConfirmation,
+    weightUnconfirmed,
   }) : null;
   const waterChanged = !!calculated && profile?.water_target_ml !== calculated.waterMl;
-  if (calculated && proposal && (proposal.propose || waterChanged)) {
+  // Onda 5: meta manual ou pausada não recebe proposta nem é sobrescrita (até "Usar meta calculada").
+  const policyBlocks = !!policy && !autopilotMayPropose(policy) && profile?.calorie_target != null;
+  if (calculated && proposal && (proposal.propose || waterChanged) && !policyBlocks) {
     const firstTarget = profile?.calorie_target == null;
     if (firstTarget || applyConfirmed) {
       const patch: Record<string, unknown> = { calorie_target: proposal.kcal, water_target_ml: calculated.waterMl };
-      let { error } = await supabase.from('profiles').update({ ...patch, calorie_target_set_at: new Date().toISOString() }).eq('id', user.id);
+      // Onda 5: ao aplicar o cálculo, a política volta a 'auto' e a origem fica registrada
+      let { error } = wave5
+        ? await supabase.from('profiles').update({ ...patch, calorie_target_set_at: new Date().toISOString(), nutrition_target_mode: 'auto', nutrition_target_set_by: 'autopilot', nutrition_target_note: null }).eq('id', user.id)
+        : { error: { message: 'skip' } as { message: string } | null };
+      if (error) ({ error } = await supabase.from('profiles').update({ ...patch, calorie_target_set_at: new Date().toISOString() }).eq('id', user.id));
       // NU-05: se a coluna ainda não existe, grava sem ela (não perde a meta).
       if (error) ({ error } = await supabase.from('profiles').update(patch).eq('id', user.id));
       persisted = !error;
@@ -468,9 +505,17 @@ async function handleAutopilot(applyConfirmed: boolean) {
     weightSource: canonicalW?.source ?? null,
     // PR-05c: a tela precisa poder perguntar qual pesagem vale.
     weightConflict: canonW.conflict,
-    weightNeedsConfirmation: canonW.needsConfirmation,
-    weightNote: canonW.note,
-    bioUsed: !!bio,
+    weightNeedsConfirmation: weightUnconfirmed,
+    weightNote: weightUnconfirmed ? canonW.note : null,
+    weightMeasuredAt: canonW.measuredAt,
+    weightKg: canonW.kg,
+    bioUsed: !!bio && (bioCheck ? bioCheck.usable : true),
     bioMeasuredAt: bio?.measured_at ?? null,
+    // Onda 5
+    bioValidity: bioCheck,
+    targetPolicy: policy ? { mode: policy.mode, setBy: policy.setBy, setAt: policy.setAt, note: policy.note, hasPolicyColumns: policy.hasPolicyColumns } : null,
+    proposalReason: proposal?.reason ?? null,
+    proposalBlockedBy: policyBlocks ? 'policy' : proposal?.blockedBy ?? null,
+    calculatedTargetKcal: calculated?.targetKcal ?? null,
   });
 }
