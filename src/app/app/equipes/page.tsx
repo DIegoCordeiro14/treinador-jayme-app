@@ -42,6 +42,7 @@ export default function EquipesPage() {
   const [createForm, setCreateForm] = useState({ name: '', description: '' });
   const [joinCode, setJoinCode] = useState('');
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -91,24 +92,28 @@ export default function EquipesPage() {
   }
 
   async function createTeam() {
-    if (!createForm.name.trim()) return;
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+    if (!createForm.name.trim() || creating) return; // O-D10: sem duplo envio
+    setCreating(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
 
-    const { data: team, error } = await supabase
-      .from('teams')
-      .insert({ name: createForm.name, description: createForm.description, created_by: user.id })
-      .select()
-      .single();
+      const { data: team, error } = await supabase
+        .from('teams')
+        .insert({ name: createForm.name, description: createForm.description, created_by: user.id })
+        .select()
+        .single();
 
-    if (error) { toast.error('Não foi possível criar a equipe'); return; }
+      if (error) { console.error('[equipes] create', error); toast.error('Não foi possível criar a equipe. Tente de novo.'); return; }
 
-    // entra como dono
-    await supabase.from('team_members').insert({ team_id: team.id, user_id: user.id, role: 'owner' });
-    toast.success('Equipe criada');
-    setShowCreate(false);
-    setCreateForm({ name: '', description: '' });
-    load();
+      // entra como dono
+      const { error: memErr } = await supabase.from('team_members').insert({ team_id: team.id, user_id: user.id, role: 'owner' });
+      if (memErr) { console.error('[equipes] owner', memErr); toast.error('A equipe foi criada, mas não deu para registrar você como administrador. Entre com o código.'); }
+      else toast.success('Equipe criada');
+      setShowCreate(false);
+      setCreateForm({ name: '', description: '' });
+      load();
+    } finally { setCreating(false); }
   }
 
   async function joinTeam(teamId: string) {
@@ -133,7 +138,15 @@ export default function EquipesPage() {
     if (!(await confirm({ title: 'Sair desta equipe?', description: 'Você deixa de aparecer no ranking e no feed dela. Dá para entrar de novo com o código da equipe.', confirmLabel: 'Sair da equipe', destructive: true }))) return;
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
-    await supabase.from('team_members').delete().eq('team_id', teamId).eq('user_id', user.id);
+    // O-D10: o único administrador não sai deixando a equipe sem dono.
+    const team = members[teamId] ?? [];
+    const admins = team.filter((m) => m.role === 'owner' || m.role === 'admin');
+    if (admins.length === 1 && admins[0].user_id === user.id && team.length > 1) {
+      toast.error('Você é o único administrador. Passe a administração para outra pessoa antes de sair.');
+      return;
+    }
+    const { error } = await supabase.from('team_members').delete().eq('team_id', teamId).eq('user_id', user.id);
+    if (error) { console.error('[equipes] leave', error); toast.error('Não foi possível sair da equipe. Tente de novo.'); return; }
     toast.success('Você saiu da equipe');
     load();
   }
@@ -273,7 +286,7 @@ export default function EquipesPage() {
               <Label htmlFor="team-desc">Descrição (opcional)</Label>
               <textarea id="team-desc" value={createForm.description} onChange={(e) => setCreateForm(f => ({ ...f, description: e.target.value }))} placeholder="Descreva sua equipe…" rows={2} className="flex w-full resize-none rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-edn-primary" />
             </div>
-            <Button className="min-h-[44px] w-full" onClick={createTeam} disabled={!createForm.name.trim()}>Criar equipe</Button>
+            <Button className="min-h-[44px] w-full" onClick={createTeam} disabled={!createForm.name.trim()} loading={creating}>Criar equipe</Button>
           </div>
         </DialogContent>
       </Dialog>

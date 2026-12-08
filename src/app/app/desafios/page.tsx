@@ -10,6 +10,7 @@ import { format, parseISO, differenceInDays, startOfWeek, endOfWeek, startOfMont
 import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
+import { uxWave } from '@/lib/ux-flags';
 
 interface Challenge {
   id: string;
@@ -149,11 +150,20 @@ export default function DesafiosPage() {
     if (awardingIds.has(challenge.id)) return;
     setAwardingIds(prev => new Set(prev).add(challenge.id));
     try {
+      await supabase.from('challenge_participants')
+        .update({ completed: true, current_value: challenge.current_value })
+        .eq('challenge_id', challenge.id)
+        .eq('user_id', userId);
+      if (uxWave(7)) {
+        // Onda 7 (O-D11): o XP é concedido no servidor, uma vez só por desafio (award_xp_event, security definer).
+        const { data, error } = await supabase.rpc('award_xp_event', { p_event: 'challenge_completed', p_ref: challenge.id });
+        if (error) { console.error('[desafios] award_xp_event', error); toast.success('Desafio concluído: ' + challenge.title); return; }
+        const row = Array.isArray(data) ? data[0] : data;
+        if (row?.awarded) toast.success('+' + row.xp + ' XP · desafio concluído: ' + challenge.title);
+        else toast.success('Desafio concluído: ' + challenge.title);
+        return;
+      }
       await Promise.all([
-        supabase.from('challenge_participants')
-          .update({ completed: true, current_value: challenge.current_value })
-          .eq('challenge_id', challenge.id)
-          .eq('user_id', userId),
         supabase.from('xp_logs').insert({
           user_id: userId, xp_earned: challenge.xp_reward,
           reason: 'Desafio concluído: ' + challenge.title,

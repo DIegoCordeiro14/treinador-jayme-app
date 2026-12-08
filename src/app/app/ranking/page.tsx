@@ -6,7 +6,9 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { createClient } from '@/lib/supabase/client';
 import { cn, getInitials } from '@/lib/utils';
-import { RadarChart, PolarGrid, PolarAngleAxis, Radar, ResponsiveContainer, Tooltip } from 'recharts';
+import dynamic from 'next/dynamic';
+// Onda 7 (performance): Recharts só entra no bundle quando o painel abre.
+const ScoreRadar = dynamic(() => import('@/components/ranking/score-radar').then((m) => m.ScoreRadar), { ssr: false, loading: () => <div className="h-[150px]" aria-hidden="true" /> });
 
 interface LeaderboardEntry {
   user_id: string;
@@ -137,14 +139,7 @@ export default function RankingPage() {
               ))}
             </dl>
             <div aria-hidden="true">
-              <ResponsiveContainer width="100%" height={150}>
-                <RadarChart data={radarData} margin={{ top: 12, right: 42, bottom: 12, left: 42 }} outerRadius="70%">
-                  <PolarGrid stroke="#4A5D6E" />
-                  <PolarAngleAxis dataKey="subject" tick={{ fill: '#A9BAC8', fontSize: 10 }} />
-                  <Radar dataKey="value" stroke="#C8FA75" fill="#C8FA75" fillOpacity={0.2} />
-                  <Tooltip contentStyle={{ background: '#101923', border: '1px solid #4A5D6E', fontSize: 11 }} />
-                </RadarChart>
-              </ResponsiveContainer>
+              <ScoreRadar data={radarData} />
             </div>
           </div>
         </details>

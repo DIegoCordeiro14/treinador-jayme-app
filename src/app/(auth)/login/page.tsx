@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
+import { uxWave } from "@/lib/ux-flags";
 import { Mail, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,9 +12,27 @@ import { Separator } from "@/components/ui/separator";
 import { createClient } from "@/lib/supabase/client";
 import { LogoMark } from "@/components/brand/logo";
 
+const AUTH_ERRORS: Record<string, string> = {
+  provedor: "O Google não concluiu o login. Tente de novo.",
+  codigo: "O link de acesso veio incompleto. Entre de novo.",
+  sessao: "Não foi possível iniciar a sessão. Tente de novo.",
+};
+
 export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginInner />
+    </Suspense>
+  );
+}
+
+function LoginInner() {
   const supabase = createClient();
   const router = useRouter();
+  const params = useSearchParams();
+  // Onda 7: respeita o redirectTo do middleware (só caminhos internos) e mostra o erro do callback.
+  const redirectTo = (() => { const r = params.get("redirectTo") || "/app/dashboard"; return r.startsWith("/") && !r.startsWith("//") ? r : "/app/dashboard"; })();
+  const callbackError = uxWave(7) ? AUTH_ERRORS[params.get("erro") ?? ""] : undefined;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -22,7 +42,7 @@ export default function LoginPage() {
   const [resetLoading, setResetLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(callbackError ?? "");
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -50,17 +70,22 @@ export default function LoginPage() {
     }
 
     // Session set in browser — hard navigate to flush middleware
-    window.location.href = "/app/dashboard";
+    window.location.href = uxWave(7) ? redirectTo : "/app/dashboard";
   }
 
   async function handleGoogleLogin() {
     setGoogleLoading(true);
     const { error: authError } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${window.location.origin}/app/dashboard` },
+      // Onda 7 (O-D1): o código do OAuth precisa passar por /auth/callback para virar sessão.
+      options: {
+        redirectTo: uxWave(7)
+          ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(redirectTo)}`
+          : `${window.location.origin}/app/dashboard`,
+      },
     });
     if (authError) {
-      toast.error("Erro ao entrar com Google");
+      toast.error("Não foi possível entrar com o Google. Tente de novo.");
       setGoogleLoading(false);
     }
   }
@@ -91,7 +116,7 @@ export default function LoginPage() {
         <div className="space-y-1.5">
           <label htmlFor="email" className="text-sm font-medium text-zinc-300">E-mail</label>
           <div className="relative">
-            <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
+            <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" aria-hidden="true" />
             <input id="email" name="email" type="email" autoComplete="email"
               placeholder="seu@email.com" value={email} onChange={e => setEmail(e.target.value)}
               className="flex h-10 w-full rounded-lg border border-zinc-700 bg-zinc-800/50 pl-9 pr-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-edn-primary transition-colors" />
@@ -104,19 +129,20 @@ export default function LoginPage() {
             <button type="button" onClick={() => { setShowReset(true); setResetEmail(email); }} className="text-xs text-edn-primary hover:text-edn-primary-soft transition-colors">Esqueci minha senha</button>
           </div>
           <div className="relative">
-            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
+            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" aria-hidden="true" />
             <input id="password" name="password" type={showPassword ? "text" : "password"}
               autoComplete="current-password" placeholder="••••••••" value={password}
               onChange={e => setPassword(e.target.value)}
               className="flex h-10 w-full rounded-lg border border-zinc-700 bg-zinc-800/50 pl-9 pr-10 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-edn-primary transition-colors" />
             <button type="button" onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition-colors">
-              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"} aria-pressed={showPassword}
+              className="absolute right-1 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center text-zinc-500 hover:text-zinc-300 transition-colors">
+              {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
             </button>
           </div>
         </div>
 
-        {error && <p className="text-xs text-red-400 bg-red-400/10 border border-red-400/20 rounded-lg px-3 py-2">{error}</p>}
+        {error && <p role="alert" className="text-xs text-edn-danger bg-edn-danger/10 border border-edn-danger/20 rounded-lg px-3 py-2">{error}</p>}
 
         <Button type="submit" className="w-full" disabled={loading}>
           {loading ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Entrando...</> : "Entrar"}
@@ -153,11 +179,11 @@ export default function LoginPage() {
         {/* ── Modal de recuperação de senha ─────────────────────── */}
         {showReset && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/80 backdrop-blur-sm p-4">
-            <div className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-zinc-900 p-6 space-y-4">
+            <div role="dialog" aria-modal="true" aria-label="Recuperar senha" className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-zinc-900 p-6 space-y-4">
               {resetSent ? (
                 <>
                   <div className="text-center space-y-2">
-                    <div className="text-3xl">📧</div>
+                    <div className="text-3xl" aria-hidden="true">📧</div>
                     <p className="font-semibold text-zinc-100">E-mail enviado!</p>
                     <p className="text-sm text-zinc-400">Verifique sua caixa de entrada em <span className="text-zinc-200 font-medium">{resetEmail}</span> e siga o link para redefinir sua senha.</p>
                   </div>
@@ -170,8 +196,9 @@ export default function LoginPage() {
                     <p className="text-xs text-zinc-500 mt-1">Enviaremos um link de redefinição para seu e-mail.</p>
                   </div>
                   <form onSubmit={handleReset} className="space-y-3">
+                    <label htmlFor="reset-email" className="sr-only">E-mail para recuperar a senha</label>
                     <input
-                      type="email" value={resetEmail} onChange={e => setResetEmail(e.target.value)}
+                      id="reset-email" type="email" value={resetEmail} onChange={e => setResetEmail(e.target.value)}
                       placeholder="seu@email.com" required autoFocus
                       className="flex h-10 w-full rounded-lg border border-zinc-700 bg-zinc-800/50 px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-edn-primary"
                     />

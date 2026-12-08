@@ -1,8 +1,7 @@
-const CACHE_NAME = 'treinador-jayme-v4'; // v4: ícones da nova logo
+const CACHE_NAME = 'coach-edn-v5'; // v5: não guarda HTML autenticado (/app/*) — UX Onda 7, O-D6
 
 const STATIC_ASSETS = [
   '/',
-  '/app/dashboard',
   '/manifest.json',
   '/icons/coach-edn-192.png',
   '/icons/coach-edn-512.png',
@@ -41,13 +40,17 @@ self.addEventListener('fetch', (event) => {
   // API: network-only
   if (url.pathname.startsWith('/api/')) return;
 
-  // Navigation: network-first
+  // Navigation: network-first. Páginas autenticadas (/app/*) NÃO vão para o cache:
+  // offline, cai na raiz (shell público). Dados do atleta não ficam no aparelho depois do logout.
   if (request.mode === 'navigate') {
+    const isPrivate = url.pathname.startsWith('/app');
     event.respondWith(
       fetch(request)
         .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(request, clone));
+          if (!isPrivate) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(request, clone));
+          }
           return res;
         })
         .catch(() => caches.match(request).then((r) => r || caches.match('/')))
@@ -72,7 +75,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Todo o resto (RSC payloads, dados de página): network-first com fallback
+  // Todo o resto (RSC payloads, dados de página): network-first com fallback.
+  // Payloads de /app/* também não são guardados (mesmo motivo acima).
+  if (url.pathname.startsWith('/app')) return;
   event.respondWith(
     fetch(request)
       .then((res) => {

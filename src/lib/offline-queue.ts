@@ -6,7 +6,36 @@
 // cliente, então um reenvio que tenha parcialmente funcionado não duplica
 // (PK duplicada -> erro 23505 é tratado como sucesso).
 
-const KEY = 'edn_offline_queue_v1';
+const LEGACY_KEY = 'edn_offline_queue_v1';
+/**
+ * UX Onda 7 (18 O-D5): a fila passa a ter escopo por usuário. Trocar de conta no mesmo aparelho
+ * não mistura registros (que bateriam em RLS e ficariam "pendentes para sempre").
+ * Enquanto nenhum usuário foi informado (ou com a flag 7 desligada) a chave legada continua valendo.
+ */
+let currentUserId: string | null = null;
+function KEY_FOR(uid: string | null): string { return uid ? `${LEGACY_KEY}:${uid}` : LEGACY_KEY; }
+function KEY(): string { return KEY_FOR(currentUserId); }
+
+/**
+ * Define o usuário dono da fila. Na primeira vez em que um usuário é definido neste aparelho,
+ * a fila legada (global) é migrada para ele — uma vez só — e esvaziada.
+ */
+export function setQueueUser(userId: string | null): void {
+  currentUserId = userId;
+  if (!userId || typeof localStorage === 'undefined') return;
+  try {
+    const legacy = localStorage.getItem(LEGACY_KEY);
+    if (legacy && legacy !== '[]' && !localStorage.getItem(`${LEGACY_KEY}:migrated`)) {
+      const mine = JSON.parse(localStorage.getItem(KEY_FOR(userId)) || '[]');
+      localStorage.setItem(KEY_FOR(userId), JSON.stringify([...mine, ...JSON.parse(legacy)]));
+      localStorage.removeItem(LEGACY_KEY);
+      localStorage.setItem(`${LEGACY_KEY}:migrated`, userId);
+    }
+  } catch { /* ignore */ }
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(QUEUE_EVENT, { detail: read().length }));
+}
+
+export function queueUser(): string | null { return currentUserId; }
 /** Disparado em window sempre que a fila muda (detail = tamanho). */
 export const QUEUE_EVENT = 'edn-offline-queue-changed';
 
@@ -28,7 +57,7 @@ export interface QueuedTx {
 
 function read(): QueuedTx[] {
   try {
-    return JSON.parse(localStorage.getItem(KEY) || '[]');
+    return JSON.parse(localStorage.getItem(KEY()) || '[]');
   } catch {
     return [];
   }
@@ -36,7 +65,7 @@ function read(): QueuedTx[] {
 
 function write(q: QueuedTx[]): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(q));
+    localStorage.setItem(KEY(), JSON.stringify(q));
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(QUEUE_EVENT, { detail: q.length }));
   } catch {
     /* ignore */
@@ -59,6 +88,20 @@ export function enqueueTx(tx: Omit<QueuedTx, 'id' | 'createdAt'>): void {
   const q = read();
   q.push({ ...tx, id: newId(), createdAt: Date.now() });
   write(q);
+}
+
+/** Pendentes (ainda não enviados), do mais antigo para o mais novo — para listas mostrarem "aguardando envio". */
+export function listPending(table?: string): QueuedTx[] {
+  return read().filter((t) => !t.failedAt && (!table || t.inserts.some((i) => i.table === table)));
+}
+
+/** Observa mudanças na fila (enfileirar, enviar, descartar, trocar usuário). Devolve o cancelamento. */
+export function subscribe(cb: (pending: QueuedTx[]) => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const on = () => cb(listPending());
+  window.addEventListener(QUEUE_EVENT, on);
+  window.addEventListener('storage', on);
+  return () => { window.removeEventListener(QUEUE_EVENT, on); window.removeEventListener('storage', on); };
 }
 
 export function queueSize(): number {
@@ -84,7 +127,9 @@ export function discardTx(id: string): void {
 function isAuthError(err: unknown): boolean {
   const e = err as { message?: string; code?: string; status?: number };
   const msg = (e?.message || '').toLowerCase();
-  return e?.status === 401 || e?.code === 'PGRST301' || e?.code === '42501' || msg.includes('jwt') || msg.includes('not authenticated') || msg.includes('row-level security');
+  // Sessão expirada: volta a tentar depois do login. Violação de RLS (42501 / "row-level security")
+  // NÃO é transitória: o registro é de outra conta ou inválido — fica como recusado, visível, nunca em loop (O-D5).
+  return e?.status === 401 || e?.code === 'PGRST301' || msg.includes('jwt') || msg.includes('not authenticated');
 }
 
 // Detecta erro de rede/offline (vs. erro de validação do servidor).

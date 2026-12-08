@@ -13,6 +13,7 @@ import { Separator } from "@/components/ui/separator";
 import { createClient } from "@/lib/supabase/client";
 import { registerAction } from "@/app/actions/auth";
 import { LogoMark } from "@/components/brand/logo";
+import { uxWave } from "@/lib/ux-flags";
 
 const registerSchema = z
   .object({
@@ -48,7 +49,8 @@ export default function RegisterPage() {
       toast.error(result.error);
       return;
     }
-    window.location.href = "/app/dashboard";
+    // Onda 7: quem acaba de se cadastrar começa pelos primeiros passos (4 telas); o Início fica pronto depois.
+    window.location.href = uxWave(7) ? "/app/onboarding" : "/app/dashboard";
   }
 
   async function handleGoogleRegister() {
@@ -56,11 +58,14 @@ export default function RegisterPage() {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: `${window.location.origin}/app/dashboard`,
+        // Onda 7 (O-D1): o código do OAuth precisa passar por /auth/callback para virar sessão.
+        redirectTo: uxWave(7)
+          ? `${window.location.origin}/auth/callback?next=${encodeURIComponent("/app/dashboard")}`
+          : `${window.location.origin}/app/dashboard`,
       },
     });
     if (error) {
-      toast.error("Erro ao criar conta com Google");
+      toast.error("Não foi possível criar a conta com o Google. Tente de novo.");
       setIsGoogleLoading(false);
     }
   }
@@ -79,7 +84,7 @@ export default function RegisterPage() {
         <div className="space-y-1.5">
           <Label htmlFor="name">Nome completo</Label>
           <div className="relative">
-            <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
+            <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" aria-hidden="true" />
             <input
               {...register("name")}
               id="name"
@@ -98,7 +103,7 @@ export default function RegisterPage() {
         <div className="space-y-1.5">
           <Label htmlFor="email">E-mail</Label>
           <div className="relative">
-            <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
+            <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" aria-hidden="true" />
             <input
               {...register("email")}
               id="email"
@@ -117,7 +122,7 @@ export default function RegisterPage() {
         <div className="space-y-1.5">
           <Label htmlFor="password">Senha</Label>
           <div className="relative">
-            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
+            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" aria-hidden="true" />
             <input
               {...register("password")}
               id="password"
@@ -143,7 +148,7 @@ export default function RegisterPage() {
         <div className="space-y-1.5">
           <Label htmlFor="confirmPassword">Confirmar senha</Label>
           <div className="relative">
-            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
+            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" aria-hidden="true" />
             <input
               {...register("confirmPassword")}
               id="confirmPassword"

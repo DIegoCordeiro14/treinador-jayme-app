@@ -16,6 +16,9 @@ const WeightSheet = dynamic(() => import('@/components/edn/weight-sheet').then((
 import { useRouter } from 'next/navigation';
 import { xpProgress } from '@/lib/edn/progression';
 import { setTrainingReminder } from '@/lib/native/notifications';
+import { missingProfileItems, essentialComplete } from '@/lib/profile/completion';
+import { PermissionsPanel } from '@/components/edn/first-launch-permissions';
+import { clearPwaCaches } from '@/components/pwa-register';
 import type { Profile, GenderType, MuscleGroup } from '@/types';
 import { getJSON } from '@/lib/ui/fetch-cache';
 import {
@@ -278,24 +281,12 @@ export default function PerfilPage() {
   const profileReady = completionPct >= 80;
   // QW-17: o que ainda falta na anamnese, pelo mesmo critério da pontuação do servidor
   // (profile_completion_pct). Só leitura do formulário; nada é recalculado no banco.
-  const missingItems: Array<{ label: string; href?: string }> = [
-    !form.gender && { label: 'sexo' },
-    !form.age && { label: 'idade' },
-    !form.height_cm && { label: 'altura' },
-    !form.weight_kg && { label: 'peso atual', href: '/app/evolucao?tab=peso' },
-    !hasBio && { label: 'bioimpedância (opcional, vale mais pontos)', href: '/app/evolucao' },
-    !form.main_goal && { label: 'objetivo principal' },
-    !form.aesthetic_goal && { label: 'objetivo estético' },
-    !form.priority_muscle_1 && { label: 'músculo prioritário' },
-    !form.experience_level && { label: 'nível de treino' },
-    !form.training_years && { label: 'tempo de treino' },
-    !form.weekly_frequency && { label: 'frequência semanal' },
-    !form.session_duration_min && { label: 'tempo por sessão' },
-    form.available_equipment.length === 0 && { label: 'equipamentos disponíveis' },
-    !form.training_location && { label: 'onde treina' },
-    !form.sleep_hours && { label: 'horas de sono' },
-    !form.stress_level && { label: 'nível de estresse' },
-  ].filter((x): x is { label: string; href?: string } => Boolean(x));
+  // Onda 7: fonte única em src/lib/profile/completion.ts (também usada pelo onboarding).
+  const missingItems: Array<{ label: string; href?: string }> = missingProfileItems(
+    { ...form, weekly_frequency: form.weekly_frequency, limitations: form.limitations.length ? form.limitations : (profile?.limitations ?? null) },
+    { hasBio },
+  ).map((m) => ({ label: m.label, href: uxWave(7) ? m.href : (m.key === 'weight_kg' ? '/app/evolucao?tab=peso' : m.key === 'bio' ? '/app/evolucao' : undefined) }));
+  const essentialDone = essentialComplete({ ...form, limitations: form.limitations.length ? form.limitations : (profile?.limitations ?? null) });
 
   const set = (k: keyof AnamneseForm) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
   const setInput = (k: keyof AnamneseForm) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -433,6 +424,8 @@ export default function PerfilPage() {
 
   async function handleLogout() {
     await supabase.auth.signOut();
+    // Onda 7 (O-D6): nada do atleta fica no aparelho depois de sair (service worker e caches).
+    if (uxWave(7)) await clearPwaCaches();
     router.push('/login');
   }
 
@@ -477,6 +470,11 @@ export default function PerfilPage() {
         <p className="mt-1.5 text-xs text-zinc-500">
           {profileReady ? 'Anamnese suficiente para prescrição personalizada.' : 'Abaixo de 80 %, o app ainda não gera plano de treino; o Coach responde com menos precisão.'}
         </p>
+        {uxWave(7) && !essentialDone && (
+          <Link href="/app/onboarding" className="mt-2 inline-flex min-h-[44px] items-center gap-1 rounded-full bg-edn-primary px-4 text-xs font-bold text-edn-on-primary">
+            Completar os primeiros passos <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        )}
         {!profileReady && missingItems.length > 0 && (
           <div className="mt-2 text-xs text-zinc-400">
             <p className="font-semibold text-zinc-300">O que falta:</p>
@@ -797,11 +795,22 @@ export default function PerfilPage() {
             <h3 className={`${h2} mb-1 flex items-center gap-2`}><Bell className="h-4 w-4 text-zinc-400" aria-hidden="true" /> Notificações</h3>
             <div className="divide-y divide-zinc-800">
               <SwitchRow label="Lembrete de treino" sub="Aviso diário no seu horário habitual (Android)" checked={notifTraining} onChange={setNotifTraining} />
-              <SwitchRow label="Desafio perto do prazo" sub="Quando um desafio vence em até 2 dias" checked={notifChallenge} onChange={setNotifChallenge} />
-              <SwitchRow label="Subiu de nível" sub="Ao atingir um novo nível de XP" checked={notifLevel} onChange={setNotifLevel} />
+              {/* Onda 7 (O-D9): estes dois avisos ainda não são enviados por nenhum código; só aparecem quando existirem. */}
+              {!uxWave(7) && <SwitchRow label="Desafio perto do prazo" sub="Quando um desafio vence em até 2 dias" checked={notifChallenge} onChange={setNotifChallenge} />}
+              {!uxWave(7) && <SwitchRow label="Subiu de nível" sub="Ao atingir um novo nível de XP" checked={notifLevel} onChange={setNotifLevel} />}
             </div>
           </section>
           <p className="text-xs text-zinc-500">Privacidade e notificações valem depois de tocar em Salvar.</p>
+          {uxWave(7) && (
+            <section aria-label="Dispositivos e permissões" className={card}>
+              <h3 className={`${h2} mb-1 flex items-center gap-2`}><Shield className="h-4 w-4 text-zinc-400" aria-hidden="true" /> Dispositivos e permissões</h3>
+              <p className="mb-2 text-xs text-zinc-500">Cada permissão é pedida só quando você usa o recurso. Negou sem querer? Dá para permitir de novo aqui.</p>
+              <PermissionsPanel />
+              <Link href="/app/dispositivos" className="mt-2 inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-edn-primary hover:underline">
+                Relógio, Strava e sincronização <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </section>
+          )}
           <section aria-label="Fontes dos dados nutricionais" className={card}>
             <h3 className={`${h2} mb-2`}>Fontes dos dados nutricionais</h3>
             <NutritionSources />

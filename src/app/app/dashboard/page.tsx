@@ -16,6 +16,8 @@ import {
   Moon,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { cookies } from "next/headers";
+import { essentialComplete } from "@/lib/profile/completion";
 import { StatsCard } from "@/components/dashboard/stats-card";
 import { WorkoutTodayClient } from "@/components/dashboard/workout-today-client";
 import { WeeklyCalendarStrip } from "@/components/dashboard/weekly-calendar-strip";
@@ -118,6 +120,13 @@ export default async function DashboardPage() {
   ]);
 
   const profile = profileQ.data as (Record<string, unknown> & { name?: string | null; weekly_frequency?: number | null; calorie_target?: number | null; profile_completion_pct?: number | null }) | null;
+
+  // Onda 7 (18 O-01): sem o Nível 1 da anamnese, o Início mandaria para um gate de 80 % sem explicar.
+  // Quem acabou de entrar vai para os 4 passos; "Fazer depois" (cookie de 7 dias) libera o Início.
+  if (uxWave(7) && profile && !profileQ.error && !essentialComplete(profile as Parameters<typeof essentialComplete>[0])) {
+    const later = cookies().get("edn_onb_later")?.value === "1";
+    if (!later) redirect("/app/onboarding");
+  }
   const typedSessions = (sessionsQ.data ?? []) as WorkoutSession[];
   const typedPlan = planQ.data as WorkoutPlan | null;
   const latestBio = bioQ.data;
