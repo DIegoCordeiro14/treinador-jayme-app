@@ -6,6 +6,7 @@ import { runHealthSync } from '@/lib/wearables/health-sync';
 import { processEnrichmentQueue } from '@/lib/wearables/enrichment-queue';
 import { normalizeSportType, SPORT_LABEL } from '@/lib/cardio/sport-types';
 import Link from 'next/link';
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 // Página interna de diagnóstico da camada nativa de saúde (Native Data Bridge).
 // QW-14: só renderiza com NEXT_PUBLIC_ENABLE_DEBUG=1 (uso interno); fora disso, a rota existe mas não expõe nada.
@@ -73,7 +74,7 @@ function HealthDebugTools() {
       try { const q = JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || '[]'); add(`Fila offline: ${Array.isArray(q) ? q.length : 0} item(s)`); } catch { add('Fila offline: n/d'); }
       // DB básico
       const [{ count: sess }, { count: cond }, { count: dec }] = await Promise.all([
-        supabase.from('workout_sessions').select('id', { count: 'exact', head: true }).eq('user_id', user.id),
+        applySessionTrashFilter(supabase.from('workout_sessions').select('id', { count: 'exact', head: true })).eq('user_id', user.id),
         supabase.from('physical_conditions').select('id', { count: 'exact', head: true }).eq('user_id', user.id),
         supabase.from('athlete_decisions').select('id', { count: 'exact', head: true }).eq('user_id', user.id),
       ]);

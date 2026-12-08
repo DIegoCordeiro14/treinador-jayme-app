@@ -20,6 +20,7 @@ import { computeStrengthTrend } from '@/lib/edn/strength-trend';
 import { resolveMeasurement } from '@/lib/athlete-data';
 import { collectBodyMeasurements } from '@/lib/athlete-data/athlete-measurements-repo';
 import { canonicalWeight } from '@/lib/athlete-data/canonical-weight';
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 export const runtime = 'nodejs';
 export const maxDuration = 15;
@@ -82,9 +83,9 @@ async function handleAutopilot(applyConfirmed: boolean) {
       .eq('user_id', user.id)
       .eq('is_active', true)
       .maybeSingle(),
-    supabase
+    applySessionTrashFilter(supabase
       .from('workout_sessions')
-      .select('id, started_at')
+      .select('id, started_at'))
       .eq('user_id', user.id)
       .gte('started_at', d7.toISOString())
       .order('started_at', { ascending: false }),
@@ -106,9 +107,9 @@ async function handleAutopilot(applyConfirmed: boolean) {
       .eq('user_id', user.id)
       .order('measured_at', { ascending: false })
       .limit(2),
-    supabase
+    applySessionTrashFilter(supabase
       .from('workout_sessions')
-      .select('started_at, total_volume_kg')
+      .select('started_at, total_volume_kg'))
       .eq('user_id', user.id)
       .gte('started_at', new Date(Date.now() - 14 * 86400000).toISOString())
       .order('started_at', { ascending: true }),

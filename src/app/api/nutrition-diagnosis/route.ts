@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { nutritionErrorPayload } from '@/lib/edn/nutrition-error-handler';
 import { format, subDays } from 'date-fns';
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 export const runtime = 'nodejs';
 export const maxDuration = 20;
@@ -29,7 +30,7 @@ export async function GET(_req: NextRequest) { try {
     supabase.from('food_logs').select('protein_g, calories_kcal, logged_at').eq('user_id', user.id).gte('logged_at', format(d14, 'yyyy-MM-dd')).order('logged_at', { ascending: false }),
     supabase.from('bioimpedance_data').select('weight_kg, body_fat_pct, skeletal_muscle_mass_kg, measured_at').eq('user_id', user.id).order('measured_at', { ascending: false }).limit(3),
     supabase.from('body_weight_logs').select('weight_kg, log_date').eq('user_id', user.id).gte('log_date', format(d14, 'yyyy-MM-dd')).order('log_date', { ascending: true }),
-    supabase.from('workout_sessions').select('id').eq('user_id', user.id).gte('started_at', d14.toISOString()),
+    applySessionTrashFilter(supabase.from('workout_sessions').select('id')).eq('user_id', user.id).gte('started_at', d14.toISOString()),
     supabase.from('profiles').select('goal, weight_kg').eq('id', user.id).single(),
   ]);
 

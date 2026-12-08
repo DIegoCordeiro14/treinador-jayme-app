@@ -13,6 +13,7 @@ import { weeklyCardioNetKcal } from './cardio-energy-engine';
 import { energyModalityOf, modalityFromText, type EnergyModality } from '../sports/legacy-map';
 import { loadMultisportColumns } from '../sports/persist';
 import { pickDailyEnergySource } from '../sports/dedup';
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 /**
  * Tipos de cardio do banco → modalidade do motor de energia.
@@ -109,14 +110,14 @@ export async function buildNutritionInput(supabase: any, userId: string): Promis
     supabase.from('bioimpedance_data')
       .select('weight_kg, body_fat_pct, lean_mass_kg, basal_metabolic_rate_kcal, measured_at')
       .eq('user_id', userId).order('measured_at', { ascending: false }).limit(1).maybeSingle(),
-    supabase.from('workout_sessions')
-      .select('id, started_at').eq('user_id', userId).gte('started_at', d7.toISOString()),
+    applySessionTrashFilter(supabase.from('workout_sessions')
+      .select('id, started_at')).eq('user_id', userId).gte('started_at', d7.toISOString()),
     supabase.from('cardio_sessions')
       // NU-13: duração/FC/modalidade entram para o gasto LÍQUIDO (não só km)
       .select('id, distance_km, duration_min, avg_heart_rate, avg_hr, calories_burned, type, intensity, performed_at, created_at')
       .eq('user_id', userId).is('deleted_at', null).gte('created_at', d7.toISOString()),
-    supabase.from('workout_sessions')
-      .select('total_volume_kg').eq('user_id', userId).gte('started_at', new Date(Date.now() - 14 * 86400000).toISOString()),
+    applySessionTrashFilter(supabase.from('workout_sessions')
+      .select('total_volume_kg')).eq('user_id', userId).gte('started_at', new Date(Date.now() - 14 * 86400000).toISOString()),
   ]);
 
   if (!profile) return null;

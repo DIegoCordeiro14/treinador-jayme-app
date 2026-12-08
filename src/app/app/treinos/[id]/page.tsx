@@ -3,7 +3,7 @@ import { GenerationExplanationCard } from '@/components/workout/generation-expla
 import { ExercisePreferenceToggle } from "@/components/workout/exercise-preference-toggle";
 
 import { useState, useEffect } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   Play, Plus, Trash2, Clock, ChevronLeft, Dumbbell, Sparkles,
@@ -31,6 +31,10 @@ import { cn } from "@/lib/utils";
 import { AutoProgressionBanner } from "@/components/workout/auto-progression-banner";
 import { generateFallbackPlan } from "@/lib/edn/fallback-plan-generator";
 import { defaultSets, type Experience } from "@/lib/edn/set-types";
+import { uxWave } from "@/lib/ux-flags";
+import { PlanEditor } from "@/components/workout/plan-editor";
+import { activatePlan, PLAN_LIMITS } from "@/components/workout/plan-mutations";
+import { Trash2 as RemoveIcon } from "lucide-react";
 
 // ─── Split Templates (fallback) ───────────────────────────────────────────────
 // ─── Rótulos de dia (fallback) ───────────────────────────────────────────────
@@ -75,6 +79,11 @@ export default function PlanDetailPage() {
   const router = useRouter();
   const planId = params.id as string;
   const supabase = createClient();
+  const searchParams = useSearchParams();
+  // UX Evolution · Onda 3: tela do treino com edição inline (atrás da flag).
+  const wave3 = uxWave(3);
+  const autoGenRequested = wave3 && searchParams.get("gerar") === "1";
+  const [autoGenDone, setAutoGenDone] = useState(false);
 
   const [plan, setPlan] = useState<WorkoutPlan|null>(null);
   const [loading, setLoading] = useState(true);
@@ -94,12 +103,6 @@ export default function PlanDetailPage() {
   const [autoPreview, setAutoPreview] = useState<DayPlan[]>([]);
   const [expandedDay, setExpandedDay] = useState<string|null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [builderResult, setBuilderResult] = useState<{
-    split_type: string; difficulty_score: number; difficulty_label: string;
-    reasoning: string; reasoning_points: string[]; jayme_quote: string;
-    adaptation_hint?: string; rir_target: number;
-    rep_range: { min: number; max: number }; focus_muscle?: string | null;
-  } | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
   // TR-03/TR-05: nível do atleta — define o RIR prescrito e se há Top Set.
   const [athleteLevel, setAthleteLevel] = useState<Experience>("intermediate");
@@ -121,6 +124,13 @@ export default function PlanDetailPage() {
   const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => { loadPlan(); loadExercises(); }, [planId]);
+  useEffect(() => {
+    if (!autoGenRequested || autoGenDone || !plan || isGenerating) return;
+    setAutoGenDone(true);
+    router.replace(`/app/treinos/${planId}`);
+    void handleAutoPopulate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoGenRequested, autoGenDone, plan]);
 
   async function loadPlan() {
     // Encerra deload vencido (data local) antes de exibir as séries — V9 P1-02
@@ -199,6 +209,9 @@ export default function PlanDetailPage() {
 
   async function addExercise(dayId: string) {
     if (!selectedExerciseId) { toast.error("Selecione um exercício"); return; }
+    if (sets < 1 || sets > 10) { toast.error("Séries entre 1 e 10."); return; }
+    if (repsMin < 1 || repsMax > 30 || repsMin > repsMax) { toast.error("Repetições entre 1 e 30, com mínimo ≤ máximo."); return; }
+    if (restSeconds < 15 || restSeconds > 600) { toast.error("Descanso entre 15 s e 600 s."); return; }
     const existing = plan?.workout_days?.find(d=>d.id===dayId)?.workout_exercises?.length??0;
     const { error } = await supabase.from("workout_exercises").insert({
       workout_day_id:dayId, exercise_id:selectedExerciseId, sets, reps_min:repsMin, reps_max:repsMax, rest_seconds:restSeconds, order_index:existing,
@@ -324,8 +337,6 @@ export default function PlanDetailPage() {
           preview = generateFallback(sortedDays, plan.days_per_week, plan.goal, exercises, experienceLevel, highBMI, excludedEx);
         } else {
           setAiError(null);
-          // V3: store builder reasoning
-          if (json.builder) setBuilderResult(json.builder);
         }
       } else {
         // ── Fallback (res.ok is false — json not available) ──────────────────
@@ -353,8 +364,19 @@ export default function PlanDetailPage() {
     }
   }
 
-  async function confirmAutoPopulate() {
-    if (!autoPreview.length) return;
+  // Onda 3 · T-07: prévia editável (remover e ajustar linhas antes de salvar).
+  function updatePreview(dayId: string, idx: number, patch: Partial<Pick<AutoExercise, "sets" | "repsMin" | "repsMax" | "restSeconds">>) {
+    setAutoPreview((prev) => prev.map((d) => d.dayId !== dayId ? d : { ...d, exercises: d.exercises.map((e, i) => i === idx ? { ...e, ...patch } : e) }));
+  }
+  function removeFromPreview(dayId: string, idx: number) {
+    setAutoPreview((prev) => prev.map((d) => d.dayId !== dayId ? d : { ...d, exercises: d.exercises.filter((_, i) => i !== idx).map((e, i) => ({ ...e, orderIndex: i })) }));
+  }
+  const previewInvalid = autoPreview.some((d) => d.exercises.some((e) =>
+    e.sets < PLAN_LIMITS.sets.min || e.sets > PLAN_LIMITS.sets.max || e.repsMin < PLAN_LIMITS.reps.min || e.repsMax > PLAN_LIMITS.reps.max || e.repsMin > e.repsMax || e.restSeconds < PLAN_LIMITS.rest.min || e.restSeconds > PLAN_LIMITS.rest.max));
+  const previewCount = autoPreview.reduce((n, d) => n + d.exercises.length, 0);
+
+  async function confirmAutoPopulate(activate = false) {
+    if (!autoPreview.length || previewCount === 0 || previewInvalid) return;
     setIsConfirming(true);
     try {
       for (const dayPlan of autoPreview) {
@@ -392,7 +414,11 @@ export default function PlanDetailPage() {
           }
         }
       }
-      toast.success("Treino montado pelo Coach EDN!");
+      if (activate) {
+        const { data:{ user: u3 } } = await supabase.auth.getUser();
+        if (u3) { const r = await activatePlan(supabase, u3.id, planId); if (r.error) toast.error(r.error); }
+      }
+      toast.success(activate ? "Treino montado e plano ativado!" : "Treino montado pelo Coach EDN!");
       setShowAutoDialog(false); loadPlan();
     } catch (err) {
       toast.error("Erro ao salvar treino");
@@ -427,6 +453,21 @@ export default function PlanDetailPage() {
 
   return (
     <div className="space-y-6 animate-in fade-in-0 duration-300">
+      {wave3 ? (
+        <PlanEditor
+          plan={plan}
+          planId={planId}
+          library={allExercises}
+          reload={loadPlan}
+          onGenerate={handleAutoPopulate}
+          isGenerating={isGenerating}
+          onAddExercise={(dayId) => setAddExerciseDialog(dayId)}
+          exerciseHistory={exerciseHistory}
+          showEvolution={showEvolution}
+          loadingHistory={loadingHistory}
+          onToggleEvolution={showEvolution ? () => setShowEvolution(false) : loadEvolution}
+        />
+      ) : (<>
       {/* ── Auto Progression Banner — Coach EDN V4 */}
       {plan?.id && <AutoProgressionBanner planId={plan.id} />}
 
@@ -519,7 +560,7 @@ export default function PlanDetailPage() {
                             <div className="border-t border-zinc-800 px-4 pb-3 pt-2">
                               <div className="flex items-center gap-1.5 mb-1.5">
                                 <TrendingUp className="h-3 w-3 text-green-400" />
-                                <span className="text-[10px] text-zinc-500 font-medium">Top Set — últimas sessões</span>
+                                <span className="text-xs text-zinc-500 font-medium">Série principal · últimas sessões</span>
                               </div>
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 {[...hist].reverse().map((entry,i)=>(
@@ -565,9 +606,10 @@ export default function PlanDetailPage() {
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-6 text-center">
           <BarChart2 className="h-8 w-8 text-zinc-600 mx-auto mb-3" />
           <p className="text-sm text-zinc-400">Nenhuma sessão registrada ainda.</p>
-          <p className="text-xs text-zinc-600 mt-1">Complete treinos para ver a evolução do Top Set.</p>
+          <p className="text-xs text-zinc-600 mt-1">Complete treinos para ver a evolução da série principal.</p>
         </div>
       )}
+      </>)}
 
       {/* ── Manual Add Dialog ──────────────────────────────────────────────── */}
       <Dialog open={!!addExerciseDialog} onOpenChange={open=>!open&&setAddExerciseDialog(null)}>
@@ -634,44 +676,6 @@ export default function PlanDetailPage() {
               Divisão {plan.days_per_week}x/semana · <span>{GOAL_LABELS[plan.goal as keyof typeof GOAL_LABELS] ?? plan.goal}</span>
             </DialogDescription>
           </DialogHeader>
-
-          {/* V3 Coach EDN Reasoning Card */}
-          {builderResult && (
-            <div className="rounded-xl border border-violet-500/30 bg-violet-600/5 p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold bg-violet-600/20 text-violet-400 border border-violet-500/30 px-1.5 py-0.5 rounded">V3</span>
-                  <span className="text-xs font-semibold text-violet-300">{builderResult.split_type}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                    builderResult.difficulty_score >= 81 ? "bg-red-900/30 text-red-400 border-red-500/30" :
-                    builderResult.difficulty_score >= 61 ? "bg-orange-900/30 text-orange-400 border-orange-500/30" :
-                    builderResult.difficulty_score >= 31 ? "bg-yellow-900/30 text-yellow-400 border-yellow-500/30" :
-                    "bg-green-900/30 text-green-400 border-green-500/30"
-                  }`}>{builderResult.difficulty_label} {builderResult.difficulty_score}/100</span>
-                </div>
-              </div>
-              <p className="text-[11px] text-zinc-300 italic leading-relaxed">"{builderResult.jayme_quote}"</p>
-              <p className="text-[11px] text-zinc-400 leading-relaxed">{builderResult.reasoning}</p>
-              {builderResult.reasoning_points.length > 0 && (
-                <ul className="space-y-1">
-                  {builderResult.reasoning_points.map((pt, i) => (
-                    <li key={i} className="flex items-start gap-1.5 text-[11px] text-zinc-400">
-                      <span className="text-violet-400 mt-0.5 shrink-0">›</span>
-                      {pt}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {builderResult.adaptation_hint && (
-                <div className="flex items-start gap-2 rounded-lg bg-edn-primary/10 border border-edn-primary/20 p-2.5">
-                  <span className="text-edn-primary text-[11px] shrink-0">📈</span>
-                  <p className="text-[11px] text-edn-primary-soft">{builderResult.adaptation_hint}</p>
-                </div>
-              )}
-            </div>
-          )}
 
           {biometricNote && (
             <div className="flex items-start gap-2 rounded-lg bg-edn-primary/10 border border-edn-primary/20 p-3 text-xs text-edn-primary-soft">
@@ -740,7 +744,7 @@ export default function PlanDetailPage() {
                 {expandedDay===dayPlan.dayId && (
                   <div className="divide-y divide-zinc-800/50">
                     {dayPlan.exercises.map((ex,idx)=>(
-                      <div key={ex.exerciseId} className="px-3 py-2.5 bg-zinc-950/50">
+                      <div key={`${ex.exerciseId}-${idx}`} className="px-3 py-2.5 bg-zinc-950/50">
                         <div className="flex items-center gap-3">
                           <span className="text-xs text-zinc-600 w-4 text-center">{idx+1}</span>
                           <div className="flex-1 min-w-0">
@@ -750,10 +754,24 @@ export default function PlanDetailPage() {
                               {MUSCLE_GROUP_LABELS[ex.muscleGroup]}
                             </span>
                           </div>
+                          {wave3 ? (
+                            <div className="flex items-center gap-1 shrink-0">
+                              <label className="sr-only" htmlFor={`pv-${dayPlan.dayId}-${idx}-s`}>Séries</label>
+                              <input id={`pv-${dayPlan.dayId}-${idx}-s`} inputMode="numeric" value={ex.sets} onChange={e=>updatePreview(dayPlan.dayId, idx, { sets: Number(e.target.value.replace(/\D/g,""))||0 })} className="h-10 w-10 rounded-lg border border-zinc-700 bg-zinc-900 text-center text-sm text-zinc-100" />
+                              <span className="text-xs text-zinc-500">×</span>
+                              <label className="sr-only" htmlFor={`pv-${dayPlan.dayId}-${idx}-a`}>Repetições mínimas</label>
+                              <input id={`pv-${dayPlan.dayId}-${idx}-a`} inputMode="numeric" value={ex.repsMin} onChange={e=>updatePreview(dayPlan.dayId, idx, { repsMin: Number(e.target.value.replace(/\D/g,""))||0 })} className={cn("h-10 w-10 rounded-lg border bg-zinc-900 text-center text-sm text-zinc-100", ex.repsMin>ex.repsMax?"border-edn-danger":"border-zinc-700")} />
+                              <span className="text-xs text-zinc-500">–</span>
+                              <label className="sr-only" htmlFor={`pv-${dayPlan.dayId}-${idx}-b`}>Repetições máximas</label>
+                              <input id={`pv-${dayPlan.dayId}-${idx}-b`} inputMode="numeric" value={ex.repsMax} onChange={e=>updatePreview(dayPlan.dayId, idx, { repsMax: Number(e.target.value.replace(/\D/g,""))||0 })} className={cn("h-10 w-10 rounded-lg border bg-zinc-900 text-center text-sm text-zinc-100", ex.repsMin>ex.repsMax?"border-edn-danger":"border-zinc-700")} />
+                              <button type="button" onClick={()=>removeFromPreview(dayPlan.dayId, idx)} aria-label={`Remover ${ex.exerciseName} da prévia`} className="ml-1 flex h-10 w-10 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-800 hover:text-edn-danger"><RemoveIcon className="h-4 w-4" aria-hidden /></button>
+                            </div>
+                          ) : (
                           <div className="text-right shrink-0">
                             <p className="text-xs font-semibold text-zinc-300">{ex.sets} × {ex.repsMin}–{ex.repsMax}</p>
                             <p className="text-[10px] text-zinc-600">{ex.restSeconds}s</p>
                           </div>
+                          )}
                         </div>
                         {ex.notes && (
                           <p className="text-[10px] text-zinc-600 mt-1 ml-7 italic">{ex.notes}</p>
@@ -766,12 +784,28 @@ export default function PlanDetailPage() {
             ))}
           </div>
 
+          {wave3 ? (
+            <div className="space-y-2 pt-2">
+              {previewInvalid && <p role="alert" className="text-xs text-edn-danger-soft">Confira séries (1–10) e repetições (1–30, mínimo ≤ máximo) antes de salvar.</p>}
+              {previewCount === 0 && <p className="text-xs text-zinc-500">A prévia ficou vazia. Cancele ou monte de novo.</p>}
+              <div className="flex flex-col-reverse gap-2 sm:flex-row">
+                <Button variant="outline" className="flex-1 min-h-[44px]" onClick={()=>setShowAutoDialog(false)} disabled={isConfirming}>Cancelar</Button>
+                {!plan.is_active && (
+                  <Button variant="secondary" className="flex-1 min-h-[44px]" onClick={()=>confirmAutoPopulate(false)} disabled={isConfirming || previewInvalid || previewCount===0}>Salvar sem ativar</Button>
+                )}
+                <Button className="flex-1 gap-2 min-h-[44px]" onClick={()=>confirmAutoPopulate(!plan.is_active)} loading={isConfirming} disabled={previewInvalid || previewCount===0}>
+                  <Sparkles className="h-4 w-4" aria-hidden />{plan.is_active ? (replaceExisting && hasAnyExercise ? "Substituir e salvar" : "Salvar no plano") : "Salvar e ativar"}
+                </Button>
+              </div>
+            </div>
+          ) : (
           <div className="flex gap-3 pt-2">
             <Button variant="outline" className="flex-1" onClick={()=>setShowAutoDialog(false)} disabled={isConfirming}>Cancelar</Button>
-            <Button className="flex-1 gap-2" onClick={confirmAutoPopulate} loading={isConfirming}>
+            <Button className="flex-1 gap-2" onClick={()=>confirmAutoPopulate()} loading={isConfirming}>
               <Sparkles className="h-4 w-4" />{replaceExisting && hasAnyExercise ? "Substituir e adicionar" : "Confirmar e adicionar"}
             </Button>
           </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

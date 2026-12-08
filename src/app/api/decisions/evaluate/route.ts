@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { recordOutcome, evaluateOutcome } from '@/lib/edn/decision-log';
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 export const runtime = 'nodejs';
 export const maxDuration = 15;
@@ -27,8 +28,8 @@ export async function GET() {
     // tendência de força DEPOIS da decisão: compara volume médio das 2 semanas
     // seguintes vs 2 anteriores à data da decisão.
     const t0 = new Date(d.created_at).getTime();
-    const { data: sess } = await supabase.from('workout_sessions')
-      .select('total_volume_kg, started_at').eq('user_id', user.id)
+    const { data: sess } = await applySessionTrashFilter(supabase.from('workout_sessions')
+      .select('total_volume_kg, started_at')).eq('user_id', user.id)
       .gte('started_at', new Date(t0 - 14 * 86400000).toISOString())
       .lte('started_at', new Date(t0 + 21 * 86400000).toISOString());
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

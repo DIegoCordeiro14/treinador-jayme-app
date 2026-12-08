@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { analyzeProgress, projectAthlete } from '@/lib/edn/progress-intelligence-engine';
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 export const runtime = 'nodejs';
 export const maxDuration = 15;
@@ -22,7 +23,7 @@ export async function GET(_req: NextRequest) {
     supabase.from('profiles').select('main_goal').eq('id', user.id).maybeSingle(),
     supabase.from('bioimpedance_data').select('weight_kg, body_fat_pct, lean_mass_kg, measured_at').eq('user_id', user.id).gte('measured_at', d60.toISOString()).order('measured_at', { ascending: true }),
     supabase.from('body_weight_logs').select('log_date, weight_kg').eq('user_id', user.id).gte('log_date', new Date(now - 30 * 86400000).toISOString().slice(0, 10)).order('log_date', { ascending: true }),
-    supabase.from('workout_sessions').select('started_at, total_volume_kg').eq('user_id', user.id).gte('started_at', d60.toISOString()).order('started_at', { ascending: true }),
+    applySessionTrashFilter(supabase.from('workout_sessions').select('started_at, total_volume_kg')).eq('user_id', user.id).gte('started_at', d60.toISOString()).order('started_at', { ascending: true }),
     supabase.from('food_logs').select('logged_at').eq('user_id', user.id).gte('logged_at', new Date(now - 14 * 86400000).toISOString()),
   ]);
 

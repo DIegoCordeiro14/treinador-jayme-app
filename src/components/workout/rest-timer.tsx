@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useRef } from "react";
 import { scheduleRestEnd, cancelRestEnd } from "@/lib/native/notifications";
-import { SkipForward } from "lucide-react";
+import { SkipForward, Pause, Play } from "lucide-react";
+import { uxWave } from "@/lib/ux-flags";
 import { padZero } from "@/lib/utils";
 
 interface RestTimerProps {
@@ -18,6 +19,23 @@ interface RestTimerProps {
 export function RestTimer({ durationSeconds, onComplete, onSkip, reasonCodes, onRestRecorded, nextLabel }: RestTimerProps) {
   const [remaining, setRemaining] = useState(durationSeconds);
   const [total, setTotal] = useState(durationSeconds);
+  // Onda 3 · T-09: pausar o descanso (a máquina ficou ocupada, alguém chamou). O fim absoluto é
+  // deslocado pelo tempo pausado; a notificação de fim é cancelada enquanto estiver pausado.
+  const wave3 = uxWave(3);
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
+  const pausedAtRef = useRef<number>(0);
+  const [showAllReasons, setShowAllReasons] = useState(false);
+  const togglePause = () => {
+    if (pausedRef.current) {
+      endAtRef.current += Date.now() - pausedAtRef.current;
+      pausedRef.current = false; setPaused(false);
+    } else {
+      pausedAtRef.current = Date.now();
+      pausedRef.current = true; setPaused(true);
+      cancelRestEnd();
+    }
+  };
   const startedAtRef = useRef<number>(Date.now());
   const recordedRef = useRef(false);
   const reportActual = () => {
@@ -77,6 +95,7 @@ export function RestTimer({ durationSeconds, onComplete, onSkip, reasonCodes, on
     setTotal(durationSeconds);
 
     const tick = () => {
+      if (pausedRef.current) return; // Onda 3: pausado — o tempo não anda
       const rem = Math.max(0, Math.round((endAtRef.current - Date.now()) / 1000));
       setRemaining(rem);
       // Aviso sonoro na contagem regressiva final
@@ -100,7 +119,7 @@ export function RestTimer({ durationSeconds, onComplete, onSkip, reasonCodes, on
     // (na tela o próprio timer avisa). APEX V14 · M-07.
     const onVisible = () => {
       if (document.visibilityState === "visible") { cancelRestEnd(); tick(); }
-      else if (!doneRef.current) scheduleRestEnd(endAtRef.current, nextLabelRef.current);
+      else if (!doneRef.current && !pausedRef.current) scheduleRestEnd(endAtRef.current, nextLabelRef.current);
     };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
@@ -160,9 +179,16 @@ export function RestTimer({ durationSeconds, onComplete, onSkip, reasonCodes, on
       <div className="flex gap-3">
         <button type="button" onClick={() => adjust(-15)} aria-label="Diminuir 15 segundos"
           className="min-h-[48px] min-w-[88px] rounded-xl border border-zinc-700 text-zinc-200 font-semibold tabular-nums hover:bg-zinc-800">−15 s</button>
+        {wave3 && (
+          <button type="button" onClick={togglePause} aria-pressed={paused} aria-label={paused ? "Retomar descanso" : "Pausar descanso"}
+            className={"min-h-[48px] min-w-[96px] rounded-xl border font-semibold flex items-center justify-center gap-1.5 " + (paused ? "border-edn-primary bg-edn-primary/15 text-edn-primary" : "border-zinc-700 text-zinc-200 hover:bg-zinc-800")}>
+            {paused ? <><Play className="h-4 w-4" aria-hidden="true" /> Retomar</> : <><Pause className="h-4 w-4" aria-hidden="true" /> Pausar</>}
+          </button>
+        )}
         <button type="button" onClick={() => adjust(30)} aria-label="Aumentar 30 segundos"
           className="min-h-[48px] min-w-[88px] rounded-xl border border-zinc-700 text-zinc-200 font-semibold tabular-nums hover:bg-zinc-800">+30 s</button>
       </div>
+      {wave3 && paused && <p className="text-sm text-edn-primary font-semibold -mt-3" role="status">Descanso pausado</p>}
 
       {/* O que vem a seguir */}
       {nextLabel && (
@@ -173,14 +199,33 @@ export function RestTimer({ durationSeconds, onComplete, onSkip, reasonCodes, on
       )}
 
       {/* Motivos da recomendação (motor de descanso) */}
-      {reasonCodes && reasonCodes.length > 0 && (
+      {reasonCodes && reasonCodes.length > 0 && (wave3 ? (
+        <div className="w-full max-w-sm rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3">
+          <p className="text-sm text-zinc-200">
+            <span className="font-semibold text-zinc-100">Por quê {Math.floor(total / 60)}:{padZero(total % 60)}?</span> {reasonCodes[0]}
+          </p>
+          {reasonCodes.length > 1 && (
+            <>
+              <button type="button" onClick={() => setShowAllReasons(v => !v)} aria-expanded={showAllReasons}
+                className="mt-1 min-h-[36px] text-xs font-semibold text-edn-primary hover:underline">
+                {showAllReasons ? "Ver menos" : `Ver todos os motivos (${reasonCodes.length})`}
+              </button>
+              {showAllReasons && (
+                <ul className="mt-1 text-xs text-zinc-400 space-y-0.5">
+                  {reasonCodes.slice(1).map((r, i) => <li key={i}>• {r}</li>)}
+                </ul>
+              )}
+            </>
+          )}
+        </div>
+      ) : (
         <div className="w-full max-w-sm rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3">
           <p className="text-xs font-semibold text-zinc-300 mb-1">Motivos</p>
           <ul className="text-xs text-zinc-400 space-y-0.5">
             {reasonCodes.slice(0, 3).map((r, i) => <li key={i}>• {r}</li>)}
           </ul>
         </div>
-      )}
+      ))}
 
       <button type="button" onClick={skip}
         className="w-full max-w-sm min-h-[56px] rounded-xl bg-zinc-800 text-zinc-100 font-bold flex items-center justify-center gap-2 hover:bg-zinc-700">

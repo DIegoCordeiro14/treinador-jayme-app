@@ -16,6 +16,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { subDays, differenceInDays, parseISO, startOfWeek } from 'date-fns';
 import { computeRecoveryState, RECOVERY_CATEGORY_LABELS, type RecoveryState } from './recovery-engine';
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -95,9 +96,9 @@ export async function computeAthleteState(userId: string): Promise<AthleteState>
     { data: wearableRow },
     { data: lastSessionEver },
   ] = await Promise.all([
-    supabase
+    applySessionTrashFilter(supabase
       .from('workout_sessions')
-      .select('id, started_at, total_volume_kg')
+      .select('id, started_at, total_volume_kg'))
       .eq('user_id', userId)
       .gte('started_at', d28.toISOString())
       .order('started_at', { ascending: false }),
@@ -150,9 +151,9 @@ export async function computeAthleteState(userId: string): Promise<AthleteState>
       .limit(1)
       .maybeSingle(),
     // último treino de todos os tempos (a janela de 28 dias tratava "parado há 30 dias" como "nunca treinou")
-    supabase
+    applySessionTrashFilter(supabase
       .from('workout_sessions')
-      .select('started_at')
+      .select('started_at'))
       .eq('user_id', userId)
       .order('started_at', { ascending: false })
       .limit(1)

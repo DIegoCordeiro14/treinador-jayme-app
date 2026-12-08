@@ -14,6 +14,7 @@ import { buildEdnBreakdown, type EdnScoreBreakdown } from './gamification';
 import { computeProjections, type ProjectionResult } from './projections';
 import { decide, formatDecisionsForAI, type Decision } from './decision-engine';
 import { createClient } from '@/lib/supabase/server';
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 // ── Extended Athlete Intelligence ─────────────────────────────────────────────
 export interface AthleteIntelligence {
@@ -61,9 +62,9 @@ async function analyzePlateau(userId: string, supabase: ReturnType<typeof create
       .eq('user_id', userId)
       .gte('date', since60d)
       .order('date', { ascending: true }),
-    supabase
+    applySessionTrashFilter(supabase
       .from('workout_sessions')
-      .select('started_at, total_volume_kg')
+      .select('started_at, total_volume_kg'))
       .eq('user_id', userId)
       .gte('started_at', since60d)
       .order('started_at', { ascending: true }),

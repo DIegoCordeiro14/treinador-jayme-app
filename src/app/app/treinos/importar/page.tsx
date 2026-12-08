@@ -10,8 +10,15 @@ import { Camera, FileText, Type, Loader2, AlertTriangle, Trash2, ArrowLeft, Chec
 import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
+import { uxWave } from '@/lib/ux-flags';
 
-interface Row { name: string; exerciseId: string | null; sets: number; repsMin: number; repsMax: number }
+/** TD-8: objetivo herdado do perfil (mesma regra de treinos/page.tsx), não mais fixo em 'hypertrophy'. */
+function planGoalFromProfile(mainGoal: string | null, goal: string | null): string {
+  if (mainGoal === 'fat_loss') return 'weight_loss';
+  return mainGoal ?? goal ?? 'hypertrophy';
+}
+
+interface Row { name: string; exerciseId: string | null; sets: number; repsMin: number; repsMax: number; restSeconds: number }
 interface Day { name: string; rows: Row[] }
 interface Diagnosis { positives?: string[]; problems?: string[]; suggestions?: string[] }
 
@@ -25,9 +32,18 @@ export default function ImportarFichaPage() {
   const [planName, setPlanName] = useState('Ficha importada');
   const [lib, setLib] = useState<{ id: string; name: string; muscle_group: string | null }[]>([]);
   const [saving, setSaving] = useState(false);
+  const wave3 = uxWave(3);
+  const [profileGoal, setProfileGoal] = useState<string>('hypertrophy');
 
   useEffect(() => {
     supabase.from('exercises').select('id, name, muscle_group').order('name').then(({ data }) => setLib((data ?? []) as typeof lib));
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (!user) return;
+      supabase.from('profiles').select('main_goal, goal').eq('id', user.id).maybeSingle().then(({ data }) => {
+        const pr = data as { main_goal?: string | null; goal?: string | null } | null;
+        if (pr) setProfileGoal(planGoalFromProfile(pr.main_goal ?? null, pr.goal ?? null));
+      });
+    });
   }, [supabase]);
 
   async function send(body: Record<string, string>) {
@@ -40,7 +56,7 @@ export default function ImportarFichaPage() {
       const parsed: Day[] = (d.plan.days ?? []).map((day: any, i: number) => ({
         name: String(day.name ?? `Treino ${String.fromCharCode(65 + i)}`),
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        rows: (day.exercises ?? []).map((ex: any) => ({ name: String(ex.name ?? ''), exerciseId: ex.exerciseId ?? null, sets: Number(ex.sets) || 3, repsMin: Number(ex.repsMin) || 8, repsMax: Number(ex.repsMax) || Number(ex.repsMin) || 12 })),
+        rows: (day.exercises ?? []).map((ex: any) => ({ name: String(ex.name ?? ''), exerciseId: ex.exerciseId ?? null, sets: Number(ex.sets) || 3, repsMin: Number(ex.repsMin) || 8, repsMax: Number(ex.repsMax) || Number(ex.repsMin) || 12, restSeconds: Number(ex.restSeconds) || 90 })),
       })).filter((day: Day) => day.rows.length);
       if (!parsed.length) { toast.error('Nenhum exercício encontrado na ficha.'); setStep('escolher'); return; }
       setDays(parsed); setDiag(d.plan.diagnosis ?? null); setStep('revisao');
@@ -57,7 +73,7 @@ export default function ImportarFichaPage() {
   const update = (di: number, ri: number, patch: Partial<Row>) => setDays((ds) => ds.map((d, i) => i !== di ? d : { ...d, rows: d.rows.map((r, j) => j === ri ? { ...r, ...patch } : r) }));
   const removeRow = (di: number, ri: number) => setDays((ds) => ds.map((d, i) => i !== di ? d : { ...d, rows: d.rows.filter((_, j) => j !== ri) }).filter((d) => d.rows.length));
   const pending = days.reduce((n, d) => n + d.rows.filter((r) => !r.exerciseId).length, 0);
-  const badReps = days.reduce((n, d) => n + d.rows.filter((r) => r.repsMin < 1 || r.repsMax < r.repsMin || r.repsMax > 30 || r.sets < 1 || r.sets > 10).length, 0);
+  const badReps = days.reduce((n, d) => n + d.rows.filter((r) => r.repsMin < 1 || r.repsMax < r.repsMin || r.repsMax > 30 || r.sets < 1 || r.sets > 10 || r.restSeconds < 15 || r.restSeconds > 600).length, 0);
 
   async function save() {
     if (pending || badReps || saving) return;
@@ -65,12 +81,12 @@ export default function ImportarFichaPage() {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { toast.error('Sessão expirada'); return; }
-      const { data: plan, error } = await supabase.from('workout_plans').insert({ user_id: user.id, name: planName.trim() || 'Ficha importada', description: 'Importada de ficha e revisada pelo atleta', days_per_week: days.length, goal: 'hypertrophy', is_active: false }).select('id').single();
+      const { data: plan, error } = await supabase.from('workout_plans').insert({ user_id: user.id, name: planName.trim() || 'Ficha importada', description: 'Importada de ficha e revisada pelo atleta', days_per_week: days.length, goal: profileGoal, is_active: false }).select('id').single();
       if (error || !plan) { toast.error('Não foi possível salvar o plano'); return; }
       for (let i = 0; i < days.length; i++) {
         const { data: day, error: e2 } = await supabase.from('workout_days').insert({ plan_id: plan.id, name: days[i].name, order_index: i }).select('id').single();
         if (e2 || !day) { toast.error('Erro ao salvar um dos dias'); return; }
-        const rows = days[i].rows.map((r, j) => ({ workout_day_id: day.id, exercise_id: r.exerciseId, sets: r.sets, reps_min: r.repsMin, reps_max: r.repsMax, rest_seconds: 90, order_index: j }));
+        const rows = days[i].rows.map((r, j) => ({ workout_day_id: day.id, exercise_id: r.exerciseId, sets: r.sets, reps_min: r.repsMin, reps_max: r.repsMax, rest_seconds: r.restSeconds || 90, order_index: j }));
         const { error: e3 } = await supabase.from('workout_exercises').insert(rows);
         if (e3) { toast.error('Erro ao salvar exercícios'); return; }
       }
@@ -126,7 +142,7 @@ export default function ImportarFichaPage() {
                 <input aria-label={`Nome do dia ${di + 1}`} value={d.name} onChange={(e) => setDays((ds) => ds.map((x, i) => i === di ? { ...x, name: e.target.value } : x))} className="mb-3 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm font-bold text-zinc-100" />
                 <div className="space-y-2">
                   {d.rows.map((r, ri) => {
-                    const invalid = r.repsMin < 1 || r.repsMax < r.repsMin || r.repsMax > 30 || r.sets < 1 || r.sets > 10;
+                    const invalid = r.repsMin < 1 || r.repsMax < r.repsMin || r.repsMax > 30 || r.sets < 1 || r.sets > 10 || r.restSeconds < 15 || r.restSeconds > 600;
                     return (
                       <div key={ri} className={`rounded-xl border p-3 ${!r.exerciseId ? 'border-edn-warning/50 bg-edn-warning/5' : 'border-zinc-800 bg-zinc-950/40'}`}>
                         <div className="flex items-start gap-2">
@@ -140,14 +156,14 @@ export default function ImportarFichaPage() {
                           </div>
                           <button type="button" onClick={() => removeRow(di, ri)} aria-label={`Remover ${r.name}`} className="p-2 text-zinc-500 hover:text-edn-danger"><Trash2 className="h-4 w-4" /></button>
                         </div>
-                        <div className="mt-2 grid grid-cols-3 gap-2">
-                          {([['sets', 'Séries'], ['repsMin', 'Reps mín.'], ['repsMax', 'Reps máx.']] as const).map(([k, l]) => (
+                        <div className={`mt-2 grid gap-2 ${wave3 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+                          {([['sets', 'Séries'], ['repsMin', 'Reps mín.'], ['repsMax', 'Reps máx.'], ...(wave3 ? [['restSeconds', 'Descanso (s)']] : [])] as ['sets' | 'repsMin' | 'repsMax' | 'restSeconds', string][]).map(([k, l]) => (
                             <label key={k} className="text-[11px] text-zinc-400">{l}
                               <input inputMode="numeric" value={r[k]} onChange={(e) => update(di, ri, { [k]: Number(e.target.value.replace(/\D/g, '')) || 0 })} className={`mt-1 w-full rounded-lg border bg-zinc-900 px-2 py-1.5 text-sm text-zinc-100 ${invalid ? 'border-edn-danger' : 'border-zinc-700'}`} />
                             </label>
                           ))}
                         </div>
-                        {invalid && <p className="mt-1 text-[11px] text-edn-danger-soft">Confira séries (1–10) e repetições (1–30, mín. ≤ máx.). “Até a falha” precisa de uma faixa.</p>}
+                        {invalid && <p className="mt-1 text-[11px] text-edn-danger-soft">Confira séries (1–10), repetições (1–30, mín. ≤ máx.) e descanso (15–600 s). “Até a falha” precisa de uma faixa.</p>}
                       </div>
                     );
                   })}
@@ -168,6 +184,7 @@ export default function ImportarFichaPage() {
               <label className="block text-sm font-semibold text-zinc-200" htmlFor="plan-name">Nome do plano</label>
               <input id="plan-name" value={planName} onChange={(e) => setPlanName(e.target.value)} className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100" />
               <p className="text-xs text-zinc-400">{days.length} dias · {days.reduce((n, d) => n + d.rows.length, 0)} exercícios{pending ? ` · ${pending} para escolher` : ''}</p>
+              {wave3 && <p className="text-xs text-zinc-500">Objetivo do plano herdado do seu perfil. <Link href="/app/perfil" className="underline">Ajustar</Link></p>}
               <Button className="w-full min-h-[48px] gap-2" disabled={!!pending || !!badReps || saving} onClick={save}>
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}Salvar como plano (inativo)
               </Button>

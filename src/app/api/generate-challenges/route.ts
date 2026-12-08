@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@/lib/supabase/server';
 import { addDays, format, startOfWeek } from 'date-fns';
 import { COACH_IDENTITY } from '@/lib/ai-coach/identity';
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -22,8 +23,8 @@ export async function POST(req: NextRequest) {
     ] = await Promise.all([
       supabase.from('user_xp').select('xp_total, level').eq('user_id', user.id).maybeSingle(),
       supabase.from('workout_plans').select('goal, days_per_week').eq('user_id', user.id).eq('is_active', true).maybeSingle(),
-      supabase.from('workout_sessions')
-        .select('started_at, total_volume_kg')
+      applySessionTrashFilter(supabase.from('workout_sessions')
+        .select('started_at, total_volume_kg'))
         .eq('user_id', user.id)
         .gte('started_at', format(addDays(new Date(), -28), 'yyyy-MM-dd'))
         .order('started_at', { ascending: false }),

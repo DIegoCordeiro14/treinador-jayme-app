@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { simulateAllScenarios, type DigitalTwin } from '@/lib/athlete-os/digital-twin';
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 export const runtime = 'nodejs';
 export const maxDuration = 15;
@@ -14,7 +15,7 @@ export async function GET() {
   const [{ data: bio }, { data: prof }, { data: sess }, { data: cardio }, { data: wm }] = await Promise.all([
     supabase.from('bioimpedance_data').select('weight_kg, body_fat_pct, skeletal_muscle_mass_kg, basal_metabolic_rate_kcal').eq('user_id', user.id).order('measured_at', { ascending: false }).limit(1).maybeSingle(),
     supabase.from('profiles').select('weight_kg, main_goal').eq('id', user.id).maybeSingle(),
-    supabase.from('workout_sessions').select('total_volume_kg, started_at').eq('user_id', user.id).gte('started_at', new Date(now - 7 * 86400000).toISOString()),
+    applySessionTrashFilter(supabase.from('workout_sessions').select('total_volume_kg, started_at')).eq('user_id', user.id).gte('started_at', new Date(now - 7 * 86400000).toISOString()),
     supabase.from('cardio_sessions').select('distance_km, performed_at, created_at').eq('user_id', user.id).is('deleted_at', null).gte('created_at', new Date(now - 7 * 86400000).toISOString()),
     supabase.from('wearable_metrics').select('training_readiness, body_battery').eq('user_id', user.id).order('recorded_at', { ascending: false }).limit(1).maybeSingle(),
   ]);

@@ -109,7 +109,7 @@ export function AutoProgressionBanner({ planId }: AutoProgressionBannerProps) {
         `edn_progression_hint_${ex.exerciseId}`,
         JSON.stringify({ kg: ex.suggestedKg, from: ex.currentTopSetKg, savedAt: new Date().toISOString() }),
       );
-      toast.success(`Sugestão guardada: ${ex.suggestedKg}kg aparecerá como carga sugerida no próximo treino de ${ex.exerciseName}`);
+      toast.success(`Sugestão guardada: ${ex.suggestedKg} kg aparece como carga sugerida no próximo treino de ${ex.exerciseName}.`);
       setDismissed(prev => new Set(prev).add(ex.exerciseId));
     } catch {
       toast.error('Não deu para guardar a sugestão neste aparelho.');
@@ -122,13 +122,13 @@ export function AutoProgressionBanner({ planId }: AutoProgressionBannerProps) {
     <div className="rounded-xl border border-edn-primary/20 bg-edn-primary/5 p-4 space-y-3">
       <div className="flex items-center gap-2">
         <TrendingUp className="h-4 w-4 text-edn-primary" />
-        <p className="text-sm font-semibold text-zinc-100">Progressão automática sugerida</p>
-        <span className="ml-auto text-[10px] text-zinc-500 bg-zinc-800 px-1.5 py-0.5 rounded-full">
+        <p className="text-sm font-semibold text-zinc-100">Hora de aumentar a carga</p>
+        <span className="ml-auto text-xs text-zinc-500 bg-zinc-800 px-1.5 py-0.5 rounded-full">
           Coach EDN
         </span>
       </div>
       <p className="text-xs text-zinc-400">
-        {visible.length} exercício{visible.length > 1 ? 's' : ''} sem progressão de carga há 2+ semanas.
+        {visible.length} exercício{visible.length > 1 ? 's' : ''} com a mesma carga há mais de 2 semanas. Sugestão: subir um degrau na próxima vez.
       </p>
       <div className="space-y-2">
         {visible.map(ex => (
@@ -136,15 +136,15 @@ export function AutoProgressionBanner({ planId }: AutoProgressionBannerProps) {
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-zinc-100 truncate">{ex.exerciseName}</p>
               <p className="text-xs text-zinc-500 mt-0.5">
-                Top set atual: <span className="text-zinc-300">{ex.currentTopSetKg}kg</span>
-                {' → '}
-                <span className="text-green-400 font-semibold">{ex.suggestedKg}kg</span>
+                Série principal hoje: <span className="text-zinc-300">{ex.currentTopSetKg} kg</span>
+                {' → sugerido '}
+                <span className="text-edn-success font-semibold">{ex.suggestedKg} kg</span>
               </p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0 ml-3">
               <Button
                 size="sm"
-                className="h-7 text-xs gap-1 px-2.5"
+                className="min-h-[44px] text-xs gap-1 px-3"
                 onClick={() => applyProgression(ex)}
                 disabled={applying.has(ex.exerciseId)}
               >
@@ -155,7 +155,7 @@ export function AutoProgressionBanner({ planId }: AutoProgressionBannerProps) {
                 aria-label={`Dispensar sugestão de ${ex.exerciseName}`}
                 title="Dispensar"
                 onClick={() => setDismissed(prev => new Set(prev).add(ex.exerciseId))}
-                className="h-7 w-7 flex items-center justify-center rounded-lg text-zinc-600 hover:text-zinc-400 hover:bg-zinc-800 transition-colors"
+                className="h-11 w-11 flex items-center justify-center rounded-lg text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800 transition-colors"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

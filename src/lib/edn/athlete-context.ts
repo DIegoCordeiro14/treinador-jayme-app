@@ -31,6 +31,7 @@ import { assessEnergyLoad } from './energy-availability-engine';
 import { collectBodyMeasurements } from '@/lib/athlete-data/athlete-measurements-repo';
 import { canonicalWeight } from '@/lib/athlete-data';
 import { computeRecoveryState, type RecoveryCategory, type RecoveryConfidence } from './recovery-engine';
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 export interface BodyComposition {
   weightKg: number | null;
@@ -264,8 +265,8 @@ export async function buildAthleteContext(userId: string): Promise<AthleteContex
       .eq('user_id', userId).gte('log_date', format(d14, 'yyyy-MM-dd'))
       .order('log_date', { ascending: true }),
 
-    supabase.from('workout_sessions')
-      .select('id, started_at, total_volume_kg, avg_hr, max_hr')
+    applySessionTrashFilter(supabase.from('workout_sessions')
+      .select('id, started_at, total_volume_kg, avg_hr, max_hr'))
       .eq('user_id', userId).gte('started_at', d28.toISOString())
       .order('started_at', { ascending: false }),
 
@@ -314,8 +315,8 @@ export async function buildAthleteContext(userId: string): Promise<AthleteContex
       .order('name'),
 
     // Último treino de TODOS os tempos (a janela de 28 dias acima tratava "parado há 30 dias" como "nunca treinou")
-    supabase.from('workout_sessions')
-      .select('started_at')
+    applySessionTrashFilter(supabase.from('workout_sessions')
+      .select('started_at'))
       .eq('user_id', userId).order('started_at', { ascending: false }).limit(1).maybeSingle(),
   ]);
 

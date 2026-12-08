@@ -10,6 +10,7 @@ import type {
   Exercise,
   BodyMeasurement,
 } from "@/types";
+import { applySessionTrashFilter } from "@/lib/workouts/session-trash";
 
 export function useSupabase() {
   const supabase = useMemo(() => createClient(), []);
@@ -71,7 +72,7 @@ export function useSupabase() {
     userId: string,
     limit = 10
   ): Promise<WorkoutSession[]> {
-    const { data } = await supabase
+    const { data } = await applySessionTrashFilter(supabase
       .from("workout_sessions")
       .select(
         `
@@ -82,7 +83,7 @@ export function useSupabase() {
           exercise:exercises (name, muscle_group)
         )
       `
-      )
+      ))
       .eq("user_id", userId)
       .order("started_at", { ascending: false })
       .limit(limit);

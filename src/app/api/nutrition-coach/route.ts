@@ -5,6 +5,7 @@ import { computeNutritionTargets } from '@/lib/edn/nutrition-autopilot';
 import { buildNutritionInput } from '@/lib/edn/nutrition-input';
 import { robustWeightTrend } from '@/lib/edn/weight-trend';
 import { deriveSportProfile } from '@/lib/edn/nutrition-intelligence';
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -32,7 +33,7 @@ export async function POST(_req: NextRequest) {
       supabase.from('profiles').select('name,experience_level,goal,main_goal,weight_kg,height_cm,age,gender,target_weight_kg,calorie_target,weekly_frequency,work_type,cardio_frequency,meals_per_day,athlete_sport').eq('id', user.id).maybeSingle(),
       supabase.from('bioimpedance_data').select('weight_kg,body_fat_pct,skeletal_muscle_mass_kg,lean_mass_kg,basal_metabolic_rate_kcal,water_pct,visceral_fat_level,measured_at').eq('user_id', user.id).order('measured_at', { ascending: false }).limit(1).maybeSingle(),
       supabase.from('body_weight_logs').select('log_date,weight_kg').eq('user_id', user.id).order('log_date', { ascending: false }).limit(14),
-      supabase.from('workout_sessions').select('started_at,total_volume_kg').eq('user_id', user.id).gte('started_at', new Date(Date.now() - 14 * 86400000).toISOString()).order('started_at', { ascending: false }),
+      applySessionTrashFilter(supabase.from('workout_sessions').select('started_at,total_volume_kg')).eq('user_id', user.id).gte('started_at', new Date(Date.now() - 14 * 86400000).toISOString()).order('started_at', { ascending: false }),
       supabase.from('cardio_sessions').select('distance_km').eq('user_id', user.id).is('deleted_at', null).gte('created_at', new Date(Date.now() - 14 * 86400000).toISOString()),
     ]);
 

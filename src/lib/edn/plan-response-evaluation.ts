@@ -7,6 +7,7 @@
 import { classifyPlanResponse } from './plan-response-engine';
 import { analyzeAdherence } from './adherence-engine';
 import { halvesDelta } from './body-metrics-unifier';
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 export interface BlockEvaluation {
   planId: string | null;
@@ -30,7 +31,7 @@ export async function evaluateBlock(supabase: any, userId: string): Promise<Bloc
   const blockStartIso = p?.created_at ?? new Date(now - 28 * 86400000).toISOString();
 
   const [{ data: sess }, { data: sets }] = await Promise.all([
-    supabase.from('workout_sessions').select('started_at, total_volume_kg').eq('user_id', userId).gte('started_at', blockStartIso).order('started_at', { ascending: true }),
+    applySessionTrashFilter(supabase.from('workout_sessions').select('started_at, total_volume_kg')).eq('user_id', userId).gte('started_at', blockStartIso).order('started_at', { ascending: true }),
     supabase.from('session_sets').select('weight_kg, rir, completed, session:workout_sessions!inner(started_at, user_id)').eq('session.user_id', userId).gte('session.started_at', blockStartIso),
   ]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

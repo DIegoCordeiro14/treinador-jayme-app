@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { nutritionErrorPayload } from '@/lib/edn/nutrition-error-handler';
 import { computeNutritionScore, type NutritionPhase } from '@/lib/edn/nutrition-autopilot';
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 export const runtime = 'nodejs';
 export const maxDuration = 15;
@@ -33,7 +34,7 @@ export async function GET(_req: NextRequest) { try {
   const [{ data: profile }, { data: weightLogs }, { data: sessions }, { data: foodLogs }] = await Promise.all([
     supabase.from('profiles').select('main_goal, goal, weekly_frequency').eq('id', user.id).maybeSingle(),
     supabase.from('body_weight_logs').select('log_date, weight_kg, body_fat_pct').eq('user_id', user.id).gte('log_date', since.toISOString().slice(0, 10)).order('log_date', { ascending: true }),
-    supabase.from('workout_sessions').select('started_at').eq('user_id', user.id).gte('started_at', since.toISOString()),
+    applySessionTrashFilter(supabase.from('workout_sessions').select('started_at')).eq('user_id', user.id).gte('started_at', since.toISOString()),
     supabase.from('food_logs').select('logged_at').eq('user_id', user.id).gte('logged_at', since.toISOString()),
   ]);
 

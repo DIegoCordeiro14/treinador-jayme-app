@@ -16,6 +16,7 @@ import { mapSetPhysiology, resolveMaxHr } from './strength-physiology';
 import { applyMultisportColumns, loadModalityPreferences, mergeForInsert, probeMultisportSchema } from '@/lib/sports/persist';
 import { canonicalFingerprint } from '@/lib/sports/dedup';
 import { reconcileRealized } from '@/lib/sports/calendar-io';
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SB = any;
 
@@ -100,7 +101,7 @@ export async function runHealthSync(supabase: SB, userId: string): Promise<SyncR
   const fresh = dedupWorkouts(workouts, seen);
 
   // sessões de força na janela para matching
-  const { data: strengthRows } = await supabase.from('workout_sessions').select('id, started_at, finished_at').eq('user_id', userId).gte('started_at', win.startTime);
+  const { data: strengthRows } = await applySessionTrashFilter(supabase.from('workout_sessions').select('id, started_at, finished_at')).eq('user_id', userId).gte('started_at', win.startTime);
   const strengthSessions: StrengthSessionRef[] = (strengthRows ?? []).map((s: { id: string; started_at: string; finished_at: string | null }) => ({ id: s.id, startedAt: s.started_at, endedAt: s.finished_at }));
 
   let imported = 0, enriched = 0, skipped = 0, needsClassification = 0;

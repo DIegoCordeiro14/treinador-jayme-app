@@ -7,6 +7,9 @@ import { ExerciseCard } from "@/components/workout/exercise-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { uxWave } from "@/lib/ux-flags";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   MUSCLE_GROUP_LABELS,
   EQUIPMENT_LABELS,
@@ -56,6 +59,8 @@ function saveFavorites(ids: Set<string>) {
 
 export default function ExerciciosPage() {
   const supabase = createClient();
+  // UX Evolution · Onda 3 · T-12: favorito = 👍 em exercise_preferences (mesma fonte do plano e da execução).
+  const wave3 = uxWave(3);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -65,7 +70,7 @@ export default function ExerciciosPage() {
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    setFavorites(loadFavorites());
+    if (!wave3) setFavorites(loadFavorites());
     async function load() {
       const { data } = await supabase
         .from("exercises")
@@ -73,19 +78,57 @@ export default function ExerciciosPage() {
         .eq("is_public", true)
         .order("name");
       setExercises((data as Exercise[]) ?? []);
+      if (wave3) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          const { data: prefs } = await supabase.from("exercise_preferences").select("exercise_id, preference").eq("user_id", user.id).eq("preference", "liked");
+          const liked = new Set<string>(((prefs ?? []) as { exercise_id: string }[]).map((p) => p.exercise_id));
+          // Migra favoritos antigos do aparelho (uma vez) para a preferência da conta.
+          const legacy = loadFavorites();
+          const missing = [...legacy].filter((id) => !liked.has(id));
+          if (missing.length) {
+            const { error } = await supabase.from("exercise_preferences").upsert(
+              missing.map((id) => ({ user_id: user.id, exercise_id: id, preference: "liked", updated_at: new Date().toISOString() })),
+              { onConflict: "user_id,exercise_id" },
+            );
+            if (!error) { missing.forEach((id) => liked.add(id)); try { localStorage.removeItem(FAVORITES_KEY); } catch {} }
+          }
+          setFavorites(liked);
+        }
+      }
       setLoading(false);
     }
     load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const toggleFavorite = useCallback((id: string) => {
+    if (!wave3) {
+      setFavorites((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id); else next.add(id);
+        saveFavorites(next);
+        return next;
+      });
+      return;
+    }
     setFavorites((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      saveFavorites(next);
+      const liked = !next.has(id);
+      if (liked) next.add(id); else next.delete(id);
+      void (async () => {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+        const { error } = await supabase.from("exercise_preferences").upsert(
+          { user_id: user.id, exercise_id: id, preference: liked ? "liked" : "neutral", updated_at: new Date().toISOString() },
+          { onConflict: "user_id,exercise_id" },
+        );
+        if (error) { toast.error("Não foi possível salvar o favorito. Tente de novo."); setFavorites((p) => { const r = new Set(p); if (liked) r.delete(id); else r.add(id); return r; }); }
+      })();
       return next;
     });
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wave3]);
 
   const filtered = useMemo(() => {
     return exercises.filter((ex) => {
@@ -107,10 +150,14 @@ export default function ExerciciosPage() {
   return (
     <div className="space-y-4 animate-in fade-in-0 duration-300">
       {/* Header */}
+      {wave3 ? (
+        <PageHeader title="Biblioteca de exercícios" subtitle={`${exercises.length} exercícios · demonstrações em vídeo em produção; siga as instruções em texto`} />
+      ) : (
       <div>
         <h1 className="text-2xl font-bold text-zinc-100">Biblioteca de Exercícios</h1>
         <p className="text-sm text-zinc-500 mt-0.5">{exercises.length} exercícios disponíveis</p>
       </div>
+      )}
 
       {/* Search */}
       <div className="relative">
@@ -191,7 +238,7 @@ export default function ExerciciosPage() {
                 className={cn("h-3 w-3", i < stars ? "text-yellow-400 fill-yellow-400" : "text-zinc-700")}
               />
             ))}
-            <span className="text-[10px] text-zinc-500 ml-0.5">{label}</span>
+            <span className="text-xs text-zinc-500 ml-0.5">{label}</span>
           </div>
         ))}
       </div>
@@ -226,7 +273,7 @@ export default function ExerciciosPage() {
           </p>
           <p className="text-sm text-zinc-600 mt-1">
             {showFavorites && favorites.size === 0
-              ? "Marque exercícios com o coração para adicioná-los aqui"
+              ? (wave3 ? "Toque no coração para marcar um exercício como preferido. O Coach e o gerador de treino usam a mesma marcação." : "Marque exercícios com o coração para adicioná-los aqui")
               : "Tente ajustar os filtros ou a busca"}
           </p>
         </div>

@@ -14,6 +14,7 @@ import { summarizeDecisions, type DecisionOutcome } from '@/lib/edn/decision-out
 import { buildEvolutionMemory } from '@/lib/edn/athlete-evolution-memory';
 import { analyzeRecoveryEvolution, type RecoveryEvolution, type RecoveryPoint } from '@/lib/edn/recovery-evolution-engine';
 import { analyzeCorrelation, CORRELATION_SPECS, type PairedSample } from '@/lib/edn/evolution-correlation-engine';
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 export const runtime = 'nodejs';
 export const maxDuration = 20;
@@ -39,7 +40,7 @@ export async function GET(_req: NextRequest) {
         supabase.from('bioimpedance_data').select('weight_kg, body_fat_pct, lean_mass_kg, skeletal_muscle_mass_kg, measured_at').eq('user_id', user.id).gte('measured_at', date90).order('measured_at', { ascending: true }),
         supabase.from('body_measurements').select('weight_kg, body_fat_pct, waist_cm, date').eq('user_id', user.id).gte('date', date90).order('date', { ascending: true }),
         supabase.from('body_weight_logs').select('weight_kg, body_fat_pct, log_date').eq('user_id', user.id).gte('log_date', date90).order('log_date', { ascending: true }),
-        supabase.from('workout_sessions').select('started_at, total_volume_kg').eq('user_id', user.id).gte('started_at', iso).order('started_at', { ascending: true }),
+        applySessionTrashFilter(supabase.from('workout_sessions').select('started_at, total_volume_kg')).eq('user_id', user.id).gte('started_at', iso).order('started_at', { ascending: true }),
         supabase.from('session_sets').select('weight_kg, rir, completed, exercise:exercises(muscle_group), session:workout_sessions!inner(started_at, user_id)').eq('session.user_id', user.id).gte('session.started_at', iso),
         supabase.from('food_logs').select('logged_at').eq('user_id', user.id).gte('logged_at', new Date(now - 14 * 86400000).toISOString()),
         supabase.from('athlete_timeline').select('kind, title, detail, created_at').eq('user_id', user.id).order('created_at', { ascending: false }).limit(40),

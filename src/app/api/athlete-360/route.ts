@@ -36,6 +36,7 @@ import { reconcileGoals } from '@/lib/edn/goal-combination';
 import { isSevereCondition } from '@/lib/edn/condition-mapping';
 import { isEffectiveSetType } from '@/lib/edn/set-types';
 import { computeStrengthTrend } from '@/lib/edn/strength-trend';
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 export const runtime = 'nodejs';
 export const maxDuration = 15;
@@ -63,7 +64,7 @@ async function computeAthlete360(persist: boolean) {
     supabase.from('profiles').select('name, weight_kg, height_cm, age, gender, main_goal, aesthetic_goal, athlete_sport, experience_level, target_weight_kg, target_race_date, weekly_frequency, work_type, cardio_frequency, meals_per_day, sleep_hours, sleep_quality, stress_level, profile_completion_pct').eq('id', user.id).maybeSingle(), // completude: faltava → "Anamnese 0%"
     supabase.from('bioimpedance_data').select('weight_kg, body_fat_pct, lean_mass_kg, basal_metabolic_rate_kcal, measured_at').eq('user_id', user.id).order('measured_at', { ascending: false }).limit(1).maybeSingle(),
     supabase.from('body_weight_logs').select('log_date, weight_kg, body_fat_pct').eq('user_id', user.id).gte('log_date', new Date(now - 30 * 86400000).toISOString().slice(0, 10)).order('log_date', { ascending: true }),
-    supabase.from('workout_sessions').select('started_at, total_volume_kg').eq('user_id', user.id).gte('started_at', new Date(now - 14 * 86400000).toISOString()),
+    applySessionTrashFilter(supabase.from('workout_sessions').select('started_at, total_volume_kg')).eq('user_id', user.id).gte('started_at', new Date(now - 14 * 86400000).toISOString()),
     supabase.from('food_logs').select('logged_at, log_date').eq('user_id', user.id).gte('logged_at', new Date(now - 14 * 86400000).toISOString()),
     // 90 dias: a carga crônica (km90) precisa da janela inteira (V9 P1-03)
     supabase.from('cardio_sessions').select('id, distance_km, duration_min, avg_hr, avg_heart_rate, perceived_effort, type, created_at, performed_at').eq('user_id', user.id).is('deleted_at', null).gte('created_at', new Date(now - 90 * 86400000).toISOString()),

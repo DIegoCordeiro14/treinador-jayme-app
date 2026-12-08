@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@/lib/supabase/server';
 import { COACH_IDENTITY } from '@/lib/ai-coach/identity';
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 export const runtime = 'nodejs';
 export const maxDuration = 45;
@@ -28,7 +29,7 @@ export async function POST(_req: NextRequest) {
         .select('name, goal, main_goal, experience_level, weight_kg, age, gender')
         .eq('id', user.id).maybeSingle(),
 
-      supabase.from('workout_sessions')
+      applySessionTrashFilter(supabase.from('workout_sessions')
         .select(`
           id, started_at, duration_seconds, total_volume_kg,
           workout_day:workout_days(name),
@@ -36,7 +37,7 @@ export async function POST(_req: NextRequest) {
             set_number, reps_done, weight_kg, completed, notes,
             exercise:exercises(name, muscle_group)
           )
-        `)
+        `))
         .eq('user_id', user.id)
         .gte('started_at', weekAgoISO)
         .order('started_at', { ascending: true }),

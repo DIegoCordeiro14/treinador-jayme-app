@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Plus,
   Dumbbell,
@@ -13,7 +14,17 @@ import {
   Activity,
   AlertCircle,
   UserCog,
+  Bot,
+  Upload,
+  FilePlus2,
+  ArchiveRestore,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
+import { uxWave } from "@/lib/ux-flags";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { PageHeader } from "@/components/ui/page-header";
+import { isArchived, restorePlan } from "@/components/workout/plan-mutations";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -112,6 +123,14 @@ function buildBioInfo(bio: Record<string, any>): BioInfo {
 
 export default function TreinosPage() {
   const supabase = createClient();
+  const router = useRouter();
+  // UX Evolution · Onda 3 · T-07: "+ Novo treino" em fluxo único; arquivados separados.
+  const wave3 = uxWave(3);
+  const [newSheet, setNewSheet] = useState(false);
+  const [newOrigin, setNewOrigin] = useState<"coach" | "scratch" | null>(null);
+  const [newName, setNewName] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
   const [plans, setPlans] = useState<WorkoutPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -171,7 +190,34 @@ export default function TreinosPage() {
   const profileReady = (prescription?.completionPct ?? 0) >= 80;
 
   function openDialog() {
+    if (wave3) { setNewSheet(true); setNewOrigin(null); setNewName(""); return; }
     setDialogOpen(true);
+  }
+
+  /** T-07 · cria o plano com os dias do perfil e segue para a tela do treino (com geração se for pelo Coach). */
+  async function createFromSheet() {
+    if (!newOrigin || creating) return;
+    if (!prescription || prescription.completionPct < 80) { toast.error("Complete seu perfil (mínimo 80%) para criar um plano de treino"); return; }
+    setCreating(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const name = newName.trim() || (newOrigin === "coach" ? "Treino do Coach" : "Meu treino");
+      const { data: plan, error } = await supabase.from("workout_plans").insert({
+        user_id: user.id, name, description: "", days_per_week: prescription.daysPerWeek, goal: prescription.goal,
+        is_active: plans.filter((p) => !isArchived(p)).length === 0,
+      }).select().single();
+      if (error || !plan) { toast.error("Não foi possível criar o plano. Tente de novo."); return; }
+      const days = DEFAULT_DAYS[prescription.daysPerWeek as keyof typeof DEFAULT_DAYS] ?? [];
+      if (days.length) await supabase.from("workout_days").insert(days.map((d, i) => ({ plan_id: plan.id, name: d.name, order_index: i })));
+      setNewSheet(false);
+      router.push(newOrigin === "coach" ? `/app/treinos/${plan.id}?gerar=1` : `/app/treinos/${plan.id}`);
+    } finally { setCreating(false); }
+  }
+
+  async function restoreArchived(planId: string) {
+    const { error } = await restorePlan(supabase, planId);
+    if (error) toast.error(error); else { toast.success("Plano restaurado"); loadPlans(); }
   }
 
   async function loadPlans() {
@@ -281,6 +327,11 @@ export default function TreinosPage() {
   return (
     <div className="space-y-6 animate-in fade-in-0 duration-300">
       {/* Header */}
+      {wave3 ? (
+        <PageHeader title="Treinos" subtitle="Seu plano, sua progressão." actions={
+          <Button onClick={openDialog} className="gap-2 min-h-[44px]"><Plus className="h-4 w-4" aria-hidden />Novo treino</Button>
+        } />
+      ) : (
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl md:text-3xl font-extrabold italic tracking-tight text-zinc-100">Treinos</h1>
@@ -291,6 +342,7 @@ export default function TreinosPage() {
           Novo Plano
         </Button>
       </div>
+      )}
 
       {/* Módulo 0: banner de perfil incompleto */}
       {prescription && !profileReady && (
@@ -328,7 +380,9 @@ export default function TreinosPage() {
           )}
         </div>
       ) : (() => {
-        const active = plans.find((p) => p.is_active) ?? null;
+        const visiblePlans = wave3 ? plans.filter((p) => !isArchived(p)) : plans;
+        const archivedPlans = wave3 ? plans.filter((p) => isArchived(p)) : [];
+        const active = visiblePlans.find((p) => p.is_active) ?? null;
         const days = active?.workout_days ? [...active.workout_days].sort((x, y) => x.order_index - y.order_index) : [];
         const sched = (active as unknown as { schedule_config?: { pattern?: number[]; day_assignments?: Record<string, string> } | null } | null)?.schedule_config;
         const wd = new Date().getDay(); const ednDay = wd === 0 ? 7 : wd;
@@ -370,7 +424,7 @@ export default function TreinosPage() {
                 <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
                   <div className="flex items-center justify-between mb-2">
                     <h2 className="text-sm font-bold text-zinc-100">Dias do plano</h2>
-                    <Link href={`/app/treinos/${active.id}`} className="text-xs text-edn-primary min-h-[32px] inline-flex items-center gap-1">Editar plano <ChevronRight className="h-3 w-3" aria-hidden="true" /></Link>
+                    <Link href={`/app/treinos/${active.id}`} className="text-xs text-edn-primary min-h-[32px] inline-flex items-center gap-1">Abrir plano <ChevronRight className="h-3 w-3" aria-hidden="true" /></Link>
                   </div>
                   <ul className="divide-y divide-zinc-800">
                     {days.map((d) => (
@@ -392,7 +446,7 @@ export default function TreinosPage() {
               <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
                 <h2 className="text-sm font-bold text-zinc-100 mb-2">Meus planos</h2>
                 <ul className="divide-y divide-zinc-800">
-                  {plans.map((plan) => {
+                  {visiblePlans.map((plan) => {
                     const total = plan.workout_days?.reduce((sum, day) => sum + (day.workout_exercises?.length ?? 0), 0) ?? 0;
                     return (
                       <li key={plan.id} className="flex items-center gap-3 py-2.5 min-h-[52px]">
@@ -409,6 +463,27 @@ export default function TreinosPage() {
                     );
                   })}
                 </ul>
+                {wave3 && archivedPlans.length > 0 && (
+                  <div className="mt-3 border-t border-zinc-800 pt-2">
+                    <button type="button" onClick={() => setShowArchived((v) => !v)} aria-expanded={showArchived} className="flex min-h-[44px] w-full items-center justify-between text-sm text-zinc-400 hover:text-zinc-200">
+                      <span>Arquivados ({archivedPlans.length})</span>
+                      {showArchived ? <ChevronUp className="h-4 w-4" aria-hidden /> : <ChevronDown className="h-4 w-4" aria-hidden />}
+                    </button>
+                    {showArchived && (
+                      <ul className="divide-y divide-zinc-800">
+                        {archivedPlans.map((plan) => (
+                          <li key={plan.id} className="flex items-center gap-3 py-2 min-h-[52px]">
+                            <div className="min-w-0 flex-1">
+                              <Link href={`/app/treinos/${plan.id}`} className="block truncate text-sm text-zinc-300 hover:underline">{plan.name}</Link>
+                              <p className="text-xs text-zinc-500">{plan.days_per_week} dias</p>
+                            </div>
+                            <Button variant="ghost" size="sm" onClick={() => restoreArchived(plan.id)} className="min-h-[44px] gap-1.5"><ArchiveRestore className="h-4 w-4" aria-hidden />Restaurar</Button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
               </div>
               <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
                 <h2 className="text-sm font-bold text-zinc-100 mb-1">Mais</h2>
@@ -431,6 +506,60 @@ export default function TreinosPage() {
           </div>
         );
       })()}
+
+      {/* Onda 3 · T-07: novo treino em fluxo único */}
+      <BottomSheet
+        open={newSheet}
+        onOpenChange={setNewSheet}
+        title="Novo treino"
+        description={profileReady ? "Como você quer começar?" : undefined}
+        size="sm"
+        footer={newOrigin && profileReady ? (
+          <>
+            <Button variant="outline" onClick={() => setNewOrigin(null)} disabled={creating} className="min-h-[44px]">Voltar</Button>
+            <Button onClick={createFromSheet} loading={creating} className="min-h-[44px] gap-2">
+              {newOrigin === "coach" ? <><Sparkles className="h-4 w-4" aria-hidden />Montar com o Coach</> : <>Criar e abrir</>}
+            </Button>
+          </>
+        ) : undefined}
+      >
+        {!profileReady ? (
+          <div className="space-y-3">
+            <div className="rounded-xl border border-edn-warning/40 bg-edn-warning/10 p-3 text-sm text-zinc-100">
+              <p className="font-semibold">Perfil {prescription?.completionPct ?? 0}% completo</p>
+              <p className="mt-1 text-zinc-300">Abaixo de 80 %, o app ainda não gera plano de treino. No Perfil você vê exatamente o que falta.</p>
+            </div>
+            <Link href="/app/perfil" className="block"><Button className="w-full min-h-[44px] gap-2"><UserCog className="h-4 w-4" aria-hidden />Ver o que falta no perfil</Button></Link>
+            <Link href="/app/treinos/importar" className="block"><Button variant="outline" className="w-full min-h-[44px] gap-2"><Upload className="h-4 w-4" aria-hidden />Importar a ficha que já uso</Button></Link>
+          </div>
+        ) : !newOrigin ? (
+          <ul className="space-y-2">
+            {[
+              { k: "coach" as const, icon: Bot, t: "Montar com o Coach", s: `Divisão ${prescription?.daysPerWeek}×/semana a partir da sua anamnese, com prévia para ajustar.` },
+              { k: "import" as const, icon: Upload, t: "Importar ficha", s: "Foto, PDF ou texto. Você revisa antes de salvar." },
+              { k: "scratch" as const, icon: FilePlus2, t: "Do zero", s: "Dias vazios para você adicionar os exercícios." },
+            ].map((o) => (
+              <li key={o.k}>
+                <button type="button" onClick={() => { if (o.k === "import") { setNewSheet(false); router.push("/app/treinos/importar"); } else setNewOrigin(o.k); }}
+                  className="flex min-h-[64px] w-full items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-950/40 p-3 text-left hover:border-zinc-600">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-edn-primary/15 text-edn-primary"><o.icon className="h-5 w-5" aria-hidden /></span>
+                  <span className="min-w-0"><span className="block text-sm font-semibold text-zinc-100">{o.t}</span><span className="block text-xs text-zinc-400">{o.s}</span></span>
+                  <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-zinc-500" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <form onSubmit={(e) => { e.preventDefault(); void createFromSheet(); }} className="space-y-3">
+            <label className="block text-sm text-zinc-300">Nome do plano
+              <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={60} placeholder={newOrigin === "coach" ? "Treino do Coach" : "Meu treino"}
+                className="mt-1 h-11 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 text-base text-zinc-100 placeholder:text-zinc-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-edn-primary" />
+            </label>
+            <p className="text-xs text-zinc-500">Do seu perfil: {prescription?.goalLabel} · {prescription?.daysPerWeek}×/semana. <Link href="/app/perfil" className="underline">Ajustar</Link></p>
+            {bioInfo && <p className="text-xs text-zinc-500">{bioInfo.metrics}</p>}
+          </form>
+        )}
+      </BottomSheet>
 
       {/* Create plan dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

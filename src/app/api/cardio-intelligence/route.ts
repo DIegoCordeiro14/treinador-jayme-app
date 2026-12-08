@@ -23,6 +23,7 @@ import { loadMultisportColumns } from '@/lib/sports/persist';
 import { demandOfRow, hrPctOf, modalityOfRow, toFatigueActivity, weeklyLoadFromRows } from '@/lib/sports/activity-load';
 import { planActivitySafety } from '@/lib/edn/cardio-safety-planner';
 import { getProfile } from '@/lib/sports/profiles';
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 /** Fase 2: flag para voltar ao comportamento anterior (toda atividade = corrida) por uma semana, se preciso. */
 const MULTISPORT_FATIGUE = process.env.MULTISPORT_FATIGUE !== 'off';
@@ -49,7 +50,7 @@ export async function GET(_req: NextRequest) { try {
     supabase.from('wearable_metrics').select('hrv_ms, hrv_baseline_ms, resting_hr, sleep_hours, body_battery, training_readiness, recovery_time_hours').eq('user_id', user.id).order('recorded_at', { ascending: false }).limit(1).maybeSingle(),
     // CA-12: 28 dias com volume e nome do dia — o cardio precisa saber o que a força
     // está fazendo com as pernas para não progredirem os dois no mesmo bloco.
-    supabase.from('workout_sessions').select('started_at, total_volume_kg, workout_day:workout_days(name)').eq('user_id', user.id).gte('started_at', new Date(now - 28 * 86400000).toISOString()),
+    applySessionTrashFilter(supabase.from('workout_sessions').select('started_at, total_volume_kg, workout_day:workout_days(name)')).eq('user_id', user.id).gte('started_at', new Date(now - 28 * 86400000).toISOString()),
     supabase.from('physical_conditions').select('body_region, status, active').eq('user_id', user.id).eq('active', true),
     supabase.from('workout_plans').select('schedule_config').eq('user_id', user.id).eq('is_active', true).maybeSingle(),
   ]);

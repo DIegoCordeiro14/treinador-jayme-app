@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { format, parseISO, differenceInDays, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfDay, addDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 interface Challenge {
   id: string;
@@ -67,8 +68,8 @@ export default function DesafiosPage() {
     const [{ data: xp }, { data: challenges }, { data: sessions }] = await Promise.all([
       supabase.from('user_xp').select('level').eq('user_id', user.id).maybeSingle(),
       supabase.from('challenges').select('*').eq('is_active', true).order('end_date', { ascending: true }),
-      supabase.from('workout_sessions')
-        .select('started_at, total_volume_kg')
+      applySessionTrashFilter(supabase.from('workout_sessions')
+        .select('started_at, total_volume_kg'))
         .eq('user_id', user.id)
         .gte('started_at', format(startOfMonth(new Date()), 'yyyy-MM-dd')),
     ]);

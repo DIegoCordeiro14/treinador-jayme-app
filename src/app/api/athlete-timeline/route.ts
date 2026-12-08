@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { buildTimeline, detectInterference, heavyVolumeThreshold, longCardioThreshold, type TimelineInputs } from '@/lib/athlete-data';
 import { projectPlannedWeek } from '@/lib/edn/cardio-schedule-slots';
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 export const runtime = 'nodejs';
 
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
   // personal_records.created_at/exercise_name e *.region — inexistentes. Cada consulta falhava em silêncio
   // e treinos, cardio, recordes, condições e desconfortos NUNCA apareciam na linha do tempo.
   const [sessions, cardios, weights, bios, prs, deloads, plans, conditions, discomforts, activePlan] = await Promise.all([
-    q(() => supabase.from('workout_sessions').select('started_at, total_volume_kg, workout_day:workout_days(name)').eq('user_id', uid).gte('started_at', sinceISO)),
+    q(() => applySessionTrashFilter(supabase.from('workout_sessions').select('started_at, total_volume_kg, workout_day:workout_days(name)')).eq('user_id', uid).gte('started_at', sinceISO)),
     q(() => supabase.from('cardio_sessions').select('performed_at, created_at, distance_km, type').eq('user_id', uid).is('deleted_at', null)
       .or(`performed_at.gte.${sinceISO},and(performed_at.is.null,created_at.gte.${sinceISO})`)),
     q(() => supabase.from('body_weight_logs').select('weight_kg, log_date').eq('user_id', uid).gte('log_date', sinceDate)),

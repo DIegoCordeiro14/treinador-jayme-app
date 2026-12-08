@@ -12,7 +12,7 @@ import { landmarksFor } from '@/lib/edn/muscle-volume-intelligence';
 import {
   ChevronLeft, ChevronRight, CheckCircle2, Circle, Bot, TrendingUp,
   Loader2, Trophy, Clock, ArrowLeft, Play,
-  Pause, Square, PlayCircle, Info, Activity, Heart, Flame,
+  Pause, Square, PlayCircle, Info, Activity, Heart, Flame, Repeat, Layers, Sparkles,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { MUSCLE_LABELS_PT } from '@/lib/ui/muscle-labels';
@@ -32,6 +32,11 @@ import { summarizeWorkout } from '@/lib/ui/workout-summary';
 import { checkAndSavePR } from '@/lib/edn/pr-engine';
 import type { RestObservation } from '@/lib/edn/rest-response-profile';
 import { autoSetTypes, defaultSets, plannedRirFor, type UiSetType, type SetPlanContext, type Experience } from '@/lib/edn/set-types';
+import { uxWave } from '@/lib/ux-flags';
+import { ExecSwapSheet, type SwapCandidate } from '@/components/workout/exec-swap-sheet';
+import { SET_TYPE_NATURAL, SET_TYPE_SHORT, TECHNIQUE_NATURAL, naturalStrategy, naturalize, rirPhrase, adaptiveSentence, readinessPhrase } from '@/components/workout/exec-vocabulary';
+import { applyWorkoutActions } from '@/lib/edn/workout-actions';
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 // TR-17: o vocabulário de tipo de série é um só, em set-types.ts (antes a tela
 // tinha o seu, os motores tinham outros dois e a auditoria lia este por regex).
@@ -49,6 +54,11 @@ const SET_TYPE_CONFIG: Record<SetType, { label: string; color: string; bg: strin
   corrective:  { label: 'Corretiva',   color: 'text-purple-400', bg: 'bg-purple-400/15 border-purple-400/30' },
 };
 const SET_TYPE_CYCLE: SetType[] = ['aquecimento', 'feeder', 'top', 'working', 'backoff', 'corrective'];
+/** Onda 3 · T-08: rótulo do tipo de série no vocabulário natural (glossário 12 §7) quando a onda está ligada. */
+function setLabel(t: SetType, natural: boolean, short = false): string {
+  if (!natural) return SET_TYPE_CONFIG[t].label;
+  return short ? SET_TYPE_SHORT[t] : SET_TYPE_NATURAL[t];
+}
 
 interface ExState {
   sets: SetEntry[];
@@ -141,6 +151,10 @@ const rirConfirmedOf = (v: string | null | undefined): boolean | null => {
 export default function ExecutarPage() {
   const supabase = createClient();
   const confirm = useConfirm();
+  const wave3 = uxWave(3);
+  // Onda 3 · T-10: troca de exercício durante a execução ("só hoje" fica só na sessão).
+  const [swapOpen, setSwapOpen] = useState(false);
+  const [substitutes, setSubstitutes] = useState<Record<number, SwapCandidate>>({});
   const router = useRouter();
   const params = useParams();
   const searchParams = useSearchParams();
@@ -263,7 +277,7 @@ export default function ExecutarPage() {
         n[currentIdx] = { ...cur, sets: [...cur.sets, entry] }; return n; });
       saveProgressRef.current?.();
       markStructureChanged(currentIdx);
-      toast.success(`Série de ${type} adicionada`, { description: dec.reason });
+      toast.success(wave3 ? `${SET_TYPE_NATURAL[type as SetType] ?? type} adicionada` : `Série de ${type} adicionada`, { description: wave3 ? naturalize(dec.reason) : dec.reason });
     };
     if (dec.requiresConfirmation || !dec.allowed) {
       void confirm({
@@ -327,7 +341,7 @@ export default function ExecutarPage() {
       try { await fetch('/api/plan-maintenance', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dayId, localDate: localDateStr() }) }); } catch { /* offline */ }
       const [{ data: dayData }, { data: sessions }, { data: prof }] = await Promise.all([
         supabase.from('workout_days').select('name, workout_exercises(*, exercise:exercises(*))').eq('id', dayId).single(),
-        supabase.from('workout_sessions').select('id').eq('user_id', user.id).order('started_at', { ascending: false }).limit(10),
+        applySessionTrashFilter(supabase.from('workout_sessions').select('id')).eq('user_id', user.id).order('started_at', { ascending: false }).limit(10),
         // TR-05: o nível do atleta define o piso de RIR e se há Top Set.
         supabase.from('profiles').select('experience_level').eq('id', user.id).maybeSingle(),
       ]);
@@ -692,7 +706,7 @@ export default function ExecutarPage() {
         const nIdx = sets.findIndex((x, k) => k > sIdx && !x.completed);
         const nxt = nIdx >= 0 ? sets[nIdx] : null;
         const nextLabel = nxt
-          ? `Série ${nIdx + 1} · ${SET_TYPE_CONFIG[nxt.setType].label} · ${ex.reps_min}–${ex.reps_max} reps${nxt.plannedRir ? ` · RIR ${nxt.plannedRir}` : ''}`
+          ? `Série ${nIdx + 1} · ${setLabel(nxt.setType, wave3)} · ${ex.reps_min}–${ex.reps_max} reps${nxt.plannedRir ? (wave3 ? ` · ${rirPhrase(nxt.plannedRir)}` : ` · RIR ${nxt.plannedRir}`) : ''}`
           : (exercises[exIdx + 1] ? `Próximo exercício: ${exercises[exIdx + 1].exercise.name}` : 'Último exercício — finalize o treino');
         timer = { duration, reasons, next: nextLabel };
       }
@@ -773,6 +787,8 @@ export default function ExecutarPage() {
           // RS-03: distingue "confirmou" de "marcou não sei" de "não tocou".
           rir_confirmed: rirConfirmedOf(s.rir),
           technique: s.technique ?? null,
+          // Onda 3 · T-10: exercício realmente feito quando houve troca "só hoje" (coluna da migração da Onda 3).
+          ...(wave3 && substitutes[ei] ? { substitute_exercise_id: substitutes[ei].id } : {}),
           methodology_version: s.restPrescribedSec != null ? REST_RULE_VERSION : null,
           prescription_reason_codes: s.restReasons?.length ? s.restReasons : null });
         techniques.push(s.technique ?? null);
@@ -871,6 +887,27 @@ export default function ExecutarPage() {
     router.push(`/app/treinos/${id}`);
   }
 
+  // Onda 3 · T-10 — "só hoje": a sessão registra o exercício feito; o plano fica como está.
+  function swapToday(cand: SwapCandidate) {
+    setSubstitutes(prev => ({ ...prev, [currentIdx]: cand }));
+    saveProgressRef.current?.();
+    toast.success(`Hoje: ${cand.name} no lugar de ${exercises[currentIdx]?.exercise.name ?? 'exercício'}.`, { description: 'O plano não muda. As séries ficam registradas no exercício feito.' });
+  }
+  // "também no plano": mesma ação `substitute_exercise` que o Coach usa (portão e validações de segurança incluídos).
+  async function swapInPlan(cand: SwapCandidate) {
+    const cur = exercises[currentIdx];
+    if (!cur) return;
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const [r] = await applyWorkoutActions(supabase, user.id, [{ type: 'substitute_exercise', dayId: dayId, exerciseId: cur.exercise_id, newExerciseId: cand.id }]);
+    if (!r?.ok) { toast.error(r?.message?.replace(/\*\*/g, '') || 'Não foi possível trocar no plano.'); return; }
+    // Reflete a troca nesta sessão: as séries passam a ser do exercício novo (plano e sessão coerentes).
+    setExercises(prev => prev.map((e, i) => i === currentIdx ? { ...e, exercise_id: cand.id, exercise: { ...e.exercise, id: cand.id, name: cand.name, muscle_group: cand.muscle_group as typeof e.exercise.muscle_group } } : e));
+    setSubstitutes(prev => { const n = { ...prev }; delete n[currentIdx]; return n; });
+    setExStates(p => { const n = [...p]; if (n[currentIdx]) n[currentIdx] = { ...n[currentIdx], tip: null, feedback: null }; return n; });
+    toast.success(`${cand.name} entrou no plano no lugar de ${cur.exercise.name}.`);
+  }
+
   const ex = exercises[currentIdx];
   const st = exStates[currentIdx];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -906,12 +943,22 @@ export default function ExecutarPage() {
                 <Activity className={cn('h-4 w-4 shrink-0', sty.text)} />
                 <p className={cn('text-sm font-bold', sty.text)}>Coach EDN — {sty.title}</p>
               </div>
-              <span className="text-[11px] font-semibold text-zinc-400 bg-zinc-800/80 px-2 py-0.5 rounded-full shrink-0">
-                Prontidão {preCheck.recovery.score}/100
-              </span>
+              {wave3 ? (
+                <details className="shrink-0 text-right">
+                  <summary className="cursor-pointer list-none text-xs font-semibold text-zinc-300 bg-zinc-800/80 px-2 py-1 rounded-full min-h-[28px]" title="Toque para ver o índice">{readinessPhrase(preCheck.recovery.score)}</summary>
+                  <p className="mt-1 text-xs text-zinc-500">Índice de prontidão: {preCheck.recovery.score}/100 ({preCheck.recovery.category})</p>
+                </details>
+              ) : (
+                <span className="text-[11px] font-semibold text-zinc-400 bg-zinc-800/80 px-2 py-0.5 rounded-full shrink-0">
+                  Prontidão {preCheck.recovery.score}/100
+                </span>
+              )}
             </div>
-            <p className="text-xs text-zinc-300 leading-relaxed">{preCheck.session?.explanation ?? preCheck.message}</p>
-            {preCheck.session && preCheck.session.intensity !== 'normal' && preCheck.session.intensity !== 'push' && (
+            <p className="text-xs text-zinc-300 leading-relaxed">{wave3 ? naturalize(preCheck.session?.explanation ?? preCheck.message) : (preCheck.session?.explanation ?? preCheck.message)}</p>
+            {wave3 && preCheck.session && preCheck.session.intensity !== 'normal' && preCheck.session.intensity !== 'push' && (
+              <p className="text-sm font-semibold text-zinc-100 leading-snug">{adaptiveSentence(preCheck.session)}</p>
+            )}
+            {!wave3 && preCheck.session && preCheck.session.intensity !== 'normal' && preCheck.session.intensity !== 'push' && (
               <div className="flex flex-wrap gap-1.5">
                 {preCheck.session.workingVolumePct < 100 && (
                   <span className="text-[10px] font-semibold text-orange-300 bg-orange-500/10 px-2 py-0.5 rounded-full">Working −{100 - preCheck.session.workingVolumePct}%</span>
@@ -929,13 +976,13 @@ export default function ExecutarPage() {
                 disabled={adjustApplied}
                 className="w-full mt-1 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-60 text-xs font-semibold text-zinc-100 transition-colors"
               >
-                {adjustApplied ? 'Ajuste aplicado às séries' : 'Aplicar este ajuste às séries de hoje'}
+                {adjustApplied ? 'Ajuste aplicado às séries' : (wave3 ? 'Aplicar' : 'Aplicar este ajuste às séries de hoje')}
               </button>
             )}
             {preCheck.session?.allowPr && (
-              <span className="inline-block text-[10px] font-semibold text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded-full">Dia bom para tentar PR</span>
+              <span className="inline-block text-xs font-semibold text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded-full">{wave3 ? 'Dia bom para tentar um recorde' : 'Dia bom para tentar PR'}</span>
             )}
-            {preCheck.session && preCheck.session.drivers.length > 1 && (
+            {!wave3 && preCheck.session && preCheck.session.drivers.length > 1 && (
               <p className="text-[10px] text-zinc-500">Fatores: {preCheck.session.drivers.join(' · ')}</p>
             )}
             <div className="h-1.5 w-full rounded-full bg-zinc-800 overflow-hidden">
@@ -1204,10 +1251,13 @@ export default function ExecutarPage() {
           {ex && (
             <div className="flex items-start justify-between pt-1">
               <div>
-                <h1 className="text-2xl font-black text-zinc-100 leading-tight">{ex.exercise.name}</h1>
+                <h1 className="text-2xl font-black text-zinc-100 leading-tight">{wave3 && substitutes[currentIdx] ? substitutes[currentIdx].name : ex.exercise.name}</h1>
+                {wave3 && substitutes[currentIdx] && (
+                  <p className="text-xs text-edn-primary font-semibold mt-0.5">Hoje, no lugar de {ex.exercise.name}</p>
+                )}
                 <p className="text-sm text-zinc-500 mt-0.5">
                   {MUSCLE_PT[ex.exercise.muscle_group] ?? ex.exercise.muscle_group}
-                  {' · '}{iso ? `${ex.sets}× ${ex.reps_min}-${ex.reps_max}s` : `${ex.sets}x${ex.reps_min}-${ex.reps_max} reps`}{' · '}{iso ? 'isométrico' : `RIR ${plannedRirOf(currentIdx)}`}
+                  {' · '}{iso ? `${ex.sets}× ${ex.reps_min}-${ex.reps_max}s` : `${ex.sets}x${ex.reps_min}-${ex.reps_max} reps`}{' · '}{iso ? 'isométrico' : (wave3 ? rirPhrase(plannedRirOf(currentIdx)) : `RIR ${plannedRirOf(currentIdx)}`)}
                 </p>
                 {ex.notes && <p className="text-xs text-zinc-600 mt-1 italic">{ex.notes}</p>}
               </div>
@@ -1242,9 +1292,22 @@ export default function ExecutarPage() {
                 <div className="rounded-lg border px-3 py-2.5 flex items-center gap-3 border-edn-primary/20 bg-edn-primary/5">
                   <TrendingUp className="h-4 w-4 shrink-0 text-edn-primary" />
                   <div>
-                    <p className="text-xs font-bold text-edn-primary-soft">Sugestão EDN: {p.topSet.weightKg}kg × {p.topSet.reps} (Top Set)</p>
-                    <p className="text-[10px] text-zinc-600">Faixa do exercício: {ex.reps_min}–{ex.reps_max} reps</p>
-                    <p className="text-[10px] text-zinc-500">{p.strategy}{p.confidence != null ? ` · confiança ${p.confidence}%` : ''}</p>
+                    {wave3 ? (
+                      <>
+                        <p className="text-sm font-bold text-edn-primary-soft">Sugestão: {p.topSet.weightKg} kg × {p.topSet.reps} <span className="font-semibold text-zinc-400">(série principal)</span></p>
+                        {prevLoads[ex.exercise_id] ? <p className="text-xs text-zinc-400">Última vez: melhor carga {prevLoads[ex.exercise_id]} kg</p> : null}
+                        <details className="text-xs text-zinc-500">
+                          <summary className="cursor-pointer list-none text-edn-primary font-semibold min-h-[28px] flex items-center">Por quê?</summary>
+                          <p className="mt-0.5">{naturalStrategy(p.strategy)}{p.reason ? ` — ${naturalize(p.reason)}` : ''}{p.confidence != null ? ` · confiança ${p.confidence}%` : ''}. Faixa do exercício: {ex.reps_min}–{ex.reps_max} repetições.</p>
+                        </details>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-xs font-bold text-edn-primary-soft">Sugestão EDN: {p.topSet.weightKg}kg × {p.topSet.reps} (Top Set)</p>
+                        <p className="text-[10px] text-zinc-600">Faixa do exercício: {ex.reps_min}–{ex.reps_max} reps</p>
+                        <p className="text-[10px] text-zinc-500">{p.strategy}{p.confidence != null ? ` · confiança ${p.confidence}%` : ''}</p>
+                      </>
+                    )}
                   </div>
                 </div>
               );
@@ -1288,8 +1351,11 @@ export default function ExecutarPage() {
               <section aria-label="Próxima série" className="rounded-2xl border border-edn-primary/40 bg-zinc-900 p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">Próxima série · {ni + 1} de {st.sets.length}</p>
-                  <span className={cn('text-xs font-bold px-2 py-0.5 rounded-md border', conf.bg, conf.color)}>{conf.label}</span>
+                  <span className={cn('text-xs font-bold px-2 py-0.5 rounded-md border', conf.bg, conf.color)}>{setLabel(s.setType, wave3)}{wave3 && s.technique && TECHNIQUE_NATURAL[s.technique] ? ` · ${TECHNIQUE_NATURAL[s.technique].label}` : ''}</span>
                 </div>
+                {wave3 && !iso && prevLoads[ex.exercise_id] && !sug ? (
+                  <p className="text-xs text-zinc-400">Última vez: melhor carga {prevLoads[ex.exercise_id]} kg</p>
+                ) : null}
                 <div className={cn('grid gap-3', iso ? 'grid-cols-1' : 'grid-cols-2')}>
                   {!iso && (
                     <label className="block">
@@ -1305,7 +1371,10 @@ export default function ExecutarPage() {
                   </label>
                 </div>
                 <div>
-                  <span id="rir-proxima" className="text-xs text-zinc-400">RIR — repetições que ainda sobraram</span>
+                  <span id="rir-proxima" className="text-xs text-zinc-400 inline-flex items-center gap-1">
+                    {wave3 ? 'Quantas repetições ainda conseguiria?' : 'RIR — repetições que ainda sobraram'}
+                    {wave3 && <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-zinc-800 text-zinc-300" title="Isso é o RIR (repetições em reserva): quantas repetições você ainda faria com boa técnica, mas não fez." aria-label="O que é isso? É o RIR, repetições em reserva: quantas repetições você ainda faria com boa técnica, mas não fez."><Info className="h-3 w-3" aria-hidden /></span>}
+                  </span>
                   <div role="radiogroup" aria-labelledby="rir-proxima" className="mt-1 grid grid-cols-5 gap-2">
                     {RIR_OPTS.map(r => (
                       <button key={r} type="button" role="radio" aria-checked={s.rir === r} onClick={() => updateSet(currentIdx, ni, 'rir', r)}
@@ -1321,7 +1390,7 @@ export default function ExecutarPage() {
                       s.rir === RIR_UNKNOWN ? 'bg-zinc-700 text-zinc-100 border-zinc-500' : 'bg-zinc-900 text-zinc-400 border-zinc-700 hover:border-zinc-500')}>
                     Não sei estimar
                   </button>
-                  {s.plannedRir ? <p className="mt-1 text-[11px] text-zinc-500">Planejado: RIR {s.plannedRir}</p> : null}
+                  {s.plannedRir ? <p className="mt-1 text-xs text-zinc-500">{wave3 ? `Plano: ${rirPhrase(s.plannedRir)}` : `Planejado: RIR ${s.plannedRir}`}</p> : null}
                 </div>
                 <div className="flex gap-2">
                   {sug && !iso && (!s.weight || !s.reps) && (
@@ -1335,7 +1404,22 @@ export default function ExecutarPage() {
                     <CheckCircle2 className="h-5 w-5" aria-hidden="true" /> Registrar série
                   </button>
                 </div>
-                {!canLog && <p className="text-[11px] text-zinc-500">Informe {iso ? 'os segundos' : 'as repetições'} feitas para registrar.</p>}
+                {!canLog && <p className="text-xs text-zinc-500">Informe {iso ? 'os segundos' : 'as repetições'} feitas para registrar.</p>}
+                {wave3 && (
+                  <div className="flex flex-wrap gap-2 pt-1" aria-label="Mais opções da série">
+                    <button type="button" onClick={() => cycleSetType(currentIdx, ni)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-zinc-700 px-3 text-xs font-semibold text-zinc-200 hover:bg-zinc-800">
+                      <Layers className="h-4 w-4" aria-hidden /> Tipo de série ▸
+                    </button>
+                    <button type="button" onClick={() => cycleTechnique(currentIdx, ni)} aria-pressed={!!s.technique}
+                      title={s.technique && TECHNIQUE_NATURAL[s.technique] ? TECHNIQUE_NATURAL[s.technique].hint : 'Rest-pause: pausa curta e continua · Drop set: reduz a carga e continua'}
+                      className={cn('inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3 text-xs font-semibold hover:bg-zinc-800', s.technique ? 'border-purple-400/50 text-purple-300' : 'border-zinc-700 text-zinc-200')}>
+                      <Sparkles className="h-4 w-4" aria-hidden /> {s.technique && TECHNIQUE_NATURAL[s.technique] ? `Técnica: ${TECHNIQUE_NATURAL[s.technique].label}` : 'Técnica ▸'}
+                    </button>
+                    <button type="button" onClick={() => setSwapOpen(true)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-zinc-700 px-3 text-xs font-semibold text-zinc-200 hover:bg-zinc-800">
+                      <Repeat className="h-4 w-4" aria-hidden /> Trocar exercício ▸
+                    </button>
+                  </div>
+                )}
               </section>
             );
           })()}
@@ -1372,10 +1456,10 @@ export default function ExecutarPage() {
                     onClick={() => !s.completed && cycleSetType(currentIdx, si)}
                     onContextMenu={(e) => { if (!s.completed) { e.preventDefault(); cycleTechnique(currentIdx, si); } }}
                     disabled={s.completed}
-                    aria-label={`Série ${n}: ${typeConf.label}${s.technique ? ` (${TECHNIQUE_LABEL[s.technique]})` : ''}. Toque para mudar o tipo; toque longo para marcar a técnica`}
+                    aria-label={`Série ${n}: ${setLabel(s.setType, wave3)}${s.technique ? ` (${TECHNIQUE_LABEL[s.technique]})` : ''}. Toque para mudar o tipo${wave3 ? '' : '; toque longo para marcar a técnica'}`}
                     className={cn('text-[10px] font-bold px-1.5 py-1.5 rounded-md border text-center leading-tight truncate transition-colors', typeConf.bg, typeConf.color, s.completed ? 'cursor-default opacity-70' : 'hover:brightness-110 cursor-pointer')}
                   >
-                    {typeConf.label}
+                    {setLabel(s.setType, wave3, true)}
                     {s.technique && <span className="block text-[9px] font-semibold text-purple-300">{TECHNIQUE_LABEL[s.technique]}</span>}
                   </button>
                   {s.addedDuringSession && !s.completed && (
@@ -1496,7 +1580,7 @@ export default function ExecutarPage() {
                 <div className="overflow-y-auto p-2" style={{ maxHeight: '44vh' }}>
                   {([['aquecimento','Aquecimento','bg-sky-400'],['feeder','Feeder','bg-yellow-400'],['top','Top Set','bg-orange-400'],['working','Working Set','bg-zinc-400'],['backoff','Back-off Set','bg-emerald-400'],['corrective','Série corretiva','bg-purple-400']] as [AddSetType,string,string][]).map(([t,l,c]) => (
                     <button key={t} onClick={() => addDynamicSet(t)} className="w-full flex items-center gap-3 px-4 min-h-[48px] rounded-xl text-[15px] text-zinc-100 hover:bg-zinc-800 active:bg-zinc-700 transition-colors">
-                      <span className={cn('h-2.5 w-2.5 rounded-full shrink-0', c)} />{l}
+                      <span className={cn('h-2.5 w-2.5 rounded-full shrink-0', c)} />{wave3 ? (SET_TYPE_NATURAL[t as SetType] ?? l) : l}
                     </button>
                   ))}
                 </div>
@@ -1541,6 +1625,18 @@ export default function ExecutarPage() {
             </button>
           </div>
         </>
+      )}
+    {/* Onda 3 · T-10: trocar exercício durante a execução */}
+      {wave3 && ex && (
+        <ExecSwapSheet
+          open={swapOpen}
+          onOpenChange={setSwapOpen}
+          currentExerciseId={ex.exercise_id}
+          currentName={ex.exercise.name}
+          muscleGroup={ex.exercise.muscle_group}
+          onPickToday={swapToday}
+          onPickPlan={dayId ? swapInPlan : undefined}
+        />
       )}
     {/* Rest Timer overlay */}
       {restTimer && (
