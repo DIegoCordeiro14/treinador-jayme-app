@@ -253,3 +253,32 @@ input, select, textarea {
 @supports (-webkit-touch-callout: none) {
   input, select, textarea { font-size: 16px !important; }
 }
+
+/* ── UX Evolution Onda 1: animações da folha inferior / diálogos (sem tailwindcss-animate) ── */
+@keyframes ednSheetUp {
+  from { transform: translateY(100%); opacity: 0.6; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes ednFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.edn-overlay[data-state="open"] { animation: ednFadeIn 0.2s ease; }
+.edn-sheet[data-state="open"] { animation: ednSheetUp 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@media (min-width: 640px) {
+  .edn-sheet[data-state="open"] { animation: ednFadeIn 0.15s ease; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .edn-overlay[data-state="open"], .edn-sheet[data-state="open"] { animation: none; }
+}
+
+/* Onda 1 (DS-09 / A-05): nenhum texto abaixo de 12 px no celular. Override gatilhado pela flag
+   NEXT_PUBLIC_UX_WAVE_1 (atributo data-ux1 no <html>); a migração definitiva das classes
+   text-[10px]/[11px] acontece tela a tela nas ondas seguintes. */
+@media (max-width: 767px) {
+  html[data-ux1] .text-\[9px\],
+  html[data-ux1] .text-\[10px\],
+  html[data-ux1] .text-\[11px\] {
+    font-size: 12px;
+  }
+}

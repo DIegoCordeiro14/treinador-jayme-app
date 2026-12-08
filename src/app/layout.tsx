@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { Toaster } from "sonner";
+import { AppToaster } from "@/components/ui/app-toaster";
+import { UX_WAVE_1 } from "@/lib/ux-flags";
 import { Providers } from "./providers";
 import { PwaRegister } from "@/components/pwa-register";
 import "./globals.css";
@@ -70,22 +72,26 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="pt-BR" className={`${inter.variable} dark`} suppressHydrationWarning>
+    <html lang="pt-BR" className={`${inter.variable} dark`} data-ux1={UX_WAVE_1 ? "" : undefined} suppressHydrationWarning>
       <body className="bg-zinc-950 text-zinc-100 font-sans antialiased">
         <PwaRegister />
         <Providers>
           {children}
-          <Toaster
-            theme="dark"
-            position="top-right"
-            toastOptions={{
-              style: {
-                background: "#101923",
-                border: "1px solid #4A5D6E",
-                color: "#F0F4F6",
-              },
-            }}
-          />
+          {UX_WAVE_1 ? (
+            <AppToaster />
+          ) : (
+            <Toaster
+              theme="dark"
+              position="top-right"
+              toastOptions={{
+                style: {
+                  background: "#101923",
+                  border: "1px solid #4A5D6E",
+                  color: "#F0F4F6",
+                },
+              }}
+            />
+          )}
         </Providers>
       </body>
     </html>
