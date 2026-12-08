@@ -30,6 +30,7 @@
     "test:multisport-engines": "npx tsx scripts/test-multisport-engines.ts",
     "test:multisport-unified-calendar": "npx tsx scripts/test-multisport-unified-calendar.ts",
     "test:multisport-coach": "npx tsx scripts/test-multisport-coach.ts",
+    "test:food-search": "npx tsx scripts/test-food-search.ts",
     "test:multisport-strava": "npx tsx scripts/test-multisport-strava.ts",
     "e2e:multisport": "npx playwright test --config playwright.config.ts",
     "test:multisport": "npm run -s test:multisport-catalog && npm run -s test:multisport-load && npm run -s test:multisport-calendar && npm run -s test:multisport-import && npm run -s test:multisport-engines && npm run -s test:multisport-unified-calendar && npm run -s test:multisport-coach && npm run -s test:multisport-strava",

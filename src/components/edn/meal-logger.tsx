@@ -7,10 +7,11 @@ import { calculateMeal, compareToTargets, type MealItemInput } from '@/lib/edn/n
 import { newId, insertOrQueue } from '@/lib/offline-queue';
 import { localDateISO } from '@/lib/ui/local-date';
 import { getJSON } from '@/lib/ui/fetch-cache';
+import { pickBest, type FoodHit } from '@/lib/nutrition/food-search';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Food = any;
-interface Row { name: string; quantity: number; unit: string; preparation: string | null; confidence: number | null; alternatives?: Food[]; aiName?: string;
+interface Row { name: string; quantity: number; unit: string; preparation: string | null; confidence: number | null; alternatives?: Food[]; aiName?: string; origin?: string;
   serving_size: number; serving_unit: string; calories: number; protein: number; carbohydrates: number; fat: number; fiber: number | null; food_id?: string | null; }
 
 const MEALS = [['cafe','Café'],['almoco','Almoço'],['lanche','Lanche'],['jantar','Jantar'],['ceia','Ceia'],['outro','Outro']] as const;
@@ -37,6 +38,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
   const [search, setSearch] = useState('');
   const [results, setResults] = useState<Food[]>([]);
   const [textInput, setTextInput] = useState('');
+  const [onlineBusy, setOnlineBusy] = useState<number | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [fit, setFit] = useState<any>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -71,18 +73,34 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
 
   function addFood(f: Food, qty?: number) {
     const defQty = f.usual_quantity ?? qty ?? f.serving_size ?? 100;
-    setRows(r => [...r, { name: f.name, quantity: defQty, unit: f.serving_unit ?? 'g', preparation: f.usual_preparation ?? null, confidence: null,
+    setRows(r => [...r, { name: f.name, quantity: defQty, unit: f.serving_unit ?? 'g', preparation: f.usual_preparation ?? null, confidence: null, origin: f.origin,
       serving_size: f.serving_size ?? 100, serving_unit: f.serving_unit ?? 'g', calories: f.calories ?? 0, protein: f.protein ?? 0, carbohydrates: f.carbohydrates ?? 0, fat: f.fat ?? 0, fiber: f.fiber ?? null, food_id: f.id ?? null }]);
     setSearch(''); setResults([]);
   }
 
-  // resolve um candidato (nome) para um alimento da base, aproximando
-  async function resolveCandidate(name: string): Promise<{ best: Food | null; alternatives: Food[] }> {
-    try { const r = await fetch(`/api/nutrition/foods?q=${encodeURIComponent(name)}`); const d = await r.json(); const list = (d.foods ?? []) as Food[]; return { best: list[0] ?? null, alternatives: list.slice(0, 5) }; } catch { return { best: null, alternatives: [] }; }
+  // resolve um candidato (nome) para um alimento: base própria → Open Food Facts (gravado na base) → estimativa rotulada.
+  // O melhor só é aceito quando o nome casa de verdade com o pedido; senão a linha fica para o atleta escolher.
+  async function resolveCandidate(name: string, opts: { online?: boolean; estimate?: boolean } = {}): Promise<{ best: Food | null; alternatives: Food[] }> {
+    try {
+      const r = await fetch(`/api/nutrition/foods?q=${encodeURIComponent(name)}${opts.online ? '&online=1' : ''}${opts.estimate ? '&estimate=1' : ''}`);
+      const d = await r.json(); const list = (d.foods ?? []) as FoodHit[];
+      const best = list.length === 1 && list[0].origin === 'ai_estimate' ? list[0] : pickBest(name, list);
+      return { best, alternatives: list.slice(0, 6) };
+    } catch { return { best: null, alternatives: [] }; }
+  }
+  // linha sem valores: busca online de novo (com estimativa rotulada se nem o Open Food Facts tiver) e substitui
+  async function fetchOnline(i: number) {
+    const row = rows[i]; if (!row) return;
+    setOnlineBusy(i);
+    const { best, alternatives } = await resolveCandidate(row.aiName ?? row.name, { online: true, estimate: true });
+    setOnlineBusy(null);
+    if (!best) { toast('Não achei esse alimento nem online — tente outro nome na busca acima.'); return; }
+    setRows((x) => x.map((y, j) => j === i ? { ...y, name: best.name, origin: best.origin, alternatives, serving_size: best.serving_size ?? 100, serving_unit: best.serving_unit ?? 'g', unit: y.unit === 'g' || y.unit === 'ml' ? (best.serving_unit ?? 'g') : y.unit, calories: best.calories ?? 0, protein: best.protein ?? 0, carbohydrates: best.carbohydrates ?? 0, fat: best.fat ?? 0, fiber: best.fiber ?? null, food_id: best.id ?? null } : y));
+    toast(best.origin === 'ai_estimate' ? `${best.name}: valores estimados — confira antes de confirmar.` : `${best.name}: encontrado online${best.brand ? ` (${best.brand})` : ''}.`);
   }
   // troca o alimento da base mantendo porção e preparo (o atleta escolhe entre as alternativas)
   function swapFood(i: number, food: Food) {
-    setRows((x) => x.map((y, j) => j === i ? { ...y, name: food.name, serving_size: food.serving_size ?? 100, serving_unit: food.serving_unit ?? 'g', calories: food.calories ?? 0, protein: food.protein ?? 0, carbohydrates: food.carbohydrates ?? 0, fat: food.fat ?? 0, fiber: food.fiber ?? null, food_id: food.id ?? null } : y));
+    setRows((x) => x.map((y, j) => j === i ? { ...y, name: food.name, origin: food.origin, serving_size: food.serving_size ?? 100, serving_unit: food.serving_unit ?? 'g', calories: food.calories ?? 0, protein: food.protein ?? 0, carbohydrates: food.carbohydrates ?? 0, fat: food.fat ?? 0, fiber: food.fiber ?? null, food_id: food.id ?? null } : y));
   }
   async function addHidden(q: string, qty: number) {
     const { best } = await resolveCandidate(q);
@@ -99,7 +117,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
       for (const it of (d.items ?? [])) {
         const { best: f, alternatives } = await resolveCandidate(it.candidate_name);
         if (!f) { newRows.push({ aiName: it.candidate_name, alternatives, name: it.candidate_name, quantity: it.estimated_quantity ?? 100, unit: it.unit ?? 'g', preparation: it.preparation ?? null, confidence: it.confidence, serving_size:100, serving_unit:'g', calories:0, protein:0, carbohydrates:0, fat:0, fiber:null }); continue; }
-        newRows.push({ aiName: it.candidate_name, alternatives, name: f.name, quantity: it.estimated_quantity ?? f.usual_quantity ?? 100, unit: it.unit ?? f.serving_unit ?? 'g', preparation: it.preparation ?? null, confidence: it.confidence,
+        newRows.push({ aiName: it.candidate_name, alternatives, name: f.name, origin: f.origin, quantity: it.estimated_quantity ?? f.usual_quantity ?? 100, unit: (it.unit === 'g' || it.unit === 'ml' || !it.unit) ? (f.serving_unit ?? it.unit ?? 'g') : it.unit, preparation: it.preparation ?? null, confidence: it.confidence,
           serving_size: f.serving_size ?? 100, serving_unit: f.serving_unit ?? 'g', calories: f.calories, protein: f.protein, carbohydrates: f.carbohydrates, fat: f.fat, fiber: f.fiber ?? null, food_id: f.id ?? null });
       }
       setRows(newRows); setNotes(d.notes ?? ''); setDescription(d.description ?? '');
@@ -297,7 +315,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
           <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar alimento na base…" className="w-full bg-zinc-800 rounded-lg p-2 text-sm text-zinc-100" />
           {results.length > 0 && (
             <div className="absolute z-10 mt-1 w-full bg-zinc-800 border border-zinc-700 rounded-lg max-h-48 overflow-y-auto">
-              {results.map((f, i) => <button key={i} onClick={() => addFood(f)} className="w-full text-left px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-700 flex justify-between"><span>{f.name}{f.brand?` · ${f.brand}`:''}</span><span className="text-[10px] text-zinc-500">{f.calories}kcal/100{f.serving_unit}</span></button>)}
+              {results.map((f, i) => <button key={i} onClick={() => addFood(f)} className="w-full text-left px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-700 flex justify-between gap-2"><span className="min-w-0 truncate">{f.name}{f.brand?` · ${f.brand}`:''}{f.origin === 'off' && <span className="ml-1 text-[10px] text-sky-300">online</span>}{f.origin === 'taco' && <span className="ml-1 text-[10px] text-zinc-500">TACO</span>}{f.origin === 'ai_estimate' && <span className="ml-1 text-[10px] text-amber-300">estimativa</span>}</span><span className="shrink-0 text-[10px] text-zinc-500">{f.calories}kcal/100{f.serving_unit}</span></button>)}
             </div>
           )}
         </div>
@@ -346,7 +364,9 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
                     <select aria-label={`Preparo de ${r.name}`} value={PREPS.find(([k]) => k && (r.preparation ?? '').toLowerCase().includes(k.slice(0, 5)))?.[0] ?? ''} onChange={e=>setRows(x=>x.map((y,j)=>j===i?{...y,preparation:e.target.value||null}:y))} className="bg-zinc-800 rounded p-1 text-xs text-zinc-100">
                       {PREPS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                     </select>
-                    {r.calories === 0 && <span className="text-[11px] text-red-300">sem base — busque acima</span>}
+                    {r.calories === 0 && !r.origin && <button type="button" onClick={() => fetchOnline(i)} disabled={onlineBusy === i} className="text-[11px] font-semibold text-sky-300 underline-offset-2 hover:underline min-h-[32px] px-1 disabled:opacity-50">{onlineBusy === i ? 'buscando…' : 'sem base — buscar online'}</button>}
+                    {r.origin === 'off' && <span className="text-[10px] text-sky-300">online</span>}
+                    {r.origin === 'ai_estimate' && <span className="text-[10px] text-amber-300">estimativa — confira</span>}
                   </div>
                 </div>
                 <button onClick={()=>setRows(x=>x.filter((_,j)=>j!==i))} aria-label={`Remover ${r.name}`} className="p-2 text-zinc-500 hover:text-red-400"><Trash2 className="h-4 w-4" /></button>

@@ -1,14 +1,18 @@
 import { NextRequest } from 'next/server';
+import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@/lib/supabase/server';
 import { nutritionErrorPayload } from '@/lib/edn/nutrition-error-handler';
+import { normalizeOffHit, offSearchUrl, queryVariants, rankFoods, toFoodsRow, isLiquid, type FoodHit, type OffHit } from '@/lib/nutrition/food-search';
 
 export const runtime = 'nodejs';
-export const maxDuration = 15;
+export const maxDuration = 20;
 
 /**
- * GET /api/nutrition/foods?q=... — busca alimentos na base própria (PT-BR) e,
- * se houver poucos resultados, complementa com Open Food Facts (fallback).
- * Normaliza tudo para o mesmo formato (por 100 g/ml).
+ * GET /api/nutrition/foods?q=...&online=1&estimate=1
+ * 1) base própria (edn_base + TACO + cache do Open Food Facts) e Open Food Facts em paralelo;
+ * 2) o que veio de fora é gravado na base (source open_food_facts) para a próxima busca ser local;
+ * 3) só com `estimate=1` e nada encontrado: estimativa por IA, rotulada como estimativa (origin ai_estimate), nunca gravada.
+ * Tudo por 100 g/ml. Nada é inventado: produto sem kcal fica de fora.
  */
 export async function GET(req: NextRequest) { try {
   const supabase = createClient();
@@ -16,45 +20,78 @@ export async function GET(req: NextRequest) { try {
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
   // remove caracteres que alteram a sintaxe do filtro .or() do PostgREST (vírgula, parênteses, curingas)
   const q = (req.nextUrl.searchParams.get('q') ?? '').replace(/[,()%*\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const forceOnline = req.nextUrl.searchParams.get('online') === '1';
+  const allowEstimate = req.nextUrl.searchParams.get('estimate') === '1';
   if (q.length < 2) return Response.json({ foods: [] });
 
-  // 1) base própria + termos de busca
-  const { data: base } = await supabase.from('foods')
-    .select('id, name, brand, serving_size, serving_unit, calories, protein, carbohydrates, fat, fiber, source')
-    .or(`name.ilike.%${q}%,search_terms.ilike.%${q}%`).limit(12);
+  const variants = queryVariants(q);
+  const orFilter = variants.map((v) => `name.ilike.%${v}%,search_terms.ilike.%${v}%`).join(',');
+
+  const [baseRes, prefsRes, offHits] = await Promise.all([
+    supabase.from('foods').select('id, name, brand, serving_size, serving_unit, calories, protein, carbohydrates, fat, fiber, sodium, sugar, saturated_fat, source').or(orFilter).limit(20),
+    supabase.from('user_food_preferences').select('food_name, usual_quantity, usual_unit, usual_preparation').eq('user_id', user.id).ilike('food_name', `%${q}%`).limit(5),
+    searchOpenFoodFacts(variants, q),
+  ]);
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const foods: any[] = (base ?? []).map((f) => ({ ...f, origin: 'edn_base' }));
+  const base: FoodHit[] = ((baseRes.data ?? []) as any[]).map((f) => ({ ...f, serving_unit: f.serving_unit === 'ml' ? 'ml' : 'g', origin: f.source === 'taco' ? 'taco' : 'edn_base' }));
+  const known = new Set(base.map((f) => `${f.name.toLowerCase()}|${(f.brand ?? '').toLowerCase()}`));
+  // cache do OFF já gravado conta como base; o que ainda não existe entra como 'off' e é gravado agora
+  const fresh = offHits.filter((f) => !known.has(`${f.name.toLowerCase()}|${(f.brand ?? '').toLowerCase()}`));
+  const useOnline = forceOnline || base.length < 4;
+  const foods = rankFoods(q, useOnline ? [...base, ...fresh] : base, 12);
+  if (useOnline && fresh.length) void cacheInBase(supabase, fresh.slice(0, 6), q);
 
-  // 2) preferências do usuário (quantidade habitual) — anexa como dica
-  const { data: prefs } = await supabase.from('user_food_preferences')
-    .select('food_name, usual_quantity, usual_unit, usual_preparation').eq('user_id', user.id).ilike('food_name', `%${q}%`).limit(5);
+  let estimate: FoodHit | null = null;
+  if (allowEstimate && foods.length === 0) estimate = await aiEstimate(q);
 
-  // 3) fallback Open Food Facts (só se a base própria trouxe poucos)
-  if (foods.length < 4) {
-    try {
-      const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=8&fields=product_name,brands,nutriments`;
-      const r = await fetch(url, { signal: AbortSignal.timeout(6000), headers: { 'User-Agent': 'CoachEDN/1.0' } });
-      if (r.ok) {
-        const d = await r.json();
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        for (const p of (d.products ?? []) as any[]) {
-          const n = p.nutriments ?? {};
-          const kcal = n['energy-kcal_100g'] ?? (n['energy_100g'] ? n['energy_100g'] / 4.184 : null);
-          if (!p.product_name || kcal == null) continue;
-          foods.push({
-            id: null, name: p.product_name, brand: p.brands ?? null,
-            serving_size: 100, serving_unit: 'g',
-            calories: Math.round(kcal), protein: n.proteins_100g ?? 0, carbohydrates: n.carbohydrates_100g ?? 0,
-            fat: n.fat_100g ?? 0, fiber: n.fiber_100g ?? null, source: 'open_food_facts', origin: 'off',
-          });
-          if (foods.length >= 12) break;
-        }
-      }
-    } catch { /* offline/timeout: só a base própria */ }
-  }
-
-  return Response.json({ foods, preferences: prefs ?? [] });
+  return Response.json({ foods: estimate ? [estimate] : foods, preferences: prefsRes.data ?? [], online: { attempted: useOnline, found: fresh.length } });
   } catch (err) {
     return Response.json(nutritionErrorPayload('NUTRITION_CONTEXT_UNAVAILABLE', err instanceof Error ? err.message : 'Erro interno', { foods: [], preferences: [] }), { status: 200 });
   }
+}
+
+/** Open Food Facts (search-a-licious): tenta as variantes em paralelo, junta, normaliza. Falha de rede → lista vazia. */
+async function searchOpenFoodFacts(variants: string[], query: string): Promise<FoodHit[]> {
+  const out: FoodHit[] = [];
+  await Promise.all(variants.map(async (v) => {
+    try {
+      const r = await fetch(offSearchUrl(v, 10), { signal: AbortSignal.timeout(7000), headers: { 'User-Agent': 'CoachEDN/1.0 (app de treino; busca de alimentos)' }, cache: 'no-store' });
+      if (!r.ok) return;
+      const d = await r.json();
+      for (const p of ((d.hits ?? d.products ?? []) as OffHit[])) { const f = normalizeOffHit(p, query); if (f) out.push(f); }
+    } catch { /* offline/timeout: segue só com a base */ }
+  }));
+  return out;
+}
+
+/** Grava na base o que veio de fora (precisa da policy de INSERT — docs/nutrition/migrations/PROPOSAL_foods_online.sql). Nunca lança. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function cacheInBase(supabase: any, foods: FoodHit[], query: string): Promise<void> {
+  try {
+    for (const f of foods) {
+      const { data: dup } = await supabase.from('foods').select('id').ilike('name', f.name).eq('source', 'open_food_facts').limit(1);
+      if (dup?.length) continue;
+      await supabase.from('foods').insert(toFoodsRow(f, query));
+    }
+  } catch { /* sem policy/offline: só não cresce a base */ }
+}
+
+/** Último recurso: estimativa típica por 100 g/ml, rotulada como estimativa. Sem chave: null. */
+async function aiEstimate(q: string): Promise<FoodHit | null> {
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) return null;
+  try {
+    const client = new Anthropic({ apiKey });
+    const r = await client.messages.create({
+      model: 'claude-haiku-4-5-20251001', max_tokens: 200,
+      messages: [{ role: 'user', content: `Valores nutricionais TÍPICOS por 100 g (ou 100 ml se for bebida) de: "${q}". Use tabelas de referência (TACO/USDA) ou o rótulo típico do produto. Se não souber ou o nome não for um alimento, responda {"unknown":true}. Responda APENAS JSON: {"name":"nome em pt-BR","liquid":false,"kcal":0,"protein_g":0,"carbs_g":0,"fat_g":0,"fiber_g":null}` }],
+    });
+    const raw = r.content[0].type === 'text' ? r.content[0].text : '';
+    const m = raw.match(/\{[\s\S]*\}/); if (!m) return null;
+    const j = JSON.parse(m[0]);
+    if (j.unknown || typeof j.kcal !== 'number' || j.kcal < 0 || j.kcal > 950) return null;
+    const liquid = j.liquid === true || isLiquid({ name: String(j.name ?? q) }, q);
+    return { id: null, name: String(j.name ?? q), brand: null, serving_size: 100, serving_unit: liquid ? 'ml' : 'g', calories: Math.round(j.kcal), protein: Number(j.protein_g) || 0, carbohydrates: Number(j.carbs_g) || 0, fat: Number(j.fat_g) || 0, fiber: typeof j.fiber_g === 'number' ? j.fiber_g : null, source: 'ai_estimate', origin: 'ai_estimate' };
+  } catch { return null; }
 }
