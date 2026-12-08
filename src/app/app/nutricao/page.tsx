@@ -559,8 +559,8 @@ export default function NutricaoPage() {
     <div className="space-y-5 animate-in fade-in-0 duration-300 pb-6">
 
       {/* ── Header ──────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between gap-3">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold text-zinc-100">Nutrição</h1>
           <p className="text-sm text-zinc-400 mt-0.5">{wave5 && weightMeta?.kg != null
             ? `Peso ${weightMeta.kg.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kg · ${WEIGHT_SRC_PT[weightMeta.source ?? ''] ?? 'sem fonte'}${weightMeta.measuredAt ? ` · ${format(new Date(weightMeta.measuredAt), 'dd/MM')}` : ''}`
@@ -770,7 +770,7 @@ export default function NutricaoPage() {
       </details>
       {wave5 && <h2 className="px-1 text-xs font-bold uppercase tracking-wider text-zinc-500">Análise avançada</h2>}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="bg-zinc-900 border border-zinc-800 w-full">
+        <TabsList className="bg-zinc-900 border border-zinc-800 w-full flex-nowrap overflow-x-auto [scrollbar-width:none]">
           <TabsTrigger value="coach" className="flex-1 text-xs gap-1"><Brain className="h-3 w-3" />Coach IA</TabsTrigger>
           <TabsTrigger value="plano" className="flex-1 text-xs gap-1"><Utensils className="h-3 w-3" />Plano</TabsTrigger>
           <TabsTrigger value="evolucao" className="flex-1 text-xs gap-1"><TrendingUp className="h-3 w-3" />Evolução</TabsTrigger>
@@ -854,7 +854,7 @@ export default function NutricaoPage() {
               {/* Smart calorie & macro targets */}
               <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
                 <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wide">Prescrição de macros</p>
-                <div className="grid grid-cols-4 gap-2 text-center">
+                <div className="grid grid-cols-2 min-[400px]:grid-cols-4 gap-2 text-center">
                   {[
                     { label: 'Calorias', value: analysis.calorie_recommendation.target, unit: 'kcal', color: 'text-orange-400' },
                     { label: 'Proteína', value: analysis.macro_targets.protein_g, unit: 'g', color: 'text-edn-primary' },

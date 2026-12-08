@@ -75,13 +75,13 @@ export function ProposalCard({ p, onResolved }: { p: CoachProposal; onResolved?:
 
   return (
     <div className={cn('rounded-xl border p-3 space-y-2', status === 'applied' ? 'border-edn-success/40 bg-edn-success/5' : status === 'rejected' ? 'border-zinc-800 opacity-70' : 'border-edn-primary/40 bg-zinc-900')}>
-      <div className="flex items-start gap-2.5">
+      <div className="flex flex-wrap items-start gap-2.5">
         <span className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-lg', p.domain === 'saúde' ? 'bg-edn-danger/10 text-edn-danger' : 'bg-edn-primary/10 text-edn-primary')}><Icon className="h-4 w-4" aria-hidden /></span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[10rem] flex-1">
           <p className="text-sm font-semibold text-zinc-100">{p.title}</p>
           {p.detail && <p className="text-xs text-zinc-400 mt-0.5">{p.detail}</p>}
         </div>
-        {status === 'pending' && <span className="shrink-0 rounded-full bg-edn-warning/15 px-2 py-0.5 text-[11px] font-semibold text-edn-warning">aguardando você</span>}
+        {status === 'pending' && <span className="ml-auto shrink-0 rounded-full bg-edn-warning/15 px-2 py-0.5 text-[11px] font-semibold text-edn-warning">aguardando você</span>}
       </div>
 
       {status === 'confirming' && (

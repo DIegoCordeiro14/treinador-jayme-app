@@ -331,8 +331,8 @@ export function PlanEditor({ plan, planId, library, reload, onGenerate, isGenera
                   <TabsContent key={day.id} value={day.id} className="mt-3 space-y-3">
                     <div className="flex items-center gap-2">
                       <Link href={`/app/treinos/${planId}/executar?day=${day.id}`} className="min-w-0 flex-1">
-                        <Button className="w-full gap-2 min-h-[52px] text-base" disabled={ordered.length === 0}>
-                          <Play className="h-5 w-5 fill-current" aria-hidden />Iniciar {day.name}
+                        <Button className="w-full min-w-0 gap-2 min-h-[52px] text-base" disabled={ordered.length === 0}>
+                          <Play className="h-5 w-5 shrink-0 fill-current" aria-hidden /><span className="truncate">Iniciar {day.name}</span>
                         </Button>
                       </Link>
                       <PlanActionsMenu

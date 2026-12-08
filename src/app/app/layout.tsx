@@ -42,7 +42,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <OfflineQueueFlusher />
 
       {/* Main content */}
-      <main className="md:ml-[76px] lg:ml-60 min-h-screen pb-20 md:pb-0">
+      <main className="md:ml-[76px] lg:ml-60 min-h-screen pb-[calc(9rem+env(safe-area-inset-bottom,0px))] md:pb-0">
         {/* V10 Bloco 07: largura útil maior em telas largas (antes fixa em 1024 px) */}
         <div className="max-w-5xl xl:max-w-6xl 2xl:max-w-7xl mx-auto px-4 md:px-6 py-6 md:py-8">
           {children}

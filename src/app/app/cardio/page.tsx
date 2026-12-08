@@ -676,7 +676,7 @@ export default function CardioPage() {
 
       {/* ── Tabs ─────────────────────────────────────────────────── */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="bg-zinc-900 border border-zinc-800 w-full">
+        <TabsList className="bg-zinc-900 border border-zinc-800 w-full flex-nowrap overflow-x-auto [scrollbar-width:none]">
           <TabsTrigger value="visao-geral" className="flex-1 text-xs">Visão geral</TabsTrigger>
           <TabsTrigger value="evolucao" className="flex-1 text-xs">Evolução</TabsTrigger>
           <TabsTrigger value="historico" className="flex-1 text-xs">Histórico</TabsTrigger>

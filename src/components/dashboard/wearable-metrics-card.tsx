@@ -63,7 +63,7 @@ export function WearableMetricsCard() {
         </p>
         <span className="text-[10px] text-zinc-600">{dayLabel}</span>
       </div>
-      <div className={`grid gap-3 ${items.length >= 4 ? 'grid-cols-4' : items.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+      <div className={`grid gap-3 ${items.length >= 4 ? 'grid-cols-2 min-[400px]:grid-cols-4' : items.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
         {items.map((i) => (
           <div key={i.label} className="text-center py-2 rounded-lg bg-white/[0.03]">
             <div className={`flex justify-center ${i.color}`}>{i.icon}</div>

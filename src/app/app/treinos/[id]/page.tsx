@@ -535,7 +535,7 @@ export default function PlanDetailPage() {
                             <span className="text-xs font-bold text-zinc-600 w-5 text-center shrink-0">{idx+1}</span>
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
-                              <p className="font-medium text-zinc-100 text-sm flex-1">{we.exercise.name}</p>
+                              <p className="font-medium text-zinc-100 text-sm min-w-0 basis-full sm:basis-0 sm:flex-1">{we.exercise.name}</p>
                               <ExercisePreferenceToggle exerciseId={we.exercise.id} exerciseName={we.exercise.name} />
                             </div>
                               <span className={cn("inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold border mt-1",

@@ -376,11 +376,11 @@ export default function HistoricoPage() {
                 {/* Row */}
                 <div className="flex items-center">
                   <button
-                    className="flex-1 min-w-0 flex items-center gap-4 p-4 text-left hover:bg-zinc-800/50 transition-colors"
+                    className="flex-1 min-w-0 flex items-center gap-3 p-3 text-left hover:bg-zinc-800/50 transition-colors"
                     onClick={() => loadSets(sess.id)}
                     aria-expanded={isOpen}
                   >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-edn-primary/15 border border-edn-primary/20">
+                    <div className="hidden min-[400px]:flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-edn-primary/15 border border-edn-primary/20">
                       <Dumbbell className="h-4.5 w-4.5 text-edn-primary" />
                     </div>
                     <div className="flex-1 min-w-0">

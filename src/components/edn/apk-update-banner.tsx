@@ -50,7 +50,7 @@ export function ApkUpdateBanner() {
   if (!update) return null;
 
   return (
-    <div className="fixed bottom-24 md:bottom-6 left-4 right-4 md:left-auto md:right-6 md:w-96 z-50 rounded-xl border border-edn-primary/40 bg-zinc-900 shadow-2xl p-4">
+    <div className="fixed bottom-[calc(9rem+env(safe-area-inset-bottom,0px))] md:bottom-6 left-4 right-4 md:left-auto md:right-6 md:w-96 z-50 rounded-xl border border-edn-primary/40 bg-zinc-900 shadow-2xl p-4">
       <div className="flex items-start gap-3">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-edn-primary/15">
           <Download className="h-4 w-4 text-edn-primary" />

@@ -61,7 +61,7 @@ export function MealHistory({ days = 7, mealsPerDay, onChanged }: { days?: numbe
 
   return (
     <section aria-label="Histórico de refeições" className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
-      <div className="flex items-end justify-between gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-0.5">
         <h2 className="text-sm font-bold text-zinc-100">Últimos {days} dias</h2>
         <p className="text-xs text-zinc-400 tabular-nums">{avg != null ? `média ${avg} kcal em ${complete.length} ${complete.length === 1 ? 'dia completo' : 'dias completos'}` : 'sem dia completo ainda'}</p>
       </div>
@@ -75,7 +75,7 @@ export function MealHistory({ days = 7, mealsPerDay, onChanged }: { days?: numbe
           const [y, m, d] = day.split('-');
           return (
             <li key={day} className="rounded-xl border border-zinc-800 p-3">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                 <p className="text-xs font-bold text-zinc-200">{d}/{m}/{y}{s?.partial ? <span className="ml-2 rounded-full border border-amber-300/40 px-1.5 py-0.5 text-[10px] font-normal text-amber-300">dia parcial</span> : null}</p>
                 <p className="text-xs tabular-nums text-zinc-300">{s?.calories ?? 0} kcal · {s?.protein ?? 0} g P · confiança {s?.confidence === 'high' ? 'alta' : s?.confidence === 'medium' ? 'moderada' : 'baixa'}</p>
               </div>

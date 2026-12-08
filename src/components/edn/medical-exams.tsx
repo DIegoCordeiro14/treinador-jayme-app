@@ -95,7 +95,7 @@ export function MedicalExams() {
             <ul className="divide-y divide-zinc-800 rounded-lg border border-zinc-800">
               {exams.map((e) => (
                 <li key={e.id} className="flex flex-wrap items-center gap-2 px-3 py-2 min-h-[52px]">
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
                     <p className="text-sm font-semibold text-zinc-100">{typeLabel(e.exam_type)} · {REGION_LABEL[e.body_region as BodyRegion] ?? e.body_region ?? '—'}</p>
                     <p className="text-[11px] text-zinc-500">{e.exam_date ? e.exam_date.split('-').reverse().join('/') : 'sem data'} · {e.report_document_id ? 'laudo associado' : 'sem laudo'}</p>
                   </div>

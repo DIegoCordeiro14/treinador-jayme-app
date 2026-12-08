@@ -156,7 +156,7 @@ export default function ImportarFichaPage() {
                           </div>
                           <button type="button" onClick={() => removeRow(di, ri)} aria-label={`Remover ${r.name}`} className="p-2 text-zinc-500 hover:text-edn-danger"><Trash2 className="h-4 w-4" /></button>
                         </div>
-                        <div className={`mt-2 grid gap-2 ${wave3 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+                        <div className={`mt-2 grid gap-2 ${wave3 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
                           {([['sets', 'Séries'], ['repsMin', 'Reps mín.'], ['repsMax', 'Reps máx.'], ...(wave3 ? [['restSeconds', 'Descanso (s)']] : [])] as ['sets' | 'repsMin' | 'repsMax' | 'restSeconds', string][]).map(([k, l]) => (
                             <label key={k} className="text-[11px] text-zinc-400">{l}
                               <input inputMode="numeric" value={r[k]} onChange={(e) => update(di, ri, { [k]: Number(e.target.value.replace(/\D/g, '')) || 0 })} className={`mt-1 w-full rounded-lg border bg-zinc-900 px-2 py-1.5 text-sm text-zinc-100 ${invalid ? 'border-edn-danger' : 'border-zinc-700'}`} />

@@ -159,7 +159,7 @@ export function AthleteCentral() {
       )}
       {(!wave6 || showWhy) && aos?.nextBestAction && (
         <div className="rounded-lg bg-edn-primary/10 border border-edn-primary/30 p-2.5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-x-2">
             <p className="text-[11px] font-bold text-edn-primary-soft flex items-center gap-1.5"><Activity className="h-3.5 w-3.5" />{wave6 ? 'O que o motor de decisão sugere' : 'Próxima melhor ação (AOS)'}</p>
             <span className="text-[11px] font-black text-edn-success-soft">{aos.nextBestAction.confidence}% confiança</span>
           </div>

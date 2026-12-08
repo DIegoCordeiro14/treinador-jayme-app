@@ -48,7 +48,7 @@ export function PageHeader({ title, subtitle, back, backHref = "/app/dashboard",
   if (visuallyHidden) return <h1 className="sr-only">{title}</h1>;
 
   return (
-    <header className={cn("mb-4 flex items-start gap-2 md:mb-6", className)}>
+    <header className={cn("mb-4 flex flex-wrap items-start gap-2 md:mb-6", className)}>
       {back && (
         <button
           type="button"
@@ -59,11 +59,11 @@ export function PageHeader({ title, subtitle, back, backHref = "/app/dashboard",
           <ChevronLeft className="h-6 w-6" aria-hidden />
         </button>
       )}
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-[12rem]">
         <h1 className="truncate text-2xl font-black text-zinc-100 md:text-3xl">{title}</h1>
         {subtitle && <p className="mt-0.5 text-sm text-zinc-400">{subtitle}</p>}
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      {actions && <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </header>
   );
 }

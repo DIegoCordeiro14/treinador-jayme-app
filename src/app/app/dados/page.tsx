@@ -168,8 +168,8 @@ export default function DadosPage() {
   }, []);
 
   const header = (
-    <div className="flex items-start justify-between gap-3">
-      <div>
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-0">
         <h1 className="text-2xl font-bold text-zinc-100">Central de dados</h1>
         <p className="text-sm text-zinc-400 mt-0.5">Cada número, de onde veio, quando foi medido e o quanto confiar. Nada é sobrescrito: o histórico fica guardado.</p>
       </div>

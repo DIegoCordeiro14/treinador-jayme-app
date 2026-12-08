@@ -144,16 +144,16 @@ export default function ConditionsPage() {
     : { t:'Aguardando confirmação', c:'text-amber-300 bg-amber-500/10' };
 
   return (
-    <div className="p-4 max-w-lg mx-auto space-y-4">
+    <div className="max-w-lg mx-auto space-y-4">
       <div className="flex items-center gap-2">
         <ShieldCheck className="h-5 w-5 text-edn-primary" />
         <h1 className="text-lg font-bold text-zinc-100">Condições e Restrições Físicas</h1>
       </div>
       <p className="text-[12px] text-zinc-500 -mt-2">Informe lesões, cirurgias, fraturas e limitações. O gerador de treino respeita automaticamente. <strong>Não é diagnóstico médico.</strong></p>
 
-      <div className="flex gap-2">
-        <button onClick={() => { setExtracted(null); setShowForm(true); }} className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-edn-primary text-edn-on-primary text-sm font-semibold"><Plus className="h-4 w-4" />Adicionar condição</button>
-        <label className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl border border-zinc-700 text-zinc-200 text-sm font-semibold cursor-pointer">
+      <div className="flex flex-wrap gap-2">
+        <button onClick={() => { setExtracted(null); setShowForm(true); }} className="min-w-[9rem] flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-edn-primary text-edn-on-primary text-sm font-semibold"><Plus className="h-4 w-4" />Adicionar condição</button>
+        <label className="min-w-[9rem] flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl border border-zinc-700 text-zinc-200 text-sm font-semibold cursor-pointer">
           {analyzing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}Enviar documento
           <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" aria-label="Enviar documento (PDF ou imagem até 10 MB)" className="hidden" disabled={analyzing} onChange={e => { const f = e.target.files?.[0]; if (f) analyzeDoc(f); }} />
         </label>

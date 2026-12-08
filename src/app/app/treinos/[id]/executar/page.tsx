@@ -1191,7 +1191,7 @@ export default function ExecutarPage() {
       {/* Cabeçalho da sessão (V10 Bloco 15). No celular o app esconde o próprio cabeçalho durante a
           execução (modo imersivo), então este fica sempre visível; respeita a área segura do topo. */}
       <div className="sticky top-0 z-20 bg-zinc-950/95 backdrop-blur-sm -mx-4 px-4 -mt-8 pt-[calc(env(safe-area-inset-top,0px)+0.75rem)] pb-3 border-b border-zinc-800/60 md:-mx-6 md:px-6">
-        <div className="flex items-center justify-between mb-2.5">
+        <div className="flex items-center justify-between gap-2 mb-2.5">
           <div className="flex items-center gap-1.5 min-w-0">
             <button onClick={() => router.back()} aria-label="Voltar" className="flex h-11 w-11 -ml-2 shrink-0 items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-100">
               <ArrowLeft className="h-5 w-5" />
@@ -1205,7 +1205,7 @@ export default function ExecutarPage() {
             <div className="flex items-center gap-1.5 text-zinc-200 mr-1" aria-label={`Tempo de treino ${fmtTime(elapsed)}`}>
               <Clock className={cn('h-4 w-4', isPaused ? 'text-edn-warning' : 'text-zinc-500')} aria-hidden="true" />
               <span className={cn('font-mono font-bold text-base tabular-nums', isPaused ? 'text-edn-warning' : 'text-edn-primary')}>{fmtTime(elapsed)}</span>
-              {liveHr != null && (<span className="flex items-center gap-1 ml-1.5 text-edn-danger"><Heart className="h-3.5 w-3.5 fill-current" aria-hidden="true" /><span className="font-mono font-bold text-sm tabular-nums">{liveHr}</span></span>)}
+              {liveHr != null && (<span className="hidden min-[400px]:flex items-center gap-1 ml-1.5 text-edn-danger"><Heart className="h-3.5 w-3.5 fill-current" aria-hidden="true" /><span className="font-mono font-bold text-sm tabular-nums">{liveHr}</span></span>)}
             </div>
             {!isPaused ? (
               <button onClick={pauseWorkout} aria-label="Pausar treino" className="flex h-11 w-11 items-center justify-center rounded-xl bg-zinc-800 hover:bg-zinc-700 text-edn-warning transition-colors">
@@ -1463,7 +1463,7 @@ export default function ExecutarPage() {
                   </span>
                 )}
               </div>
-              <div className="grid grid-cols-[76px_1fr_1fr_56px_44px] items-center gap-2 px-3 py-2 border-b border-zinc-800">
+              <div className="grid grid-cols-[68px_1fr_1fr_52px_40px] items-center gap-1.5 px-2 py-2 border-b border-zinc-800">
                 <span className="text-[11px] font-bold text-zinc-500 uppercase">Tipo</span>
                 <span className="text-[11px] font-bold text-zinc-500 uppercase">{iso ? '' : 'Kg'}</span>
                 <span className="text-[11px] font-bold text-zinc-500 uppercase">{iso ? 'Seg' : 'Reps'}</span>
@@ -1474,7 +1474,7 @@ export default function ExecutarPage() {
                 const typeConf = SET_TYPE_CONFIG[s.setType];
                 const n = si + 1;
                 return (
-                <div key={si} className={cn('relative grid grid-cols-[76px_1fr_1fr_56px_44px] items-center gap-2 px-3 py-2.5 border-b border-zinc-800/50 last:border-0 transition-colors', s.completed && 'bg-edn-success/5')}>
+                <div key={si} className={cn('relative grid grid-cols-[68px_1fr_1fr_52px_40px] items-center gap-1.5 px-2 py-2.5 border-b border-zinc-800/50 last:border-0 transition-colors', s.completed && 'bg-edn-success/5')}>
                   <button
                     onClick={() => !s.completed && cycleSetType(currentIdx, si)}
                     onContextMenu={(e) => { if (!s.completed) { e.preventDefault(); cycleTechnique(currentIdx, si); } }}

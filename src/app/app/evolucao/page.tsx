@@ -649,8 +649,8 @@ function EvolucaoPageInner() {
   return (
     <div className="space-y-6 animate-in fade-in-0 duration-300">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold text-zinc-100">Evolução</h1>
           <p className="text-sm text-zinc-500 mt-0.5">{wave6 ? 'Está evoluindo? O que mudou? O que precisa de atenção?' : 'Progresso físico, composição corporal e treino'}</p>
         </div>
@@ -751,7 +751,7 @@ function EvolucaoPageInner() {
       {!wave6 && <div className="mb-3 space-y-2"><SafetyStatusCard /><TwinScenariosCard /></div>}
 
       {(!wave6 || showDetails) && <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="bg-zinc-900 border border-zinc-800">
+        <TabsList className="bg-zinc-900 border border-zinc-800 w-full flex-nowrap overflow-x-auto [scrollbar-width:none]">
           <TabsTrigger value="bioimpedancia">Bioimpedância</TabsTrigger>
           <TabsTrigger value="peso">Peso</TabsTrigger>
           <TabsTrigger value="volume">Volume</TabsTrigger>
@@ -1008,7 +1008,7 @@ function EvolucaoPageInner() {
             {measurements.length === 0 ? (
               <p className="text-sm text-zinc-500 py-8 text-center">Nenhuma medida registrada ainda</p>
             ) : (
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto"><table className="w-full text-sm whitespace-nowrap">
                 <thead>
                   <tr className="border-b border-zinc-800">
                     {['Data', 'Peso', 'BF%', 'Braço', 'Peito', 'Cintura', 'Coxa'].map((h) => (
@@ -1029,7 +1029,7 @@ function EvolucaoPageInner() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             )}
           </div>
         </TabsContent>
