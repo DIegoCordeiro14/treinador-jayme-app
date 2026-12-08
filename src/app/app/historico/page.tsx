@@ -7,6 +7,7 @@ import { Dumbbell, Clock, ChevronDown, ChevronUp, TrendingUp, Calendar, BarChart
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
+import { muscleLabel } from '@/lib/ui/muscle-labels';
 
 interface SessionSet {
   exercise_id: string;
@@ -266,7 +267,7 @@ export default function HistoricoPage() {
                         <div key={id}>
                           <div className="flex items-center gap-2 mb-1.5 flex-wrap">
                             <span className={cn('text-[10px] font-semibold px-1.5 py-0.5 rounded', MUSCLE_COLORS[ex.muscle] ?? 'text-zinc-400 bg-zinc-800')}>
-                              {ex.muscle}
+                              {muscleLabel(ex.muscle)}
                             </span>
                             <p className="text-xs font-semibold text-zinc-200">{ex.name}</p>
                             {progMeta && <span className={cn('text-[10px] font-bold px-1.5 py-0.5 rounded', progMeta.c)}>{progMeta.t}</span>}

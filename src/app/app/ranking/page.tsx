@@ -40,7 +40,7 @@ export default function RankingPage() {
 
   async function load() {
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+    if (!user) { setLoading(false); return; }
     setMyId(user.id);
 
     // Recalcula o ranking (semana + mês) a partir dos treinos reais antes de ler

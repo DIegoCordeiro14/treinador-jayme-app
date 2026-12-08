@@ -18,6 +18,7 @@ import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { softDeleteCardio, restoreCardio, permanentlyDeleteCardio } from '@/lib/cardio/delete-actions';
 import { sourceLabel, computeFingerprint } from '@/lib/cardio/activity-fingerprint';
 import { processGpsPoints, processHeartRate, importStatus } from '@/lib/cardio/import-processing';
@@ -128,10 +129,13 @@ const INTENSITY_COLORS: Record<string, string> = {
 // (fromProviderString). O formulário multiesporte completo (M04) é a Fase 3.
 const CARDIO_TYPES = ['Corrida', 'Caminhada', 'HIIT', 'Bicicleta', 'Eliptico', 'Natacao', 'Pular corda', 'Esteira', 'Funcional', 'Luta', 'Futebol', 'Musculação (fora do app)', 'Outro'];
 const INTENSITIES = ['leve', 'moderada', 'alta', 'muito alta'];
+// QW-18: exibição com acento sem mudar o valor gravado (histórico e filtros dependem do texto antigo)
+const CARDIO_TYPE_LABEL: Record<string, string> = { Eliptico: 'Elíptico', Natacao: 'Natação' };
 
 // ── Component ─────────────────────────────────────────────────────────────────
 export default function CardioPage() {
   const supabase = createClient();
+  const confirm = useConfirm();
   const [sessions, setSessions] = useState<CardioSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [showTracker, setShowTracker] = useState(false);
@@ -157,7 +161,7 @@ export default function CardioPage() {
     const ok = await softDeleteCardio(supabase, user.id, sess);
     if (!ok) { toast.error('Erro ao excluir'); load(); return; }
     if (showDeleted) loadDeleted();
-    toast.success('Corrida excluída', { action: { label: 'Desfazer', onClick: async () => { await restoreCardio(supabase, user.id, sess); load(); if (showDeleted) loadDeleted(); toast.success('Corrida restaurada'); } } });
+    toast.success('Atividade excluída', { action: { label: 'Desfazer', onClick: async () => { await restoreCardio(supabase, user.id, sess); load(); if (showDeleted) loadDeleted(); toast.success('Atividade restaurada'); } } });
   }
   const [showImport, setShowImport] = useState(false);
   const [importLoading, setImportLoading] = useState(false);
@@ -225,7 +229,7 @@ export default function CardioPage() {
   useEffect(() => {
     try {
       const q = new URLSearchParams(window.location.search).get('strava'); if (!q) return;
-      const msg: Record<string, string> = { conectado: 'Strava conectado. Toque em "Sincronizar Strava" para importar.', negado: 'Conexão com o Strava cancelada.', erro: 'Não foi possível conectar ao Strava.', migracao_pendente: 'Strava conectou, mas a tabela de conexão ainda não existe no banco (migração da Fase 5).', nao_configurado: 'Strava não configurado neste ambiente.', estado_invalido: 'Sessão do Strava expirou; tente de novo.' };
+      const msg: Record<string, string> = { conectado: 'Strava conectado. Toque em "Sincronizar Strava" para importar.', negado: 'Conexão com o Strava cancelada.', erro: 'Não foi possível conectar ao Strava.', migracao_pendente: 'Strava conectou, mas a importação ainda não está disponível nesta versão. Avise o treinador.', nao_configurado: 'A conexão com o Strava ainda não está disponível neste app.', estado_invalido: 'Sessão do Strava expirou; tente de novo.' };
       if (q === 'conectado') toast.success(msg[q]); else toast(msg[q] ?? q);
       window.history.replaceState({}, '', window.location.pathname);
     } catch { /* */ }
@@ -329,7 +333,7 @@ export default function CardioPage() {
     if (!user) { setImportingId(null); return; }
     // evita duplicar a mesma corrida
     const { data: dup } = await supabase.from('cardio_sessions').select('id').eq('user_id', user.id).eq('performed_at', run.startedAt).maybeSingle();
-    if (dup) { toast('Essa corrida já foi importada.'); setImportingId(null); return; }
+    if (dup) { toast('Essa atividade já foi importada.'); setImportingId(null); return; }
     // não reimporta corrida que o usuário excluiu (tombstone)
     const fp = computeFingerprint({ userId: user.id, performedAt: run.startedAt, durationSeconds: run.durationMin * 60, distanceMeters: run.distanceKm ? run.distanceKm * 1000 : null, activityType: run.type, routeStart: run.coordinates.length ? { latitude: run.coordinates[0].lat, longitude: run.coordinates[0].lng } : null });
     const { data: tomb } = await supabase.from('cardio_import_tombstones').select('id').eq('user_id', user.id).eq('activity_fingerprint', fp).maybeSingle();
@@ -548,6 +552,23 @@ export default function CardioPage() {
     </div>
   );
 
+  // QW-05: confirmação de exclusão renderizada tanto no detalhe quanto no Histórico (antes só aparecia dentro do detalhe,
+  // então o ícone de lixeira da lista não respondia). `fixed`, então a posição no JSX não importa.
+  const confirmDelModal = confirmDel ? (
+    <div role="dialog" aria-modal="true" aria-labelledby="cardio-del-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-6" onClick={() => setConfirmDel(null)}>
+      <div className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-zinc-900 p-5" onClick={(e) => e.stopPropagation()}>
+        <p id="cardio-del-title" className="text-base font-bold text-zinc-100 mb-2">Excluir esta atividade?</p>
+        <p className="text-[13px] text-zinc-400">{confirmDel.distance_km ? `Distância: ${confirmDel.distance_km} km · ` : ''}{CARDIO_TYPE_LABEL[confirmDel.type] ?? confirmDel.type}</p>
+        <p className="text-[13px] text-zinc-400">Origem: {sourceLabel(confirmDel.source_provider, confirmDel.source_transport)}</p>
+        <p className="text-[12px] text-zinc-500 mt-2">Vai para a lixeira; você pode restaurar. Deixa de contar em estatísticas, metas, evolução, nutrição e recuperação.</p>
+        <div className="flex gap-2 mt-4">
+          <button type="button" onClick={() => setConfirmDel(null)} className="flex-1 min-h-[44px] py-2.5 rounded-xl border border-zinc-700 text-zinc-300 font-semibold">Cancelar</button>
+          <button type="button" onClick={() => doSoftDelete(confirmDel)} className="flex-1 min-h-[44px] py-2.5 rounded-xl bg-edn-danger hover:bg-[#9B6A6A] text-edn-on-primary font-bold">Excluir atividade</button>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
   if (showTracker) return (
     <ScreenErrorBoundary onReset={() => setShowTracker(false)}>
       <RunningTracker onClose={() => setShowTracker(false)} onSaved={() => { setShowTracker(false); load(); }} />
@@ -557,25 +578,13 @@ export default function CardioPage() {
   if (detailRun) return (
     <ScreenErrorBoundary onReset={() => setDetailRun(null)}>
       <RunDetailModal run={detailRun} onClose={() => setDetailRun(null)} />
-      {confirmDel && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-6" onClick={() => setConfirmDel(null)}>
-          <div className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-zinc-900 p-5" onClick={(e) => e.stopPropagation()}>
-            <p className="text-base font-bold text-zinc-100 mb-2">Excluir esta corrida?</p>
-            <p className="text-[13px] text-zinc-400">Distância: {confirmDel.distance_km ?? '—'} km · {confirmDel.type}</p>
-            <p className="text-[13px] text-zinc-400">Origem: {sourceLabel(confirmDel.source_provider, confirmDel.source_transport)}</p>
-            <p className="text-[12px] text-zinc-500 mt-2">Será removida do histórico e deixará de influenciar estatísticas, metas, evolução, nutrição e recuperação.</p>
-            <div className="flex gap-2 mt-4">
-              <button onClick={() => setConfirmDel(null)} className="flex-1 py-2.5 rounded-xl border border-zinc-700 text-zinc-300 font-semibold">Cancelar</button>
-              <button onClick={() => doSoftDelete(confirmDel)} className="flex-1 py-2.5 rounded-xl bg-edn-danger hover:bg-[#9B6A6A] text-edn-on-primary font-bold">Excluir corrida</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {confirmDelModal}
     </ScreenErrorBoundary>
   );
 
   return (
     <div className="space-y-5 animate-in fade-in-0 duration-300 pb-6">
+      {confirmDelModal}
 
       {/* ── Header ──────────────────────────────────────────────── */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
@@ -1032,7 +1041,7 @@ export default function CardioPage() {
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <button onClick={async () => { const { data: { user } } = await supabase.auth.getUser(); if (!user) return; await restoreCardio(supabase, user.id, d); load(); loadDeleted(); toast.success('Corrida restaurada'); }} className="min-h-[40px] text-[12px] font-bold text-edn-success-soft px-3">Restaurar</button>
-                <button onClick={async () => { if (!confirm('Excluir permanentemente? Esta ação não pode ser desfeita.')) return; const { data: { user } } = await supabase.auth.getUser(); if (!user) return; await permanentlyDeleteCardio(supabase, user.id, d.id); loadDeleted(); toast.success('Excluída definitivamente'); }} className="min-h-[40px] text-[12px] font-bold text-edn-danger-soft px-3">Excluir</button>
+                <button onClick={async () => { if (!(await confirm({ title: 'Excluir permanentemente?', description: 'A atividade sai da lixeira e não pode ser recuperada.', confirmLabel: 'Excluir para sempre', destructive: true }))) return; const { data: { user } } = await supabase.auth.getUser(); if (!user) return; await permanentlyDeleteCardio(supabase, user.id, d.id); loadDeleted(); toast.success('Excluída definitivamente'); }} className="min-h-[40px] text-[12px] font-bold text-edn-danger-soft px-3">Excluir</button>
               </div>
             </div>
           ))}
@@ -1271,7 +1280,7 @@ export default function CardioPage() {
               {importLoading ? (
                 <div className="flex flex-col items-center justify-center py-10 gap-3 text-zinc-500">
                   <Loader2 className="h-6 w-6 animate-spin text-edn-primary" />
-                  <p className="text-sm">Lendo corridas do Health Connect…</p>
+                  <p className="text-sm">Lendo atividades do relógio…</p>
                 </div>
               ) : importRuns.length === 0 ? (
                 <div className="text-center py-8 text-zinc-500">
@@ -1374,7 +1383,7 @@ export default function CardioPage() {
                   {CARDIO_TYPES.map(t => (
                     <button key={t} onClick={() => setForm(f => ({ ...f, type: t }))}
                       className={cn('min-h-[40px] px-3 rounded-lg text-xs font-medium transition-colors', form.type === t ? 'bg-orange-500 text-edn-on-primary' : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700')}>
-                      {t}
+                      {CARDIO_TYPE_LABEL[t] ?? t}
                     </button>
                   ))}
                 </div>

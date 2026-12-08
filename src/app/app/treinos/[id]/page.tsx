@@ -103,7 +103,8 @@ export default function PlanDetailPage() {
   const [isConfirming, setIsConfirming] = useState(false);
   // TR-03/TR-05: nível do atleta — define o RIR prescrito e se há Top Set.
   const [athleteLevel, setAthleteLevel] = useState<Experience>("intermediate");
-  const [replaceExisting, setReplaceExisting] = useState(true);
+  // QW-04: substituir é destrutivo — nunca vem marcado por padrão.
+  const [replaceExisting, setReplaceExisting] = useState(false);
   const [biometricNote, setBiometricNote] = useState("");
   const [aiError, setAiError] = useState<string|null>(null);
   const [whyText, setWhyText] = useState<string|null>(null);
@@ -209,7 +210,8 @@ export default function PlanDetailPage() {
   }
 
   async function removeExercise(weId: string) {
-    await supabase.from("workout_exercises").delete().eq("id",weId);
+    const { error } = await supabase.from("workout_exercises").delete().eq("id",weId);
+    if (error) { toast.error("Não foi possível remover o exercício. Tente de novo."); return; }
     toast.success("Exercício removido"); loadPlan();
   }
 
@@ -414,6 +416,7 @@ export default function PlanDetailPage() {
 
   const sortedDays = [...(plan.workout_days??[])].sort((a,b)=>a.order_index-b.order_index);
   const hasAnyExercise = sortedDays.some(d=>(d.workout_exercises?.length??0)>0);
+  const existingExerciseCount = sortedDays.reduce((n,d)=>n+(d.workout_exercises?.length??0),0);
 
   // All exercises in the plan for the evolution view
   const allPlanExercises = sortedDays.flatMap(d=>
@@ -445,7 +448,7 @@ export default function PlanDetailPage() {
             <Button onClick={handleAutoPopulate} loading={isGenerating} className="gap-2" variant="outline">
               <Sparkles className="h-4 w-4 text-edn-primary" />Montar com Coach EDN
             </Button>
-            <Button onClick={()=>setShowDeleteDialog(true)} variant="outline" size="icon" className="text-zinc-500 hover:text-red-400 hover:border-red-500/30">
+            <Button onClick={()=>setShowDeleteDialog(true)} variant="outline" size="icon" aria-label="Excluir plano" title="Excluir plano" className="text-zinc-500 hover:text-red-400 hover:border-red-500/30">
               <Trash2 className="h-4 w-4" />
             </Button>
           </div>
@@ -506,8 +509,8 @@ export default function PlanDetailPage() {
                                   <Clock className="h-2.5 w-2.5" />{we.rest_seconds}s
                                 </div>
                               </div>
-                              <button onClick={()=>removeExercise(we.id)} className="text-zinc-600 hover:text-red-400 transition-colors p-1">
-                                <Trash2 className="h-3.5 w-3.5" />
+                              <button onClick={()=>removeExercise(we.id)} aria-label="Remover exercício" title="Remover exercício" className="min-h-[44px] min-w-[44px] flex items-center justify-center text-zinc-600 hover:text-red-400 transition-colors">
+                                <Trash2 className="h-4 w-4" />
                               </button>
                             </div>
                           </div>
@@ -608,7 +611,7 @@ export default function PlanDetailPage() {
           <DialogHeader>
             <DialogTitle>Excluir plano de treino</DialogTitle>
             <DialogDescription>
-              Esta ação é permanente. O plano <strong className="text-zinc-100">"{plan.name}"</strong> e todos os seus treinos serão removidos.
+              O plano <strong className="text-zinc-100">"{plan.name}"</strong> e seus dias serão excluídos. Os treinos já realizados continuam no seu histórico. Essa ação não pode ser desfeita.
             </DialogDescription>
           </DialogHeader>
           <div className="flex gap-3 mt-4">
@@ -705,11 +708,18 @@ export default function PlanDetailPage() {
           )}
 
           {hasAnyExercise && (
-            <div className="flex items-center gap-3 rounded-lg bg-zinc-800/50 border border-zinc-700 p-3">
-              <input type="checkbox" id="replace" checked={replaceExisting} onChange={e=>setReplaceExisting(e.target.checked)} className="h-4 w-4 accent-edn-primary"/>
-              <label htmlFor="replace" className="text-xs text-zinc-400 cursor-pointer">
-                Substituir exercícios existentes
-              </label>
+            <div className={cn("rounded-lg border p-3 space-y-2", replaceExisting ? "bg-red-500/5 border-red-500/30" : "bg-zinc-800/50 border-zinc-700")}>
+              <div className="flex items-center gap-3">
+                <input type="checkbox" id="replace" checked={replaceExisting} onChange={e=>setReplaceExisting(e.target.checked)} className="h-4 w-4 accent-edn-primary"/>
+                <label htmlFor="replace" className="text-xs text-zinc-400 cursor-pointer">
+                  Substituir exercícios existentes
+                </label>
+              </div>
+              {replaceExisting && (
+                <p role="alert" className="text-xs text-red-300 pl-7">
+                  Isso remove os {existingExerciseCount} exercícios atuais de todos os dias. Essa ação não pode ser desfeita.
+                </p>
+              )}
             </div>
           )}
 
@@ -759,7 +769,7 @@ export default function PlanDetailPage() {
           <div className="flex gap-3 pt-2">
             <Button variant="outline" className="flex-1" onClick={()=>setShowAutoDialog(false)} disabled={isConfirming}>Cancelar</Button>
             <Button className="flex-1 gap-2" onClick={confirmAutoPopulate} loading={isConfirming}>
-              <Sparkles className="h-4 w-4" />Confirmar e adicionar
+              <Sparkles className="h-4 w-4" />{replaceExisting && hasAnyExercise ? "Substituir e adicionar" : "Confirmar e adicionar"}
             </Button>
           </div>
         </DialogContent>

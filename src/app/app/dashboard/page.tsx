@@ -34,6 +34,7 @@ import {
   isWithinInterval,
   isSameDay,
   parseISO,
+  format,
 } from "date-fns";
 import { MUSCLE_GROUP_COLORS, MUSCLE_GROUP_LABELS, GOAL_LABELS } from "@/types";
 import { DailyBriefingPanel } from "@/components/dashboard/daily-briefing-panel";
@@ -75,7 +76,7 @@ export default async function DashboardPage() {
       .maybeSingle(),
     supabase
       .from("bioimpedance_data")
-      .select("weight_kg, bmi, body_fat_pct, skeletal_muscle_mass_kg, lean_mass_kg")
+      .select("weight_kg, bmi, body_fat_pct, skeletal_muscle_mass_kg, lean_mass_kg, measured_at")
       .eq("user_id", user.id)
       .order("measured_at", { ascending: false })
       .limit(1)
@@ -252,11 +253,13 @@ export default async function DashboardPage() {
         <SafetyStatusCard />
         {latestBio && (
           <div className="rounded-xl card-gradient p-5">
-            <p className="text-[11px] font-bold text-zinc-500 uppercase tracking-widest mb-3.5">Composição corporal</p>
+            <p className="text-[11px] font-bold text-zinc-500 uppercase tracking-widest mb-1">Composição corporal</p>
+            {/* QW-02: este card é a última BIOIMPEDÂNCIA, com data. Não é o peso mais recente do atleta. */}
+            <p className="text-[11px] text-zinc-500 mb-3">Última bioimpedância{latestBio.measured_at ? ` · ${format(parseISO(String(latestBio.measured_at)), "dd/MM")}` : ""}</p>
             <div className="grid grid-cols-3 gap-3 mb-3.5">
               <div className="text-center py-2.5 px-2 rounded-lg bg-white/[0.03]">
                 <p className="text-lg font-extrabold italic text-zinc-100">{latestBio.weight_kg != null ? fmt1(Number(latestBio.weight_kg)) : "—"}</p>
-                <p className="text-[11px] text-zinc-500 mt-0.5">Peso (kg)</p>
+                <p className="text-[11px] text-zinc-500 mt-0.5">Peso na bioimpedância (kg)</p>
               </div>
               <div className="text-center py-2.5 px-2 rounded-lg bg-white/[0.03]">
                 <p className="text-lg font-extrabold italic text-zinc-100">{latestBio.body_fat_pct != null ? `${fmt1(Number(latestBio.body_fat_pct))}%` : "—"}</p>

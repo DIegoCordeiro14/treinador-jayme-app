@@ -11,7 +11,7 @@ export const maxDuration = 15;
 const PRIORITIES = new Set(['mandatory', 'priority', 'flexible', 'optional', 'competitive', 'recreational']);
 const FLEX = new Set(['fixed', 'movable_same_day', 'movable_week']);
 const MISSING = /relation .* does not exist|could not find the table|42P01/i;
-const unavailable = () => Response.json({ error: 'Calendário multiesportivo ainda não ativado: aplique PROPOSAL_multisport_phase3.sql.', code: 'MIGRATION_PENDING' }, { status: 503 });
+const unavailable = () => Response.json({ error: 'Agendar ainda não está disponível nesta versão. Registrar a atividade já funciona.', code: 'MIGRATION_PENDING' }, { status: 503 });
 
 async function auth() {
   const supabase = createClient();
@@ -149,6 +149,14 @@ export async function PATCH(req: NextRequest) {
       }
       const recPatch: Record<string, unknown> = { ...dbPatch, updated_at: nowIso };
       delete recPatch.start_at;
+      // QW-06: "Reagendar → toda a série" movia nada (newStartAt era ignorado e a UI dizia "Reagendada.").
+      // Agora a série inteira passa a começar na nova data/hora; ocorrências já realizadas ficam em planned_activities.
+      if (action === 'reschedule') {
+        if (!b.newStartAt) return Response.json({ error: 'newStartAt obrigatório' }, { status: 400 });
+        const d = new Date(b.newStartAt);
+        if (Number.isNaN(d.getTime())) return Response.json({ error: 'data inválida' }, { status: 400 });
+        recPatch.dtstart = d.toISOString();
+      }
       if (b.patch?.rrule) { try { parseRRule(b.patch.rrule); recPatch.rrule = b.patch.rrule; } catch { return Response.json({ error: 'RRULE inválida' }, { status: 400 }); } }
       if (b.patch?.pausedFrom !== undefined) recPatch.paused_from = b.patch.pausedFrom; if (b.patch?.pausedUntil !== undefined) recPatch.paused_until = b.patch.pausedUntil;
       const { error } = await supabase.from(T_RECURRENCES).update(recPatch).eq('id', rec.id);

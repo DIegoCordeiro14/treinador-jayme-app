@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
     if (!image && !rawText) return Response.json({ error: 'Envie uma imagem/PDF ou o texto do documento.' }, { status: 400 });
 
     const apiKey = process.env.ANTHROPIC_API_KEY;
-    if (!apiKey) return Response.json({ error: 'API key not configured' }, { status: 500 });
+    if (!apiKey) { console.error('[analyze-document] ANTHROPIC_API_KEY ausente'); return Response.json({ error: 'Leitura do documento indisponível no momento. Você pode preencher os campos manualmente.' }, { status: 500 }); }
     const client = new Anthropic({ apiKey });
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

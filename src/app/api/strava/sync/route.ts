@@ -33,9 +33,9 @@ export async function POST(_req: NextRequest) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!stravaConfigured()) return Response.json({ error: 'Strava não configurado.', code: 'NOT_CONFIGURED' }, { status: 503 });
+  if (!stravaConfigured()) return Response.json({ error: 'A conexão com o Strava ainda não está disponível neste app.', code: 'NOT_CONFIGURED' }, { status: 503 });
   const { data: conn, error: cErr } = await supabase.from(T_STRAVA).select('*').eq('user_id', user.id).maybeSingle();
-  if (cErr) return Response.json({ error: 'Tabela strava_connections ausente: aplique PROPOSAL_multisport_phase5_strava.sql.', code: 'MIGRATION_PENDING' }, { status: 503 });
+  if (cErr) { console.error('[strava/sync] strava_connections:', cErr.message); return Response.json({ error: 'A sincronização com o Strava ainda não está disponível nesta versão.', code: 'MIGRATION_PENDING' }, { status: 503 }); }
   if (!conn) return Response.json({ error: 'Strava não conectado.', code: 'NOT_CONNECTED' }, { status: 409 });
   try {
     let access = conn.access_token as string;

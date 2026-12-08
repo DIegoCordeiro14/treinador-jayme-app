@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
 import { Camera, Mic, Plus, Search, Loader2, X, Trash2, CheckCircle2, UtensilsCrossed, Barcode } from 'lucide-react';
@@ -33,6 +33,10 @@ interface Row { name: string; quantity: number; unit: string; preparation: strin
   packageQty?: number | null; }
 
 const MEALS = [['cafe','Café'],['almoco','Almoço'],['lanche','Lanche'],['jantar','Jantar'],['ceia','Ceia'],['outro','Outro']] as const;
+// QW-07: refeição do horário pré-selecionada (<10h café · 10–14h almoço · 14–18h lanche · depois jantar).
+function defaultMealByHour(h = new Date().getHours()): string {
+  return h < 10 ? 'cafe' : h < 14 ? 'almoco' : h < 18 ? 'lanche' : 'jantar';
+}
 // preparos reconhecidos pelo motor de cálculo (fator de óleo/empanado)
 const PREPS: [string, string][] = [['', 'Cozido / grelhado / cru'], ['refogado', 'Refogado'], ['frito', 'Frito'], ['empanado', 'Empanado']];
 // itens que a foto costuma não mostrar
@@ -54,7 +58,7 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
   const open = controlledOpen ?? openInner;
   const setOpen = (v: boolean) => { if (controlledOpen !== undefined) { if (!v) onClose?.(); } else { setOpenInner(v); } };
   const [busy, setBusy] = useState(false);
-  const [meal, setMeal] = useState<string>('almoco');
+  const [meal, setMeal] = useState<string>(defaultMealByHour());
   const [rows, setRows] = useState<Row[]>([]);
   const [notes, setNotes] = useState('');
   const [description, setDescription] = useState('');
@@ -112,6 +116,14 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
     toast('Refeição habitual carregada — ajuste se precisar.');
   }
   const reset = () => { setRows([]); setNotes(''); setPhoto(null); setSearch(''); setResults([]); setTextInput(''); setSource('manual'); setFit(null); setDescription(''); setVision(null); setAnalysis(null); setImages([]); setAnswered({}); setHiddenAnswers({}); setImageError(null); };
+  // QW-07: no modo controlado (Nutrição) cada abertura começa limpa — sem a tela "Refeição registrada"
+  // nem os itens da refeição anterior.
+  const prevControlledOpen = useRef<boolean | undefined>(controlledOpen);
+  useEffect(() => {
+    if (controlledOpen && !prevControlledOpen.current) { reset(); setMeal(defaultMealByHour()); }
+    prevControlledOpen.current = controlledOpen;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [controlledOpen]);
 
   // ── Busca na base ──
   const doSearch = useCallback(async (q: string) => {
@@ -491,17 +503,20 @@ export function MealLogger({ onLogged, controlledOpen, onClose }: { onLogged?: (
         )}
 
         {/* entradas */}
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-3 gap-2">
           <label className="flex flex-col items-center gap-1 py-2 rounded-lg bg-zinc-800 text-zinc-200 text-[11px] font-semibold cursor-pointer">
             {busy && source==='photo' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}Foto
             <input type="file" accept="image/*" capture="environment" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) onPhoto(f); }} />
           </label>
           <button onClick={onVoice} className="flex flex-col items-center gap-1 py-2 rounded-lg bg-zinc-800 text-zinc-200 text-[11px] font-semibold"><Mic className="h-4 w-4" />Voz</button>
-          <button onClick={() => analyze({ text: textInput }, 'text')} disabled={!textInput.trim()||busy} className="flex flex-col items-center gap-1 py-2 rounded-lg bg-zinc-800 text-zinc-200 text-[11px] font-semibold disabled:opacity-50">{busy&&source==='text'?<Loader2 className="h-4 w-4 animate-spin" />:<Search className="h-4 w-4" />}Texto</button>
           <button type="button" onClick={() => setShowBarcode((v) => !v)} aria-pressed={showBarcode} className="flex flex-col items-center gap-1 py-2 rounded-lg bg-zinc-800 text-zinc-200 text-[11px] font-semibold"><Barcode className="h-4 w-4" />Código</button>
         </div>
         {showBarcode && <BarcodeInput onFound={onBarcode} onClose={() => setShowBarcode(false)} />}
-        <input id="meal-text-input" value={textInput} onChange={e=>setTextInput(e.target.value)} placeholder='ex.: 150g arroz, 180g frango, 100g feijão' className="w-full bg-zinc-800 rounded-lg p-2 text-sm text-zinc-100" />
+        {/* QW-07: o botão fica ao lado do campo e Enter envia. */}
+        <div className="flex gap-2">
+          <input id="meal-text-input" value={textInput} onChange={e=>setTextInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && textInput.trim() && !busy) { e.preventDefault(); analyze({ text: textInput }, 'text'); } }} placeholder='ex.: 150g arroz, 180g frango, 100g feijão' aria-label="Descreva a refeição em texto" className="min-w-0 flex-1 bg-zinc-800 rounded-lg p-2 text-sm text-zinc-100" />
+          <button type="button" onClick={() => analyze({ text: textInput }, 'text')} disabled={!textInput.trim()||busy} aria-label="Analisar texto" className="shrink-0 inline-flex items-center gap-1 px-3 min-h-[44px] rounded-lg bg-zinc-800 text-zinc-200 text-[11px] font-semibold disabled:opacity-50">{busy&&source==='text'?<Loader2 className="h-4 w-4 animate-spin" />:<Search className="h-4 w-4" />}Texto</button>
+        </div>
 
         {/* busca manual */}
         <div className="relative">

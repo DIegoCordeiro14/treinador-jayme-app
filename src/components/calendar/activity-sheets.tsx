@@ -195,13 +195,13 @@ export function ScheduleActivitySheet({ supabase, userId, defaultDate, onClose, 
           ? { id: newId(), ...common, rrule, dtstart: startAt, until: body.recurrence?.until ?? null, count: body.recurrence?.count ?? null, active: true }
           : { id: newId(), ...common, start_at: startAt, location: body.location, goal: body.goal, status: 'planned', created_by: 'athlete' };
         const result = await insertOrQueue(supabase, [{ table: recurring ? 'activity_recurrences' : 'planned_activities', rows: [row] }], recurring ? 'Série' : 'Agendamento');
-        if (result === 'error') { toast.error('Não foi possível agendar (o calendário multiesportivo exige a atualização do banco).'); return; }
+        if (result === 'error') { toast.error('Não foi possível agendar agora. Tente de novo mais tarde.'); return; }
         toast.success(result === 'queued' ? 'Agendamento salvo offline — sobe ao reconectar.' : recurring ? `Série criada: ${(() => { try { return describeRRule(rrule, `${date}T${time}`); } catch { return rrule; } })()}. Nada foi criado em massa.` : 'Atividade agendada.');
         if (result === 'sent') flushQueue(supabase).catch(() => {});
       } else {
         const res = await fetch('/api/planned-activities', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         const j = await res.json().catch(() => ({}));
-        if (res.status === 503) { toast.error('Agendamento ainda não ativado neste banco (migração da Fase 3 pendente).'); return; }
+        if (res.status === 503) { toast.error('Agendar ainda não está disponível nesta versão. Registrar a atividade já funciona.'); return; }
         if (!res.ok) { toast.error(j.error ?? 'Não foi possível agendar.'); return; }
         toast.success(recurring ? `Série criada: ${j.description ?? ''}. Nada foi criado em massa.` : 'Atividade agendada.');
       }
@@ -276,7 +276,7 @@ export function EditScopeSheet({ activity, action, onClose, onDone }: { activity
       const res = await fetch('/api/planned-activities', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) { toast.error(j.error ?? 'Não foi possível alterar.'); return; }
-      toast.success(action === 'cancel' ? 'Cancelada.' : 'Reagendada.');
+      toast.success(action === 'cancel' ? (isSeries && scope !== 'this' ? 'Série cancelada.' : 'Atividade cancelada.') : (isSeries && scope === 'all' ? 'Toda a série foi reagendada.' : 'Atividade reagendada.'));
       try { window.dispatchEvent(new CustomEvent('athlete-event', { detail: { type: isSeries ? 'RecurrenceChanged' : 'PlannedActivityChanged' } })); } catch { /* */ }
       onDone(); onClose();
     } finally { setBusy(false); }

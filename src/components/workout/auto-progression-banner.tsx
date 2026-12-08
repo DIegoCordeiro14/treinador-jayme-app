@@ -99,15 +99,20 @@ export function AutoProgressionBanner({ planId }: AutoProgressionBannerProps) {
   const visible = exercises.filter(e => !dismissed.has(e.exerciseId));
   if (!loaded || visible.length === 0) return null;
 
-  async function applyProgression(ex: StagnantExercise) {
+  // QW-09: antes dizia "Meta atualizada" sem gravar nada. Agora guarda a sugestão
+  // no aparelho e a execução a mostra como carga sugerida quando o motor não tem
+  // sugestão própria. Nenhuma escrita no plano (isso exige aprovação — Onda 3).
+  function applyProgression(ex: StagnantExercise) {
     setApplying(prev => new Set(prev).add(ex.exerciseId));
     try {
-      // Find the workout_exercise row and update weight target in notes
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      // Log intent in ai_conversations as a note (lightweight)
-      toast.success(`Meta atualizada: ${ex.exerciseName} → ${ex.suggestedKg}kg no próximo treino`);
+      window.localStorage.setItem(
+        `edn_progression_hint_${ex.exerciseId}`,
+        JSON.stringify({ kg: ex.suggestedKg, from: ex.currentTopSetKg, savedAt: new Date().toISOString() }),
+      );
+      toast.success(`Sugestão guardada: ${ex.suggestedKg}kg aparecerá como carga sugerida no próximo treino de ${ex.exerciseName}`);
       setDismissed(prev => new Set(prev).add(ex.exerciseId));
+    } catch {
+      toast.error('Não deu para guardar a sugestão neste aparelho.');
     } finally {
       setApplying(prev => { const s = new Set(prev); s.delete(ex.exerciseId); return s; });
     }
@@ -144,9 +149,11 @@ export function AutoProgressionBanner({ planId }: AutoProgressionBannerProps) {
                 disabled={applying.has(ex.exerciseId)}
               >
                 <Check className="h-3 w-3" />
-                Aplicar
+                Usar na próxima execução
               </Button>
               <button
+                aria-label={`Dispensar sugestão de ${ex.exerciseName}`}
+                title="Dispensar"
                 onClick={() => setDismissed(prev => new Set(prev).add(ex.exerciseId))}
                 className="h-7 w-7 flex items-center justify-center rounded-lg text-zinc-600 hover:text-zinc-400 hover:bg-zinc-800 transition-colors"
               >

@@ -281,9 +281,12 @@ INSTRUÇÕES CRÍTICAS:
           }
         } catch (err: any) {
           const msg = err?.message ?? '';
-          let fallback = `⚠️ Erro ao conectar com a IA. Tente novamente.`;
-          if (err?.status === 401 || msg.includes('API key')) fallback = '⚠️ **Chave de API inválida.** Configure `ANTHROPIC_API_KEY` no Vercel.';
-          else if (msg.includes('credit balance')) fallback = '⚠️ **Sem créditos Anthropic.** Adicione em console.anthropic.com.';
+          // QW-10: causa real só no log do servidor; o atleta vê uma frase que ele consegue agir
+          let fallback = `⚠️ Não consegui responder agora. Tente de novo em instantes.`;
+          if (err?.status === 401 || msg.includes('API key') || msg.includes('credit balance')) {
+            console.error('[ai-coach] configuração/cota do provedor:', msg);
+            fallback = '⚠️ O Coach está temporariamente indisponível. Avise o treinador se continuar assim.';
+          }
           controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text: fallback })}\n\n`));
           controller.enqueue(encoder.encode(`data: [DONE]\n\n`));
           controller.close();

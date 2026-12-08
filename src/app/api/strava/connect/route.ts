@@ -8,11 +8,18 @@ export const runtime = 'nodejs';
 export async function GET(req: NextRequest) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!stravaConfigured()) return Response.json({ error: 'Strava não configurado: defina STRAVA_CLIENT_ID e STRAVA_CLIENT_SECRET no ambiente.', code: 'NOT_CONFIGURED' }, { status: 503 });
+  const wantsJson = req.nextUrl.searchParams.get('json') === '1';
   const origin = process.env.NEXT_PUBLIC_APP_URL ?? req.nextUrl.origin;
+  // QW-10: o link "Conectar" é navegação do browser; sem `json=1` o erro volta para o Cardio como aviso legível,
+  // nunca como JSON na tela. O contrato JSON (`?json=1`) segue igual.
+  if (!user) return wantsJson ? Response.json({ error: 'Unauthorized' }, { status: 401 }) : Response.redirect(`${origin}/login`, 302);
+  if (!stravaConfigured()) {
+    return wantsJson
+      ? Response.json({ error: 'A conexão com o Strava ainda não está disponível neste app.', code: 'NOT_CONFIGURED' }, { status: 503 })
+      : Response.redirect(`${origin}/app/cardio?strava=nao_configurado`, 302);
+  }
   const state = Buffer.from(JSON.stringify({ u: user.id, t: Date.now() })).toString('base64url');
   const url = stravaAuthorizeUrl(process.env.STRAVA_CLIENT_ID!, `${origin}/api/strava/callback`, state);
-  if (req.nextUrl.searchParams.get('json') === '1') return Response.json({ url });
+  if (wantsJson) return Response.json({ url });
   return Response.redirect(url, 302);
 }

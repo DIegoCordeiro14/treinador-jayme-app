@@ -270,6 +270,26 @@ export default function PerfilPage() {
 
   const completionPct = evaluation?.profile_completion_pct ?? profile?.profile_completion_pct ?? 0;
   const profileReady = completionPct >= 80;
+  // QW-17: o que ainda falta na anamnese, pelo mesmo critério da pontuação do servidor
+  // (profile_completion_pct). Só leitura do formulário; nada é recalculado no banco.
+  const missingItems: Array<{ label: string; href?: string }> = [
+    !form.gender && { label: 'sexo' },
+    !form.age && { label: 'idade' },
+    !form.height_cm && { label: 'altura' },
+    !form.weight_kg && { label: 'peso atual', href: '/app/evolucao?tab=peso' },
+    !hasBio && { label: 'bioimpedância (opcional, vale mais pontos)', href: '/app/evolucao' },
+    !form.main_goal && { label: 'objetivo principal' },
+    !form.aesthetic_goal && { label: 'objetivo estético' },
+    !form.priority_muscle_1 && { label: 'músculo prioritário' },
+    !form.experience_level && { label: 'nível de treino' },
+    !form.training_years && { label: 'tempo de treino' },
+    !form.weekly_frequency && { label: 'frequência semanal' },
+    !form.session_duration_min && { label: 'tempo por sessão' },
+    form.available_equipment.length === 0 && { label: 'equipamentos disponíveis' },
+    !form.training_location && { label: 'onde treina' },
+    !form.sleep_hours && { label: 'horas de sono' },
+    !form.stress_level && { label: 'nível de estresse' },
+  ].filter((x): x is { label: string; href?: string } => Boolean(x));
 
   const set = (k: keyof AnamneseForm) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
   const setInput = (k: keyof AnamneseForm) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -372,15 +392,31 @@ export default function PerfilPage() {
     if (!user) { setDeleting(false); return; }
     try {
       const res = await fetch('/api/delete-account', { method: 'POST' });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok || body?.ok === false) {
-        // 207 = purga parcial; seguimos com o logout para não deixar a conta em estado inconsistente.
-        toast.error(body?.error || 'Exclusão parcial — alguns dados podem levar alguns minutos a sumir.');
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; authDeleted?: boolean; errors?: Record<string, string> };
+      // QW-11: só deslogamos quando o login foi de fato apagado. Se a API falhou (500, 401, rede),
+      // a conta continua existindo e o atleta precisa saber disso em vez de ser jogado para fora.
+      if (!res.ok && res.status !== 207) {
+        console.error('[delete-account]', res.status, body);
+        toast.error('Não foi possível excluir a conta. Nada foi apagado. Tente de novo ou fale com o treinador.');
+        setDeleting(false);
+        return;
+      }
+      if (!body.authDeleted) {
+        console.error('[delete-account] auth não excluído', body.errors);
+        toast.error('Não foi possível excluir a conta por completo. Seu acesso continua ativo. Tente de novo ou fale com o treinador.');
+        setDeleting(false);
+        return;
+      }
+      if (body.ok === false) {
+        // 207 com login apagado: purga parcial de dados; o logout é correto porque a conta já não existe.
+        console.warn('[delete-account] purga parcial', body.errors);
+        toast.success('Conta excluída. Alguns dados podem levar alguns minutos para sumir.');
       } else {
         toast.success('Conta e todos os dados excluídos');
       }
-    } catch {
-      toast.error('Falha ao excluir a conta. Tente novamente.');
+    } catch (e) {
+      console.error('[delete-account]', e);
+      toast.error('Não foi possível excluir a conta. Verifique a conexão e tente de novo.');
       setDeleting(false);
       return;
     }
@@ -433,8 +469,20 @@ export default function PerfilPage() {
           <div className={`h-full rounded-full transition-all ${profileReady ? 'bg-edn-success' : 'bg-edn-warning'}`} style={{ width: `${completionPct}%` }} />
         </div>
         <p className="mt-1.5 text-xs text-zinc-500">
-          {profileReady ? 'Anamnese suficiente para prescrição personalizada.' : 'Abaixo de 80%, o gerador e o Coach avisam que as recomendações são menos precisas.'}
+          {profileReady ? 'Anamnese suficiente para prescrição personalizada.' : 'Abaixo de 80 %, o app ainda não gera plano de treino; o Coach responde com menos precisão.'}
         </p>
+        {!profileReady && missingItems.length > 0 && (
+          <div className="mt-2 text-xs text-zinc-400">
+            <p className="font-semibold text-zinc-300">O que falta:</p>
+            <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+              {missingItems.map((it) => (
+                <li key={it.label} className="before:mr-1 before:content-['•'] before:text-zinc-600">
+                  {it.href ? <Link href={it.href} className="underline underline-offset-2 hover:text-zinc-200">{it.label}</Link> : it.label}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {evaluation?.phase && (
           <div className="flex flex-wrap gap-2 mt-3">
             <Badge className="bg-edn-primary/15 text-edn-primary border-edn-primary/30">
@@ -537,7 +585,7 @@ export default function PerfilPage() {
                       : <span className="text-sm text-zinc-400">Sem registro de peso</span>}
                     {weightProv && <span className="text-xs text-zinc-500">· {SOURCE_LABELS[weightProv.source] ?? weightProv.source}{weightProv.measuredAtISO ? ` · ${agoLabel(weightProv.measuredAtISO)}` : ''}</span>}
                     <span className="text-xs text-zinc-500">· <Link href="/app/dados" className="underline underline-offset-2 hover:text-zinc-300">Central de dados</Link></span>
-                    <Link href="/app/evolucao" className="ml-auto inline-flex min-h-[44px] items-center text-xs font-semibold text-edn-primary hover:underline">
+                    <Link href="/app/evolucao?tab=peso" className="ml-auto inline-flex min-h-[44px] items-center text-xs font-semibold text-edn-primary hover:underline">
                       {form.weight_kg ? 'Atualizar peso' : 'Registrar peso'}
                     </Link>
                   </div>

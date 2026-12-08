@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import type { Profile } from "@/types";
 import { goalLabel } from "@/lib/edn/goal";
-import { NAV_GROUPS, isNavActive } from "@/components/layout/nav-config";
+import { navGroupsFor, isNavActive, useNavPlatform } from "@/components/layout/nav-config";
 import { LogoMark } from "@/components/brand/logo";
 
 interface MobileDrawerProps {
@@ -23,6 +23,7 @@ export function MobileDrawer({ profile, isOpen, onClose }: MobileDrawerProps) {
   const pathname = usePathname();
   const router = useRouter();
   const supabase = createClient();
+  const navGroups = navGroupsFor(useNavPlatform()); // QW-14
 
   // Botão voltar do Android / gesto e tecla Esc fecham o menu em vez de sair da tela (spec Bloco 56).
   useEffect(() => {
@@ -91,7 +92,7 @@ export function MobileDrawer({ profile, isOpen, onClose }: MobileDrawerProps) {
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto">
-          {NAV_GROUPS.map((group) => (
+          {navGroups.map((group) => (
             <div key={group.label}>
               <p className="text-[10px] font-bold text-zinc-600 uppercase tracking-[0.1em] px-3 mb-1.5">
                 {group.label}

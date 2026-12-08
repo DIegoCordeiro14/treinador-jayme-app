@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
     if (!images.length && !text) return Response.json({ error: 'Envie uma foto ou uma descrição.' }, { status: 400 });
 
     const apiKey = process.env.ANTHROPIC_API_KEY;
-    if (!apiKey) return Response.json({ error: 'API key not configured' }, { status: 500 });
+    if (!apiKey) { console.error('[analyze-meal] ANTHROPIC_API_KEY ausente'); return Response.json({ error: 'Análise indisponível no momento. Tente de novo mais tarde.' }, { status: 500 }); }
     const client = new Anthropic({ apiKey });
 
     const labelText = [b.labelText, b.barcode ? `código de barras: ${b.barcode}` : null].filter(Boolean).join('\n') || null;

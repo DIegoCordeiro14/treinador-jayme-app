@@ -1,12 +1,16 @@
 // Navegação única do app (V10, Bloco 07). Usada pela barra lateral (desktop) e pelo menu "Mais" (celular).
 // Grupos por domínio (APEX V14): hoje, treino, endurance, nutrição, corpo, saúde, coach e dados, comunidade, conta.
 // Rotas e deep links preservados — só a organização e os rótulos mudaram.
+import { useEffect, useState } from "react";
+import { isNative } from "@/native/location";
 import {
   LayoutDashboard, Dumbbell, BookOpen, Calendar, TrendingUp, Bot, User, Trophy, Users, Swords,
   Medal, Flame, Utensils, Rss, RefreshCw, Database, History, HeartPulse, type LucideIcon,
 } from "lucide-react";
 
-export interface NavItem { href: string; label: string; icon: LucideIcon }
+export type NavPlatform = "web" | "android";
+/** `platforms` ausente = aparece em todas. QW-14: itens só do app nativo não aparecem na web. */
+export interface NavItem { href: string; label: string; icon: LucideIcon; platforms?: NavPlatform[] }
 export interface NavGroup { label: string; items: NavItem[] }
 
 export const NAV_GROUPS: NavGroup[] = [
@@ -36,9 +40,26 @@ export const NAV_GROUPS: NavGroup[] = [
   ] },
   { label: "Conta", items: [
     { href: "/app/perfil", label: "Perfil", icon: User },
-    { href: "/app/atualizacoes", label: "Atualizações", icon: RefreshCw },
+    { href: "/app/atualizacoes", label: "Atualizações", icon: RefreshCw, platforms: ["android"] },
   ] },
 ];
+
+/**
+ * Plataforma atual para a navegação. Começa em "web" (igual ao SSR) e vira "android"
+ * depois de montar, quando o shell nativo está presente — evita divergência de hidratação.
+ */
+export function useNavPlatform(): NavPlatform {
+  const [platform, setPlatform] = useState<NavPlatform>("web");
+  useEffect(() => { if (isNative()) setPlatform("android"); }, []);
+  return platform;
+}
+
+/** Grupos filtrados pela plataforma atual; grupos que ficarem vazios somem. A rota continua válida por URL. */
+export function navGroupsFor(platform: NavPlatform): NavGroup[] {
+  return NAV_GROUPS
+    .map((g) => ({ ...g, items: g.items.filter((i) => !i.platforms || i.platforms.includes(platform)) }))
+    .filter((g) => g.items.length > 0);
+}
 
 /** Rota ativa: exata, ou prefixo (exceto o Início, que só vale exato). */
 export function isNavActive(pathname: string, href: string): boolean {

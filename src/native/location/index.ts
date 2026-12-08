@@ -65,7 +65,8 @@ export async function startTracking(opts: StartOptions): Promise<LocationHandle>
           if (error.code === 'NOT_AUTHORIZED') {
             opts.onError?.('Permissão de localização negada. Ative nas configurações do app.');
           } else {
-            opts.onError?.(String(error?.message ?? error));
+            console.warn('[location] plugin:', error?.message ?? error);
+            opts.onError?.('Não foi possível obter sua localização. Confira se o GPS está ligado e tente de novo.');
           }
           return;
         }
@@ -127,7 +128,7 @@ export async function startTracking(opts: StartOptions): Promise<LocationHandle>
           timestamp: pos.timestamp ?? Date.now(),
         });
       },
-      (err) => opts.onError?.(err.message),
+      (err) => { console.warn('[location] geolocation:', err.code, err.message); opts.onError?.(err.code === 1 ? 'Permissão de localização negada. Ative nas configurações do navegador.' : 'Não foi possível obter sua localização. Confira se o GPS está ligado e tente de novo.'); },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
     );
     return { stop: async () => navigator.geolocation.clearWatch(watchId) };

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { newId, insertOrQueue, flushQueue } from '@/lib/offline-queue';
 import { suggestProgression } from '@/lib/edn/progression-engine';
 import { evaluateAdditionalSet, type AddSetType } from '@/lib/edn/additional-set-engine';
@@ -14,6 +15,7 @@ import {
   Pause, Square, PlayCircle, Info, Activity, Heart, Flame,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { MUSCLE_LABELS_PT } from '@/lib/ui/muscle-labels';
 import { ExerciseMediaPlayer } from '@/components/workout/exercise-media-player';
 import { ReadinessCheckin } from '@/components/workout/readiness-checkin';
 import type { WorkoutExerciseWithExercise } from '@/types';
@@ -105,11 +107,19 @@ function Md({ text }: { text: string }) {
 }
 
 
-const MUSCLE_PT: Record<string, string> = {
-  chest: 'Peito', back: 'Costas', shoulders: 'Ombros', biceps: 'Biceps',
-  triceps: 'Triceps', legs: 'Pernas', glutes: 'Gluteos', abs: 'Abdomen',
-  calves: 'Panturrilha', forearms: 'Antebraco', full_body: 'Corpo Todo',
-};
+// QW-18: rótulos com acento vêm da fonte única em src/lib/ui/muscle-labels.ts
+const MUSCLE_PT = MUSCLE_LABELS_PT;
+/** QW-09: chave da sugestão guardada pelo banner de progressão (por exercício). */
+const progressionHintKey = (exerciseId: string) => `edn_progression_hint_${exerciseId}`;
+function readProgressionHint(exerciseId: string): number | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(progressionHintKey(exerciseId));
+    if (!raw) return null;
+    const v = JSON.parse(raw) as { kg?: number };
+    return typeof v.kg === 'number' && Number.isFinite(v.kg) && v.kg > 0 ? v.kg : null;
+  } catch { return null; }
+}
 const RIR_OPTS = ['0', '1', '2', '3', '4'];
 // RS-03: "não sei" é uma resposta legítima e DIFERENTE de não ter tocado no
 // campo. Sem ela, quem não sabe estimar o RIR ou chuta um número (e o motor
@@ -130,6 +140,7 @@ const rirConfirmedOf = (v: string | null | undefined): boolean | null => {
 
 export default function ExecutarPage() {
   const supabase = createClient();
+  const confirm = useConfirm();
   const router = useRouter();
   const params = useParams();
   const searchParams = useSearchParams();
@@ -148,15 +159,11 @@ export default function ExecutarPage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [prescriptions, setPrescriptions] = useState<Record<string, any>>({});
   const [showAddSet, setShowAddSet] = useState(false);
+  // QW-15: o desconforto fica só em estado local enquanto o usuário escolhe;
+  // é gravado UMA vez, junto com a sessão (com o session_id real), em saveSession.
   const [discomfort, setDiscomfort] = useState<{ severity: string; region: string }>({ severity: 'none', region: '' });
-  async function logDiscomfort(severity: string, region: string) {
+  function logDiscomfort(severity: string, region: string) {
     setDiscomfort({ severity, region });
-    if (severity === 'none') return;
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      await supabase.from('workout_discomfort_logs').insert({ user_id: user.id, session_id: null, exercise_id: null, body_region: region || null, severity });
-    } catch { /* offline ok */ }
   }
   const [planDirty, setPlanDirty] = useState<Set<number>>(new Set());
   const markStructureChanged = (exIdx: number) => setPlanDirty(prev => { const n = new Set(prev); n.add(exIdx); return n; });
@@ -259,8 +266,12 @@ export default function ExecutarPage() {
       toast.success(`Série de ${type} adicionada`, { description: dec.reason });
     };
     if (dec.requiresConfirmation || !dec.allowed) {
-      const msg = `${dec.warningLevel === 'high' ? '⚠️ ' : ''}${dec.reason}\n\nAdicionar mesmo assim?`;
-      if (window.confirm(msg)) proceed();
+      void confirm({
+        title: 'Adicionar série mesmo assim?',
+        description: dec.reason,
+        confirmLabel: 'Adicionar série',
+        destructive: dec.warningLevel === 'high',
+      }).then((ok) => { if (ok) proceed(); });
     } else proceed();
   }
   function removeSet(exIdx: number, sIdx: number) {
@@ -801,7 +812,13 @@ export default function ExecutarPage() {
       ...(setRows.length > 0 ? [{ table: 'session_sets', rows: setRows }] : []),
     ];
     const result = await insertOrQueue(supabase, inserts, 'Treino');
-    if (result === 'error') { toast.error('Erro ao salvar sessao'); setSaving(false); return; }
+    if (result === 'error') { toast.error('Erro ao salvar sessão'); setSaving(false); return; }
+    // QW-15: desconforto gravado uma única vez, ligado à sessão (antes gravava a cada toque).
+    if (discomfort.severity !== 'none') {
+      const r = await insertOrQueue(supabase, [{ table: 'workout_discomfort_logs', rows: [{ user_id: user.id, session_id: sessionId, exercise_id: null, body_region: discomfort.region || null, severity: discomfort.severity }] }], 'Desconforto');
+      if (r === 'error') toast.error('O treino foi salvo, mas não deu para registrar o desconforto.');
+      else toast.success('Desconforto registrado');
+    }
     // Histórico de descanso (Bloco 15) — separado da sessão: se falhar, não derruba o treino salvo.
     if (restOutcomesRef.current.length) {
       const restRows = restOutcomesRef.current.map(o => toRestHistoryDbRow(user.id, { ...o, sessionId }, newId()));
@@ -860,6 +877,8 @@ export default function ExecutarPage() {
   const iso = !!(ex?.exercise as any)?.is_isometric; // isométrico: prescrito por tempo (s)
   // Sugestão de carga/reps por série (EDN Load Intelligence), casada por tipo de série
   const sugForSet = suggestionsFor(currentIdx);
+  // QW-09: carga guardada pelo usuário no banner; só vale quando o motor não sugere nada.
+  const hintKg = ex && !iso && !sugForSet.some(Boolean) ? readProgressionHint(ex.exercise_id) : null;
   const doneCount = st?.sets.filter(s => s.completed).length ?? 0;
 
   if (loading) return <div className="flex items-center justify-center py-20"><Loader2 className="h-7 w-7 text-edn-primary animate-spin" /></div>;
@@ -942,7 +961,7 @@ export default function ExecutarPage() {
           <p className="text-sm font-bold text-yellow-300">Lembrete: o que é RIR?</p>
         </div>
         <p className="text-xs text-zinc-400 leading-relaxed">
-          <span className="font-semibold text-zinc-300">RIR = Repetições em Recâmara</span> — o número de repetições que você ainda conseguiria fazer, mas <em>não fez</em>.
+          <span className="font-semibold text-zinc-300">RIR = repetições em reserva</span> — quantas repetições você ainda conseguiria fazer, mas <em>não fez</em>.
           Controlar o RIR é o que separa o treino inteligente (EDN) do treino ao acaso.
         </p>
         <div className="grid grid-cols-3 gap-2 text-center text-xs">
@@ -994,8 +1013,8 @@ export default function ExecutarPage() {
       sets: exStates[i]?.sets ?? [],
       previousBestKg: prevLoads[e.exercise_id] ?? null,
     })));
-    const discard = () => {
-      if (sum.setsDone > 0 && !window.confirm(`Descartar este treino? As ${sum.setsDone} séries registradas serão perdidas.`)) return;
+    const discard = async () => {
+      if (sum.setsDone > 0 && !(await confirm({ title: 'Descartar este treino?', description: `As ${sum.setsDone} séries registradas serão perdidas e não entram no histórico.`, confirmLabel: 'Descartar treino', destructive: true }))) return;
       clearProgress(); router.back();
     };
     return (
@@ -1090,7 +1109,10 @@ export default function ExecutarPage() {
           ))}
         </div>
         {discomfort.severity !== 'none' && (
-          <select value={discomfort.region} onChange={e => logDiscomfort(discomfort.severity, e.target.value)} className="w-full mt-1 bg-zinc-800 rounded-lg p-2 text-sm text-zinc-100">
+          <p className="text-[11px] text-zinc-500">Fica registrado quando você salvar o treino.</p>
+        )}
+        {discomfort.severity !== 'none' && (
+          <select value={discomfort.region} aria-label="Local do desconforto" onChange={e => logDiscomfort(discomfort.severity, e.target.value)} className="w-full mt-1 bg-zinc-800 rounded-lg p-2 text-sm text-zinc-100">
             <option value="">Local (opcional)…</option>
             {['knee','shoulder','spine','hip','wrist','elbow','ankle','foot','other'].map(r => <option key={r} value={r}>{({knee:'Joelho',shoulder:'Ombro',spine:'Coluna',hip:'Quadril',wrist:'Punho',elbow:'Cotovelo',ankle:'Tornozelo',foot:'Pé',other:'Outro'} as Record<string,string>)[r]}</option>)}
           </select>
@@ -1185,7 +1207,7 @@ export default function ExecutarPage() {
                 <h1 className="text-2xl font-black text-zinc-100 leading-tight">{ex.exercise.name}</h1>
                 <p className="text-sm text-zinc-500 mt-0.5">
                   {MUSCLE_PT[ex.exercise.muscle_group] ?? ex.exercise.muscle_group}
-                  {' · '}{iso ? `${ex.sets}× ${ex.reps_min}-${ex.reps_max}s` : `${ex.sets}x${ex.reps_min}-${ex.reps_max} reps`}{' · '}{iso ? 'isométrico' : 'RIR 2'}
+                  {' · '}{iso ? `${ex.sets}× ${ex.reps_min}-${ex.reps_max}s` : `${ex.sets}x${ex.reps_min}-${ex.reps_max} reps`}{' · '}{iso ? 'isométrico' : `RIR ${plannedRirOf(currentIdx)}`}
                 </p>
                 {ex.notes && <p className="text-xs text-zinc-600 mt-1 italic">{ex.notes}</p>}
               </div>
@@ -1227,6 +1249,19 @@ export default function ExecutarPage() {
                 </div>
               );
             }
+            // QW-09: sem sugestão do motor, mostra a carga que o usuário guardou
+            // no banner de progressão (é dele, não do motor — rotulada assim).
+            if (hintKg) {
+              return (
+                <div className="rounded-lg border px-3 py-2.5 flex items-center gap-3 border-zinc-700 bg-zinc-900">
+                  <TrendingUp className="h-4 w-4 shrink-0 text-zinc-400" />
+                  <div>
+                    <p className="text-xs font-bold text-zinc-200">Sua sugestão guardada: {hintKg}kg</p>
+                    <p className="text-[10px] text-zinc-500">Vinda do aviso de progressão. Aparece como carga sugerida nas séries.</p>
+                  </div>
+                </div>
+              );
+            }
             // Sem histórico suficiente não há sugestão: melhor nada do que um
             // número inventado (TR-14).
             return null;
@@ -1260,7 +1295,7 @@ export default function ExecutarPage() {
                     <label className="block">
                       <span className="text-xs text-zinc-400">Carga (kg)</span>
                       <input type="number" inputMode="decimal" step="0.5" min="0" value={s.weight}
-                        placeholder={sug ? String(sug.weightKg) : '—'} onChange={e => updateSet(currentIdx, ni, 'weight', e.target.value)} className={bigInput} />
+                        placeholder={sug ? String(sug.weightKg) : hintKg ? String(hintKg) : '—'} onChange={e => updateSet(currentIdx, ni, 'weight', e.target.value)} className={bigInput} />
                     </label>
                   )}
                   <label className="block">
@@ -1344,13 +1379,13 @@ export default function ExecutarPage() {
                     {s.technique && <span className="block text-[9px] font-semibold text-purple-300">{TECHNIQUE_LABEL[s.technique]}</span>}
                   </button>
                   {s.addedDuringSession && !s.completed && (
-                    <button onClick={() => { if (parseFloat(s.weight) > 0 && !window.confirm('Remover esta série adicionada?')) return; removeSet(currentIdx, si); }} className="absolute right-0.5 top-0.5 z-10 text-[11px] text-edn-danger-soft px-1.5" aria-label={`Remover a série ${n} adicionada`}>✕</button>
+                    <button onClick={async () => { if (parseFloat(s.weight) > 0 && !(await confirm({ title: 'Remover esta série adicionada?', description: 'A carga digitada nela será perdida.', confirmLabel: 'Remover série', destructive: true }))) return; removeSet(currentIdx, si); }} className="absolute right-0.5 top-0.5 z-10 text-[11px] text-edn-danger-soft px-1.5" aria-label={`Remover a série ${n} adicionada`}>✕</button>
                   )}
                   {iso ? (
                     <span className="text-center text-xs text-zinc-600">—</span>
                   ) : (
                     <div className="relative">
-                      <input type="number" inputMode="decimal" step="0.5" aria-label={`Carga da série ${n} (kg)`} placeholder={sugForSet[si] ? String(sugForSet[si]!.weightKg) : "--"} value={s.weight} onChange={e => updateSet(currentIdx, si, 'weight', e.target.value)} disabled={s.completed}
+                      <input type="number" inputMode="decimal" step="0.5" aria-label={`Carga da série ${n} (kg)`} placeholder={sugForSet[si] ? String(sugForSet[si]!.weightKg) : hintKg ? String(hintKg) : "--"} value={s.weight} onChange={e => updateSet(currentIdx, si, 'weight', e.target.value)} disabled={s.completed}
                         className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-2 py-2 text-sm text-zinc-100 text-center placeholder:text-zinc-700 focus:outline-none focus:ring-1 focus:ring-edn-primary disabled:opacity-40 disabled:cursor-not-allowed transition-colors" />
                       {sugForSet[si] && !s.completed && !s.weight && (
                         <button onClick={() => { updateSet(currentIdx, si, 'weight', String(sugForSet[si]!.weightKg)); if (!s.reps) updateSet(currentIdx, si, 'reps', String(sugForSet[si]!.reps)); }} aria-label={`Usar a sugestão na série ${n}`} className="absolute -top-2 -right-2 h-5 w-5 rounded-full bg-edn-primary text-edn-on-primary text-[10px] leading-none flex items-center justify-center">↳</button>

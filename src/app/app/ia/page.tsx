@@ -9,6 +9,7 @@ import { Bot, Send, Plus, Trash2, RefreshCw, X, History, Paperclip, CloudOff, Fi
 import { cn } from '@/lib/utils';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import type { AIMessage } from '@/lib/ai-coach';
 import { detectAgent } from '@/lib/ai-coach/agents';
 import { MarkdownText } from '@/components/ai/markdown-text';
@@ -81,6 +82,7 @@ function ConversationList({ conversations, activeId, onOpen, onDelete, onNew, on
 
 export default function IAPage() {
   const supabase = createClient();
+  const confirm = useConfirm();
   const [messages, setMessages] = useState<AIMessage[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -275,7 +277,7 @@ export default function IAPage() {
   }
 
   async function clearAllHistory() {
-    if (!window.confirm('Apagar todas as conversas com o Coach? Não dá para desfazer.')) return;
+    if (!(await confirm({ title: 'Apagar todas as conversas com o Coach?', description: 'Todo o histórico de conversas será apagado. Não dá para desfazer.', confirmLabel: 'Apagar tudo', destructive: true }))) return;
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
     await supabase.from('ai_conversations').delete().eq('user_id', user.id);

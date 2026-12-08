@@ -73,7 +73,7 @@ export default function ActivityEnrichSheet({ supabase, userId, row, onClose, on
       }
       const okMs = await applyMultisportColumns(supabase, 'cardio_sessions', row.id, res.multisportPatch);
       if (res.preference) await saveModalityPreference(supabase, userId, res.preference.key, res.preference.modalityId);
-      toast.success(okMs ? 'Atividade atualizada.' : 'Atividade atualizada (classificação detalhada fica pendente da atualização do banco).');
+      toast.success(okMs ? 'Atividade atualizada.' : 'Atividade atualizada. A classificação detalhada entra na próxima versão.');
       onSaved(); onClose();
     } catch { toast.error('Não foi possível salvar.'); }
     finally { setSaving(false); }

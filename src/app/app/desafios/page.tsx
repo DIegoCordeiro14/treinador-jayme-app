@@ -62,7 +62,7 @@ export default function DesafiosPage() {
 
   const load = useCallback(async () => {
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+    if (!user) { setLoading(false); return; }
 
     const [{ data: xp }, { data: challenges }, { data: sessions }] = await Promise.all([
       supabase.from('user_xp').select('level').eq('user_id', user.id).maybeSingle(),

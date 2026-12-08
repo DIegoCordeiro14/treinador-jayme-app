@@ -52,7 +52,7 @@ export function OfflineQueueFlusher() {
               <div key={t.id} className="flex items-center gap-2 rounded-lg bg-zinc-900 px-2.5 py-2">
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-zinc-100">{t.label ?? 'Registro'} · {new Date(t.createdAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</p>
-                  <p className="truncate text-zinc-500">{t.error ?? 'recusado pelo servidor'}</p>
+                  <p className="truncate text-zinc-500" title={t.error ?? undefined}>Não foi possível salvar este registro. Tente enviar de novo ou exclua.</p>
                 </div>
                 <button type="button" onClick={() => { discardTx(t.id); toast('Registro excluído'); }} aria-label={`Excluir ${t.label ?? 'registro'}`} className="p-2 text-zinc-400 hover:text-edn-danger"><Trash2 className="h-4 w-4" /></button>
               </div>

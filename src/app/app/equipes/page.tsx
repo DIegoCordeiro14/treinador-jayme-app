@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { cn, getInitials } from '@/lib/utils';
 
 interface Team {
@@ -30,6 +31,7 @@ const ROLE_LABEL: Record<string, string> = { owner: 'administrador', admin: 'adm
 
 export default function EquipesPage() {
   const supabase = createClient();
+  const confirm = useConfirm();
   const [teams, setTeams] = useState<Team[]>([]);
   const [myTeams, setMyTeams] = useState<Team[]>([]);
   const [members, setMembers] = useState<Record<string, Member[]>>({});
@@ -45,7 +47,7 @@ export default function EquipesPage() {
 
   async function load() {
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+    if (!user) { setLoading(false); return; }
     setMyId(user.id);
 
     const [{ data: publicTeams }, { data: myMemberships }] = await Promise.all([
@@ -128,7 +130,7 @@ export default function EquipesPage() {
   }
 
   async function leaveTeam(teamId: string) {
-    if (!window.confirm('Sair desta equipe?')) return;
+    if (!(await confirm({ title: 'Sair desta equipe?', description: 'Você deixa de aparecer no ranking e no feed dela. Dá para entrar de novo com o código da equipe.', confirmLabel: 'Sair da equipe', destructive: true }))) return;
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
     await supabase.from('team_members').delete().eq('team_id', teamId).eq('user_id', user.id);

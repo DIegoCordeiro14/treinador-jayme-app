@@ -98,7 +98,7 @@ export default function FeedPage() {
 
   const loadFeed = useCallback(async (reset = false) => {
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+    if (!user) { setLoading(false); return; }
     setMyUserId(user.id);
 
     const offset = reset ? 0 : page * PAGE_SIZE;

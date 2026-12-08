@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { ShieldCheck, Plus, Upload, Trash2, Loader2, AlertTriangle, CheckCircle2, FileText, X } from 'lucide-react';
 import { REGION_LABEL, SIDE_LABEL, STATUS_LABEL, type BodyRegion, type Side, type ConditionStatus, type ConditionType } from '@/lib/edn/condition-mapping';
 import { evaluateExerciseSafety, detectRecurringDiscomfort } from '@/lib/edn/physical-condition-engine';
@@ -23,6 +24,7 @@ const TYPES: { k: ConditionType; l: string }[] = [
 
 export default function ConditionsPage() {
   const supabase = createClient();
+  const confirm = useConfirm();
   const [items, setItems] = useState<Condition[]>([]);
   const [loading, setLoading] = useState(true);
   // exercícios do plano ativo — para mostrar o efeito de cada condição no treino (APEX V14 · M-10)
@@ -64,9 +66,12 @@ export default function ConditionsPage() {
   const [form, setForm] = useState({ condition_type:'injury' as ConditionType, body_region:'knee' as BodyRegion, side:'na' as Side, status:'unknown' as ConditionStatus, title:'', restricted:'', allowed:'', notes:'' });
 
   const load = useCallback(async () => {
-    const r = await fetch('/api/physical-conditions'); const d = await r.json();
-    if (Array.isArray(d?.conditions)) setItems(d.conditions);
-    setLoading(false);
+    // QW-13: offline ou erro de rede não pode deixar o skeleton para sempre
+    try {
+      const r = await fetch('/api/physical-conditions'); const d = await r.json();
+      if (Array.isArray(d?.conditions)) setItems(d.conditions);
+    } catch { /* lista fica como está; o atleta vê o estado vazio/atual, não um skeleton eterno */ }
+    finally { setLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -76,7 +81,11 @@ export default function ConditionsPage() {
     if (file.size > 10 * 1024 * 1024) { toast.error('Arquivo acima de 10 MB.'); return; }
     let consent: string | null = null; try { consent = localStorage.getItem('edn-doc-consent'); } catch { /* */ }
     if (!consent) {
-      const ok = window.confirm('Documento de saúde (LGPD): ele será guardado de forma privada na sua conta e enviado a um serviço de IA só para extrair o texto. Nada vira restrição sem a sua confirmação, e você pode excluí-lo depois. Continuar?');
+      const ok = await confirm({
+        title: 'Enviar documento de saúde?',
+        description: 'Ele fica guardado de forma privada na sua conta e é enviado a um serviço de IA só para extrair o texto (LGPD). Nada vira restrição sem a sua confirmação, e você pode excluí-lo depois.',
+        confirmLabel: 'Enviar documento',
+      });
       if (!ok) return;
       try { localStorage.setItem('edn-doc-consent', new Date().toISOString()); } catch { /* */ }
     }
@@ -124,7 +133,7 @@ export default function ConditionsPage() {
   }
 
   async function remove(id: string) {
-    if (!confirm('Remover esta condição? Documentos associados também serão apagados.')) return;
+    if (!(await confirm({ title: 'Remover esta condição?', description: 'Os documentos associados a ela também serão apagados. Não dá para desfazer.', confirmLabel: 'Remover condição', destructive: true }))) return;
     const r = await fetch(`/api/physical-conditions?id=${id}`, { method:'DELETE' });
     if (r.ok) { toast.success('Condição removida'); load(); } else toast.error('Erro ao remover');
   }

@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Bone, Upload, Loader2, Trash2, ZoomIn, ZoomOut, RotateCw, Contrast, X, Link2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { createClient } from '@/lib/supabase/client';
 import { REGION_LABEL, type BodyRegion } from '@/lib/edn/condition-mapping';
 
@@ -16,6 +17,7 @@ const typeLabel = (t: string) => TYPES.find(([k]) => k === t)?.[1] ?? t;
 
 export function MedicalExams() {
   const supabase = useMemo(() => createClient(), []);
+  const confirm = useConfirm();
   const [exams, setExams] = useState<Exam[] | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [docs, setDocs] = useState<{ id: string; file_name: string | null; created_at: string }[]>([]);
@@ -40,7 +42,7 @@ export function MedicalExams() {
     if (!ok) { toast.error('Envie JPG, PNG, WEBP, PDF ou DICOM.'); return; }
     if (file.size > 25 * 1024 * 1024) { toast.error('Arquivo acima de 25 MB.'); return; }
     let consent: string | null = null; try { consent = localStorage.getItem('edn-doc-consent'); } catch { /* */ }
-    if (!consent && !window.confirm('Exame de saúde (LGPD): ele fica guardado de forma privada na sua conta. O Coach EDN não lê nem interpreta a imagem. Continuar?')) return;
+    if (!consent && !(await confirm({ title: 'Guardar exame de saúde?', description: 'Ele fica guardado de forma privada na sua conta (LGPD). O Coach EDN não lê nem interpreta a imagem.', confirmLabel: 'Guardar exame' }))) return;
     try { localStorage.setItem('edn-doc-consent', new Date().toISOString()); } catch { /* */ }
     setBusy(true);
     try {
@@ -63,7 +65,7 @@ export function MedicalExams() {
   }
 
   async function remove(e: Exam) {
-    if (!window.confirm('Excluir este exame? O arquivo será apagado.')) return;
+    if (!(await confirm({ title: 'Excluir este exame?', description: 'O arquivo será apagado da sua conta. Não dá para desfazer.', confirmLabel: 'Excluir exame', destructive: true }))) return;
     await supabase.storage.from('medical-exams').remove([e.file_path]);
     const { error } = await supabase.from('medical_exams').delete().eq('id', e.id);
     if (error) { toast.error('Não foi possível excluir'); return; }

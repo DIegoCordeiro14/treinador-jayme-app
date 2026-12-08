@@ -28,8 +28,27 @@ const ACTION_PT: Record<string, string> = {
   reduce_calorie_surplus: 'Reduzir o superávit', collect_more_data: 'Coletar mais dados',
 };
 
-export function NutritionDecisionCard({ decision, state, condition }: { decision: Decision | null; state: NutritionState | null; condition: ConditionAdj | null }) {
+export function NutritionDecisionCard({ decision, state, condition, onLogMeal }: { decision: Decision | null; state: NutritionState | null; condition: ConditionAdj | null; onLogMeal?: () => void }) {
   if (!decision) return null;
+  // QW-16: sem dados suficientes o motor não tem diagnóstico. Não mostrar "Déficit forte"
+  // nem "Principal limitador" com 0 kcal registradas; dizer o que falta e dar o atalho.
+  if (decision.state === 'insufficient_data') {
+    return (
+      <div className="rounded-2xl border border-zinc-700/60 p-4 space-y-3" style={{ background: 'linear-gradient(135deg,#18242F,#101923)' }}>
+        <div className="flex items-center gap-2">
+          <Info className="h-5 w-5 text-zinc-400" />
+          <span className="text-base font-extrabold italic text-zinc-100">Decisão nutricional</span>
+          <span className="ml-auto text-[10px] px-2 py-0.5 rounded-full font-bold bg-zinc-800 text-zinc-300">Ainda sem diagnóstico</span>
+        </div>
+        <p className="text-[13px] text-zinc-200 leading-relaxed">Registre refeições por 3 dias (e o peso) para o app calcular seu balanço calórico.</p>
+        {onLogMeal && (
+          <button type="button" onClick={onLogMeal} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-edn-primary px-4 text-sm font-bold text-edn-on-primary">
+            <ArrowRight className="h-4 w-4" />Registrar refeição
+          </button>
+        )}
+      </div>
+    );
+  }
   const lvl = decision.primarySignal.level;
   const color = lvl === 'positivo' ? '#63D9C5' : lvl === 'atencao' ? '#F5D04C' : '#607D8B';
   const Icon = lvl === 'positivo' ? CheckCircle2 : lvl === 'atencao' ? AlertTriangle : Info;

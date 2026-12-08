@@ -48,7 +48,7 @@ export default function ConquistasPage() {
   useEffect(() => {
     async function load() {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      if (!user) { setLoading(false); return; }
 
       const [{ data: xp }, { data: achievements }, { data: logs }] = await Promise.all([
         supabase.from('user_xp').select('*').eq('user_id', user.id).maybeSingle(),

@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { Profile } from "@/types";
 import { goalLabel } from "@/lib/edn/goal";
-import { NAV_GROUPS, isNavActive } from "@/components/layout/nav-config";
+import { navGroupsFor, isNavActive, useNavPlatform } from "@/components/layout/nav-config";
 import { LogoMark } from "@/components/brand/logo";
 
 interface SidebarProps {
@@ -21,6 +21,7 @@ export function Sidebar({ profile }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const supabase = createClient();
+  const navGroups = navGroupsFor(useNavPlatform()); // QW-14
 
   async function handleLogout() {
     await supabase.auth.signOut();
@@ -42,7 +43,7 @@ export function Sidebar({ profile }: SidebarProps) {
 
       {/* Navigation */}
       <nav aria-label="Navegação principal" className="flex-1 px-3 py-4 md:space-y-2 lg:space-y-5 overflow-y-auto">
-        {NAV_GROUPS.map((group) => (
+        {navGroups.map((group) => (
           <div key={group.label}>
             <p className="hidden lg:block text-[11px] font-bold text-zinc-500 uppercase tracking-[0.1em] px-3 mb-1.5">
               {group.label}

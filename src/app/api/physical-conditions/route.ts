@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
     reviewed_at: new Date().toISOString(),
   };
   const { data, error } = await supabase.from('physical_conditions').insert(row).select('*').single();
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) { console.error('[physical-conditions] insert:', error.message); return Response.json({ error: 'Não foi possível salvar a condição. Tente de novo.' }, { status: 500 }); }
 
   // Arquiva o documento enviado (opcional) no bucket privado + registro
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -93,6 +93,6 @@ export async function DELETE(req: NextRequest) {
   const paths = (docs ?? []).map((d: { file_path: string | null }) => d.file_path).filter(Boolean) as string[];
   if (paths.length) { try { await supabase.storage.from('medical-docs').remove(paths); } catch { /* */ } }
   const { error } = await supabase.from('physical_conditions').delete().eq('id', id).eq('user_id', user.id);
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) { console.error('[physical-conditions] delete:', error.message); return Response.json({ error: 'Não foi possível excluir a condição. Tente de novo.' }, { status: 500 }); }
   return Response.json({ ok: true });
 }

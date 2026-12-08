@@ -559,7 +559,7 @@ export default function CalendarioPage() {
                   <Button size="sm" className="min-h-[40px] gap-1 bg-edn-primary text-edn-on-primary hover:bg-edn-primary-strong" onClick={() => setSheet({ kind: 'schedule' })}><CalendarPlus className="h-4 w-4" aria-hidden="true" />Agendar</Button>
                 </div>
               </div>
-              {win && !win.tablesAvailable && <p className="text-[11px] text-zinc-500">Agendar e recorrência ficam disponíveis depois da atualização do banco (migração da Fase 3). Registrar já funciona.</p>}
+              {win && !win.tablesAvailable && <p className="text-[11px] text-zinc-500">Agendar e repetir atividades ainda não estão disponíveis nesta versão. Registrar já funciona.</p>}
               {dayActs.length > 0 && (
                 <ul className="space-y-2" aria-label="Atividades do dia (planejadas e multiesporte)">
                   {dayActs.map((a) => (

@@ -221,8 +221,9 @@ export function describeHealthError(e: unknown): string {
   if (/^HEALTH_QUERY_WORKOUTS$/.test(msg.trim())) {
     return 'O Health Connect recusou a leitura (geralmente permissão incompleta). Atualize o app para a versão mais nova e confira as permissões em Health Connect › Permissões de apps › Coach EDN.';
   }
-  if (/^HEALTH_[A-Z_]+/.test(msg)) return `Falha no Health Connect: ${msg}`;
-  return msg || 'Erro ao ler o relógio';
+  if (/^HEALTH_[A-Z_]+/.test(msg)) { console.warn('[import-runs] Health Connect:', msg); return 'Não foi possível ler o relógio agora. Tente de novo em instantes.'; }
+  if (!msg || /exception|undefined|null|TypeError|network|fetch/i.test(msg)) { if (msg) console.warn('[import-runs]', msg); return 'Não foi possível ler o relógio agora. Tente de novo em instantes.'; }
+  return msg;
 }
 
 /** Intensidade por velocidade — só faz sentido para corrida/caminhada (compat). */

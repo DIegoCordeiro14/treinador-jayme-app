@@ -36,11 +36,6 @@ export async function POST(req: NextRequest) {
       supabase.from('challenges').select('id').eq('user_id', user.id).eq('is_active', true),
     ]);
 
-    // Deactivate existing personal challenges
-    if (existingChallenges && existingChallenges.length > 0) {
-      await supabase.from('challenges').update({ is_active: false }).eq('user_id', user.id).eq('is_active', true);
-    }
-
     const level = xpData?.level ?? 1;
     const xpTotal = xpData?.xp_total ?? 0;
     const goal = plan?.goal ?? 'hypertrophy';
@@ -101,7 +96,7 @@ export async function POST(req: NextRequest) {
 
     const text = response.content[0].type === 'text' ? response.content[0].text : '';
     const jsonMatch = text.match(/\[[\s\S]*\]/);
-    if (!jsonMatch) return Response.json({ error: 'AI did not return valid JSON' }, { status: 422 });
+    if (!jsonMatch) return Response.json({ error: 'Não consegui montar desafios agora. Os atuais continuam valendo.' }, { status: 422 });
 
     const generated: any[] = JSON.parse(jsonMatch[0]);
     const now = new Date();
@@ -125,7 +120,14 @@ export async function POST(req: NextRequest) {
     }));
 
     const { data: inserted, error } = await supabase.from('challenges').insert(toInsert).select('id');
-    if (error) return Response.json({ error: error.message }, { status: 500 });
+    if (error) { console.error('[generate-challenges] insert:', error.message); return Response.json({ error: 'Não foi possível salvar os novos desafios. Os atuais continuam valendo.' }, { status: 500 }); }
+
+    // QW-12: os desafios anteriores só são desativados DEPOIS que a IA respondeu e os novos foram gravados.
+    // Antes, uma falha da IA deixava o atleta sem nenhum desafio.
+    const oldIds = (existingChallenges ?? []).map((c: { id: string }) => c.id);
+    if (oldIds.length > 0) {
+      await supabase.from('challenges').update({ is_active: false }).eq('user_id', user.id).in('id', oldIds);
+    }
 
     if (inserted && inserted.length > 0) {
       await supabase.from('challenge_participants').insert(

@@ -5,9 +5,27 @@ import { createClient } from '@/lib/supabase/client';
 import { runHealthSync } from '@/lib/wearables/health-sync';
 import { processEnrichmentQueue } from '@/lib/wearables/enrichment-queue';
 import { normalizeSportType, SPORT_LABEL } from '@/lib/cardio/sport-types';
+import Link from 'next/link';
 
 // Página interna de diagnóstico da camada nativa de saúde (Native Data Bridge).
+// QW-14: só renderiza com NEXT_PUBLIC_ENABLE_DEBUG=1 (uso interno); fora disso, a rota existe mas não expõe nada.
+const DEBUG_ENABLED = process.env.NEXT_PUBLIC_ENABLE_DEBUG === '1';
+const OFFLINE_QUEUE_KEY = 'edn_offline_queue_v1'; // mesma chave de src/lib/offline-queue.ts
+
 export default function HealthDebugPage() {
+  if (!DEBUG_ENABLED) {
+    return (
+      <div className="p-6 max-w-lg mx-auto text-center space-y-3">
+        <h1 className="text-lg font-bold text-zinc-100">Página indisponível</h1>
+        <p className="text-sm text-zinc-500">Esta tela é de uso interno e está desativada neste ambiente.</p>
+        <Link href="/app/dashboard" className="inline-block text-sm font-semibold text-edn-primary underline-offset-4 hover:underline">Voltar ao Início</Link>
+      </div>
+    );
+  }
+  return <HealthDebugTools />;
+}
+
+function HealthDebugTools() {
   const supabase = createClient();
   const [log, setLog] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -52,7 +70,7 @@ export default function HealthDebugPage() {
       if (d?.alertsUnified) add(`Alerta: ${d.alertsUnified.level} — ${d.alertsUnified.items?.[0]?.message ?? ''}`);
       if (d?.aos?.nextBestAction) add(`AOS próxima ação: [${d.aos.nextBestAction.domain}] ${d.aos.nextBestAction.action}`);
       // fila offline
-      try { const q = JSON.parse(localStorage.getItem('edn_offline_queue') || '[]'); add(`Fila offline: ${Array.isArray(q) ? q.length : 0} item(s)`); } catch { add('Fila offline: n/d'); }
+      try { const q = JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || '[]'); add(`Fila offline: ${Array.isArray(q) ? q.length : 0} item(s)`); } catch { add('Fila offline: n/d'); }
       // DB básico
       const [{ count: sess }, { count: cond }, { count: dec }] = await Promise.all([
         supabase.from('workout_sessions').select('id', { count: 'exact', head: true }).eq('user_id', user.id),

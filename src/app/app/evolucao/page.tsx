@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Scale, TrendingUp, TrendingDown, Minus, AlertTriangle, Target, BarChart2, Dumbbell, Plus, Activity, Droplets, Flame, Heart, Upload, Loader2, Sparkles, FileText, CheckCircle2, AlertCircle, ArrowRight, RefreshCw } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, ReferenceLine } from 'recharts';
 
@@ -31,6 +32,7 @@ import { EvolutionIntelligenceTab } from '@/components/evolucao/evolution-intell
 import { Label } from '@/components/ui/label';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { newId, insertOrQueue, flushQueue } from '@/lib/offline-queue';
 import { emitAthleteEvent, emitWeightUpdated } from '@/lib/athlete-data';
 import { format, parseISO } from 'date-fns';
@@ -292,13 +294,25 @@ function ProjecoesTab() {
   );
 }
 
+// QW-01: `?tab=peso` abre a aba certa (o Perfil manda para cá em "Atualizar peso").
 export default function EvolucaoPage() {
+  return <Suspense fallback={null}><EvolucaoPageInner /></Suspense>;
+}
+
+const TAB_VALUES = new Set(['bioimpedancia', 'peso', 'volume', 'medidas', 'performance', 'relatorio', 'inteligencia', 'projecoes']);
+
+function EvolucaoPageInner() {
+  const searchParams = useSearchParams();
+  const confirm = useConfirm();
+  const initialTab = searchParams.get('tab');
   const supabase = createClient();
   const [measurements, setMeasurements] = useState<Measurement[]>([]);
   const [sessions, setSessions] = useState<SessionVolume[]>([]);
   const [bioList, setBioList] = useState<BioimpedanceData[]>([]);
+  // QW-03: pesagens manuais (Nutrição / Início) entram na mesma leitura de peso.
+  const [weightLogs, setWeightLogs] = useState<Array<{ log_date: string; weight_kg: number | null }>>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('bioimpedancia');
+  const [activeTab, setActiveTab] = useState(initialTab && TAB_VALUES.has(initialTab) ? initialTab : 'bioimpedancia');
 
   // dialogs
   const [showMeasDialog, setShowMeasDialog] = useState(false);
@@ -362,16 +376,19 @@ export default function EvolucaoPage() {
   async function load() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
-    const [{ data: meas }, { data: sess }, { data: bio }, { data: prof }] = await Promise.all([
+    const [{ data: meas }, { data: sess }, { data: bio }, { data: prof }, { data: wlogs }] = await Promise.all([
       supabase.from('body_measurements').select('*').eq('user_id', user.id).order('date', { ascending: true }).limit(90),
       supabase.from('workout_sessions').select('started_at, total_volume_kg').eq('user_id', user.id).order('started_at', { ascending: true }).limit(90),
       supabase.from('bioimpedance_data').select('*').eq('user_id', user.id).order('measured_at', { ascending: false }).limit(20),
+      // QW-03: pesagens manuais (body_weight_logs) entram no gráfico e no cabeçalho.
+      supabase.from('body_weight_logs').select('log_date, weight_kg').eq('user_id', user.id).order('log_date', { ascending: false }).limit(120),
       // SF-03a: a altura entra para a checagem de coerência do IMC informado.
       supabase.from('profiles').select('height_cm').eq('id', user.id).maybeSingle(),
     ]);
     setMeasurements(meas ?? []);
     setSessions(sess ?? []);
     setBioList(bio ?? []);
+    setWeightLogs((wlogs ?? []) as Array<{ log_date: string; weight_kg: number | null }>);
     setProfileHeightCm((prof as { height_cm?: number | null } | null)?.height_cm ?? null);
     setLoading(false);
   }
@@ -462,7 +479,7 @@ export default function EvolucaoPage() {
   }
 
   async function deleteBio(id: string, measuredAt: string) {
-    if (!window.confirm(`Excluir a avaliação de ${format(parseISO(measuredAt), 'dd/MM/yyyy')}? Evolução e metas serão recalculadas.`)) return;
+    if (!(await confirm({ title: `Excluir a avaliação de ${format(parseISO(measuredAt), 'dd/MM/yyyy')}?`, description: 'Evolução, metas e o peso usado pelo app serão recalculados com as avaliações restantes.', confirmLabel: 'Excluir avaliação', destructive: true }))) return;
     const { error } = await supabase.from('bioimpedance_data').delete().eq('id', id);
     if (error) { toast.error('Não foi possível excluir'); return; }
     emitAthleteEvent({ userId: 'self', eventType: 'BIOIMPEDANCE_IMPORTED', occurredAt: new Date().toISOString(), source: 'bioimpedance' });
@@ -537,6 +554,7 @@ export default function EvolucaoPage() {
   // A bioimpedância tem prioridade no mesmo dia. Evita registrar peso 2x.
   const weightData = (() => {
     const byDay = new Map<string, { t: number; peso: number }>();
+    weightLogs.forEach((w) => { if (w.weight_kg != null && w.log_date) { const d = parseISO(w.log_date); byDay.set(format(d, 'yyyy-MM-dd'), { t: d.getTime(), peso: Number(w.weight_kg) }); } });
     measurements.forEach((m) => { if (m.weight_kg != null) { const d = parseISO(m.date); byDay.set(format(d, 'yyyy-MM-dd'), { t: d.getTime(), peso: m.weight_kg }); } });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     bioList.forEach((b: any) => { if (b?.weight_kg != null && b?.measured_at) { const d = parseISO(b.measured_at); byDay.set(format(d, 'yyyy-MM-dd'), { t: d.getTime(), peso: Number(b.weight_kg) }); } });
@@ -549,6 +567,19 @@ export default function EvolucaoPage() {
   const totalVolume = sessions.reduce((s, sess) => s + (sess.total_volume_kg ?? 0), 0);
   // M-14: comparar quaisquer duas avaliações (padrão: a mais recente × a anterior)
   const newestBio = bioList[0] ?? null;
+  // QW-02: o peso do cabeçalho é o MAIS RECENTE entre bioimpedância, medidas e pesagem manual
+  // (empate no mesmo dia → bioimpedância). Sempre com data e origem.
+  const latestWeight = (() => {
+    const cands: Array<{ kg: number; t: number; day: string; fonte: string; prio: number }> = [];
+    if (newestBio?.weight_kg && newestBio.measured_at) { const d = parseISO(newestBio.measured_at); cands.push({ kg: Number(newestBio.weight_kg), t: d.getTime(), day: format(d, 'yyyy-MM-dd'), fonte: 'bioimpedância', prio: 3 }); }
+    const lastMeas = [...measurements].reverse().find((m) => m.weight_kg != null);
+    if (lastMeas?.weight_kg != null) { const d = parseISO(lastMeas.date); cands.push({ kg: Number(lastMeas.weight_kg), t: d.getTime(), day: format(d, 'yyyy-MM-dd'), fonte: 'medidas', prio: 2 }); }
+    const lastLog = weightLogs.find((w) => w.weight_kg != null);
+    if (lastLog?.weight_kg != null) { const d = parseISO(lastLog.log_date); cands.push({ kg: Number(lastLog.weight_kg), t: d.getTime(), day: format(d, 'yyyy-MM-dd'), fonte: 'registro manual', prio: 1 }); }
+    if (cands.length === 0) return null;
+    cands.sort((a, b) => (a.day === b.day ? b.prio - a.prio : a.day < b.day ? 1 : -1));
+    return cands[0];
+  })();
   const br1 = (v: number) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
   const latestBio = bioList[Math.min(bioA, Math.max(0, bioList.length - 1))] ?? null;
   const prevBio = bioB >= 0 && bioB !== bioA ? (bioList[bioB] ?? null) : null;
@@ -607,7 +638,7 @@ export default function EvolucaoPage() {
       {/* Stats row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
-          { label: 'Peso', value: newestBio?.weight_kg ? `${br1(newestBio.weight_kg)} kg` : latest?.weight_kg ? `${br1(latest.weight_kg)} kg` : '—', source: newestBio?.weight_kg ? `Bioimpedância · ${format(parseISO(newestBio.measured_at), 'dd/MM')}` : latest?.weight_kg ? 'Medidas' : undefined, delta: weightDelta, icon: <Scale className="h-4 w-4" />, color: 'text-edn-primary' },
+          { label: 'Peso', value: latestWeight ? `${br1(latestWeight.kg)} kg` : '—', source: latestWeight ? `${format(new Date(latestWeight.t), 'dd/MM')} · ${latestWeight.fonte}` : undefined, delta: weightDelta, icon: <Scale className="h-4 w-4" />, color: 'text-edn-primary' },
           { label: 'Gordura', value: newestBio?.body_fat_pct ? `${br1(newestBio.body_fat_pct)}%` : latest?.body_fat_pct ? `${br1(latest.body_fat_pct)}%` : '—', source: newestBio?.body_fat_pct ? `Bioimpedância · ${format(parseISO(newestBio.measured_at), 'dd/MM')}` : undefined, icon: <TrendingUp className="h-4 w-4" />, color: 'text-orange-400' },
           { label: 'Músculo esquelético', value: newestBio?.skeletal_muscle_mass_kg ? `${br1(newestBio.skeletal_muscle_mass_kg)} kg` : '—', source: newestBio?.skeletal_muscle_mass_kg ? `Bioimpedância · ${format(parseISO(newestBio.measured_at), 'dd/MM')}` : undefined, icon: <Dumbbell className="h-4 w-4" />, color: 'text-green-400' },
           { label: 'Sessões', value: sessions.length, source: 'últimas 90', icon: <BarChart2 className="h-4 w-4" />, color: 'text-purple-400' },
