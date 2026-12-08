@@ -16,6 +16,9 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils'; 
 import { toast } from 'sonner';
+import dynamic from 'next/dynamic';
+import { uxWave } from '@/lib/ux-flags';
+const WeightSheet = dynamic(() => import('@/components/edn/weight-sheet').then((m) => m.WeightSheet), { ssr: false });
 import { analyzeWeight } from '@/lib/edn/weight-intelligence';
 import { autoSync, isNativeShell } from '@/lib/integrations/wearable-hub';
 import { newId, insertOrQueue, flushQueue } from '@/lib/offline-queue';
@@ -106,6 +109,9 @@ export default function NutricaoPage() {
   const [gender, setGender] = useState<string | null>(null);
   const [showMeals, setShowMeals] = useState(true);
   const [showWeightModal, setShowWeightModal] = useState(false);
+  // Onda 2: a folha única "Registrar peso" substitui o modal local quando a flag está ligada.
+  const [weightSheetOpen, setWeightSheetOpen] = useState(false);
+  const openWeight = () => (uxWave(2) ? setWeightSheetOpen(true) : setShowWeightModal(true));
   const [weightForm, setWeightForm] = useState({ weight_kg: '', body_fat_pct: '' });
   const [savingWeight, setSavingWeight] = useState(false);
   const [showMealModal, setShowMealModal] = useState(false);
@@ -355,7 +361,7 @@ export default function NutricaoPage() {
           <h1 className="text-2xl font-bold text-zinc-100">Nutrição</h1>
           <p className="text-sm text-zinc-400 mt-0.5">Metas do dia, registro e análise</p>
         </div>
-        <Button size="sm" variant="outline" onClick={() => setShowWeightModal(true)} className="gap-1.5">
+        <Button size="sm" variant="outline" onClick={openWeight} className="gap-1.5">
           <Scale className="h-3.5 w-3.5" aria-hidden="true" /> Peso
         </Button>
       </div>
@@ -968,7 +974,7 @@ export default function NutricaoPage() {
 
 
           {/* Weight log button */}
-          <button onClick={() => setShowWeightModal(true)}
+          <button onClick={openWeight}
             className="w-full flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900 p-4 hover:border-zinc-700 transition-colors">
             <div className="flex items-center gap-3">
               <Scale className="h-5 w-5 text-edn-primary" />
@@ -1218,6 +1224,7 @@ export default function NutricaoPage() {
           </div>
         </div>
       )}
+      {uxWave(2) && <WeightSheet open={weightSheetOpen} onOpenChange={setWeightSheetOpen} onSaved={() => { load(); }} />}
     </div>
   );
 }

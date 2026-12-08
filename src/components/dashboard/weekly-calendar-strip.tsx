@@ -3,13 +3,16 @@
 import { cn } from "@/lib/utils";
 import { format, startOfWeek, addDays, isToday, isSameDay } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import Link from "next/link";
 import type { WorkoutSession } from "@/types";
 
 interface WeeklyCalendarStripProps {
   sessions: WorkoutSession[];
+  /** Onda 2: "3 de 4 treinos" quando o perfil tem frequência semanal. */
+  weeklyGoal?: number | null;
 }
 
-export function WeeklyCalendarStrip({ sessions }: WeeklyCalendarStripProps) {
+export function WeeklyCalendarStrip({ sessions, weeklyGoal = null }: WeeklyCalendarStripProps) {
   const today = new Date();
   const weekStart = startOfWeek(today, { weekStartsOn: 1 }); // Monday
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
@@ -23,9 +26,12 @@ export function WeeklyCalendarStrip({ sessions }: WeeklyCalendarStripProps) {
 
   return (
     <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
-      <h3 className="text-sm font-semibold text-zinc-100 mb-4">
-        Semana Atual
-      </h3>
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-zinc-100">Semana atual</h3>
+        <Link href="/app/calendario" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-edn-primary hover:underline">
+          {(() => { const done = days.filter(hasWorkoutOnDay).length; return weeklyGoal ? `${done} de ${weeklyGoal} treinos` : `${done} ${done === 1 ? "treino" : "treinos"}`; })()} ›
+        </Link>
+      </div>
       <div className="grid grid-cols-7 gap-1.5">
         {days.map((day, i) => {
           const hasWorkout = hasWorkoutOnDay(day);
@@ -33,11 +39,13 @@ export function WeeklyCalendarStrip({ sessions }: WeeklyCalendarStripProps) {
           const isPast = day < today && !dayIsToday;
 
           return (
-            <div
+            <Link
               key={i}
-              className="flex flex-col items-center gap-1.5"
+              href={`/app/calendario?data=${format(day, "yyyy-MM-dd")}`}
+              aria-label={`${format(day, "EEEE, d 'de' MMMM", { locale: ptBR })}${hasWorkout ? ", treino feito" : dayIsToday ? ", hoje" : ""}. Abrir no calendário`}
+              className="flex min-h-[44px] flex-col items-center gap-1.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-edn-primary"
             >
-              <span className="text-[10px] font-medium text-zinc-500 uppercase">
+              <span className="text-xs font-medium text-zinc-500 uppercase">
                 {format(day, "EEE", { locale: ptBR }).slice(0, 3)}
               </span>
               <div
@@ -57,7 +65,7 @@ export function WeeklyCalendarStrip({ sessions }: WeeklyCalendarStripProps) {
                   hasWorkout ? "bg-green-400" : "bg-transparent"
                 )}
               />
-            </div>
+            </Link>
           );
         })}
       </div>

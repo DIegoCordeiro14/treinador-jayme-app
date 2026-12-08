@@ -79,7 +79,7 @@ export function ThreeLayerPanel() {
 
   return (
     <div className="rounded-2xl card-gradient overflow-hidden">
-      <button onClick={() => setOpen((v) => !v)} className="w-full flex items-center gap-3 p-5 text-left">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="w-full flex items-center gap-3 p-5 text-left">
         <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-edn-primary/15 shrink-0">
           <Brain className="h-5 w-5 text-edn-primary" />
         </div>

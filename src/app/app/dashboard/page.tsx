@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Circle,
   TrendingUp,
+  Moon,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { StatsCard } from "@/components/dashboard/stats-card";
@@ -36,14 +37,39 @@ import {
   parseISO,
   format,
 } from "date-fns";
-import { MUSCLE_GROUP_COLORS, MUSCLE_GROUP_LABELS, GOAL_LABELS } from "@/types";
+import { GOAL_LABELS } from "@/types";
 import { DailyBriefingPanel } from "@/components/dashboard/daily-briefing-panel";
 import { AthleteCentral } from "@/components/dashboard/athlete-central";
 import { SafetyStatusCard } from "@/components/edn/safety-status-card";
 import { ThreeLayerPanel } from "@/components/dashboard/three-layer-panel";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState } from "@/components/ui/states";
+import {
+  HomeGreeting,
+  NextActionWithWeight,
+  ActionStatCard,
+  WeightStatCard,
+  RetryBlock,
+  Disclosure,
+} from "@/components/dashboard/home-blocks";
+import { uxWave } from "@/lib/ux-flags";
 import type { WorkoutSession, WorkoutPlan, WorkoutDay } from "@/types";
 
 export const dynamic = "force-dynamic";
+
+/** Resultado de consulta com erro preservado por bloco (DD-4): o bloco mostra "tentar de novo" em vez de sumir. */
+type Q<T> = { data: T | null; error: boolean };
+// `data: T` (não `T | null`) para a inferência funcionar com a união de respostas do PostgREST.
+async function q<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<Q<NonNullable<T>>> {
+  try {
+    const r = await p;
+    if (r.error) console.error("[dashboard]", r.error);
+    return { data: (r.data ?? null) as NonNullable<T> | null, error: !!r.error };
+  } catch (e) {
+    console.error("[dashboard]", e);
+    return { data: null, error: true };
+  }
+}
 
 export default async function DashboardPage() {
   const supabase = createClient();
@@ -53,43 +79,50 @@ export default async function DashboardPage() {
 
   if (!user) redirect("/login");
 
-  const [
-    { data: profile },
-    { data: sessions },
-    { data: activePlan },
-    { data: latestBio },
-  ] = await Promise.all([
-    supabase.from("profiles").select("*").eq("id", user.id).single(),
-    supabase
+  const today = new Date();
+  const weekStart = startOfWeek(today, { weekStartsOn: 1 });
+  const weekEnd = endOfWeek(today, { weekStartsOn: 1 });
+  const monthStart = startOfMonth(today);
+  const tz = "America/Sao_Paulo";
+  const todayLocal = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(today);
+
+  // Uma rodada só (DD-5): a bioimpedância é consultada uma vez; sessões suficientes para a sequência (DD-6).
+  const [profileQ, sessionsQ, planQ, bioQ, measQ, logQ, foodQ, sleepQ, cardioQ] = await Promise.all([
+    q(supabase.from("profiles").select("*").eq("id", user.id).single()),
+    q(supabase
       .from("workout_sessions")
       .select(`*, workout_day:workout_days(name, order_index)`)
       .eq("user_id", user.id)
       .order("started_at", { ascending: false })
-      .limit(20),
-    supabase
+      .limit(60)),
+    q(supabase
       .from("workout_plans")
       .select(`*, workout_days(*, workout_exercises(*, exercise:exercises(*)))`)
       .eq("user_id", user.id)
       .eq("is_active", true)
       .order("created_at", { ascending: false })
       .limit(1)
-      .maybeSingle(),
-    supabase
+      .maybeSingle()),
+    q(supabase
       .from("bioimpedance_data")
       .select("weight_kg, bmi, body_fat_pct, skeletal_muscle_mass_kg, lean_mass_kg, measured_at")
       .eq("user_id", user.id)
       .order("measured_at", { ascending: false })
       .limit(1)
-      .maybeSingle(),
+      .maybeSingle()),
+    q(supabase.from("body_measurements").select("weight_kg, date").eq("user_id", user.id).order("date", { ascending: false }).limit(1).maybeSingle()),
+    q(supabase.from("body_weight_logs").select("weight_kg, log_date").eq("user_id", user.id).order("log_date", { ascending: false }).limit(1).maybeSingle()),
+    q(supabase.from("food_logs").select("calories_kcal, protein_g").eq("user_id", user.id).eq("log_date", todayLocal)),
+    q(supabase.from("wearable_metrics").select("sleep_hours, recorded_at, source").eq("user_id", user.id).not("sleep_hours", "is", null).order("recorded_at", { ascending: false }).limit(1).maybeSingle()),
+    q(supabase.from("cardio_sessions").select("distance_km, performed_at, created_at").eq("user_id", user.id).is("deleted_at", null).or(`performed_at.gte.${weekStart.toISOString()},and(performed_at.is.null,created_at.gte.${weekStart.toISOString()})`)),
   ]);
 
-  const typedSessions = (sessions ?? []) as WorkoutSession[];
-  const typedPlan = activePlan as WorkoutPlan | null;
-
-  const today = new Date();
-  const weekStart = startOfWeek(today, { weekStartsOn: 1 });
-  const weekEnd = endOfWeek(today, { weekStartsOn: 1 });
-  const monthStart = startOfMonth(today);
+  const profile = profileQ.data as (Record<string, unknown> & { name?: string | null; weekly_frequency?: number | null; calorie_target?: number | null; profile_completion_pct?: number | null }) | null;
+  const typedSessions = (sessionsQ.data ?? []) as WorkoutSession[];
+  const typedPlan = planQ.data as WorkoutPlan | null;
+  const latestBio = bioQ.data;
+  const latestMeasurement = measQ.data;
+  const latestWeightLog = logQ.data;
 
   const weeklySessions = typedSessions.filter((s) => {
     const d = parseISO(s.started_at);
@@ -110,20 +143,17 @@ export default async function DashboardPage() {
     checkDate = subDays(checkDate, 1);
   }
 
-  const [{ data: latestBioWeight }, { data: latestMeasurement }, { data: latestWeightLog }] = await Promise.all([
-    supabase.from("bioimpedance_data").select("weight_kg, measured_at").eq("user_id", user.id).order("measured_at", { ascending: false }).limit(1).maybeSingle(),
-    supabase.from("body_measurements").select("weight_kg, date").eq("user_id", user.id).order("date", { ascending: false }).limit(1).maybeSingle(),
-    supabase.from("body_weight_logs").select("weight_kg, log_date").eq("user_id", user.id).order("log_date", { ascending: false }).limit(1).maybeSingle(),
-  ]);
-  // Peso atual = medição mais RECENTE entre as três fontes (fonte única).
-  const latestWeightKg = (() => {
-    const cands: { w: number; t: number }[] = [];
-    if (latestBioWeight?.weight_kg != null) cands.push({ w: latestBioWeight.weight_kg, t: new Date(latestBioWeight.measured_at).getTime() });
-    if (latestMeasurement?.weight_kg != null) cands.push({ w: latestMeasurement.weight_kg, t: new Date(latestMeasurement.date).getTime() });
-    if (latestWeightLog?.weight_kg != null) cands.push({ w: latestWeightLog.weight_kg, t: new Date(latestWeightLog.log_date).getTime() });
-    if (cands.length === 0) return null;
-    return cands.sort((a, b) => b.t - a.t)[0].w;
-  })();
+  // Peso atual = medição mais RECENTE entre as três fontes, com fonte e data (QW-02).
+  const weightCands: { w: number; t: number; iso: string; src: string }[] = [];
+  if (latestBio?.weight_kg != null) weightCands.push({ w: Number(latestBio.weight_kg), t: new Date(latestBio.measured_at).getTime(), iso: latestBio.measured_at, src: "bioimpedância" });
+  if (latestMeasurement?.weight_kg != null) weightCands.push({ w: Number(latestMeasurement.weight_kg), t: new Date(latestMeasurement.date).getTime(), iso: latestMeasurement.date, src: "medidas" });
+  if (latestWeightLog?.weight_kg != null) weightCands.push({ w: Number(latestWeightLog.weight_kg), t: new Date(latestWeightLog.log_date).getTime(), iso: latestWeightLog.log_date, src: "registro manual" });
+  weightCands.sort((a, b) => b.t - a.t);
+  const latestWeight = weightCands[0] ?? null;
+  const latestWeightKg = latestWeight?.w ?? null;
+  const ago = (iso?: string | null) => { if (!iso) return ""; const d = Math.floor((today.getTime() - new Date(iso).getTime()) / 86400000); return d <= 0 ? "hoje" : d === 1 ? "ontem" : `há ${d} dias`; };
+  const weightStaleDays = latestWeight ? Math.floor((today.getTime() - latestWeight.t) / 86400000) : null;
+  const weightSource = latestWeight ? `${latestWeight.src.charAt(0).toUpperCase() + latestWeight.src.slice(1)} · ${ago(latestWeight.iso)}` : undefined;
 
   const todayDayOfWeek = today.getDay();
   let todayWorkoutDay: WorkoutDay | null = null;
@@ -148,49 +178,235 @@ export default async function DashboardPage() {
   }
 
   const recentSessions = typedSessions.slice(0, 3);
-  // Contexto dos indicadores (V10 Bloco 10): zero sem contexto não diz nada
   const lastSessionAt = typedSessions[0]?.started_at ? parseISO(typedSessions[0].started_at) : null;
   const daysSinceLast = lastSessionAt ? Math.floor((today.getTime() - lastSessionAt.getTime()) / 86400000) : null;
   const lastHint = daysSinceLast == null ? "nenhum treino registrado" : daysSinceLast === 0 ? "treinou hoje" : `último treino há ${daysSinceLast} ${daysSinceLast === 1 ? "dia" : "dias"}`;
-  // "Primeiro treino" = qualquer treino já registrado (antes: só os deste mês)
   const firstSteps = [
     { label: "Perfil configurado", done: !!profile?.name, href: "/app/perfil" },
-    { label: "Peso registrado", done: !!latestWeightKg, href: "/app/evolucao" },
+    { label: "Peso registrado", done: !!latestWeightKg, href: "/app/evolucao?tab=peso" },
     { label: "Plano de treino criado", done: !!typedPlan, href: "/app/treinos" },
     { label: "Primeiro treino concluído", done: typedSessions.length > 0, href: todayWorkoutDay ? `/app/treinos/${typedPlan?.id}/executar?day=${todayWorkoutDay.id}` : "/app/treinos" },
   ];
 
-  // ── Indicadores do mockup J04 (APEX V14): sono, nutrição de hoje, cardio da semana ──
-  const tz = "America/Sao_Paulo";
-  const todayLocal = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(today);
-  const [{ data: foodToday }, { data: sleepRow }, { data: cardioWeek }] = await Promise.all([
-    supabase.from("food_logs").select("calories_kcal, protein_g").eq("user_id", user.id).eq("log_date", todayLocal),
-    supabase.from("wearable_metrics").select("sleep_hours, recorded_at, source").eq("user_id", user.id).not("sleep_hours", "is", null).order("recorded_at", { ascending: false }).limit(1).maybeSingle(),
-    supabase.from("cardio_sessions").select("distance_km, performed_at, created_at").eq("user_id", user.id).is("deleted_at", null).or(`performed_at.gte.${weekStart.toISOString()},and(performed_at.is.null,created_at.gte.${weekStart.toISOString()})`),
-  ]);
-  const kcalToday = Math.round((foodToday ?? []).reduce((acc, r) => acc + (r.calories_kcal ?? 0), 0));
-  const protToday = Math.round((foodToday ?? []).reduce((acc, r) => acc + (r.protein_g ?? 0), 0));
-  const kcalTarget = (profile as { calorie_target?: number | null } | null)?.calorie_target ?? null;
-  const kmWeek = Math.round((cardioWeek ?? []).reduce((acc, r) => acc + Number(r.distance_km ?? 0), 0) * 10) / 10;
-  const ago = (iso?: string | null) => { if (!iso) return ""; const d = Math.floor((today.getTime() - new Date(iso).getTime()) / 86400000); return d <= 0 ? "hoje" : d === 1 ? "ontem" : `há ${d} dias`; };
-  const weightSource = (() => {
-    const c: { src: string; t: number; iso: string }[] = [];
-    if (latestBioWeight?.weight_kg != null) c.push({ src: "Bioimpedância", t: new Date(latestBioWeight.measured_at).getTime(), iso: latestBioWeight.measured_at });
-    if (latestMeasurement?.weight_kg != null) c.push({ src: "Medidas", t: new Date(latestMeasurement.date).getTime(), iso: latestMeasurement.date });
-    if (latestWeightLog?.weight_kg != null) c.push({ src: "Registro de peso", t: new Date(latestWeightLog.log_date).getTime(), iso: latestWeightLog.log_date });
-    const top = c.sort((x, y) => y.t - x.t)[0];
-    return top ? `${top.src} · ${ago(top.iso)}` : undefined;
-  })();
+  const foodToday = foodQ.data ?? [];
+  const sleepRow = sleepQ.data;
+  const cardioWeek = cardioQ.data ?? [];
+  const kcalToday = Math.round(foodToday.reduce((acc, r) => acc + (r.calories_kcal ?? 0), 0));
+  const protToday = Math.round(foodToday.reduce((acc, r) => acc + (r.protein_g ?? 0), 0));
+  const kcalTarget = profile?.calorie_target ?? null;
+  const kmWeek = Math.round(cardioWeek.reduce((acc, r) => acc + Number(r.distance_km ?? 0), 0) * 10) / 10;
   const startHref = typedPlan && todayWorkoutDay ? `/app/treinos/${typedPlan.id}/executar?day=${todayWorkoutDay.id}` : "/app/treinos";
   const fmt1 = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+  const firstName = profile?.name?.split(" ")[0] ?? "atleta";
 
+  /* ═══════════════════════ Início V2 (Onda 2, atrás de NEXT_PUBLIC_UX_WAVE_2) ═══════════════════════ */
+  if (uxWave(2)) {
+    const bioLine = latestBio?.weight_kg != null && latestBio.measured_at
+      ? `Composição corporal: bioimpedância de ${format(parseISO(String(latestBio.measured_at)), "dd/MM")} (${fmt1(Number(latestBio.weight_kg))} kg na época)`
+      : undefined;
+    const sleepH = sleepRow?.sleep_hours != null ? Number(sleepRow.sleep_hours) : null;
+    const recoveryLabel = sleepH == null ? "—" : sleepH >= 7 ? "boa" : sleepH >= 6 ? "atenção" : "baixa";
+
+    return (
+      <div className="space-y-5">
+        <PageHeader title="Início" visuallyHidden />
+
+        {/* Nível 1 · HOJE: saudação (data no aparelho) + um só card com um só "Iniciar treino" */}
+        <section aria-label="Hoje" className="space-y-3">
+          <HomeGreeting firstName={firstName} />
+          {planQ.error ? (
+            <RetryBlock title="O treino de hoje não carregou" size="md" />
+          ) : typedPlan ? (
+            <WorkoutTodayClient plan={typedPlan} />
+          ) : (
+            <EmptyState
+              icon={Dumbbell}
+              title="Vamos montar seu plano"
+              description="Crie ou importe um plano para o Início mostrar o treino de cada dia."
+              actions={[{ label: "Montar plano", href: "/app/treinos" }, { label: "Importar", href: "/app/treinos/importar", variant: "outline" }]}
+            />
+          )}
+        </section>
+
+        {/* Nível 1 · UMA próxima ação */}
+        <NextActionWithWeight
+          plan={typedPlan as unknown as { workout_days?: unknown[] | null; schedule_config?: unknown } | null}
+          trainedToday={trainedToday}
+          proteinTodayG={protToday}
+          proteinTargetG={null}
+          mealsToday={foodToday.length}
+          weightStaleDays={weightStaleDays}
+          profileIncomplete={(profile?.profile_completion_pct ?? 100) < 80}
+        />
+
+        {/* Nível 1 · 4 cards que fazem alguma coisa */}
+        <section aria-label="Resumo de hoje" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {logQ.error && bioQ.error && measQ.error ? (
+            <RetryBlock title="Peso não carregou" />
+          ) : (
+            <WeightStatCard value={latestWeightKg ? formatWeight(latestWeightKg) : "—"} source={weightSource} bioLine={bioLine} />
+          )}
+          {foodQ.error ? (
+            <RetryBlock title="Nutrição não carregou" />
+          ) : (
+            <ActionStatCard
+              href="/app/nutricao"
+              action="Registrar"
+              label="Nutrição"
+              value={kcalTarget ? `${kcalToday.toLocaleString("pt-BR")} / ${kcalTarget.toLocaleString("pt-BR")}` : kcalToday ? `${kcalToday.toLocaleString("pt-BR")} kcal` : "—"}
+              hint={kcalTarget ? `kcal · faltam ${Math.max(0, kcalTarget - kcalToday).toLocaleString("pt-BR")} · ${protToday} g proteína` : kcalToday ? `${protToday} g proteína` : "nada registrado hoje"}
+              progress={kcalTarget && kcalToday ? Math.min(100, Math.round((kcalToday / kcalTarget) * 100)) : undefined}
+              icon={<TrendingUp className="h-4 w-4" />}
+              color="nutrition"
+            />
+          )}
+          {sleepQ.error ? (
+            <RetryBlock title="Recuperação não carregou" />
+          ) : (
+            <ActionStatCard
+              href="/app/evolucao"
+              action="Ver"
+              label="Recuperação"
+              value={recoveryLabel}
+              hint={sleepH != null ? `${fmt1(sleepH)} h de sono na última noite` : "sem relógio conectado"}
+              source={sleepRow?.recorded_at ? `Relógio · ${ago(sleepRow.recorded_at)}` : undefined}
+              icon={<Moon className="h-4 w-4" />}
+              color="purple"
+            />
+          )}
+          {cardioQ.error ? (
+            <RetryBlock title="Cardio não carregou" />
+          ) : (
+            <ActionStatCard
+              href="/app/cardio"
+              action="Ver"
+              label="Atividades"
+              value={kmWeek ? `${fmt1(kmWeek)} km` : "—"}
+              hint={kmWeek ? `${cardioWeek.length} ${cardioWeek.length === 1 ? "atividade" : "atividades"} desde segunda` : "nenhuma atividade na semana"}
+              icon={<Flame className="h-4 w-4" />}
+              color="cardio"
+            />
+          )}
+        </section>
+
+        {/* Semana (dias clicáveis → Calendário) */}
+        {sessionsQ.error ? <RetryBlock title="A semana não carregou" /> : <WeeklyCalendarStrip sessions={typedSessions} weeklyGoal={profile?.weekly_frequency ?? null} />}
+
+        {firstSteps.some((s) => !s.done) && (
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+            <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-zinc-200">
+              <TrendingUp className="h-4 w-4 text-edn-primary" aria-hidden="true" /> Primeiros passos
+            </p>
+            <div className="space-y-1">
+              {firstSteps.map((step) => (
+                <Link key={step.label} href={step.href} className="group flex min-h-[44px] items-center gap-3">
+                  {step.done ? <CheckCircle2 className="h-4 w-4 shrink-0 text-edn-success" aria-label="Feito" /> : <Circle className="h-4 w-4 shrink-0 text-zinc-500 transition-colors group-hover:text-zinc-300" aria-label="Pendente" />}
+                  <span className={step.done ? "text-sm text-zinc-500 line-through" : "text-sm text-zinc-200 transition-colors group-hover:text-zinc-100"}>{step.label}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <SafetyStatusCard />
+
+        {/* Nível 2 · plano e sessões */}
+        <Disclosure title="Plano ativo e últimas sessões" icon={<Dumbbell className="h-4 w-4 text-edn-primary" aria-hidden="true" />}>
+          <div className="flex flex-wrap gap-2" aria-label="Resumo de treino">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-edn-primary/10 px-3 py-1 text-xs font-semibold text-edn-primary"><Flame className="h-3.5 w-3.5" aria-hidden="true" />Sequência: {streak} {streak === 1 ? "dia" : "dias"}</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 px-3 py-1 text-xs font-semibold text-zinc-300"><BarChart2 className="h-3.5 w-3.5" aria-hidden="true" />Volume semanal: {formatVolume(weeklyVolume)}</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 px-3 py-1 text-xs font-semibold text-zinc-300"><Calendar className="h-3.5 w-3.5" aria-hidden="true" />Treinos no mês: {monthlySessions.length}{profile?.weekly_frequency ? ` · plano ${profile.weekly_frequency}×/sem` : ""}</span>
+          </div>
+          {typedPlan ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-semibold text-zinc-200">{typedPlan.name}</p>
+                <Link href={`/app/treinos/${typedPlan.id}`} className="flex min-h-[44px] items-center gap-1 text-xs text-edn-primary hover:text-edn-primary-soft">Ver treino <ChevronRight className="h-3 w-3" aria-hidden="true" /></Link>
+              </div>
+              {typedPlan.description && <p className="text-sm text-zinc-400">{typedPlan.description}</p>}
+              <div className="flex flex-wrap gap-2">
+                <Badge variant="secondary">{typedPlan.days_per_week}× por semana</Badge>
+                <Badge variant="outline">{GOAL_LABELS[typedPlan.goal as keyof typeof GOAL_LABELS] ?? typedPlan.goal}</Badge>
+                <Badge variant="outline">{typedPlan.workout_days?.length ?? 0} divisões</Badge>
+              </div>
+              <Link href="/app/treinos" className="inline-flex min-h-[44px] items-center gap-1 text-xs text-zinc-400 hover:text-zinc-200">Todos os planos <ChevronRight className="h-3 w-3" aria-hidden="true" /></Link>
+            </div>
+          ) : (
+            <p className="text-sm text-zinc-500">Nenhum plano ativo. <Link href="/app/treinos" className="text-edn-primary underline">Criar plano</Link></p>
+          )}
+          {recentSessions.length > 0 ? (
+            <div className="space-y-2">
+              {recentSessions.map((session) => (
+                <div key={session.id} className="flex items-center gap-3 rounded-lg border border-zinc-800 bg-zinc-950/40 p-3">
+                  <Dumbbell className="h-4 w-4 shrink-0 text-zinc-500" aria-hidden="true" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-zinc-100">{session.workout_day?.name ?? "Treino livre"}</p>
+                    <p className="text-xs text-zinc-500">{new Date(session.started_at).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "short", timeZone: tz })}</p>
+                  </div>
+                  <div className="shrink-0 text-right text-xs text-zinc-400">
+                    {session.duration_seconds ? <p>{formatDuration(session.duration_seconds)}</p> : null}
+                    {session.total_volume_kg > 0 && <p className="text-zinc-500">{formatVolume(session.total_volume_kg)}</p>}
+                  </div>
+                </div>
+              ))}
+              <Link href="/app/historico" className="inline-flex min-h-[44px] items-center gap-1 text-xs text-edn-primary">Ver todas <ChevronRight className="h-3 w-3" aria-hidden="true" /></Link>
+            </div>
+          ) : (
+            <p className="text-sm text-zinc-500">Nenhum treino registrado ainda.</p>
+          )}
+          {latestBio && (
+            <div className="rounded-xl card-gradient p-4">
+              <p className="mb-1 text-xs font-bold uppercase tracking-widest text-zinc-500">Composição corporal</p>
+              <p className="mb-3 text-xs text-zinc-500">Bioimpedância de {latestBio.measured_at ? format(parseISO(String(latestBio.measured_at)), "dd/MM/yyyy") : "data desconhecida"} · não é o peso atual</p>
+              <div className="grid grid-cols-3 gap-3">
+                <div className="rounded-lg bg-white/[0.03] px-2 py-2.5 text-center">
+                  <p className="text-lg font-extrabold italic text-zinc-100">{latestBio.weight_kg != null ? fmt1(Number(latestBio.weight_kg)) : "—"}</p>
+                  <p className="mt-0.5 text-xs text-zinc-500">Peso na época (kg)</p>
+                </div>
+                <div className="rounded-lg bg-white/[0.03] px-2 py-2.5 text-center">
+                  <p className="text-lg font-extrabold italic text-zinc-100">{latestBio.body_fat_pct != null ? `${fmt1(Number(latestBio.body_fat_pct))}%` : "—"}</p>
+                  <p className="mt-0.5 text-xs text-zinc-500">Gordura</p>
+                </div>
+                <div className="rounded-lg bg-white/[0.03] px-2 py-2.5 text-center">
+                  <p className="text-lg font-extrabold italic text-edn-success">{latestBio.skeletal_muscle_mass_kg != null ? fmt1(Number(latestBio.skeletal_muscle_mass_kg)) : "—"}</p>
+                  <p className="mt-0.5 text-xs text-zinc-500">Músculo esquelético (kg)</p>
+                </div>
+              </div>
+              {latestBio.bmi != null && (
+                <div className="mt-3">
+                  <div className="mb-1.5 flex justify-between text-xs">
+                    <span className="text-zinc-400">IMC</span>
+                    <span className={latestBio.bmi >= 25 ? "font-semibold text-edn-warning" : "font-semibold text-edn-success"}>
+                      {fmt1(Number(latestBio.bmi))} — {latestBio.bmi >= 30 ? "Alto" : latestBio.bmi >= 25 ? "Acima" : "Normal"}
+                    </span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]">
+                    <div className={`h-full rounded-full ${latestBio.bmi >= 25 ? "bg-edn-warning" : "bg-edn-success"}`} style={{ width: `${Math.min(100, (latestBio.bmi / 40) * 100)}%` }} />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </Disclosure>
+
+        {/* Nível 3 · análise completa (EDN 360, briefing, camadas) — jargão só aqui, com glossário */}
+        <Disclosure title="Ver análise completa (estado geral, briefing e tendência)" icon={<Bot className="h-4 w-4 text-edn-primary" aria-hidden="true" />}>
+          <AthleteCentral />
+          <DailyBriefingPanel />
+          <ThreeLayerPanel />
+        </Disclosure>
+      </div>
+    );
+  }
+
+  /* ═══════════════════════ Início atual (flag desligada) ═══════════════════════ */
   return (
     <div className="space-y-5 animate-in fade-in-0 duration-300">
       {/* Cabeçalho: o que é hoje + ação principal (J04) */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-zinc-500 first-letter:uppercase">
-            {getGreeting(profile?.name?.split(" ")[0] ?? "atleta").replace("!", "")} · {today.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: tz })}
+            {getGreeting(firstName).replace("!", "")} · {today.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: tz })}
           </p>
           <h1 className="mt-1 text-2xl md:text-3xl font-extrabold italic tracking-tight text-zinc-100">
             {typedPlan ? (todayWorkoutDay ? `Hoje: ${todayWorkoutDay.name}` : "Hoje: descanso") : "Vamos montar seu plano"}

@@ -32,6 +32,10 @@ import { EvolutionIntelligenceTab } from '@/components/evolucao/evolution-intell
 import { Label } from '@/components/ui/label';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
+import dynamic from 'next/dynamic';
+import { uxWave } from '@/lib/ux-flags';
+import { BottomSheet } from '@/components/ui/bottom-sheet';
+const WeightSheet = dynamic(() => import('@/components/edn/weight-sheet').then((m) => m.WeightSheet), { ssr: false });
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { newId, insertOrQueue, flushQueue } from '@/lib/offline-queue';
 import { emitAthleteEvent, emitWeightUpdated } from '@/lib/athlete-data';
@@ -317,6 +321,9 @@ function EvolucaoPageInner() {
   // dialogs
   const [showMeasDialog, setShowMeasDialog] = useState(false);
   const [showBioDialog, setShowBioDialog] = useState(false);
+  // Onda 2 (11 §6.1): "Registrar" abre um menu com Peso primeiro; Peso usa a folha única.
+  const [registerMenuOpen, setRegisterMenuOpen] = useState(false);
+  const [weightSheetOpen, setWeightSheetOpen] = useState(false);
 
   // image extraction
   const [isExtracting, setIsExtracting] = useState(false);
@@ -629,8 +636,8 @@ function EvolucaoPageInner() {
           <h1 className="text-2xl font-bold text-zinc-100">Evolução</h1>
           <p className="text-sm text-zinc-500 mt-0.5">Progresso físico, composição corporal e treino</p>
         </div>
-        <Button size="sm" onClick={() => activeTab === 'bioimpedancia' ? setShowBioDialog(true) : setShowMeasDialog(true)} className="gap-1.5">
-          <Plus className="h-3.5 w-3.5" />
+        <Button size="sm" onClick={() => uxWave(2) ? setRegisterMenuOpen(true) : (activeTab === 'bioimpedancia' ? setShowBioDialog(true) : setShowMeasDialog(true))} className="gap-1.5" aria-haspopup={uxWave(2) ? 'dialog' : undefined}>
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           Registrar
         </Button>
       </div>
@@ -1329,7 +1336,29 @@ function EvolucaoPageInner() {
           <Button className="w-full mt-2" onClick={saveBioimpedance} disabled={bioSaving}>{bioSaving ? 'Salvando…' : bioDupAck ? 'Salvar mesmo assim' : 'Salvar Bioimpedância'}</Button>
         </DialogContent>
       </Dialog>
+
+      {uxWave(2) && (
+        <>
+          <BottomSheet open={registerMenuOpen} onOpenChange={setRegisterMenuOpen} title="Registrar" description="O que você quer registrar?" size="sm">
+            <div className="grid gap-2 pb-2">
+              {[
+                { label: 'Peso', sub: 'Só o número da balança · 3 toques', icon: <Scale className="h-5 w-5" aria-hidden="true" />, onClick: () => { setRegisterMenuOpen(false); setWeightSheetOpen(true); } },
+                { label: 'Medidas', sub: 'Cintura, braço, coxa… e peso opcional', icon: <Activity className="h-5 w-5" aria-hidden="true" />, onClick: () => { setRegisterMenuOpen(false); setShowMeasDialog(true); } },
+                { label: 'Bioimpedância', sub: 'Gordura, músculo, água — da balança de bio', icon: <Droplets className="h-5 w-5" aria-hidden="true" />, onClick: () => { setRegisterMenuOpen(false); setShowBioDialog(true); } },
+              ].map((o) => (
+                <button key={o.label} type="button" onClick={o.onClick} className="flex min-h-[56px] items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-950/60 px-4 text-left hover:border-zinc-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-edn-primary">
+                  <span className="text-edn-primary">{o.icon}</span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-bold text-zinc-100">{o.label}</span>
+                    <span className="block text-xs text-zinc-400">{o.sub}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </BottomSheet>
+          <WeightSheet open={weightSheetOpen} onOpenChange={setWeightSheetOpen} onSaved={() => { load(); }} />
+        </>
+      )}
     </div>
   );
 }
-

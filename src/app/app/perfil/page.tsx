@@ -10,6 +10,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { AvatarUploader } from '@/components/edn/avatar-uploader';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
+import dynamic from 'next/dynamic';
+import { uxWave } from '@/lib/ux-flags';
+const WeightSheet = dynamic(() => import('@/components/edn/weight-sheet').then((m) => m.WeightSheet), { ssr: false });
 import { useRouter } from 'next/navigation';
 import { xpProgress } from '@/lib/edn/progression';
 import { setTrainingReminder } from '@/lib/native/notifications';
@@ -162,6 +165,9 @@ export default function PerfilPage() {
   const [hasBio, setHasBio] = useState(false);
   const [bioSummary, setBioSummary] = useState<string | null>(null);
   const [weightProv, setWeightProv] = useState<{ source: string; measuredAtISO: string | null } | null>(null);
+  // Onda 2: folha "Registrar peso" aberta daqui; reloadTick recarrega o perfil depois de salvar.
+  const [weightSheetOpen, setWeightSheetOpen] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
   const [evaluation, setEvaluation] = useState<{ phase?: string; recovery_score?: number; progression_potential?: number; recommended_complexity?: string; profile_completion_pct?: number } | null>(null);
   const [exercises, setExercises] = useState<ExerciseLite[]>([]);
   const [exSearch, setExSearch] = useState('');
@@ -266,7 +272,7 @@ export default function PerfilPage() {
       } catch { /* best-effort */ }
     }
     load();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [reloadTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const completionPct = evaluation?.profile_completion_pct ?? profile?.profile_completion_pct ?? 0;
   const profileReady = completionPct >= 80;
@@ -585,9 +591,15 @@ export default function PerfilPage() {
                       : <span className="text-sm text-zinc-400">Sem registro de peso</span>}
                     {weightProv && <span className="text-xs text-zinc-500">· {SOURCE_LABELS[weightProv.source] ?? weightProv.source}{weightProv.measuredAtISO ? ` · ${agoLabel(weightProv.measuredAtISO)}` : ''}</span>}
                     <span className="text-xs text-zinc-500">· <Link href="/app/dados" className="underline underline-offset-2 hover:text-zinc-300">Central de dados</Link></span>
-                    <Link href="/app/evolucao?tab=peso" className="ml-auto inline-flex min-h-[44px] items-center text-xs font-semibold text-edn-primary hover:underline">
-                      {form.weight_kg ? 'Atualizar peso' : 'Registrar peso'}
-                    </Link>
+                    {uxWave(2) ? (
+                      <button type="button" onClick={() => setWeightSheetOpen(true)} className="ml-auto inline-flex min-h-[44px] items-center text-xs font-semibold text-edn-primary hover:underline">
+                        {form.weight_kg ? 'Atualizar peso' : 'Registrar peso'}
+                      </button>
+                    ) : (
+                      <Link href="/app/evolucao?tab=peso" className="ml-auto inline-flex min-h-[44px] items-center text-xs font-semibold text-edn-primary hover:underline">
+                        {form.weight_kg ? 'Atualizar peso' : 'Registrar peso'}
+                      </Link>
+                    )}
                   </div>
                 </div>
               </div>
@@ -830,6 +842,7 @@ export default function PerfilPage() {
           )}
         </section>
       </div>
+      {uxWave(2) && <WeightSheet open={weightSheetOpen} onOpenChange={setWeightSheetOpen} onSaved={() => setReloadTick((t) => t + 1)} />}
     </div>
   );
 }

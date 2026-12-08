@@ -5,6 +5,7 @@
  * + Weak Point Engine. Tudo determinístico (vem de /api/athlete-360).
  */
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { subscribeAthleteRealtime } from '@/lib/athlete-data';
 import { Activity, AlertTriangle, ArrowRight, Dumbbell, Brain } from 'lucide-react';
@@ -57,7 +58,6 @@ export function AthleteCentral() {
         if (data?.user) unsubRealtime = subscribeAthleteRealtime(supabase, data.user.id);
       }).catch(() => {});
     } catch { /* */ }
-    fetch('/api/decisions/evaluate').catch(() => {});
     // Snapshot diário longitudinal: POST 1x/dia (o GET agora é read-only, §22).
     try {
       const today = new Date().toISOString().slice(0, 10);
@@ -100,7 +100,7 @@ export function AthleteCentral() {
             </div>
           </div>
         );
-        return p.href ? <a href={p.href} className="block">{inner}</a> : inner;
+        return p.href ? <Link href={p.href} className="block">{inner}</Link> : inner;
       })()}
 
       {dataHealth && dataHealth.score < 85 && (
