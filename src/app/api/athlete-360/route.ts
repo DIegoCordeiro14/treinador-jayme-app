@@ -405,6 +405,9 @@ async function computeAthlete360(persist: boolean) {
       trends: { strengthPct: strengthTrendPct, volumePct: volumeTrendPct, weightKgPerWeek: perWeekGain, cardioAcwr },
       nutritionToday,
       body: bodyBlock,
+      // NV3 · Onda 6: qualidade do dado e aderência ao registro (≠ aderência à meta, que é adherence.nutrition)
+      dataQuality: { nutrition: ctx.nutrition?.dataQuality ?? null },
+      loggingAdherence: { nutritionDaysPct: Math.round(Math.min(100, (loggedDays / 14) * 100)), nutritionCompleteDays: ctx.nutrition?.dataQuality?.completeDays ?? null, periodDays: 14 },
     });
   } catch { /* fonte única best-effort */ }
 

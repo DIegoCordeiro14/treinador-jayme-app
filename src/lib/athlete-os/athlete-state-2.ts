@@ -34,7 +34,13 @@ export interface AthleteStateV2Extras {
   trends: { strengthPct: number | null; volumePct: number | null; weightKgPerWeek: number | null; cardioAcwr: number | null };
   nutritionToday?: { kcal: number; protein: number; carbs: number; fat: number } | null;
   body?: BodyStateBlock | null;
+  /** NV3 · Onda 6: qualidade do dado nutricional — separada da aderência à meta (adherence.nutrition) */
+  dataQuality?: { nutrition: NutritionDataQualityBlock | null } | null;
+  /** aderência ao REGISTRO (dias com refeição / período) — não confundir com aderência à meta */
+  loggingAdherence?: { nutritionDaysPct: number | null; nutritionCompleteDays: number | null; periodDays: number } | null;
 }
+
+export interface NutritionDataQualityBlock { completeDays: number; partialDays: number; avgConfidence: number | null; estimatedSharePct: number | null; label: 'alta' | 'moderada' | 'baixa' | 'sem_dados' }
 
 export type SafetyLevel = 'none' | 'watch' | 'intervene' | 'block';
 
@@ -51,6 +57,8 @@ export interface AthleteStateV2 extends AthleteState {
   safetyLevel: SafetyLevel;
   nutritionToday: { kcal: number; protein: number; carbs: number; fat: number } | null;
   body: BodyStateBlock | null;
+  dataQuality: { nutrition: NutritionDataQualityBlock | null } | null;
+  loggingAdherence: { nutritionDaysPct: number | null; nutritionCompleteDays: number | null; periodDays: number } | null;
 }
 
 /** Deriva o nível de segurança a partir de condições + desconfortos + risco de lesão. */
@@ -110,6 +118,8 @@ export function buildAthleteStateV2(base: AthleteState, extras: AthleteStateV2Ex
     safetyLevel,
     nutritionToday: extras.nutritionToday ?? null,
     body: extras.body ?? null,
+    dataQuality: extras.dataQuality ?? null,
+    loggingAdherence: extras.loggingAdherence ?? null,
   };
 }
 

@@ -25,6 +25,8 @@ import { subDays, differenceInDays, parseISO, startOfWeek, format } from 'date-f
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { canonicalGoal, goalLabel, goalCalorieAdjustment } from './goal';
+import { summarizeIntakeDays, completeDays, type FoodLogRowLike } from '@/lib/nutrition/nutrition-days';
+import { localDayISO } from './local-day';
 import { assessEnergyLoad } from './energy-availability-engine';
 import { collectBodyMeasurements } from '@/lib/athlete-data/athlete-measurements-repo';
 import { canonicalWeight } from '@/lib/athlete-data';
@@ -77,6 +79,23 @@ export interface NutritionState {
   deficit: number | null;
   weightChangePer14d: number | null;
   plateauCaloric: boolean;
+  /** NV3 · Onda 6: qualidade do dado nutricional (aderência ao REGISTRO ≠ aderência à META) */
+  dataQuality: NutritionDataQuality;
+  /** últimas refeições com itens, fontes, métodos e incertezas — o coach fala do que foi registrado, não inventa */
+  recentMeals: RecentMeal[];
+}
+
+export interface NutritionDataQuality {
+  completeDays: number; partialDays: number;
+  /** confiança média dos itens (0–1) quando a coluna existe */
+  avgConfidence: number | null;
+  /** % de itens com porção estimada por IA (visual_ai / ai_estimate / foto sem método) */
+  estimatedSharePct: number | null;
+  label: 'alta' | 'moderada' | 'baixa' | 'sem_dados';
+}
+export interface RecentMeal {
+  date: string; meal: string; items: string[]; kcal: number; proteinG: number;
+  sources: string[]; methods: string[]; lowConfidenceItems: number;
 }
 
 export interface CardioState {
@@ -260,7 +279,7 @@ export async function buildAthleteContext(userId: string): Promise<AthleteContex
       .order('recorded_at', { ascending: false }),
 
     supabase.from('food_logs')
-      .select('logged_at, log_date, calories_kcal, protein_g, carbs_g, fat_g, target_protein_g')
+      .select('logged_at, log_date, meal, name, source, confidence, calories_kcal, protein_g, carbs_g, fat_g, target_protein_g')
       .eq('user_id', userId).gte('logged_at', format(d14, 'yyyy-MM-dd')),
 
     supabase.from('cardio_sessions')
@@ -428,6 +447,36 @@ export async function buildAthleteContext(userId: string): Promise<AthleteContex
   const avgCal = food.length > 0 ? Math.round(food.reduce((s: number, l: any) => s + (l.calories_kcal ?? 0), 0) / Math.max(daysLogged, 1)) : null;
   const avgProt = food.length > 0 ? Math.round(food.reduce((s: number, l: any) => s + (l.protein_g ?? 0), 0) / Math.max(daysLogged, 1)) : null;
   const targetProt = currentWeight ? Math.round(currentWeight * 2.0) : null;
+  // NV3 · Onda 6: dias completos × parciais e confiança (nutrition-days) + últimas 3 refeições com proveniência.
+  // Colunas da migração 02 (food_source, quantity_method) são opcionais: tenta o select estendido, cai para o básico.
+  const daySummaries = summarizeIntakeDays(food as FoodLogRowLike[], { today: localDayISO(), mealsPerDay: (profile as any)?.meals_per_day ?? null });
+  const fullDays = completeDays(daySummaries);
+  const confVals = (food as any[]).map((l) => Number(l.confidence)).filter((c) => Number.isFinite(c));
+  const estimatedItems = daySummaries.reduce((a, d) => a + d.estimatedItems, 0);
+  const nutritionDataQuality: NutritionDataQuality = {
+    completeDays: fullDays.length, partialDays: daySummaries.length - fullDays.length,
+    avgConfidence: confVals.length ? Math.round((confVals.reduce((a, b) => a + b, 0) / confVals.length) * 100) / 100 : null,
+    estimatedSharePct: food.length ? Math.round((estimatedItems / food.length) * 100) : null,
+    label: !food.length ? 'sem_dados' : fullDays.length >= 5 && (confVals.length ? confVals.reduce((a, b) => a + b, 0) / confVals.length >= 0.7 : true) ? 'alta' : fullDays.length >= 2 ? 'moderada' : 'baixa',
+  };
+  let recentMeals: RecentMeal[] = [];
+  try {
+    const since = format(subDays(new Date(), 3), 'yyyy-MM-dd');
+    const basic = 'log_date, logged_at, meal, name, calories_kcal, protein_g, source, confidence';
+    let rows: any[] | null = null;
+    const ext = await supabase.from('food_logs').select(`${basic}, food_source, quantity_method`).eq('user_id', userId).gte('log_date', since).order('logged_at', { ascending: false }).limit(60);
+    if (!ext.error) rows = ext.data as any[];
+    else { const b = await supabase.from('food_logs').select(basic).eq('user_id', userId).gte('log_date', since).order('logged_at', { ascending: false }).limit(60); rows = (b.data ?? []) as any[]; }
+    const groups = new Map<string, any[]>();
+    for (const r of rows ?? []) { const k = `${String(r.log_date ?? r.logged_at ?? '').slice(0, 10)}|${r.meal ?? 'outro'}`; const g = groups.get(k) ?? []; g.push(r); groups.set(k, g); }
+    recentMeals = [...groups.entries()].slice(0, 3).map(([k, g]) => {
+      const [date, meal] = k.split('|');
+      const srcOf = (r: any) => r.food_source ?? (r.source === 'photo' || r.source === 'text' || r.source === 'voice' ? 'base (via IA)' : 'base');
+      const methodOf = (r: any) => r.quantity_method ?? (r.source === 'photo' ? 'visual' : r.source === 'manual' ? 'informado' : 'texto');
+      return { date, meal, items: g.map((r) => r.name).slice(0, 8), kcal: Math.round(g.reduce((a, r) => a + Number(r.calories_kcal ?? 0), 0)), proteinG: Math.round(g.reduce((a, r) => a + Number(r.protein_g ?? 0), 0)),
+        sources: [...new Set(g.map(srcOf))], methods: [...new Set(g.map(methodOf))], lowConfidenceItems: g.filter((r) => r.confidence != null && Number(r.confidence) < 0.55).length };
+    });
+  } catch { /* sem food_logs ou colunas — o bloco fica vazio */ }
   const tdeeEst = tmb ? estimateTdee(tmb, allSessions.length / 4, (cardio14 ?? []).reduce((s: number, c: any) => s + (c.distance_km ?? 0), 0) / 2) : null;
   const primaryGoal = canonicalGoal((profile as any)?.main_goal ?? (profile as any)?.goal);
   // IN-01b: o déficit sugerido ao Coach IA é contido pela carga total. O cálculo
@@ -589,6 +638,8 @@ export async function buildAthleteContext(userId: string): Promise<AthleteContex
       deficit: avgCal && tdeeEst ? avgCal - tdeeEst : null,
       weightChangePer14d: weightTrend14d,
       plateauCaloric: plateauWeight && (avgCal ?? 0) > (tdeeEst ?? 9999),
+      dataQuality: nutritionDataQuality,
+      recentMeals,
     },
     activities,
     cardio: {
@@ -688,6 +739,9 @@ export function serializeAthleteContext(ctx: AthleteContext, options: SerializeO
     n.avgCalories ? `Calorias médias: ${n.avgCalories}kcal | Meta: ${n.targetCalories ?? '?'}kcal | Déficit: ${n.deficit !== null ? (n.deficit < 0 ? n.deficit : '+' + n.deficit) + 'kcal' : '?'}` : 'Sem dados de calorias registrados',
     n.avgProteinG ? `Proteína média: ${n.avgProteinG}g | Meta: ${n.targetProteinG ?? '?'}g${n.proteinGapG !== null && n.proteinGapG < -15 ? ' ⚠️ ABAIXO DA META' : ''}` : 'Sem dados de proteína registrados',
     n.plateauCaloric ? `⚠️ PLATÔ CALÓRICO: peso estável mesmo com déficit adequado` : null,
+    n.dataQuality ? `Qualidade do registro: ${n.dataQuality.label.replace('_', ' ')} | dias completos: ${n.dataQuality.completeDays} | parciais: ${n.dataQuality.partialDays}${n.dataQuality.avgConfidence != null ? ` | confiança média dos itens: ${Math.round(n.dataQuality.avgConfidence * 100)}%` : ''}${n.dataQuality.estimatedSharePct != null ? ` | porções estimadas por IA: ${n.dataQuality.estimatedSharePct}%` : ''}` : null,
+    n.dataQuality && n.dataQuality.label !== 'alta' && n.dataQuality.label !== 'sem_dados' ? `Médias acima vêm de registro ${n.dataQuality.label}: trate como indicativo, não como medida. Não afirme "meta batida" nem "comeu pouco" com base nelas.` : null,
+    ...(n.recentMeals?.length ? [`Últimas refeições registradas (o atleta confirmou cada item; a IA só interpretou):`, ...n.recentMeals.map((m) => `- ${m.date} ${m.meal}: ${m.items.join(', ')} → ${m.kcal} kcal, ${m.proteinG} g P | fontes: ${m.sources.join('/')} | quantidade: ${m.methods.join('/')}${m.lowConfidenceItems ? ` | ${m.lowConfidenceItems} item(ns) com porção incerta` : ''}`)] : []),
     ``,
     `[CÁRDIO]`,
     `Sessões 14d: ${c.sessionsLast14} | km 7d: ${c.kmLast7d} | km 14d: ${c.kmLast14d}`,
