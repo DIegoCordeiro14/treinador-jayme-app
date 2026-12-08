@@ -1,25 +1,25 @@
-metrica,unidade,baseline_medido,baseline_fonte,meta_proposta,status
-busca_textual_p50,ms,250,bench/food-search-baseline.md (24 consultas; so OFF),<= 300,medido
-busca_textual_p95,ms,262 (warm) / 683 (cold),bench/food-search-baseline.md,<= 700,medido
-analise_foto_p50,ms,12947,nutrition_vision_events (n=6),<= 6000,medido (telemetria real)
-analise_foto_p95,ms,15873,nutrition_vision_events (n=6),<= 10000,medido
-analise_texto_p50,ms,7649,nutrition_vision_events (n=21),<= 3000,medido
-itens_detectados_por_foto,n,4.17,nutrition_vision_events,—,medido
-confianca_media_foto,0-1 (nao calibrada),0.86,nutrition_vision_events,qualitativa calibrada,medido
-correcoes_manuais,% itens,sem dado (items_corrected nunca gravado),—,medir e reduzir 30% rel.,nao medido
-taxa_fallback_estimativa,% itens,sem dado,—,<= 5% dos itens,nao medido
-custo_por_analise_foto,USD,~0.002-0.004 (Haiku 4.5; 1280px + 700 tok) estimativa,15-MODEL-BENCHMARK.md,<= 0.02 (nivel avancado),estimado
-monster_cookies_vs_energy,caso,FALHA (biscoito vence),bench Monster,PASSA,medido
-monster_variante_ausente,caso,FALHA (Original substitui Ultra; sintetico),bench Monster,PASSA,medido
-agua_com_gas_unidade,caso,FALHA (g),bench,PASSA (ml),medido
-vinho_kcal_oficial,caso,FALHA (16 kcal/150 ml),probe motor,PASSA (~128),medido
-ml_vs_g_sem_densidade,caso,FALHA (fator 1),probe motor,PASSA (known=false),medido
-zero_kcal_legitimo,caso,PASSA,bench/probe,PASSA,medido
-estimativa_nunca_no_catalogo,caso,PASSA,codigo+policy,PASSA,verificado
-catalogo_gravavel_por_usuario,caso,FALHA (policy aberta),pg_policies,PASSA (RPC validada),verificado
-taco_no_banco,n,197 de 590,select,590,medido
-recognition_precision,%,sem dataset,21-EVALUATION-DATASET.md,medir; melhorar F1,nao medido
-recognition_recall,%,sem dataset,—,reduzir omissoes,nao medido
-mae_peso,g,sem dataset,—,-30% rel. vs baseline,nao medido
-mae_kcal_refeicao,kcal,sem dataset,—,-30% rel. vs baseline,nao medido
-vies_energetico,kcal,sem dataset,—,|vies| <= 5% da media,nao medido
+metrica,unidade,baseline_medido,baseline_fonte,meta_proposta,status,estado_apos_ondas_1_6 (bda063c)
+busca_textual_p50,ms,250,bench/food-search-baseline.md (24 consultas; so OFF),<= 300,medido,mantido (busca nao reconstruida; test:food-search verde)
+busca_textual_p95,ms,262 (warm) / 683 (cold),bench/food-search-baseline.md,<= 700,medido,mantido
+analise_foto_p50,ms,12947,nutrition_vision_events (n=6),<= 6000,medido (telemetria real),modelo adaptativo fast/advanced + saida estruturada (nv3-p1); medir em producao (analysis.latency_ms na resposta)
+analise_foto_p95,ms,15873,nutrition_vision_events (n=6),<= 10000,medido,idem; escalacao so quando ha problema/>=4 itens
+analise_texto_p50,ms,7649,nutrition_vision_events (n=21),<= 3000,medido,texto vai para o modelo rapido; medir
+itens_detectados_por_foto,n,4.17,nutrition_vision_events,—,medido,telemetria mantida
+confianca_media_foto,0-1 (nao calibrada),0.86,nutrition_vision_events,qualitativa calibrada,medido,confianca por item + faixa (quantity_low/high) e cap por fonte/unidade; qualitativa no app
+correcoes_manuais,% itens,sem dado (items_corrected nunca gravado),—,medir e reduzir 30% rel.,nao medido,AGORA MEDIDO: items_corrected em meal_logged + food_portion_corrections (migracao 03)
+taxa_fallback_estimativa,% itens,sem dado,—,<= 5% dos itens,nao medido,estimativa nunca entra no catalogo (isCacheable); items sem base ficam 0 kcal ate o atleta resolver
+custo_por_analise_foto,USD,~0.002-0.004 (Haiku 4.5; 1280px + 700 tok) estimativa,15-MODEL-BENCHMARK.md,<= 0.02 (nivel avancado),estimado,fast por padrao; advanced so precisao/2+ fotos/escalacao
+monster_cookies_vs_energy,caso,FALHA (biscoito vence),bench Monster,PASSA,medido,PASSA (categoryConflict; M2)
+monster_variante_ausente,caso,FALHA (Original substitui Ultra; sintetico),bench Monster,PASSA,medido,PASSA (variantConflict; M3)
+agua_com_gas_unidade,caso,FALHA (g),bench,PASSA (ml),medido,PASSA (liquidos sem acento; M1) + PROPOSAL_nv3_04 (agua/cha/cafe canonicos)
+vinho_kcal_oficial,caso,FALHA (16 kcal/150 ml),probe motor,PASSA (~128),medido,PASSA (Atwater so sinaliza: atwater_mismatch; I1)
+ml_vs_g_sem_densidade,caso,FALHA (fator 1),probe motor,PASSA (known=false),medido,PASSA (known=false, unit_mismatch_no_density, cap 0.5; I3)
+zero_kcal_legitimo,caso,PASSA,bench/probe,PASSA,medido,PASSA
+estimativa_nunca_no_catalogo,caso,PASSA,codigo+policy,PASSA,verificado,PASSA (food-quality.isCacheable)
+catalogo_gravavel_por_usuario,caso,FALHA (policy aberta),pg_policies,PASSA (RPC validada),verificado,codigo pronto (RPC cache_off_food com fallback); policy fecha quando PROPOSAL_nv3_01 for aplicada
+taco_no_banco,n,197 de 590,select,590,medido,197 (partes 2 e 3 pendentes de colagem)
+recognition_precision,%,sem dataset,21-EVALUATION-DATASET.md,medir; melhorar F1,nao medido,harness pronto (bench-vision.ts --dry: fixture sintetica); dataset real pendente
+recognition_recall,%,sem dataset,—,reduzir omissoes,nao medido,idem
+mae_peso,g,sem dataset,—,-30% rel. vs baseline,nao medido,idem; motor de porcao com faixa por metodo (test:portion-engine)
+mae_kcal_refeicao,kcal,sem dataset,—,-30% rel. vs baseline,nao medido,idem
+vies_energetico,kcal,sem dataset,—,|vies| <= 5% da media,nao medido,idem

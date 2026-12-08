@@ -13,7 +13,7 @@
     "bias_g": 13.666666666666666,
     "latency_p50_ms": 4200,
     "latency_p95_ms": 4200,
-    "generatedAt": "2026-12-08T13:49:29.545Z"
+    "generatedAt": "2026-12-08T15:02:19.184Z"
   },
   "rows": [
     "| sample-0001 | arroz branco cozido | arroz branco cozido | ok | 194 vs 162 g |",
