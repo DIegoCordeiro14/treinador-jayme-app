@@ -34,15 +34,21 @@ const itemClass = (active: boolean) =>
     active ? "text-edn-primary" : "text-zinc-400 hover:text-zinc-200",
   );
 
+/** Telas com botão principal próprio: o FAB global não aparece nelas. */
+const FAB_HIDDEN_PREFIXES = ["/app/nutricao", "/app/cardio", "/app/treinos", "/app/calendario"];
+
 export function BottomNav({ onOpenDrawer, onOpenQuickActions, quickActionsOpen = false, drawerOpen = false }: BottomNavProps) {
   const pathname = usePathname();
   const wave2 = uxWave(2);
   const items = wave2 ? BOTTOM_BAR_ITEMS : PRIMARY_ITEMS_V10;
   const inPrimary = items.some((i) => isNavActive(pathname, i.href));
+  // O "+" cobre o que passa sob ele na rolagem; nas telas que já têm o seu próprio botão
+  // principal (Registrar/Agendar/Iniciar/Peso) ele some e a ação fica com a tela.
+  const hideFab = FAB_HIDDEN_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/"));
 
   return (
     <>
-      {wave2 && onOpenQuickActions && <QuickActionsFab onClick={onOpenQuickActions} open={quickActionsOpen} />}
+      {wave2 && onOpenQuickActions && !hideFab && <QuickActionsFab onClick={onOpenQuickActions} open={quickActionsOpen} />}
       <nav aria-label="Navegação principal" className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-zinc-950/95 backdrop-blur-sm border-t border-white/[0.07] pb-safe">
         <div className="flex items-stretch px-2 py-1">
           {items.map((item) => {

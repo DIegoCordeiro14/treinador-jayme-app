@@ -391,7 +391,7 @@ export function getRIRLabel(rir: number): string {
 
 export function getRIRColor(rir: number): string {
   if (rir === 0) return 'text-red-400';
-  if (rir === 1) return 'text-orange-400';
+  if (rir === 1) return 'text-edn-warning';
   if (rir === 2) return 'text-yellow-400';
   if (rir === 3) return 'text-green-400';
   return 'text-zinc-400';

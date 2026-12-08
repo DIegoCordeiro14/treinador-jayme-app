@@ -139,7 +139,7 @@ export function ScheduleSheet({ open, onOpenChange, initialDate, onSaved }: { op
         const sb = createClient(); const { data: { user } } = await sb.auth.getUser(); if (!user) { toast.error('Sua sessão expirou. Entre de novo.'); return; }
         const common = { user_id: user.id, modality_id: modality, custom_name: body.customName, tz: body.tz, planned_duration_min: dur, planned_intensity: body.plannedIntensity, priority, flexibility: flex };
         const row = repeat
-          ? { id: newId(), ...common, rrule, dtstart: startAt, until: body.recurrence?.until ?? null, count: body.recurrence?.count ?? null, active: true }
+          ? { id: newId(), ...common, rrule, dtstart: startAt, until: body.recurrence?.until ?? null, count: body.recurrence?.count ?? null, active: true, location: body.location, goal: body.goal }
           : { id: newId(), ...common, start_at: startAt, location: body.location, goal: body.goal, status: 'planned', created_by: 'athlete' };
         const r = await insertOrQueue(sb, [{ table: repeat ? 'activity_recurrences' : 'planned_activities', rows: [row] }], repeat ? 'Série' : 'Agendamento');
         if (r === 'error') { toast.error('Não foi possível agendar agora. Tente de novo.'); return; }
