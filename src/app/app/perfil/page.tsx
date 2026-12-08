@@ -12,6 +12,7 @@ import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
 import dynamic from 'next/dynamic';
 import { uxWave } from '@/lib/ux-flags';
+import { EXERCISE_MOTION } from '@/lib/exercise-motion-flag';
 const WeightSheet = dynamic(() => import('@/components/edn/weight-sheet').then((m) => m.WeightSheet), { ssr: false });
 import { useRouter } from 'next/navigation';
 import { xpProgress } from '@/lib/edn/progression';
@@ -809,6 +810,12 @@ export default function PerfilPage() {
               <Link href="/app/dispositivos" className="mt-2 inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-edn-primary hover:underline">
                 Relógio, Strava e sincronização <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
+              {/* Fase 24 · Exercise Motion: só aparece com a flag ligada (docs/exercise-motion/10 §5) */}
+              {EXERCISE_MOTION && (
+                <Link href="/app/perfil/animacoes-offline" className="mt-1 flex min-h-[44px] items-center gap-1 text-xs font-semibold text-edn-primary hover:underline">
+                  Animações offline <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              )}
             </section>
           )}
           <section aria-label="Fontes dos dados nutricionais" className={card}>

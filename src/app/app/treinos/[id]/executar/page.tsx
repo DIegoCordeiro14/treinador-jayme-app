@@ -18,7 +18,8 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { MUSCLE_LABELS_PT } from '@/lib/ui/muscle-labels';
-import { ExerciseMediaPlayer } from '@/components/workout/exercise-media-player';
+import { ExerciseDemo } from '@/components/exercise-motion/exercise-demo';
+import { useExerciseMediaMap } from '@/components/exercise-motion/use-exercise-media';
 import { ReadinessCheckin } from '@/components/workout/readiness-checkin';
 import type { WorkoutExerciseWithExercise } from '@/types';
 import { RestTimer } from '@/components/workout/rest-timer';
@@ -164,6 +165,9 @@ export default function ExecutarPage() {
 
   const [exercises, setExercises] = useState<WorkoutExerciseWithExercise[]>([]);
   const [restTimer, setRestTimer] = useState<{ duration: number; reasons: string[]; exIdx: number; setIdx: number; next: string | null } | null>(null);
+  // Fase 24 · uma consulta de mídia aprovada por tela; flag desligada = sem rede.
+  const motionIds = useMemo(() => exercises.map(e => e.exercise_id), [exercises]);
+  const motionMedia = useExerciseMediaMap(motionIds);
   // Descanso adaptativo (V9 — Blocos 14/15/16): histórico do atleta + par descanso→próxima série
   const [restObservations, setRestObservations] = useState<RestObservation[]>([]);
   const pendingRestRef = useRef<PendingRest | null>(null);
@@ -922,6 +926,12 @@ export default function ExecutarPage() {
   // QW-09: carga guardada pelo usuário no banner; só vale quando o motor não sugere nada.
   const hintKg = ex && !iso && !sugForSet.some(Boolean) ? readProgressionHint(ex.exercise_id) : null;
   const doneCount = st?.sets.filter(s => s.completed).length ?? 0;
+  // Fase 24 · técnica avançada da série em andamento vira nota contextual no player (texto neutro, sem trocar a animação).
+  const activeSet = st?.sets.find(x => !x.completed) ?? null;
+  const motionNote = activeSet?.technique && TECHNIQUE_NATURAL[activeSet.technique]
+    ? `${TECHNIQUE_NATURAL[activeSet.technique].label}: ${TECHNIQUE_NATURAL[activeSet.technique].hint}.`
+    : undefined;
+  const nextExForMotion = exercises[currentIdx + 1]?.exercise ?? null;
 
   if (loading) return <div className="flex items-center justify-center py-20"><Loader2 className="h-7 w-7 text-edn-primary animate-spin" /></div>;
 
@@ -1558,7 +1568,7 @@ export default function ExecutarPage() {
                     <p className="text-xs text-zinc-500 italic">Dica indisponível agora (sem conexão com a IA).</p>
                   )}
                 </div>
-                <ExerciseMediaPlayer url={ex.exercise.youtube_url} name={ex.exercise.name} compact />
+                <ExerciseDemo exercise={ex.exercise} media={motionMedia.map.get(ex.exercise_id) ?? []} variant="full" compact priority="current" contextNote={motionNote} />
                 {/* TR-31: a orientação técnica do catálogo (dicas e erros comuns)
                     só aparecia na biblioteca. É na execução que ela importa —
                     e não depende da IA nem de conexão. */}
@@ -1637,6 +1647,9 @@ export default function ExecutarPage() {
                 <ChevronLeft className="h-4 w-4" /> Anterior
               </button>
             )}
+            {nextExForMotion && (
+              <ExerciseDemo exercise={nextExForMotion} media={motionMedia.map.get(nextExForMotion.id) ?? []} variant="thumb" priority="next" />
+            )}
             <button onClick={nextExercise} className="flex-1 py-3.5 rounded-xl bg-edn-primary hover:bg-edn-primary text-edn-on-primary font-bold text-sm flex items-center justify-center gap-2 transition-colors shadow-lg shadow-edn-primary/15">
               {currentIdx < exercises.length - 1
                 ? <><span>Próximo exercício</span><ChevronRight className="h-4 w-4" /></>
@@ -1663,6 +1676,8 @@ export default function ExecutarPage() {
           durationSeconds={restTimer.duration}
           reasonCodes={restTimer.reasons}
           nextLabel={restTimer.next}
+          nextExercise={exercises[restTimer.exIdx + 1]?.exercise ?? null}
+          nextExerciseMedia={motionMedia.map.get(exercises[restTimer.exIdx + 1]?.exercise_id ?? '') ?? []}
           onRestRecorded={onRestRecorded}
           onComplete={() => setRestTimer(null)}
           onSkip={() => setRestTimer(null)}

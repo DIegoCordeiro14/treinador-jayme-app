@@ -33,3 +33,7 @@ scripts/.tmp
 /test-results/
 /playwright-report/
 .env*
+
+# Fase 24 · logs do pipeline de mídia e derivados locais
+logs/
+.motion-out/

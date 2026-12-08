@@ -468,3 +468,66 @@ export const MUSCLE_GROUP_COLORS: Record<MuscleGroup, string> = {
   forearms: 'bg-[rgba(144,164,174,0.1)] text-[#8FA3AD] border-transparent',
   full_body: 'bg-[rgba(144,164,174,0.1)] text-[#8FA3AD] border-transparent',
 }
+
+// ── Fase 24 · Exercise Motion Engine (docs/exercise-motion/08, PROPOSAL_exercise_media.sql) ──
+// Tipos da tabela `exercise_media` / view `exercise_media_approved`. `Exercise` NÃO muda.
+export type ExerciseMediaType = 'video_mp4' | 'video_webm' | 'webp_anim' | 'poster' | 'thumbnail';
+export type ExerciseMediaAngle = 'front' | 'side' | 'back' | 'three_quarter' | 'top';
+export type ExerciseMediaSource = 'in_house' | 'licensed_vendor' | 'free_exercise_db' | 'everkinetic' | 'other';
+export type ReviewStatus = 'pending' | 'approved' | 'rejected' | 'needs_changes';
+
+/** Linha como vem da view `exercise_media_approved` (já filtrada: ativa + duas revisões aprovadas). */
+export interface ExerciseMediaRow {
+  media_id: string;
+  exercise_id: string;
+  media_type: ExerciseMediaType;
+  camera_angle: ExerciseMediaAngle;
+  media_url: string;
+  thumbnail_url: string | null;
+  poster_url: string | null;
+  duration_ms: number | null;
+  file_size: number;
+  resolution_w: number;
+  resolution_h: number;
+  fps: number | null;
+  mime_type: string;
+  primary_muscles: string[];
+  secondary_muscles: string[];
+  alt_text: string;
+  source: ExerciseMediaSource;
+  license: string;
+  attribution: string | null;
+  attribution_required: boolean;
+  offline_allowed: boolean;
+  version: number;
+  checksum: string;
+  updated_at: string;
+}
+
+/** Mídia resolvida e validada para o player (docs/exercise-motion/08 §3.1). */
+export interface ExerciseMotionMedia {
+  mediaId: string;
+  exerciseId: string;
+  mediaType: ExerciseMediaType;
+  mediaUrl: string;
+  posterUrl: string;
+  thumbnailUrl: string;
+  cameraAngle: ExerciseMediaAngle;
+  durationMs: number;
+  fileSize: number;
+  resolution: { w: number; h: number };
+  mimeType: string;
+  primaryMuscles: string[];
+  secondaryMuscles: string[];
+  altText: string;
+  offlineAllowed: boolean;
+  version: number;
+  checksum: string;
+  attribution: string | null;
+  license: string;
+  source: ExerciseMediaSource;
+}
+
+/** Estados da máquina única do ExerciseMotionPlayer (08 §3.2). */
+export type MotionState = 'loading' | 'playing' | 'paused' | 'failed' | 'no_media' | 'reduced' | 'offline_unavailable';
+export type MotionVariant = 'thumb' | 'mini' | 'full';

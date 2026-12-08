@@ -6,6 +6,8 @@ const nextConfig = {
       { protocol: "https", hostname: "avatars.githubusercontent.com", pathname: "/**" },
       { protocol: "https", hostname: "i.ytimg.com", pathname: "/**" },
       { protocol: "https", hostname: "img.youtube.com", pathname: "/**" },
+      // Fase 24 · bucket público de mídia de exercícios (docs/exercise-motion/09)
+      { protocol: "https", hostname: "*.supabase.co", pathname: "/storage/v1/object/public/exercise-media/**" },
     ],
   },
   eslint: { ignoreDuringBuilds: true },

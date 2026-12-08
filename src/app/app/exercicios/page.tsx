@@ -4,6 +4,9 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { Search, SlidersHorizontal, X, Star, Heart } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { ExerciseCard } from "@/components/workout/exercise-card";
+import { MotionListController } from "@/components/exercise-motion/motion-list-controller";
+import { useExerciseMediaMap } from "@/components/exercise-motion/use-exercise-media";
+import { EXERCISE_MOTION } from "@/lib/exercise-motion-flag";
 import { Skeleton } from "@/components/ui/skeleton";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -129,6 +132,10 @@ export default function ExerciciosPage() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wave3]);
+
+  // Fase 24 · uma consulta de mídia aprovada por tela (ids visíveis). Flag desligada: a query não dispara.
+  const visibleIds = useMemo(() => exercises.map((e) => e.id), [exercises]);
+  const motionMedia = useExerciseMediaMap(visibleIds);
 
   const filtered = useMemo(() => {
     return exercises.filter((ex) => {
@@ -278,16 +285,19 @@ export default function ExerciciosPage() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3">
-          {filtered.map((exercise) => (
-            <ExerciseCard
-              key={exercise.id}
-              exercise={exercise}
-              isFavorite={favorites.has(exercise.id)}
-              onToggleFavorite={toggleFavorite}
-            />
-          ))}
-        </div>
+        <MotionListController>
+          <div className="grid grid-cols-2 gap-3">
+            {filtered.map((exercise) => (
+              <ExerciseCard
+                key={exercise.id}
+                exercise={exercise}
+                isFavorite={favorites.has(exercise.id)}
+                onToggleFavorite={toggleFavorite}
+                motionMedia={EXERCISE_MOTION ? motionMedia.map.get(exercise.id) ?? [] : undefined}
+              />
+            ))}
+          </div>
+        </MotionListController>
       )}
     </div>
   );

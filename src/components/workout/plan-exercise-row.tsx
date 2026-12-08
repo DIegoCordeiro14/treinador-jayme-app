@@ -9,7 +9,8 @@ import * as React from "react";
 import { GripVertical, Minus, Plus, ArrowUp, ArrowDown, Copy, Repeat, Trash2, Check, Info, Loader2, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MUSCLE_GROUP_LABELS, MUSCLE_GROUP_COLORS } from "@/types";
-import type { WorkoutExerciseWithExercise } from "@/types";
+import type { WorkoutExerciseWithExercise, ExerciseMotionMedia } from "@/types";
+import { ExerciseDemo } from "@/components/exercise-motion/exercise-demo";
 import { ExercisePreferenceToggle } from "@/components/workout/exercise-preference-toggle";
 import { PlanActionsMenu } from "@/components/workout/plan-actions-menu";
 import { PLAN_LIMITS, describePrescription, validateExerciseFields, type ExerciseFields } from "@/components/workout/plan-mutations";
@@ -21,6 +22,8 @@ export interface PlanExerciseRowProps {
   /** RIR alvo atual (das linhas de workout_exercise_sets). null = sem estrutura personalizada. */
   plannedRir: number | null;
   expanded: boolean;
+  /** Fase 24: mídias aprovadas (thumb fechado; mini só expandido — arrastar não disputa com o player). */
+  motionMedia?: ExerciseMotionMedia[];
   onToggle: () => void;
   onSave: (patch: Partial<ExerciseFields>) => Promise<string | null>;
   onSaveRir: (rir: number) => Promise<string | null>;
@@ -37,7 +40,7 @@ export interface PlanExerciseRowProps {
   history?: { weight_kg: number; reps: number }[];
 }
 
-export function PlanExerciseRow({ we, index, total, plannedRir, expanded, onToggle, onSave, onSaveRir, onSwap, onDuplicate, onMove, onRemove, history, dragHandleProps, dragging, dropBefore, dropAfter }: PlanExerciseRowProps) {
+export function PlanExerciseRow({ we, index, total, plannedRir, expanded, onToggle, onSave, onSaveRir, onSwap, onDuplicate, onMove, onRemove, history, dragHandleProps, dragging, dropBefore, dropAfter, motionMedia }: PlanExerciseRowProps) {
   const [form, setForm] = React.useState<ExerciseFields>({ sets: we.sets, reps_min: we.reps_min, reps_max: we.reps_max, rest_seconds: we.rest_seconds, notes: we.notes ?? "" });
   const [rir, setRir] = React.useState<string>(plannedRir == null ? "" : String(plannedRir));
   const [saving, setSaving] = React.useState(false);
@@ -121,6 +124,9 @@ export function PlanExerciseRow({ we, index, total, plannedRir, expanded, onTogg
           className="flex min-h-[56px] min-w-0 flex-1 items-center gap-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-edn-primary rounded-lg"
         >
           <span className="w-5 shrink-0 text-center text-xs font-bold text-zinc-500">{index + 1}</span>
+          {!expanded && motionMedia && motionMedia.length > 0 && (
+            <ExerciseDemo exercise={we.exercise} media={motionMedia} variant="thumb" className="hidden min-[400px]:block" />
+          )}
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold text-zinc-100">{name}</span>
             <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-zinc-400">
@@ -149,6 +155,9 @@ export function PlanExerciseRow({ we, index, total, plannedRir, expanded, onTogg
 
       {expanded && (
         <div id={panelId} className="border-t border-zinc-800 px-4 pb-4 pt-3 space-y-3">
+          {motionMedia && motionMedia.length > 0 && (
+            <ExerciseDemo exercise={we.exercise} media={motionMedia} variant="mini" />
+          )}
           <Stepper label="Séries" value={form.sets} onDec={() => step("sets", -1)} onInc={() => step("sets", 1)} min={PLAN_LIMITS.sets.min} max={PLAN_LIMITS.sets.max} unit="" />
 
           <div className="flex items-center gap-3">

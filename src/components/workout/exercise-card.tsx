@@ -10,7 +10,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { ExerciseMediaPlayer } from "@/components/workout/exercise-media-player";
+import { ExerciseDemo } from "@/components/exercise-motion/exercise-demo";
+import { useMotionListItem } from "@/components/exercise-motion/motion-list-controller";
+import type { ExerciseMotionMedia } from "@/types";
 import {
   MUSCLE_GROUP_LABELS,
   EQUIPMENT_LABELS,
@@ -53,10 +55,15 @@ interface ExerciseCardProps {
   exercise: Exercise;
   isFavorite?: boolean;
   onToggleFavorite?: (id: string) => void;
+  /** Fase 24: mídias aprovadas carregadas pela lista (uma consulta por tela). `undefined` = sem motor de mídia. */
+  motionMedia?: ExerciseMotionMedia[];
 }
 
-export function ExerciseCard({ exercise, isFavorite = false, onToggleFavorite }: ExerciseCardProps) {
+export function ExerciseCard({ exercise, isFavorite = false, onToggleFavorite, motionMedia }: ExerciseCardProps) {
   const [open, setOpen] = useState(false);
+  // Fase 24 · "um loop por vez" no grid da biblioteca (08 §3.4). Sem controlador na árvore, o item é sempre ativo.
+  const motionItem = useMotionListItem(exercise.id);
+  const hasMotion = !!motionMedia && motionMedia.length > 0;
 
   const difficultyStars = { beginner: 1, intermediate: 2, advanced: 3 };
   const stars = difficultyStars[exercise.difficulty] ?? 1;
@@ -68,6 +75,11 @@ export function ExerciseCard({ exercise, isFavorite = false, onToggleFavorite }:
           onClick={() => setOpen(true)}
           className="w-full text-left rounded-xl border border-zinc-800 bg-zinc-900 p-4 hover:border-zinc-700 hover:bg-zinc-800/50 transition-all duration-200 group"
         >
+          {hasMotion ? (
+            <div ref={motionItem.ref} className="mb-3 -mx-1 -mt-1" onPointerEnter={motionItem.activate}>
+              <ExerciseDemo exercise={exercise} media={motionMedia} variant="mini" active={motionItem.active} />
+            </div>
+          ) : null}
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1 min-w-0">
               <h3 className="font-semibold text-zinc-100 text-sm group-hover:text-white transition-colors truncate pr-6">
@@ -204,7 +216,7 @@ export function ExerciseCard({ exercise, isFavorite = false, onToggleFavorite }:
                   Demonstração
                 </span>
               </h4>
-              <ExerciseMediaPlayer url={exercise.youtube_url} name={exercise.name} />
+              <ExerciseDemo exercise={exercise} media={motionMedia} variant="full" autoplay={open} />
             </div>
           </div>
         </DialogContent>

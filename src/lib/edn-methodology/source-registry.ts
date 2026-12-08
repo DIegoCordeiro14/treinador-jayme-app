@@ -9,8 +9,8 @@ export const SOURCES: Record<string, MethodologySource> = {
   edn_course_drive: {
     id: 'edn_course_drive', kind: 'course', title: 'Curso EDN — Google Drive (Jayme De Lamadrid)',
     url: 'https://drive.google.com/drive/folders/1FiQoW40kG8uDx6DkMsWwYX3pvrFog9Ga',
-    accessStatus: 'auth_required',
-    notes: 'Requer login Google. Não acessado (sem contornar autenticação). Parâmetros numéricos específicos da EDN ficam pendentes de validação até o material ser fornecido ao projeto.',
+    accessStatus: 'accessible',
+    notes: 'Acessado em 2026-12-08 pelo conector Google Drive autorizado pelo dono do projeto (sem contornar autenticação): PDFs do curso e 38 vídeos de execução, lidos para docs/exercise-motion/06-METHODOLOGY-VALIDATION.csv. Os vídeos ainda não foram transcritos; só o que está marcado verificado_na_fonte no doc 06 vale como regra da EDN.',
   },
   edn_youtube: {
     id: 'edn_youtube', kind: 'video_channel', title: 'Canal oficial @jaymedelamadrid',

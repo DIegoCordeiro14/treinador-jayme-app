@@ -1,7 +1,13 @@
+"use client";
+
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Play, Moon, ChevronRight, Dumbbell, Activity } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { WorkoutDay, WorkoutPlan } from "@/types";
+import { ExerciseDemo, type DemoExercise } from "@/components/exercise-motion/exercise-demo";
+import { ExerciseDemoSheet } from "@/components/exercise-motion/exercise-demo-sheet";
+import { useExerciseMediaMap } from "@/components/exercise-motion/use-exercise-media";
 
 interface WorkoutTodayCardProps {
   workoutDay: WorkoutDay | null;
@@ -39,6 +45,10 @@ export function WorkoutTodayCard({
   todayLabel,
   cardioToday = null,
 }: WorkoutTodayCardProps) {
+  // Fase 24 · thumb do exercício (sem vídeo no dashboard, 08 §5). Flag desligada: hook inerte, nada renderiza.
+  const previewIds = useMemo(() => (workoutDay?.workout_exercises ?? []).slice(0, 3).map((we) => we.exercise_id), [workoutDay]);
+  const motion = useExerciseMediaMap(previewIds);
+  const [demo, setDemo] = useState<DemoExercise | null>(null);
   const dateLabel =
     todayLabel ??
     new Date().toLocaleDateString("pt-BR", {
@@ -130,12 +140,16 @@ export function WorkoutTodayCard({
               key={we.id}
               className="flex items-center justify-between text-xs py-1.5 px-3 rounded-md bg-zinc-800/60"
             >
-              <span className="text-zinc-300 font-medium">{we.exercise.name}</span>
-              <span className="text-zinc-500">
+              <span className="flex min-w-0 items-center gap-2">
+                <ExerciseDemo exercise={we.exercise} media={motion.map.get(we.exercise_id) ?? []} variant="thumb" onOpen={() => setDemo(we.exercise)} className="!h-9 !w-9 min-[400px]:!h-9 min-[400px]:!w-9" />
+                <span className="truncate text-zinc-300 font-medium">{we.exercise.name}</span>
+              </span>
+              <span className="shrink-0 text-zinc-500">
                 {we.sets}×{we.reps_min}–{we.reps_max}
               </span>
             </div>
           ))}
+          <ExerciseDemoSheet open={!!demo} onOpenChange={(o) => { if (!o) setDemo(null); }} exercise={demo} media={demo ? motion.map.get(demo.id) ?? [] : undefined} />
           {exerciseCount > 3 && (
             <p className="text-xs text-zinc-500 px-3">
               +{exerciseCount - 3} mais exercícios

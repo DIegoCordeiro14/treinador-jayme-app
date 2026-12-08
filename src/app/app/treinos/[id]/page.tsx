@@ -33,6 +33,10 @@ import { generateFallbackPlan } from "@/lib/edn/fallback-plan-generator";
 import { defaultSets, type Experience } from "@/lib/edn/set-types";
 import { uxWave } from "@/lib/ux-flags";
 import { PlanEditor } from "@/components/workout/plan-editor";
+import { ExerciseDemo } from "@/components/exercise-motion/exercise-demo";
+import { MotionListController, useMotionListItem } from "@/components/exercise-motion/motion-list-controller";
+import { useExerciseMediaMap } from "@/components/exercise-motion/use-exercise-media";
+import type { ExerciseMotionMedia } from "@/types";
 import { activatePlan, PLAN_LIMITS } from "@/components/workout/plan-mutations";
 import { Trash2 as RemoveIcon } from "lucide-react";
 
@@ -91,6 +95,9 @@ export default function PlanDetailPage() {
   // manual add
   const [addExerciseDialog, setAddExerciseDialog] = useState<string|null>(null);
   const [allExercises, setAllExercises] = useState<Exercise[]>([]);
+  // Fase 24 · uma consulta de mídia aprovada por tela (todos os dias do plano). Flag desligada = sem rede.
+  const motionIds = (plan?.workout_days ?? []).flatMap(d => (d.workout_exercises ?? []).map(we => we.exercise_id));
+  const motionMedia = useExerciseMediaMap(motionIds);
   const [selectedExerciseId, setSelectedExerciseId] = useState("");
   const [exSearch, setExSearch] = useState("");
   const [sets, setSets] = useState(3);
@@ -526,11 +533,13 @@ export default function PlanDetailPage() {
                     </Button>
                   </div>
                 ) : (
+                  <MotionListController>
                   <div className="space-y-2">
                     {dayExs.map((we,idx) => {
                       const hist = exerciseHistory[we.exercise_id];
                       return (
                         <div key={we.id} className="rounded-lg border border-zinc-800 bg-zinc-900 hover:border-zinc-700 transition-colors">
+                          <DayExerciseMotion exercise={we.exercise} media={motionMedia.map.get(we.exercise_id) ?? []} first={idx===0} />
                           <div className="flex items-center gap-3 p-4">
                             <span className="text-xs font-bold text-zinc-600 w-5 text-center shrink-0">{idx+1}</span>
                             <div className="flex-1 min-w-0">
@@ -575,6 +584,7 @@ export default function PlanDetailPage() {
                       );
                     })}
                   </div>
+                  </MotionListController>
                 )}
 
                 <Button variant="outline" className="w-full gap-2" onClick={()=>setAddExerciseDialog(day.id)}>
@@ -808,6 +818,23 @@ export default function PlanDetailPage() {
           )}
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+// Fase 24 · `mini` por exercício do dia, um loop por vez; o primeiro começa ativo (08 §5).
+// Sem mídia aprovada (ou flag desligada) não renderiza nada: a lista fica igual a hoje.
+function DayExerciseMotion({ exercise, media, first }: { exercise: Exercise; media: ExerciseMotionMedia[]; first: boolean }) {
+  const item = useMotionListItem(exercise.id);
+  const hasMedia = media.length > 0;
+  useEffect(() => {
+    if (first && hasMedia) item.activate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [first, hasMedia]);
+  if (!hasMedia) return null;
+  return (
+    <div ref={item.ref} className="px-4 pt-3" onPointerEnter={item.activate}>
+      <ExerciseDemo exercise={exercise} media={media} variant="mini" active={item.active} />
     </div>
   );
 }

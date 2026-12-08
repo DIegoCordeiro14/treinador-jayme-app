@@ -14,6 +14,9 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { MUSCLE_GROUP_LABELS } from "@/types";
 import type { Exercise, WorkoutExerciseWithExercise } from "@/types";
+import { ExerciseDemo } from "@/components/exercise-motion/exercise-demo";
+import { ExerciseDemoSheet } from "@/components/exercise-motion/exercise-demo-sheet";
+import { useExerciseMediaMap } from "@/components/exercise-motion/use-exercise-media";
 
 export interface SwapExerciseSheetProps {
   open: boolean;
@@ -32,6 +35,8 @@ export function SwapExerciseSheet({ open, onOpenChange, current, dayId, library,
   const [keep, setKeep] = React.useState(true);
   const [showAll, setShowAll] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
+  // Fase 24 · thumb por candidato; toque abre a demonstração em folha.
+  const [demo, setDemo] = React.useState<Exercise | null>(null);
 
   React.useEffect(() => { if (open) { setQ(""); setPicked(null); setKeep(true); setShowAll(false); } }, [open, current?.id]);
 
@@ -42,6 +47,7 @@ export function SwapExerciseSheet({ open, onOpenChange, current, dayId, library,
   const list = term
     ? library.filter((e) => !exclude.has(e.id) && (e.name.toLowerCase().includes(term) || (MUSCLE_GROUP_LABELS[e.muscle_group] ?? "").toLowerCase().includes(term))).slice(0, 60)
     : showAll ? library.filter((e) => !exclude.has(e.id)) : sameMuscle.slice(0, 12);
+  const motionMedia = useExerciseMediaMap(list.map((e) => e.id));
 
   async function swap() {
     if (!current || !dayId || !picked || busy) return;
@@ -110,6 +116,7 @@ export function SwapExerciseSheet({ open, onOpenChange, current, dayId, library,
                   <span className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-full border", on ? "border-edn-primary bg-edn-primary text-edn-on-primary" : "border-zinc-600")} aria-hidden>
                     {on && <Check className="h-3.5 w-3.5" />}
                   </span>
+                  <ExerciseDemo exercise={e} media={motionMedia.map.get(e.id) ?? []} variant="thumb" onOpen={() => setDemo(e)} />
                   <span className="min-w-0 flex-1 truncate">{e.name}</span>
                   <span className="shrink-0 text-xs text-zinc-500">{MUSCLE_GROUP_LABELS[e.muscle_group] ?? e.muscle_group}</span>
                 </button>
@@ -129,6 +136,7 @@ export function SwapExerciseSheet({ open, onOpenChange, current, dayId, library,
         {!keep && <p className="text-xs text-zinc-500">O exercício novo entra com 3 séries · 8–12 reps · 90 s.</p>}
         {busy && <p className="flex items-center gap-2 text-xs text-zinc-500"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />Trocando…</p>}
       </div>
+      <ExerciseDemoSheet open={!!demo} onOpenChange={(o) => { if (!o) setDemo(null); }} exercise={demo} media={demo ? motionMedia.map.get(demo.id) ?? [] : undefined} />
     </BottomSheet>
   );
 }

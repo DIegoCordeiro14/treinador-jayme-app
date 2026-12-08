@@ -6,6 +6,10 @@ import { scheduleRestEnd, cancelRestEnd } from "@/lib/native/notifications";
 import { SkipForward, Pause, Play } from "lucide-react";
 import { uxWave } from "@/lib/ux-flags";
 import { padZero } from "@/lib/utils";
+import { ExerciseDemo, type DemoExercise } from "@/components/exercise-motion/exercise-demo";
+import { ExerciseDemoSheet } from "@/components/exercise-motion/exercise-demo-sheet";
+import { EXERCISE_MOTION } from "@/lib/exercise-motion-flag";
+import type { ExerciseMotionMedia } from "@/types";
 
 interface RestTimerProps {
   durationSeconds: number;
@@ -15,9 +19,14 @@ interface RestTimerProps {
   reasonCodes?: string[];            // "por que esse descanso"
   onRestRecorded?: (actualSeconds: number) => void; // descanso efetivamente realizado
   nextLabel?: string | null;         // V10 Bloco 19: o que vem a seguir (série ou exercício)
+  // Fase 24: próximo exercício (thumb + "Ver demonstração" em folha; o timer segue contando).
+  nextExercise?: DemoExercise | null;
+  nextExerciseMedia?: ExerciseMotionMedia[];
 }
 
-export function RestTimer({ durationSeconds, onComplete, onSkip, reasonCodes, onRestRecorded, nextLabel }: RestTimerProps) {
+export function RestTimer({ durationSeconds, onComplete, onSkip, reasonCodes, onRestRecorded, nextLabel, nextExercise, nextExerciseMedia }: RestTimerProps) {
+  const [demoOpen, setDemoOpen] = useState(false);
+  const showDemo = EXERCISE_MOTION && !!nextExercise && (nextExerciseMedia?.length ?? 0) > 0;
   const [remaining, setRemaining] = useState(durationSeconds);
   const [total, setTotal] = useState(durationSeconds);
   // Onda 3 · T-09: pausar o descanso (a máquina ficou ocupada, alguém chamou). O fim absoluto é
@@ -197,10 +206,21 @@ export function RestTimer({ durationSeconds, onComplete, onSkip, reasonCodes, on
       {/* O que vem a seguir */}
       {nextLabel && (
         <div className="w-full max-w-sm rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3">
-          <p className="text-xs text-zinc-400">A seguir</p>
-          <p className="text-base font-semibold text-zinc-100 mt-0.5">{nextLabel}</p>
+          <div className="flex items-center gap-3">
+            {showDemo && nextExercise && (
+              <ExerciseDemo exercise={nextExercise} media={nextExerciseMedia} variant="thumb" priority="next" onOpen={() => setDemoOpen(true)} />
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-zinc-400">A seguir</p>
+              <p className="text-base font-semibold text-zinc-100 mt-0.5">{nextLabel}</p>
+            </div>
+          </div>
+          {showDemo && (
+            <button type="button" onClick={() => setDemoOpen(true)} className="mt-1 min-h-[36px] text-xs font-semibold text-edn-primary hover:underline">Ver demonstração</button>
+          )}
         </div>
       )}
+      {showDemo && <ExerciseDemoSheet open={demoOpen} onOpenChange={setDemoOpen} exercise={nextExercise ?? null} media={nextExerciseMedia} />}
 
       {/* Motivos da recomendação (motor de descanso) */}
       {reasonCodes && reasonCodes.length > 0 && (wave3 ? (

@@ -15,6 +15,9 @@ import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/ui/states';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { useConfirm, toastWithUndo } from '@/components/ui/confirm-dialog';
+import { ExerciseDemo, type DemoExercise } from '@/components/exercise-motion/exercise-demo';
+import { ExerciseDemoSheet } from '@/components/exercise-motion/exercise-demo-sheet';
+import { useExerciseMediaMap } from '@/components/exercise-motion/use-exercise-media';
 import {
   applySessionTrashFilter, softDeleteWorkoutSession, restoreWorkoutSession,
   listTrashedWorkoutSessions, trashDaysLeft,
@@ -85,6 +88,10 @@ export default function HistoricoPage() {
   const confirm = useConfirm();
   const wave3 = uxWave(3);
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
+  // Fase 24 · uma consulta de mídia aprovada por tela (ids das séries já carregadas). Flag desligada: inerte.
+  const historyExerciseIds = useMemo(() => sessions.flatMap((s) => (s.session_sets ?? []).map((x) => x.exercise_id)), [sessions]);
+  const motion = useExerciseMediaMap(historyExerciseIds);
+  const [demo, setDemo] = useState<DemoExercise | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -422,6 +429,7 @@ export default function HistoricoPage() {
                         return (
                         <div key={id}>
                           <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                            <ExerciseDemo exercise={{ id, name: ex.name }} media={motion.map.get(id) ?? []} variant="thumb" onOpen={() => setDemo({ id, name: ex.name })} className="!h-9 !w-9 min-[400px]:!h-9 min-[400px]:!w-9" />
                             <span className={cn('text-xs font-semibold px-1.5 py-0.5 rounded', MUSCLE_COLORS[ex.muscle] ?? 'text-zinc-400 bg-zinc-800')}>
                               {muscleLabel(ex.muscle)}
                             </span>
@@ -551,6 +559,7 @@ export default function HistoricoPage() {
           )}
         </BottomSheet>
       )}
+      <ExerciseDemoSheet open={!!demo} onOpenChange={(o) => { if (!o) setDemo(null); }} exercise={demo} media={demo ? motion.map.get(demo.id) ?? [] : undefined} />
     </div>
   );
 }

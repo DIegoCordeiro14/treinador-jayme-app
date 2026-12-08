@@ -1,6 +1,24 @@
-# Exercise Motion Engine — Sumário executivo (Fase 24, etapa 1)
+# Exercise Motion Engine — Sumário executivo (Fase 24)
 
-Data: 2026-12-08 · Escopo: auditoria, pesquisa, desenho, protótipo e plano. **Nada foi alterado no app, no banco ou no APK.** A migração definitiva aguarda aprovação (bloco 101).
+Data: 2026-12-08 · Etapa 1 (auditoria, pesquisa, desenho, protótipo, plano) e **etapa 2 (código) entregues**. Banco e APK intactos.
+
+## Estado de entrega (etapa 2, 2026-12-08)
+
+Autorização do dono do produto em 2026-12-08 ("pode prosseguir até finalizar"). Implementado no `main`, tudo atrás de `NEXT_PUBLIC_EXERCISE_MOTION` (padrão **desligada**): com a flag ausente o app renderiza exatamente o que renderizava antes, nenhuma consulta nova vai à rede e o player novo não é carregado.
+
+| Entrega (doc 17) | Estado |
+|---|---|
+| 1. Dados | `PROPOSAL_exercise_media.sql` revisado (checksum único por exercício para permitir clipes compartilhados; trigger com `tg_op`). `PROPOSAL_exercise_taxonomy_fill.sql` gerado de `01a-TAXONOMY-FILL.csv` (134 UPDATEs por id, metadados MoveKit CC-BY-4.0 + classificação manual). Tipos em `src/types/index.ts`. **Nenhum SQL aplicado: ambos aguardam você.** |
+| 2. Pipeline | `scripts/exercise-motion/`: `check-coverage.ts` (`npm run motion:coverage`), `ingest.ts`, `review-queue.ts`, `gen-taxonomy-sql.ts`, README. Cobertura real hoje: 134 ativos, 0 cobertos, view ausente. |
+| 3. Componente | `src/components/exercise-motion/`: `ExerciseMotionPlayer` (estados, loop, 0,5×, ângulos, tela cheia, reduced motion, teclado, TalkBack, falha em cascata mp4 → webp → poster, offline), `ExerciseDemo` (wrapper com fallback por exercício), `ExerciseDemoSheet`, `MotionListController`, `useExerciseMediaMap`, `ExerciseMuscles`. Lógica pura em `src/lib/exercise-motion/`. |
+| 4. Integração | Biblioteca (mini + full), detalhes, execução (full compacto + nota de técnica), descanso (thumb do próximo + "Ver demonstração" sem parar o timer), próximo exercício, substituição (2 folhas), lista do dia, editor de plano, dashboard, histórico, evolução. Coach IA, condições e calendário ficaram de fora: as telas não têm `exercise_id` no que renderizam (nunca casar por nome). |
+| 5. Offline | Rota no `public/sw.js` (cache-first, `Range` → 206), gerenciador `motion-cache.ts` (só `offline_allowed`, Wi-Fi, teto 50/150/300 MB, LRU), tela `/app/perfil/animacoes-offline`. |
+| 6. Testes | 12 suítes Jest, 95 testes verdes; Playwright `e2e/exercise-motion.spec.ts` escrito (precisa de conta de teste e flag ligada para rodar). Detalhe no doc 15 §5. |
+| 7. Performance | Não medido: exige mídia real e aparelhos (doc 13). |
+| 8. Ativação | Não iniciada: depende da compra, ingestão e revisão (etapas 1 e 2 do doc 16). |
+
+Verificação antes do push: `tsc --noEmit` 0 erros · `next lint` 0 erros (10 avisos pré-existentes) · `npm test` 95/95 · `next build` ok.
+
 
 ## Em uma frase
 

@@ -13,6 +13,9 @@ import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { EmptyState, LoadingSkeleton } from '@/components/ui/states';
 import { muscleLabel } from '@/lib/ui/muscle-labels';
 import { cn } from '@/lib/utils';
+import { ExerciseDemo } from '@/components/exercise-motion/exercise-demo';
+import { ExerciseDemoSheet } from '@/components/exercise-motion/exercise-demo-sheet';
+import { useExerciseMediaMap } from '@/components/exercise-motion/use-exercise-media';
 
 export interface SwapCandidate { id: string; name: string; muscle_group: string; equipment?: string | null; is_isometric?: boolean | null }
 
@@ -34,6 +37,9 @@ export function ExecSwapSheet({ open, onOpenChange, currentExerciseId, currentNa
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<SwapCandidate | null>(null);
   const [busy, setBusy] = useState(false);
+  // Fase 24 · thumb por candidato (linha compacta); toque abre a demonstração em folha.
+  const motionMedia = useExerciseMediaMap((list ?? []).map(e => e.id));
+  const [demo, setDemo] = useState<SwapCandidate | null>(null);
 
   useEffect(() => {
     if (!open) { setPicked(null); setQ(''); return; }
@@ -101,7 +107,8 @@ export function ExecSwapSheet({ open, onOpenChange, currentExerciseId, currentNa
                 <li key={e.id}>
                   <button type="button" role="option" aria-selected={sel} onClick={() => setPicked(e)}
                     className={cn('flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-3 text-left min-h-[52px]', sel ? 'border-edn-primary bg-edn-primary/10' : 'border-zinc-800 bg-zinc-900 hover:bg-zinc-800')}>
-                    <span className="min-w-0">
+                    <ExerciseDemo exercise={e} media={motionMedia.map.get(e.id) ?? []} variant="thumb" onOpen={() => setDemo(e)} />
+                    <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold text-zinc-100">{e.name}</span>
                       <span className="block text-xs text-zinc-400">{muscleLabel(e.muscle_group)}{e.equipment ? ` · ${e.equipment}` : ''}{e.is_isometric ? ' · isométrico' : ''}</span>
                     </span>
@@ -113,6 +120,7 @@ export function ExecSwapSheet({ open, onOpenChange, currentExerciseId, currentNa
           </ul>
         )}
       </div>
+      <ExerciseDemoSheet open={!!demo} onOpenChange={(o) => { if (!o) setDemo(null); }} exercise={demo} media={demo ? motionMedia.map.get(demo.id) ?? [] : undefined} />
     </BottomSheet>
   );
 }

@@ -28,6 +28,9 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { useAthleteState } from '@/hooks/useAthleteState';
 import { ProjectionCompare } from '@/components/evolucao/projection-compare';
 import { EvolutionIntelligencePanel } from '@/components/evolucao/evolution-intelligence-panel';
+import { ExerciseDemo, type DemoExercise } from '@/components/exercise-motion/exercise-demo';
+import { ExerciseDemoSheet } from '@/components/exercise-motion/exercise-demo-sheet';
+import { useExerciseMediaMap } from '@/components/exercise-motion/use-exercise-media';
 import { EvolutionIntelligenceTab } from '@/components/evolucao/evolution-intelligence-tab';
 import { Label } from '@/components/ui/label';
 import { createClient } from '@/lib/supabase/client';
@@ -345,6 +348,11 @@ function EvolucaoPageInner() {
   const [timeline, setTimeline] = useState<{ id: string; kind: string; title: string; detail: string | null; created_at: string }[]>([]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [perf, setPerf] = useState<any>(null);
+  // Fase 24 · thumb no cabeçalho do exercício selecionado (08 §5). Uma consulta por tela; flag desligada: inerte.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const perfExerciseIds = useMemo(() => ((perf?.exercises ?? []) as any[]).map((e) => String(e.exerciseId)), [perf]);
+  const motion = useExerciseMediaMap(perfExerciseIds);
+  const [demo, setDemo] = useState<DemoExercise | null>(null);
   const [perfDays, setPerfDays] = useState(90);
   const [perfEx, setPerfEx] = useState<string>('');
   useEffect(() => {
@@ -1053,8 +1061,11 @@ function EvolucaoPageInner() {
                 {perf.exercises.map((e:any) => <option key={e.exerciseId} value={e.exerciseId}>{e.name}</option>)}
               </select>
               <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <p className="text-base font-extrabold italic text-zinc-100">{sel.name}</p>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <ExerciseDemo exercise={{ id: sel.exerciseId, name: sel.name }} media={motion.map.get(sel.exerciseId) ?? []} variant="thumb" onOpen={() => setDemo({ id: sel.exerciseId, name: sel.name })} />
+                    <p className="truncate text-base font-extrabold italic text-zinc-100">{sel.name}</p>
+                  </span>
                   <span className={cn('text-[11px] font-bold', STATUS[ev.status].c)}>{STATUS[ev.status].l}</span>
                 </div>
                 {ev.current && ev.past ? (
@@ -1397,6 +1408,7 @@ function EvolucaoPageInner() {
           <WeightSheet open={weightSheetOpen} onOpenChange={setWeightSheetOpen} onSaved={() => { load(); }} />
         </>
       )}
+      <ExerciseDemoSheet open={!!demo} onOpenChange={(o) => { if (!o) setDemo(null); }} exercise={demo} media={demo ? motion.map.get(demo.id) ?? [] : undefined} />
     </div>
   );
 }

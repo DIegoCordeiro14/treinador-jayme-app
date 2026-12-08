@@ -1,6 +1,15 @@
 # Roadmap de implementação — Exercise Motion Engine
 
-Pré-requisito: aprovação do Cenário A (doc 00). Cada etapa só começa quando a anterior tiver critério de saída cumprido. Tudo atrás da flag `NEXT_PUBLIC_EXERCISE_MOTION` (padrão desligada).
+Pré-requisito: aprovação do Cenário A (doc 00).
+
+**Progresso em 2026-12-08** (ver doc 00 "Estado de entrega"):
+- Etapa 0: código e propostas prontos; falta o usuário aplicar `PROPOSAL_exercise_media.sql` e `PROPOSAL_exercise_taxonomy_fill.sql` e revisar as 38 classificações `media` do CSV 01a. Registro de fontes atualizado (Drive acessível pelo conector autorizado).
+- Etapa 1: **não iniciada** — compra e transcrição são decisões humanas.
+- Etapa 2: scripts de ingestão, revisão e cobertura prontos; aguardam mídia licenciada.
+- Etapa 3: componente, wrapper e integração entregues com a flag desligada; build, lint e testes verdes.
+- Etapa 4: service worker, gerenciador e tela offline entregues; medição em aparelhos pendente.
+- Etapa 5: não iniciada.
+ Cada etapa só começa quando a anterior tiver critério de saída cumprido. Tudo atrás da flag `NEXT_PUBLIC_EXERCISE_MOTION` (padrão desligada).
 
 ## Etapa 0 — Base de dados sem custo (pode começar antes da compra)
 

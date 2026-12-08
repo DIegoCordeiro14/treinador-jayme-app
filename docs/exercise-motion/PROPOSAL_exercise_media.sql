@@ -111,8 +111,10 @@
 --     and methodology_review_status = 'approved'
 --     and technical_review_status  = 'approved';
 
--- Checksum único por arquivo físico (evita duplicar o mesmo clipe em dois exercícios por engano).
--- create unique index exercise_media_checksum_idx on public.exercise_media (checksum) where is_active;
+-- Checksum único POR EXERCÍCIO (evita inserir o mesmo arquivo duas vezes no mesmo exercício).
+-- Não é único global de propósito: 05a §1.4 compartilha um clipe entre exercícios biomecanicamente
+-- iguais (ex.: Agachamento hack ↔ Hack Squat). O compartilhamento é uma linha por exercício, mesmo arquivo.
+-- create unique index exercise_media_checksum_idx on public.exercise_media (exercise_id, checksum) where is_active;
 
 -- ---------- Triggers -----------------------------------------------------------
 -- create or replace function public.exercise_media_touch() returns trigger language plpgsql as $$
@@ -125,7 +127,7 @@
 --   end if;
 --   -- nova versão aprovada aposenta a anterior do mesmo (exercício, ângulo, tipo)
 --   if new.methodology_review_status = 'approved' and new.technical_review_status = 'approved'
---      and (old is null or old.methodology_review_status <> 'approved' or old.technical_review_status <> 'approved') then
+--      and (tg_op = 'INSERT' or old.methodology_review_status <> 'approved' or old.technical_review_status <> 'approved') then
 --     update public.exercise_media
 --        set is_active = false, superseded_by = new.media_id, updated_at = now()
 --      where exercise_id = new.exercise_id and camera_angle = new.camera_angle

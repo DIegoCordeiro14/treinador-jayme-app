@@ -25,6 +25,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { AutoProgressionBanner } from "@/components/workout/auto-progression-banner";
 import { PlanActionsMenu } from "@/components/workout/plan-actions-menu";
 import { PlanExerciseRow } from "@/components/workout/plan-exercise-row";
+import { useExerciseMediaMap } from "@/components/exercise-motion/use-exercise-media";
 import { SwapExerciseSheet } from "@/components/workout/swap-exercise-sheet";
 import { PlanNameSheet } from "@/components/workout/plan-name-sheet";
 import {
@@ -57,6 +58,9 @@ export function PlanEditor({ plan, planId, library, reload, onGenerate, isGenera
   const [lastSession, setLastSession] = React.useState<string | null>(null);
   const [rirByWe, setRirByWe] = React.useState<Record<string, number>>({});
   const [expanded, setExpanded] = React.useState<string | null>(null);
+  // Fase 24 · uma consulta de mídia aprovada para todos os exercícios do plano (flag desligada = sem rede).
+  const motionIds = React.useMemo(() => (plan.workout_days ?? []).flatMap((d) => (d.workout_exercises ?? []).map((we) => we.exercise_id)), [plan.workout_days]);
+  const motionMedia = useExerciseMediaMap(motionIds);
   const [swap, setSwap] = React.useState<{ we: WorkoutExerciseWithExercise; dayId: string } | null>(null);
   const [nameSheet, setNameSheet] = React.useState<null | { kind: "plan" } | { kind: "day"; day: WorkoutDay } | { kind: "newDay" }>(null);
   // Arrastar para reordenar (pointer events na alça ≡). `over` é a posição de inserção (0..n).
@@ -366,6 +370,7 @@ export function PlanEditor({ plan, planId, library, reload, onGenerate, isGenera
                             total={ordered.length}
                             plannedRir={rirByWe[we.id] ?? null}
                             expanded={expanded === we.id}
+                            motionMedia={motionMedia.map.get(we.exercise_id) ?? []}
                             onToggle={() => setExpanded((cur) => (cur === we.id ? null : we.id))}
                             onSave={saveExercise(we)}
                             onSaveRir={saveRir(we)}

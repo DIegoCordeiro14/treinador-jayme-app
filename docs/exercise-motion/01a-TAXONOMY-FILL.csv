@@ -1,0 +1,135 @@
+id,name,muscle_group,movement_pattern,functional_family,primary_muscles,secondary_muscles,fonte,confianca,item_movekit
+8824120c-333f-41bf-9170-a6ace45f8823,Abdominal Crunch,abs,isolation,core,reto abdominal,,movekit,alta,Crunches
+e40c40d0-017c-421d-bb1c-c28733b9c9ca,Abdominal infra na máquina,abs,isolation,core,reto abdominal,oblíquos; flexores do quadril,manual,media,
+622a5215-61b2-407d-bcbd-6d42aed0a377,Abdominal na Máquina,abs,isolation,core,reto abdominal,,movekit,alta,Machine Crunch
+0b2b534d-e9fc-441f-a3a6-29745ce18ec4,Abdominal na Polia,abs,isolation,core,reto abdominal,,movekit,alta,Kneeling Cable Crunch
+c8294a95-adcc-4720-b062-a9b91deffa6b,Abdominal Oblíquo,abs,isolation,core,oblíquos,reto abdominal,movekit+manual,media,Bicycle Crunches
+add69208-b641-4184-827f-fec4308baace,Abdução de Quadril na Máquina,glutes,isolation,hip_abduction,glúteo médio; glúteo mínimo,reto abdominal,movekit,alta,Machine Hip Abduction
+e9e301be-93be-401f-b251-474f03337671,Abdução de quadril na polia,glutes,isolation,hip_abduction,glúteo médio; glúteo mínimo,reto abdominal; quadríceps,movekit,alta,Standing Cable Hip Abduction
+cc830a2d-4f75-4df1-b4b8-f03f7bee5891,Afundo / Avanço,legs,lunge,lunge,glúteo máximo; quadríceps,,movekit,media,Dumbbell Alternating Forward Lunge
+c56b11d4-aead-4f59-a405-a1ed779b7590,Agachamento,legs,squat,squat,quadríceps,glúteo máximo; isquiotibiais,movekit,alta,Barbell Squat
+18f89c5a-0a3a-4b14-accb-4cc2b3061c8c,Agachamento Búlgaro,legs,lunge,lunge,glúteo máximo; quadríceps,,movekit,alta,Dumbbell Bulgarian Split Squat
+57269e6c-131b-4ae9-b697-f52646d518e6,Agachamento búlgaro no smith,legs,lunge,lunge,quadríceps; glúteo máximo,isquiotibiais; adutores; gastrocnêmio; sóleo; reto abdominal,movekit,alta,Smith Machine Bulgarian Split Squat (rear foot on bench)
+907dd188-d2a2-4eda-859c-9c48300194ed,Agachamento Goblet,full_body,squat,squat,quadríceps,glúteo máximo; isquiotibiais; reto abdominal; gastrocnêmio; sóleo; adutores,movekit,alta,Kettlebell Goblet Squat
+b7dea55e-325c-47ce-a42b-3ea8188f77f1,Agachamento hack,legs,squat,squat,quadríceps,glúteo máximo; isquiotibiais; gastrocnêmio; sóleo; reto abdominal; adutores,movekit,alta,Machine Hack Squat
+db3bce5f-9c7f-41b7-bd4a-77e925decbb2,Agachamento no Smith Machine,legs,squat,squat,quadríceps,glúteo máximo; isquiotibiais; reto abdominal; gastrocnêmio; sóleo,movekit,alta,Smith Machine Squat
+dc7319da-9f6e-4c39-bba0-fa6bed54f79c,Agachamento pendular na máquina,legs,squat,squat,quadríceps,glúteo máximo; isquiotibiais; reto abdominal,movekit,alta,Pendulum Squat
+47f5fd03-b25b-4e72-bde3-8d9e42746f20,Agachamento Sumô,glutes,squat,squat_sumo,glúteo máximo; quadríceps; adutores,isquiotibiais; eretores da espinha,manual,media,
+024a1499-6c77-4a3c-8181-481faf5c7217,Barra Fixa,back,vertical_pull,vertical_pull,grande dorsal; redondo maior,bíceps braquial; trapézio,movekit,alta,Pull Ups
+0f618371-f034-4d1b-81f1-34539ae0f32a,Burpee,full_body,other,conditioning,quadríceps; peitoral maior; reto abdominal,glúteo máximo; tríceps braquial; deltoide anterior,movekit+manual,alta,Burpee
+93b4ac20-b6e2-4bd2-9c3a-0246bc62c186,Cadeira abdutora,legs,isolation,hip_abduction,glúteo médio; glúteo mínimo,reto abdominal,movekit,alta,Machine Hip Abduction
+6f0e8b70-34e7-47d2-99a7-ac252947ee90,Cadeira Adutora,legs,isolation,hip_adduction,adutores,,movekit,alta,Machine Hip Adduction
+e9ba9622-1861-4e8c-91ce-f21f0ae53724,Cadeira Extensora,legs,isolation,knee_extension,quadríceps,,movekit,alta,Machine Leg Extension
+fc0e0cb2-a810-4b6e-a1f2-f1393102d2ff,Cadeira Flexora,legs,isolation,knee_flexion,isquiotibiais,gastrocnêmio; sóleo,movekit,alta,Seated Leg Curl
+a8b6ea73-f26e-40e2-a030-ce2b635322a8,Cadeira flexora unilateral,legs,isolation,knee_flexion,isquiotibiais,gastrocnêmio,manual,media,
+0de6093a-0c22-47ab-af65-795e193e0b69,Coice de glúteo na polia,glutes,isolation,hip_extension_isolated,glúteo máximo,isquiotibiais,movekit,alta,Cable Kickback
+ea408309-a0c3-416d-9bb8-c4f927d747fd,Crossover,chest,isolation,horizontal_adduction,peitoral maior,deltoide anterior,movekit,alta,Cable Pec Fly
+3abda4f1-5e4c-4dff-a679-3ecf6d29bbdf,Crossover alto (polia),chest,isolation,horizontal_adduction,peitoral maior,deltoide anterior,movekit,alta,Cable High-to-Low Fly
+3a5237a3-db57-466c-8e3e-609af1ae6543,Crossover baixo (polia),chest,isolation,horizontal_adduction,peitoral maior,deltoide anterior,movekit,alta,Cable Low-to-High Fly
+2413fc8c-ed5c-4df5-a73f-31f47ffb5039,Crucifixo,chest,isolation,horizontal_adduction,peitoral maior,,movekit,alta,Dumbbell Chest Fly
+f68c95f0-85ac-40c1-8c81-4a05dbd8184e,Crucifixo Inverso,shoulders,isolation,scapular_rear_delt,deltoide posterior,romboides; trapézio,movekit+manual,media,Dumbbell Rear Delt Fly
+91188e03-e41b-4208-95ac-85d6d2d3eed2,Crucifixo inverso na polia,shoulders,isolation,scapular_rear_delt,deltoide posterior,romboides; trapézio,movekit+manual,alta,"Cable Rear Delt Fly (crossover, shoulder height)"
+84e622bc-7060-4b6e-b358-73db8809ec3f,Desenvolvimento Arnold,shoulders,vertical_push,vertical_push,deltoide anterior; deltoide lateral,tríceps braquial; trapézio; reto abdominal,movekit,alta,Arnold Press
+e58bc9af-8f6e-4c23-8587-f9f5b6cb439c,Desenvolvimento com Barra,shoulders,vertical_push,vertical_push,deltoide anterior; deltoide lateral,tríceps braquial,movekit,media,Barbell Overhead Press
+dcd9f0ae-4b6e-4fce-9568-0472fd9a51b7,Desenvolvimento com Halteres,shoulders,vertical_push,vertical_push,deltoide anterior; deltoide lateral,tríceps braquial,movekit,media,Dumbbell Seated Overhead Press
+1722b7f6-66a7-42c8-8742-4f4a3ffd7729,Desenvolvimento na Máquina,shoulders,vertical_push,vertical_push,deltoide anterior; deltoide lateral,tríceps braquial,movekit,alta,Selectorized Overhead Press Machine
+33ab2c84-5114-4008-82f0-be4a98c26735,Desenvolvimento no smith,shoulders,vertical_push,vertical_push,deltoide anterior; deltoide lateral,tríceps braquial; reto abdominal,movekit,media,Smith Machine Seated Overhead Press
+3bae3b7d-1d5f-4dee-ae0f-b89e767341c0,Desenvolvimento no Smith Machine,shoulders,vertical_push,vertical_push,deltoide anterior; deltoide lateral,tríceps braquial; reto abdominal,movekit,media,Smith Machine Seated Overhead Press
+116d6c2a-ac82-41e6-bcde-ceb5ad329b28,Elevação de Pernas,abs,isolation,core,reto abdominal; flexores do quadril,oblíquos,movekit+manual,media,"Lying Leg Raise, straight legs"
+0cd3e76a-755d-402c-ac37-339e92ca4506,Elevação Frontal,shoulders,isolation,shoulder_flexion,deltoide anterior,,movekit,alta,Dumbbell Front Raise
+cf511a07-e257-4b7f-899e-8b7d54732168,Elevação frontal na polia,shoulders,isolation,shoulder_flexion,deltoide anterior,trapézio; reto abdominal,movekit,alta,Cable Front Raise
+236af807-2e95-4f71-85e6-b2cd3f4c1a47,Elevação Lateral,shoulders,isolation,shoulder_abduction,deltoide lateral,,movekit,alta,Dumbbell Lateral Raise
+2c13229e-a230-41f4-8b4a-e89561b2eb84,Elevação Lateral na Máquina,shoulders,isolation,shoulder_abduction,deltoide lateral,,movekit,alta,Machine Lateral Raise
+8030fa7d-dc48-4f0b-bc67-225c295ff497,Elevação Lateral na Polia,shoulders,isolation,shoulder_abduction,deltoide lateral,trapézio; reto abdominal,movekit,media,Cable Low Single Arm Lateral Raise
+bef56adf-ce8a-4fd1-9081-0a5829e81ff2,Elevação Pélvica,glutes,hinge,hip_extension_bridge,glúteo máximo,isquiotibiais; reto abdominal,movekit,alta,Glute Bridge
+9c5e78d8-e05b-4c5e-be06-4b350d88074a,Elevação Pélvica na Máquina,glutes,hinge,hip_extension_bridge,glúteo máximo,isquiotibiais; adutores; reto abdominal,movekit,alta,Machine Hip Thrust
+175d0a49-2059-4686-9266-cbac858b04dd,Elevação pélvica no smith,glutes,hinge,hip_extension_bridge,glúteo máximo,isquiotibiais; reto abdominal,manual,media,
+7e96b531-7bfa-41cd-89a3-59610402a6b3,Encolhimento na Máquina,shoulders,isolation,scapular_elevation,trapézio,romboides; elevador da escápula,movekit+manual,media,Shrug on a standing calf raise machine
+1fccd2ea-111b-4ef2-ad55-1ceafbc09843,Face Pull,shoulders,horizontal_pull,scapular_rear_delt,deltoide posterior; romboides,trapézio; manguito rotador,movekit+manual,alta,Cable Rope Face Pulls
+185dcdda-0d55-4c56-8537-8dff2476baad,Farmer's Walk,forearms,other,conditioning,flexores do antebraço; trapézio,deltoide lateral; reto abdominal; oblíquos,movekit+manual,alta,Dumbbell Farmer Carry
+cf9c707f-e225-4cec-bcc9-c9e4e8a850ba,Flexão de Braço,chest,horizontal_push,horizontal_push,peitoral maior,deltoide anterior; tríceps braquial,movekit,alta,Push Up
+6103732f-97a4-4493-a7cb-a6596453c978,Glúteo Coice na Máquina,glutes,isolation,hip_extension_isolated,glúteo máximo,isquiotibiais,movekit,alta,Glute Kickback Machine
+6689d63c-891b-42ec-9e93-62f67e779d4a,Glúteo no Cabo (Kickback),glutes,isolation,hip_extension_isolated,glúteo máximo,isquiotibiais,movekit,alta,Cable Kickback
+b258070e-51ed-4d8e-aef3-eee85aedd738,Hack Squat,legs,squat,squat,quadríceps,glúteo máximo; isquiotibiais; gastrocnêmio; sóleo; reto abdominal; adutores,movekit,alta,Machine Hack Squat
+7bcfeecd-be39-4a02-85be-13519856c39a,Hip Thrust com Barra,glutes,hinge,hip_extension_bridge,glúteo máximo,isquiotibiais; reto abdominal,movekit,alta,Barbell Hip Thrust
+e629b518-83b1-46ec-886d-af9061b61631,Hip Thrust com Halter,glutes,hinge,hip_extension_bridge,glúteo máximo,isquiotibiais; reto abdominal,manual,media,
+ed7e7ce2-2282-4f4d-8c49-402b7832829e,Hiperextensão Lombar,back,hinge,spinal_extension,eretores da espinha,glúteo máximo; isquiotibiais,movekit+manual,alta,Back Extension
+f4e37418-153c-4b52-8e93-8642b03159bc,Kettlebell Swing,full_body,hinge,conditioning,glúteo máximo; isquiotibiais,eretores da espinha; reto abdominal; deltoide anterior,movekit+manual,alta,Kettlebell Swing
+34488fc2-8f09-490a-a6ee-5bbc6359ee3c,Leg Curl em Pé,legs,isolation,knee_flexion,isquiotibiais,gastrocnêmio,manual,media,
+81fac868-6f59-4b20-b28c-32f38595011c,Leg Press 45°,legs,squat,squat,glúteo máximo; quadríceps,,movekit,alta,Machine Leg Press
+8875c0df-779e-43a8-883d-df837277890d,Leg Press Horizontal,legs,squat,squat,quadríceps; glúteo máximo,,movekit,alta,Machine Horizontal Leg Press
+cdb86b25-06d0-4f86-a691-3f8f8131482f,Leg press unilateral,legs,squat,squat,quadríceps; glúteo máximo,isquiotibiais; gastrocnêmio,movekit+manual,alta,Single-Leg 45° Leg Press
+7e9453ac-70e8-4c9c-9d39-37330c8e94f6,Levantamento Terra,back,hinge,hinge_deadlift,glúteo máximo; isquiotibiais; eretores da espinha,quadríceps; trapézio; flexores do antebraço; reto abdominal,movekit+manual,alta,Barbell Deadlift
+5586c5ab-3676-4579-94c6-325ef0cb6070,Levantamento Terra Romeno,full_body,hinge,hinge_posterior,isquiotibiais; glúteo máximo,eretores da espinha; trapézio; flexores do antebraço,movekit+manual,alta,Barbell Romanian Deadlift
+ed1739b3-6cb0-430a-aaa1-1c8a08182ef0,Mergulho nas Paralelas,triceps,horizontal_push,elbow_extension,peitoral maior; tríceps braquial,deltoide anterior,movekit+manual,alta,Parallel Bar Dips
+25a95240-0e7e-4929-b205-f034103bf8be,Mesa Flexora,legs,isolation,knee_flexion,isquiotibiais,gastrocnêmio; sóleo; glúteo máximo,movekit,alta,Lying Leg Curl
+028dddc2-18ad-4055-97fe-aee1b773c6fa,Oblíquo na Polia,abs,isolation,core,oblíquos,reto abdominal,movekit+manual,media,Cable Wood Chopper
+5e14db5e-a599-4fd6-8400-57435a9a692e,Panturrilha em Pé,calves,isolation,ankle_plantar_flexion,gastrocnêmio; sóleo,,movekit,alta,Standing Calf Raise (Machine)
+e97a2857-2b53-4afa-b61c-adf66a654fcc,Panturrilha em Pé com Halteres,calves,isolation,ankle_plantar_flexion,gastrocnêmio; sóleo,,manual,media,
+67d8cac2-bc86-4ba7-8465-b44b31b17875,Panturrilha no Leg Press,calves,isolation,ankle_plantar_flexion,gastrocnêmio; sóleo,,movekit,alta,Leg Press Calf Raise
+48394c94-de6f-4d15-8b29-00826c277e88,Panturrilha no smith,calves,isolation,ankle_plantar_flexion,gastrocnêmio; sóleo,,movekit,alta,Smith Machine Calf Raise
+51bd7d60-8a24-4191-adf2-ea5b6e4186f7,Panturrilha Sentado,calves,isolation,ankle_plantar_flexion,sóleo; gastrocnêmio,,movekit,alta,Machine Seated Calf Raise
+b8daabae-34e4-402d-9a17-67b8c50e1c44,Panturrilha Unilateral,calves,isolation,ankle_plantar_flexion,gastrocnêmio; sóleo,,movekit,media,Single-Leg Standing Calf Raise
+8a476487-ffb4-4e7e-b197-c026fcfa3a61,Passada no smith,legs,lunge,lunge,quadríceps; glúteo máximo,isquiotibiais; adutores,manual,media,
+49febb82-04fd-413d-a3f7-1f02a194f94a,Prancha,abs,stability,core,reto abdominal; oblíquos,transverso do abdome; deltoide anterior; glúteo máximo,movekit+manual,alta,Front Plank on Elbows
+a837fc45-3fcb-4c64-b8fc-04a4c9f6ee49,Pull down na corda,back,vertical_pull,vertical_pull,grande dorsal,redondo maior; tríceps braquial; deltoide posterior,movekit+manual,media,Straight Arm Rope Pulldown (Light)
+f82c8ade-98db-4cf7-a125-4d6e2aaa6629,Pullover na Máquina,back,vertical_pull,shoulder_extension_lat,grande dorsal,peitoral maior; tríceps braquial; redondo maior,movekit+manual,alta,Machine Lat Pullover
+32f18598-589e-4893-8140-787bb861b91b,Puxada Aberta,back,vertical_pull,vertical_pull,grande dorsal; redondo maior,bíceps braquial; deltoide anterior; trapézio; reto abdominal; flexores do antebraço,movekit,alta,Wide-Grip Lat Pulldown
+7d87cc5e-6691-420e-b051-a0400ffe8e12,Puxada com triângulo (pegada neutra),back,vertical_pull,vertical_pull,grande dorsal; redondo maior,bíceps braquial; braquial; trapézio; deltoide anterior,movekit,alta,Neutral-Grip Lat Pulldown
+8e09f8be-ecb8-47f2-9b6a-ee9b0b658886,Puxada Frontal,back,vertical_pull,vertical_pull,grande dorsal; redondo maior,bíceps braquial; trapézio; deltoide anterior; reto abdominal; flexores do antebraço,movekit,alta,Lat Pulldown
+4e4cc721-84b8-4672-9302-288235ffffa1,Puxada na Máquina Convergente,back,vertical_pull,vertical_pull,grande dorsal; redondo maior,bíceps braquial; deltoide anterior,movekit,media,Lever Lateral Wide Pulldown
+21e7b407-79e5-41c5-9d2f-a58a8a65c200,Puxada neutra na máquina,back,vertical_pull,vertical_pull,grande dorsal; redondo maior,deltoide anterior; bíceps braquial; braquial; trapézio,movekit,media,Hammer Strength High Row
+725a8c87-9d3e-4036-b2c7-cc21ca44625a,Puxada Supinada,back,vertical_pull,vertical_pull,grande dorsal; redondo maior,bíceps braquial; trapézio; romboides,manual,media,
+b1103268-ebdd-4436-a38f-bb1784c7cd17,Remada alta na polia,shoulders,horizontal_pull,scapular_rear_delt,trapézio; deltoide lateral,bíceps braquial; deltoide posterior,movekit+manual,alta,Cable Upright Row
+00b03d5d-c9f2-4599-9b57-e1fe9a839dc8,Remada Baixa Articulada,back,horizontal_pull,horizontal_pull,grande dorsal; romboides; trapézio,deltoide anterior; bíceps braquial,movekit,media,Hammer Strength Iso-Lateral Row
+5a5fe25e-9a3f-4bca-821e-c3ced0af6b12,Remada Baixa na Polia,back,horizontal_pull,horizontal_pull,grande dorsal; romboides; trapézio,bíceps braquial,movekit,alta,Machine Seated Cable Row
+a0bce9c9-a022-4e6a-ba68-93d27871c130,Remada cavalinho (T-bar),back,horizontal_pull,horizontal_pull,grande dorsal; romboides; trapézio,,movekit,alta,Machine Plate Loaded T Bar Row
+e667b281-998c-4d96-833f-0f3d8a21f33b,Remada Cavalinho / Remada T,back,horizontal_pull,horizontal_pull,grande dorsal; romboides; trapézio,bíceps braquial,movekit,alta,Landmine T Bar Rows
+0ce70eee-73ad-4ef6-b9dd-fe754c4d3872,Remada Curvada,back,horizontal_pull,horizontal_pull,grande dorsal; romboides; trapézio,bíceps braquial,movekit,alta,Barbell Bent Over Row
+e971e042-dd60-47b8-bd91-18d23fa2eab2,Remada Sentada na Máquina,back,horizontal_pull,horizontal_pull,grande dorsal; romboides; trapézio,bíceps braquial; deltoide anterior,movekit,media,Machine Neutral Row
+1ce6ff98-ccef-414d-b930-cd9f99c8d04b,Remada Unilateral com Halter,back,horizontal_pull,horizontal_pull,grande dorsal; romboides; trapézio,bíceps braquial,movekit,alta,Dumbbell Single Arm Row
+4f730907-1aec-4944-a962-1e30b047ce2f,Remada unilateral na máquina,back,horizontal_pull,horizontal_pull,grande dorsal; romboides; trapézio,bíceps braquial; deltoide anterior,movekit,alta,Single-Arm Hammer Strength Iso-Lateral Row
+dad01d73-16d9-480b-b4a2-40c07b73b9cb,Roda Abdominal,abs,isolation,core,reto abdominal,oblíquos; grande dorsal; tríceps braquial,manual,media,
+7d641048-2ad8-4eec-a986-98e5f5a58d4c,Rosca Alternada,biceps,isolation,elbow_flexion,bíceps braquial,flexores do antebraço,movekit,media,Dumbbell Curl
+472a4859-b1f5-4a1d-9f2c-b0532d87e740,Rosca Concentrada,biceps,isolation,elbow_flexion,bíceps braquial,,movekit,alta,Dumbbell Concentration Curl
+1663d932-f23c-45ae-a845-6a2977c8e69c,Rosca concentrada na polia,biceps,isolation,elbow_flexion,bíceps braquial,braquial,manual,media,
+7cf0bc1d-a6c2-491f-b8b2-ccc4a46f5a74,Rosca de Punho,forearms,isolation,wrist,flexores do antebraço,,movekit,alta,Barbell Wrist Curl
+d2deb415-d5b7-4230-96a2-10292395a525,Rosca de punho na polia,forearms,isolation,wrist,flexores do antebraço,,movekit,alta,Cable Wrist Curl
+68f4cc81-a4d7-4df6-9677-d92c4890b73b,Rosca de Punho Reversa,forearms,isolation,wrist,extensores do antebraço,,manual,media,
+8603cfee-d55b-4f5a-933e-a4c183a7c6f8,Rosca Direta,biceps,isolation,elbow_flexion,bíceps braquial,flexores do antebraço,movekit,alta,Barbell Curl
+778ce37b-7495-4bad-8381-03780ff3db66,Rosca Direta na Máquina,biceps,isolation,elbow_flexion,bíceps braquial,flexores do antebraço,movekit,media,Machine Preacher Curl
+7a6ea803-69b5-4c77-88f5-a699e5a6a130,Rosca Inclinada,biceps,isolation,elbow_flexion,bíceps braquial,,movekit,alta,Dumbbell Incline Curl
+68c7ca0e-fb03-4ce3-ad19-0175d2b801a0,Rosca Inversa,forearms,isolation,elbow_flexion_pronated,braquiorradial; extensores do antebraço,bíceps braquial; braquial,movekit+manual,alta,Reverse Grip Barbell Curl
+d1da77ad-5eb3-4225-8efd-b6c6da6ff201,Rosca Martelo,biceps,isolation,elbow_flexion,bíceps braquial; braquial,flexores do antebraço,movekit,alta,Dumbbell Hammer Curl
+a95aa760-46ca-4a3d-aac3-b3c9d36dff95,Rosca martelo na corda,biceps,isolation,elbow_flexion,bíceps braquial; braquial,flexores do antebraço,movekit,alta,Cable Rope Hammer Curl
+d91d4bfc-ae7d-40b8-a475-22536644cf84,Rosca na Polia,biceps,isolation,elbow_flexion,bíceps braquial,,movekit,alta,Cable Bar Curl
+93c5a25a-5f3b-4c53-a41c-0131f938a498,Rosca no cabo unilateral,biceps,isolation,elbow_flexion,bíceps braquial,flexores do antebraço,manual,media,
+b111b3fd-0285-40ae-9854-994e8054c29e,Rosca Scott,biceps,isolation,elbow_flexion,bíceps braquial,flexores do antebraço,movekit,alta,Machine Preacher Curl
+c8dd999d-05a2-4e10-88d1-ab418bdf76fc,Rosca Scott na Máquina,biceps,isolation,elbow_flexion,bíceps braquial,flexores do antebraço,movekit,alta,Machine Preacher Curl
+035edcb4-88bc-4cf8-bf5e-04186041654e,Rotação de tronco na máquina,abs,isolation,core,oblíquos,reto abdominal,movekit+manual,alta,Selectorized Torso Rotation Machine
+15cb302d-5523-47a3-9944-815dced2a831,Stiff,legs,hinge,hinge_posterior,glúteo máximo; isquiotibiais,reto abdominal; eretores da espinha,movekit,alta,Barbell Stiff Leg Deadlifts
+711f869b-a723-427b-bc59-19abb3227b51,Stiff com Halteres,legs,hinge,hinge_posterior,isquiotibiais,glúteo máximo; eretores da espinha; gastrocnêmio; sóleo; flexores do antebraço,movekit,alta,Stiff-Legged Dumbbell Deadlift
+0ac4a07e-8048-4389-b2b5-75b5c628c2df,Stiff no smith,legs,hinge,hinge_posterior,isquiotibiais; glúteo máximo,eretores da espinha,manual,media,
+b529a8d5-3e92-4f0e-8eb7-0583b26fb9dd,Supino convergente na máquina,chest,horizontal_push,horizontal_push,peitoral maior,tríceps braquial; deltoide anterior,movekit,media,Iso-Lateral Bench Press (Hammer Strength)
+a7d79577-baac-4500-8a43-d11b43dc2d28,Supino Declinado,chest,horizontal_push,horizontal_push,peitoral maior,tríceps braquial; deltoide anterior,movekit,alta,Decline Barbell Bench Press
+51407e95-668a-4a44-b1d0-f8a45f3cca1f,Supino declinado na máquina,chest,horizontal_push,horizontal_push,peitoral maior,tríceps braquial; deltoide anterior,movekit,alta,Decline Machine Chest Press
+19467789-c28b-4032-8131-54001da7ab1e,Supino Fechado,triceps,horizontal_push,elbow_extension,tríceps braquial; peitoral maior,deltoide anterior,movekit+manual,alta,Barbell Close Grip Bench Press
+a132bb63-1745-4a33-a3e5-441b968f0c36,Supino Inclinado,chest,horizontal_push,horizontal_push,peitoral maior,deltoide anterior; tríceps braquial,movekit,alta,Barbell Incline Bench Press
+40c5f39e-17eb-459f-9d7b-3455514df8df,Supino Inclinado com Halteres,chest,horizontal_push,horizontal_push,peitoral maior,deltoide anterior; tríceps braquial,movekit,alta,Dumbbell Incline Bench Press
+83f09986-be29-4226-8f4e-78623958e3c3,Supino Inclinado na Máquina,chest,horizontal_push,horizontal_push,peitoral maior,deltoide anterior; tríceps braquial,movekit,alta,Incline Machine Chest Press
+9fc68894-87d5-4bb2-b4e4-3ecc0e432332,Supino Reto,chest,horizontal_push,horizontal_push,peitoral maior,tríceps braquial; deltoide anterior,movekit,alta,Barbell Bench Press
+5ef90296-9da0-4cde-b80d-2a95f60f0462,Supino Reto com Halteres,chest,horizontal_push,horizontal_push,peitoral maior,tríceps braquial; deltoide anterior,movekit,alta,Dumbbell Bench Press
+fbbe893f-119e-4815-b660-64593fc2f697,Supino Reto na Máquina,chest,horizontal_push,horizontal_push,peitoral maior,tríceps braquial; deltoide anterior,movekit,alta,Machine Chest Press
+61bacf3b-eea1-4531-91af-a5309e8c0503,Tríceps Coice,triceps,isolation,elbow_extension,tríceps braquial,,movekit,alta,Dumbbell Tricep Kickback
+35a1069c-37c0-4f2a-8df4-08b1fec089cf,Tríceps coice na polia,triceps,isolation,elbow_extension,tríceps braquial,,movekit,alta,Cable Tricep Kickback
+e56e09ba-5cb5-4957-afea-ef3375c2da4b,Tríceps Corda,triceps,isolation,elbow_extension,tríceps braquial,,movekit,alta,Cable Rope Pushdown
+2d9c78d1-ac4d-42f0-a1b2-9e6a9c2c2f2f,Tríceps Francês,triceps,isolation,elbow_extension,tríceps braquial,,movekit,media,Dumbbell Seated Overhead Tricep Extension
+f98d83f7-ce0d-481e-865a-49823d15ec99,Tríceps francês na polia,triceps,isolation,elbow_extension,tríceps braquial,reto abdominal,movekit,media,Cable Rope Overhead Tricep Extension
+d9dd6e20-be6d-4ac0-9f7b-7b4c348b72ab,Tríceps Mergulho na Máquina,triceps,horizontal_push,elbow_extension,tríceps braquial,peitoral maior; deltoide anterior,movekit+manual,alta,Machine Dips
+5f864e64-31cd-420a-a60b-584c89f50564,Tríceps na Máquina,triceps,isolation,elbow_extension,tríceps braquial,,movekit,alta,Machine Tricep Extension
+a8b8eb4f-e482-4941-934c-d3b420b75b6b,Tríceps Pulley com Barra Reta,triceps,isolation,elbow_extension,tríceps braquial,,movekit,alta,Cable Bar Pushdown
+08a1b2cf-d894-4f86-be8a-6aa73c4143a6,Tríceps Testa,triceps,isolation,elbow_extension,tríceps braquial,,movekit,alta,Barbell Skullcrusher
+64c57b03-64c8-4a1e-a2fc-e867feaa7f83,Tríceps testa na polia,triceps,isolation,elbow_extension,tríceps braquial,,manual,media,
+6ec90a44-8ed1-48c5-b2cd-b5ee951135f3,Tríceps unilateral na polia,triceps,isolation,elbow_extension,tríceps braquial,,movekit,media,Cable Single Arm Rope Pushdown
+2ee45ae0-1af0-49a9-9402-58416546af2e,Voador / Pec Deck,chest,isolation,horizontal_adduction,peitoral maior,deltoide anterior,movekit,alta,Machine Pec Fly
+ed073475-fd6b-4be5-9cce-2a7fd952d984,Voador Inverso na Máquina,shoulders,isolation,scapular_rear_delt,deltoide posterior,romboides; trapézio,movekit+manual,alta,Reverse Pec Deck

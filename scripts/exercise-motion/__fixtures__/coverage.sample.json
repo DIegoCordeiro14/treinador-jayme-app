@@ -1,0 +1,28 @@
+{
+  "exercises": [
+    { "id": "8824120c-333f-41bf-9170-a6ace45f8823", "name": "Abdominal Crunch", "youtube_url": "https://www.youtube.com/watch?v=Xyd_fa5zoEU", "is_public": true, "motion_disabled": false },
+    { "id": "e40c40d0-017c-421d-bb1c-c28733b9c9ca", "name": "Abdominal infra na máquina", "youtube_url": null, "is_public": true, "motion_disabled": false },
+    { "id": "622a5215-61b2-407d-bcbd-6d42aed0a377", "name": "Abdominal na Máquina", "youtube_url": "https://www.youtube.com/watch?v=abcdefghijk", "is_public": true, "motion_disabled": true }
+  ],
+  "media": [
+    { "media_id": "11111111-1111-4111-8111-111111111111", "exercise_id": "8824120c-333f-41bf-9170-a6ace45f8823", "media_type": "video_mp4", "camera_angle": "front",
+      "media_url": "https://udetswmnejfqtetvjpjz.supabase.co/storage/v1/object/public/exercise-media/ex/8824120c-333f-41bf-9170-a6ace45f8823/front/v1-3f9a1c2b.mp4",
+      "thumbnail_url": "https://udetswmnejfqtetvjpjz.supabase.co/storage/v1/object/public/exercise-media/ex/8824120c-333f-41bf-9170-a6ace45f8823/front/v1-7d1e55aa.thumb.webp",
+      "poster_url": "https://udetswmnejfqtetvjpjz.supabase.co/storage/v1/object/public/exercise-media/ex/8824120c-333f-41bf-9170-a6ace45f8823/front/v1-c0ffee12.poster.webp",
+      "duration_ms": 3200, "file_size": 214532, "resolution_w": 854, "resolution_h": 480, "fps": 24, "mime_type": "video/mp4",
+      "primary_muscles": ["reto abdominal"], "secondary_muscles": [], "alt_text": "Atleta deitado flexiona o tronco e volta controlado.",
+      "source": "licensed_vendor", "license": "Vendor-Contract-2026-12", "attribution": null, "attribution_required": false, "offline_allowed": true,
+      "version": 1, "checksum": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa3f9a1c2b", "updated_at": "2026-12-08T00:00:00Z" },
+    { "media_id": "22222222-2222-4222-8222-222222222222", "exercise_id": "8824120c-333f-41bf-9170-a6ace45f8823", "media_type": "poster", "camera_angle": "front",
+      "media_url": "https://udetswmnejfqtetvjpjz.supabase.co/storage/v1/object/public/exercise-media/ex/8824120c-333f-41bf-9170-a6ace45f8823/front/v1-c0ffee12.poster.webp",
+      "thumbnail_url": "https://udetswmnejfqtetvjpjz.supabase.co/storage/v1/object/public/exercise-media/ex/8824120c-333f-41bf-9170-a6ace45f8823/front/v1-7d1e55aa.thumb.webp",
+      "poster_url": null, "duration_ms": null, "file_size": 45000, "resolution_w": 854, "resolution_h": 480, "fps": null, "mime_type": "image/webp",
+      "primary_muscles": [], "secondary_muscles": [], "alt_text": "Posição inicial do crunch.", "source": "licensed_vendor", "license": "Vendor-Contract-2026-12",
+      "attribution": null, "attribution_required": false, "offline_allowed": true, "version": 1, "checksum": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbc0ffee12", "updated_at": "2026-12-08T00:00:00Z" },
+    { "media_id": "33333333-3333-4333-8333-333333333333", "exercise_id": "8824120c-333f-41bf-9170-a6ace45f8823", "media_type": "thumbnail", "camera_angle": "front",
+      "media_url": "https://udetswmnejfqtetvjpjz.supabase.co/storage/v1/object/public/exercise-media/ex/8824120c-333f-41bf-9170-a6ace45f8823/front/v1-7d1e55aa.thumb.webp",
+      "thumbnail_url": null, "poster_url": null, "duration_ms": null, "file_size": 8000, "resolution_w": 240, "resolution_h": 135, "fps": null, "mime_type": "image/webp",
+      "primary_muscles": [], "secondary_muscles": [], "alt_text": "Miniatura do crunch.", "source": "licensed_vendor", "license": "Vendor-Contract-2026-12",
+      "attribution": null, "attribution_required": false, "offline_allowed": true, "version": 1, "checksum": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccc7d1e55aa", "updated_at": "2026-12-08T00:00:00Z" }
+  ]
+}

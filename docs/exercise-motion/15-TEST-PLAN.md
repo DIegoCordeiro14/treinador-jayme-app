@@ -154,3 +154,29 @@ Também proposto: `scripts/exercise-motion/check-no-youtube-regression.ts` — c
 | Rollback | Desligar flag e redeploy | — | volta ao baseline em todas as telas | idem | E2E-12 |
 
 Critério de saída da fase de implementação: todos os E2E verdes em desktop e Pixel 7 emulado; matriz manual executada nos três aparelhos de 13 §4.1; `check-coverage.ts --min=0` verde.
+
+---
+
+## 5. Resultados da etapa 2 (2026-12-08)
+
+Implementado e executado neste repositório (flag `NEXT_PUBLIC_EXERCISE_MOTION` desligada em produção):
+
+| Suíte | Arquivo | Casos | Resultado |
+|---|---|---|---|
+| Flag | `src/lib/exercise-motion/__tests__/motion-flag.test.ts` | ausente/vazia → off; lista branca; valores errados → off | verde |
+| URL de mídia | `media-url.test.ts` | https, host, bucket, padrão `v{n}-{sha8}`, extensão × tipo, checksum, rota do SW | verde |
+| Metadados | `media-metadata.test.ts` | duração, tamanho, atribuição, alt_text, poster/thumb obrigatórios, agrupamento descarta inválidas | verde |
+| Seleção | `media-select.test.ts` | mp4 > webm > webp > poster; `canPlayType`; cadeia após falha; ângulo inicial; thumb | verde |
+| Fallback | `pick-demo.test.ts` | flag off; sem mídia; `motion_disabled`; só poster com/sem YouTube; mp4 | verde |
+| Reduced motion | `reduced-motion.test.ts` | media query, preferência do app, `saveData`, `autoplay={false}` | verde |
+| Um loop por vez | `list-controller.test.ts` | ativar B pausa A; histerese 300 ms; toque vence visibilidade; remoção | verde |
+| Cache offline | `motion-cache.test.ts` | só `offline_allowed`; teto + LRU por prioridade; pausa em flush/GPS; Wi-Fi/celular/desconhecido; quota | verde |
+| Rota do SW | `sw-motion-route.test.ts` | `Range` → 206/416; texto do `sw.js` contém cache, prefixo e regras `/api`, `/app` | verde |
+| Contrato do wrapper | `exercise-demo-contract.test.ts` | import dinâmico; `pickDemo`; thumb sem mídia = nada; query só com flag | verde |
+| Scripts | `scripts/exercise-motion/__tests__/lib.test.ts` | cobertura, falhas, sidecar, fila de revisão, SQL de aprovação | verde |
+
+`npm test`: 12 suítes, 95 testes, 0 falhas (inclui a suíte pré-existente de progressão).
+
+**Playwright** (`e2e/exercise-motion.spec.ts`, `npm run e2e:motion`): E2E-01, 02, 03, 04, 05 (parcial: exige treino na conta de teste), 06, 07, 08, 09, 10, 12 e 13 escritos com interceptação da view `exercise_media_approved` e do bucket (fixtures sintéticas em `e2e/fixtures/exercise-motion/`, mp4 de 2 s gerado com ffmpeg, 3,5 KB). **Não executados**: exigem `E2E_EMAIL`/`E2E_PASSWORD` e um ambiente com `NEXT_PUBLIC_EXERCISE_MOTION=1`. E2E-11 (offline com cache), E2E-14 (técnica avançada) e E2E-15 (descanso + próximo) ficam para a próxima rodada, quando houver mídia aprovada real.
+
+**Não medido** (depende de aparelho e de mídia real): protocolo de performance do doc 13, matriz manual §4, TalkBack.

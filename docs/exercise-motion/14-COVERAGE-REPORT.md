@@ -52,3 +52,17 @@ Só por padrão de movimento: Agachamento Sumô com barra, Hip Thrust com Halter
 ## Critério de "completo" (bloco 96 e 100)
 
 A cobertura só é completa quando **cada um dos 134** tiver animação correta, disponível, licenciada e com as duas revisões aprovadas. Pelo desenho (doc 08 e 18), a flag só é ligada globalmente quando o script `check-coverage --strict` passar; antes disso, ela pode ser ligada por exercício aprovado, e os demais continuam com o comportamento atual. Nenhum exercício será removido para inflar a cobertura.
+
+## Medição automatizada (etapa 2, 2026-12-08)
+
+`npm run motion:coverage` (somente leitura, banco de produção):
+
+```
+Exercícios ativos ..... 134
+Cobertos .............. 0 (0.0 %)
+Sem mídia aprovada .... 134  (YouTube: 128, só texto: 6)
+Nota: coluna exercises.motion_disabled ausente (PROPOSAL não aplicado)
+Nota: view exercise_media_approved indisponível → cobertura 0 — aplicar PROPOSAL_exercise_media.sql
+```
+
+A cobertura só sai de zero depois de: aplicar `PROPOSAL_exercise_media.sql`, comprar a licença (doc 16 etapa 1), rodar `ingest.ts` e aprovar cada mídia nas duas revisões. O script passa a ser a fonte deste relatório a partir daqui.

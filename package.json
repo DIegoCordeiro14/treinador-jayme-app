@@ -32,7 +32,8 @@
     "test:multisport-coach": "npx tsx scripts/test-multisport-coach.ts",
     "test:food-search": "npx tsx scripts/test-food-search.ts",
     "test:multisport-strava": "npx tsx scripts/test-multisport-strava.ts",
-    "e2e:multisport": "npx playwright test --config playwright.config.ts",
+    "e2e:multisport": "npx playwright test --config playwright.config.ts e2e/multisport.spec.ts",
+    "e2e:motion": "npx playwright test --config playwright.config.ts e2e/exercise-motion.spec.ts",
     "test:multisport": "npm run -s test:multisport-catalog && npm run -s test:multisport-load && npm run -s test:multisport-calendar && npm run -s test:multisport-import && npm run -s test:multisport-engines && npm run -s test:multisport-unified-calendar && npm run -s test:multisport-coach && npm run -s test:multisport-strava",
     "multisport:backfill-sql": "npx tsx scripts/multisport/backfill-modality.ts --sql",
     "audit:multisport": "npx tsx scripts/methodology-audit/multisport/run-all.ts",
@@ -149,7 +150,10 @@
     "test:nv3-invariants": "npx tsx scripts/nutrition/test-nutrition-invariants.ts",
     "audit:foods-quality": "npx tsx scripts/nutrition/audit-foods-quality.ts",
     "test:vision-contract": "npx tsx scripts/nutrition/test-vision-contract.ts",
-    "test:portion-engine": "npx tsx scripts/nutrition/test-portion-engine.ts"
+    "test:portion-engine": "npx tsx scripts/nutrition/test-portion-engine.ts",
+    "motion:coverage": "npx tsx scripts/exercise-motion/check-coverage.ts",
+    "motion:ingest": "npx tsx scripts/exercise-motion/ingest.ts",
+    "motion:review": "npx tsx scripts/exercise-motion/review-queue.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.27.0",
