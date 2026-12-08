@@ -16,7 +16,7 @@ const RAW: Record<number, string | undefined> = {
 };
 
 /** Ondas aprovadas pelo dono do produto (29 §0, 2026-12-08) e já entregues no código. */
-const DEFAULT_ON = new Set<number>([1, 2, 3, 4]);
+const DEFAULT_ON = new Set<number>([1, 2, 3, 4, 5, 6, 7]);
 
 export function uxWave(n: 1 | 2 | 3 | 4 | 5 | 6 | 7): boolean {
   const v = RAW[n];

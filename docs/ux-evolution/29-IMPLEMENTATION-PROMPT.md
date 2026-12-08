@@ -17,7 +17,7 @@ Você vai implementar a **UX Evolution V1.0 do Coach EDN** (repositório `C:\Coa
 - [x] Onda 4 (calendário, atividade única, Dispositivos) · [x] `performed_at` obrigatório · [x] desconectar Strava · [x] editar/pausar série na UI
 - [x] Onda 5 (nutrição, metas, peso) · [x] precedência de peso por data e hora · [x] validade da TMB da bio (N dias = 30) · [x] recálculo via `pendingTargets` com confirmação · [x] histórico de peso sem upsert · [x] meta editável/pausável com faixa segura · [x] refeição retroativa · [x] edição no histórico de 7 dias · [x] recentes/favoritos (onde: lista local no aparelho, sem tabela nova)
 - [x] Onda 6 (Coach e Evolução) · [x] ações `log_weight` e `adjust_nutrition_target` · [x] persistência de propostas · [x] aposentar `/api/apply-action` · [x] escrita em `recovery_logs`
-- [x] Onda 7 (onboarding, offline, Android) · [x] rota `/auth/callback` · [x] XP no servidor · [ ] APK/OTA (data: a definir — publicação continua exigindo autorização explícita)
+- [x] Onda 7 (onboarding, offline, Android) · [x] rota `/auth/callback` · [x] XP no servidor · [ ] APK/OTA (data: a definir — publicação continua exigindo autorização explícita). Migrações 3, 5, 6 e 7 aplicadas pelo dono em 2026-12-08; ondas 1–7 ligadas por padrão.
 
 > Aprovação dada pelo dono do produto em 2026-12-08 ("pode liberar"), registrada aqui pela sessão que implementa. Onde o §0 pedia um valor, foi adotado o padrão indicado (TMB da bio válida por 30 dias; recentes/favoritos em lista local). Migrações saem como `PROPOSAL_*.sql` para o dono aplicar; push autorizado em 2026-12-08.
 
