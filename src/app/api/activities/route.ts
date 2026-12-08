@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { closePastPlanned, loadWindow, reconcileRealized } from '@/lib/sports/calendar-io';
 import { modalityOfRow } from '@/lib/sports/activity-load';
 import { loadMultisportColumns } from '@/lib/sports/persist';
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 export const runtime = 'nodejs';
 export const maxDuration = 15;
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest) {
         realized = { id, table, modalityId: modalityOfRow(c, m), startAt: c.performed_at ?? c.created_at, durationMin: c.duration_min ?? null, sourceTitle: m?.source_title ?? null };
       }
     } else {
-      const { data: w } = await supabase.from('workout_sessions').select('id, started_at, duration_seconds').eq('id', id).eq('user_id', user.id).maybeSingle();
+      const { data: w } = await applySessionTrashFilter(supabase.from('workout_sessions').select('id, started_at, duration_seconds')).eq('id', id).eq('user_id', user.id).maybeSingle();
       if (w) realized = { id, table, modalityId: 'strength.gym', startAt: w.started_at, durationMin: w.duration_seconds ? Math.round(w.duration_seconds / 60) : null };
     }
     if (!realized) return Response.json({ error: 'Atividade não encontrada' }, { status: 404 });

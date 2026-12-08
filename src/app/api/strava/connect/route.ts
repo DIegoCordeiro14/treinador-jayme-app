@@ -16,9 +16,11 @@ export async function GET(req: NextRequest) {
   if (!stravaConfigured()) {
     return wantsJson
       ? Response.json({ error: 'A conexão com o Strava ainda não está disponível neste app.', code: 'NOT_CONFIGURED' }, { status: 503 })
-      : Response.redirect(`${origin}/app/cardio?strava=nao_configurado`, 302);
+      : Response.redirect(`${origin}/app/${req.nextUrl.searchParams.get('back') === 'dispositivos' ? 'dispositivos' : 'cardio'}?strava=nao_configurado`, 302);
   }
-  const state = Buffer.from(JSON.stringify({ u: user.id, t: Date.now() })).toString('base64url');
+  // Onda 4 (CW-02): `?back=dispositivos` faz o retorno do OAuth cair em /app/dispositivos em vez do Cardio.
+  const back = req.nextUrl.searchParams.get('back') === 'dispositivos' ? 'dispositivos' : 'cardio';
+  const state = Buffer.from(JSON.stringify({ u: user.id, t: Date.now(), b: back })).toString('base64url');
   const url = stravaAuthorizeUrl(process.env.STRAVA_CLIENT_ID!, `${origin}/api/strava/callback`, state);
   if (wantsJson) return Response.json({ url });
   return Response.redirect(url, 302);

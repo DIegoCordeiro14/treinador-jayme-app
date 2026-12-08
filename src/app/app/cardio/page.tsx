@@ -49,6 +49,15 @@ import type { ModalityId } from '@/lib/sports/catalog';
 const ActivityEnrichSheet = dynamic(() => import('@/components/cardio/activity-enrich-sheet'), { ssr: false });
 import { getJSON } from '@/lib/ui/fetch-cache';
 import { fmtPaceFromMinPerKm } from '@/lib/edn/run-tracking';
+import Link from 'next/link';
+import { uxWave } from '@/lib/ux-flags';
+import { QUEUE_EVENT } from '@/lib/offline-queue';
+import { familyColor, familyIcon, familyOfRow, originLabel, readPendingCardio, type PendingCardioRow } from '@/components/calendar/activity-ui';
+import { DuplicateReview } from '@/components/cardio/duplicate-review';
+// Onda 4 (15 §4.3 / CW-04): folha única de registro, compartilhada com o Calendário
+const ActivitySheet = dynamic(() => import('@/components/calendar/activity-sheet').then((m) => m.ActivitySheet), { ssr: false });
+const W4 = uxWave(4);
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface CardioSession {
@@ -177,6 +186,14 @@ export default function CardioPage() {
   // sessões já ligadas a uma planejada (coluna da Fase 3: consulta separada e tolerante)
   const [plannedLinkById, setPlannedLinkById] = useState<Record<string, string>>({});
   const [showLog, setShowLog] = useState(false);
+  // CW-08: registros guardados no aparelho aparecem na lista com "aguardando envio"
+  const [pendingRows, setPendingRows] = useState<PendingCardioRow[]>([]);
+  useEffect(() => {
+    if (!W4) return;
+    const sync = () => setPendingRows(readPendingCardio());
+    sync(); window.addEventListener(QUEUE_EVENT, sync); window.addEventListener('online', sync);
+    return () => { window.removeEventListener(QUEUE_EVENT, sync); window.removeEventListener('online', sync); };
+  }, []);
   const [saving, setSaving] = useState(false);
   const [aiAnalysis, setAiAnalysis] = useState<AiAnalysis | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
@@ -282,7 +299,7 @@ export default function CardioPage() {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (user && runs.some(x => x.isStrength)) {
-        const { data: ws } = await supabase.from('workout_sessions').select('id, started_at, finished_at').eq('user_id', user.id).gte('started_at', new Date(Date.now() - 95 * 86400000).toISOString());
+        const { data: ws } = await applySessionTrashFilter(supabase.from('workout_sessions').select('id, started_at, finished_at')).eq('user_id', user.id).gte('started_at', new Date(Date.now() - 95 * 86400000).toISOString());
         const refs: StrengthSessionRef[] = (ws ?? []).map((s: any) => ({ id: s.id, startedAt: s.started_at, endedAt: s.finished_at }));
         runs = runs.filter(x => { if (!x.isStrength) return true; const hit = matchStrengthWorkout({ startedAt: x.startedAt, endedAt: x.endedAt }, refs); if (hit) matchedStrength++; return !hit; });
       }
@@ -337,7 +354,7 @@ export default function CardioPage() {
     // não reimporta corrida que o usuário excluiu (tombstone)
     const fp = computeFingerprint({ userId: user.id, performedAt: run.startedAt, durationSeconds: run.durationMin * 60, distanceMeters: run.distanceKm ? run.distanceKm * 1000 : null, activityType: run.type, routeStart: run.coordinates.length ? { latitude: run.coordinates[0].lat, longitude: run.coordinates[0].lng } : null });
     const { data: tomb } = await supabase.from('cardio_import_tombstones').select('id').eq('user_id', user.id).eq('activity_fingerprint', fp).maybeSingle();
-    if (tomb) { toast('Essa corrida foi excluída por você — não será reimportada. Use "Importar novamente" nas Atividades excluídas se quiser.'); setImportingId(null); return; }
+    if (tomb) { toast(W4 ? 'Essa atividade foi excluída por você e não será reimportada. Se quiser, restaure em "Atividades excluídas".' : 'Essa corrida foi excluída por você — não será reimportada. Use "Importar novamente" nas Atividades excluídas se quiser.'); setImportingId(null); return; }
     const provider = run.native.provider ?? 'health_connect';
     // Fase 1: a linha sai do construtor único (modalidade canônica, métricas específicas, carga, qualidade,
     // proveniência). Colunas novas só no insert quando a migração já existe; senão em update separado.
@@ -601,8 +618,13 @@ export default function CardioPage() {
             <Watch className="h-4 w-4" aria-hidden="true" /> Importar do relógio
           </button>
           <button type="button" onClick={() => setShowLog(true)} className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-zinc-700 px-4 text-sm font-semibold text-zinc-200 hover:bg-zinc-800">
-            <Plus className="h-4 w-4" aria-hidden="true" /> Manual
+            <Plus className="h-4 w-4" aria-hidden="true" /> {W4 ? 'Registrar atividade' : 'Manual'}
           </button>
+          {W4 && (
+            <Link href="/app/dispositivos" className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-zinc-700 px-4 text-sm font-semibold text-zinc-200 hover:bg-zinc-800">
+              <Radio className="h-4 w-4" aria-hidden="true" /> Dispositivos
+            </Link>
+          )}
         </div>
       </div>
 
@@ -949,7 +971,25 @@ export default function CardioPage() {
             TAB: HISTORICO
         ═══════════════════════════════════════════════════════════ */}
         <TabsContent value="historico" className="mt-4 space-y-3">
-          {sessions.length === 0 ? (
+          {W4 && userId && <DuplicateReview supabase={supabase} userId={userId} sessions={sessions} msById={msById} onChanged={load} />}
+          {W4 && pendingRows.filter((p) => !sessions.some((s) => s.id === p.id)).map((p) => {
+            const fr = familyOfRow(p); const Icon = familyIcon(fr.family, fr.modalityId);
+            return (
+              <div key={`pending-${p.id}`} className="rounded-xl border border-zinc-800 bg-zinc-900 p-4" style={{ borderLeft: `4px solid ${familyColor(fr.family)}` }}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg" style={{ background: `${familyColor(fr.family)}22` }} aria-hidden><Icon className="h-4 w-4" style={{ color: familyColor(fr.family) }} /></span>
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-zinc-100 text-sm">{p.type}</p>
+                      <p className="text-xs text-zinc-500">{format(new Date(p.performed_at), "EEEE, dd 'de' MMM", { locale: ptBR })} · {formatTime(p.duration_min)}{p.distance_km ? ` · ${br1(p.distance_km)} km` : ''}</p>
+                    </div>
+                  </div>
+                  <span className={cn('shrink-0 rounded-full border px-2 py-1 text-xs font-semibold', p.failed ? 'border-edn-danger/40 text-edn-danger' : 'border-edn-warning/40 text-edn-warning')}>{p.failed ? 'não enviada' : 'aguardando envio'}</span>
+                </div>
+              </div>
+            );
+          })}
+          {sessions.length === 0 && (!W4 || pendingRows.length === 0) ? (
             <div className="rounded-xl border border-dashed border-zinc-700 p-10 text-center">
               <Flame className="h-8 w-8 text-zinc-600 mx-auto mb-3" />
               <p className="text-sm text-zinc-400">Nenhuma atividade registrada</p>
@@ -972,11 +1012,13 @@ export default function CardioPage() {
                     hrMetrics: (s as any).hr_metrics ?? null,
                     sourceLabel: sourceLabel(s.source_provider, s.source_transport),
                   }) : undefined}
-                  className={cn("rounded-xl border border-zinc-800 bg-zinc-900 p-4", s.distance_km && "cursor-pointer hover:border-zinc-700 transition-colors")}>
+                  className={cn("rounded-xl border border-zinc-800 bg-zinc-900 p-4", s.distance_km && "cursor-pointer hover:border-zinc-700 transition-colors")}
+                  style={W4 ? { borderLeft: `4px solid ${familyColor(familyOfRow({ ...s, modality_id: msById[s.id]?.modality_id ?? null }).family)}` } : undefined}>
                   <div className="flex items-start justify-between mb-2">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-zinc-100 text-sm">{s.type}</span>
+                        {W4 && (() => { const fr = familyOfRow({ ...s, modality_id: msById[s.id]?.modality_id ?? null }); const Icon = familyIcon(fr.family, fr.modalityId); return <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md" style={{ background: `${familyColor(fr.family)}22` }} aria-hidden><Icon className="h-3.5 w-3.5" style={{ color: familyColor(fr.family) }} /></span>; })()}
+                        <span className="font-semibold text-zinc-100 text-sm">{CARDIO_TYPE_LABEL[s.type] ?? s.type}</span>
                         <span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded-full border', INTENSITY_COLORS[s.intensity] ?? 'text-zinc-400 bg-zinc-800 border-zinc-700')}>
                           {s.intensity}
                         </span>
@@ -984,7 +1026,7 @@ export default function CardioPage() {
                       <p className="text-xs text-zinc-500 mt-0.5">
                         {format(dt, "EEEE, dd 'de' MMM", { locale: ptBR })}
                       </p>
-                      <p className="text-[10px] text-zinc-600 mt-0.5">{sourceLabel(s.source_provider, s.source_transport)}</p>
+                      <p className={cn('mt-0.5 text-zinc-500', W4 ? 'text-xs' : 'text-[10px] text-zinc-600')}>{W4 ? originLabel(s.source_provider, s.source_transport) : sourceLabel(s.source_provider, s.source_transport)}</p>
                       {(() => {
                         const ms = msById[s.id];
                         if (!ms) return null;
@@ -1040,7 +1082,7 @@ export default function CardioPage() {
                 <p className="text-[10px] text-zinc-600">{sourceLabel(d.source_provider, d.source_transport)} · excluída {d.deleted_at ? format(new Date(d.deleted_at), 'dd/MM', { locale: ptBR }) : ''}</p>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
-                <button onClick={async () => { const { data: { user } } = await supabase.auth.getUser(); if (!user) return; await restoreCardio(supabase, user.id, d); load(); loadDeleted(); toast.success('Corrida restaurada'); }} className="min-h-[40px] text-[12px] font-bold text-edn-success-soft px-3">Restaurar</button>
+                <button onClick={async () => { const { data: { user } } = await supabase.auth.getUser(); if (!user) return; await restoreCardio(supabase, user.id, d); load(); loadDeleted(); toast.success('Atividade restaurada'); }} className="min-h-[44px] text-[12px] font-bold text-edn-success-soft px-3">Restaurar</button>
                 <button onClick={async () => { if (!(await confirm({ title: 'Excluir permanentemente?', description: 'A atividade sai da lixeira e não pode ser recuperada.', confirmLabel: 'Excluir para sempre', destructive: true }))) return; const { data: { user } } = await supabase.auth.getUser(); if (!user) return; await permanentlyDeleteCardio(supabase, user.id, d.id); loadDeleted(); toast.success('Excluída definitivamente'); }} className="min-h-[40px] text-[12px] font-bold text-edn-danger-soft px-3">Excluir</button>
               </div>
             </div>
@@ -1269,7 +1311,10 @@ export default function CardioPage() {
               <button onClick={() => setShowImport(false)} aria-label="Fechar" className="p-2.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800"><X className="h-4 w-4" /></button>
             </div>
             <div className="p-4 overflow-y-auto">
-              {stravaState?.configured && (
+              {W4 && (
+                <p className="mb-3 text-xs text-zinc-400">Strava e permissões do relógio ficam em <Link href="/app/dispositivos" className="font-semibold text-edn-primary underline-offset-2 hover:underline">Dispositivos</Link>.</p>
+              )}
+              {!W4 && stravaState?.configured && (
                 <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900/60 p-3">
                   <div className="min-w-0"><p className="text-sm font-semibold text-zinc-100">Strava</p><p className="text-[11px] text-zinc-500">{stravaState.connected ? `Conectado${stravaState.lastSyncAt ? ` · último sync ${format(parseISO(stravaState.lastSyncAt), 'dd/MM HH:mm')}` : ''}` : 'Importa corridas, pedais, natação e treinos registrados no Strava.'}</p></div>
                   {stravaState.connected
@@ -1365,7 +1410,8 @@ export default function CardioPage() {
         />
       )}
 
-      {showLog && (
+      {W4 && <ActivitySheet open={showLog} onOpenChange={setShowLog} onSaved={() => load()} />}
+      {!W4 && showLog && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-4">
           <div className="w-full max-w-md rounded-2xl bg-zinc-900 border border-zinc-800 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between p-5 border-b border-zinc-800 sticky top-0 bg-zinc-900">

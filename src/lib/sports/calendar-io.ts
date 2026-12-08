@@ -13,6 +13,7 @@ import { labelOf } from './catalog';
 import { reconcileCandidates, pickAutoLinks, plannedStatusAfterLink, type PlannedLike, type RealizedLike } from './reconcile';
 import { expand, type Override } from './recurrence';
 import { seriesFromRow } from './calendar';
+import { applySessionTrashFilter } from '@/lib/workouts/session-trash';
 
 // Tabelas da Fase 3 (PROPOSAL_multisport_phase3.sql) por constante: scripts/v10/check-selects.mjs confere selects literais
 // contra o schema REAL e estas tabelas só existem depois da migração — aqui toda leitura é guardada (try/catch → vazio/503).
@@ -33,7 +34,7 @@ async function tryRows<T>(q: Promise<{ data: T[] | null; error: unknown }>): Pro
 export async function loadRealized(supabase: SB, userId: string, from: string, to: string): Promise<RealizedRow[]> {
   const [{ data: cs }, { data: ws }] = await Promise.all([
     supabase.from('cardio_sessions').select('id, performed_at, created_at, type, duration_min, distance_km, avg_hr, avg_heart_rate, perceived_effort, elevation_gain_m, source_provider, notes').eq('user_id', userId).is('deleted_at', null).gte('performed_at', from).lte('performed_at', to),
-    supabase.from('workout_sessions').select('id, started_at, finished_at, duration_seconds, workout_day:workout_days(name)').eq('user_id', userId).gte('started_at', from).lte('started_at', to),
+    applySessionTrashFilter(supabase.from('workout_sessions').select('id, started_at, finished_at, duration_seconds, workout_day:workout_days(name)')).eq('user_id', userId).gte('started_at', from).lte('started_at', to),
   ]);
   const ms = await loadMultisportColumns(supabase, userId, from);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -46,7 +47,7 @@ export async function loadRealized(supabase: SB, userId: string, from: string, t
   } catch { /* migração pendente */ }
   const wlinks: Record<string, string> = {};
   try {
-    const { data, error } = await supabase.from('workout_sessions').select(`id, ${'planned_activity_id'}`).eq('user_id', userId).gte('started_at', from).lte('started_at', to);
+    const { data, error } = await applySessionTrashFilter(supabase.from('workout_sessions').select(`id, ${'planned_activity_id'}`)).eq('user_id', userId).gte('started_at', from).lte('started_at', to);
     if (!error) for (const r of (data ?? [])) if (r.planned_activity_id) wlinks[r.id] = r.planned_activity_id;
   } catch { /* migração pendente */ }
 

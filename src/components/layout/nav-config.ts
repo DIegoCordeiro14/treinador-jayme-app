@@ -10,7 +10,7 @@ import { isNative } from "@/native/location";
 import { uxWave } from "@/lib/ux-flags";
 import {
   LayoutDashboard, Dumbbell, BookOpen, Calendar, TrendingUp, Bot, User, Trophy, Users, Swords,
-  Medal, Flame, Utensils, Rss, RefreshCw, Database, History, HeartPulse, type LucideIcon,
+  Medal, Flame, Utensils, Rss, RefreshCw, Database, History, HeartPulse, Watch, type LucideIcon,
 } from "lucide-react";
 
 export type NavPlatform = "web" | "android";
@@ -91,6 +91,7 @@ export const NAV_GROUPS_V2: NavGroup[] = [
   ] },
   { label: "Configurações", items: [
     { href: "/app/perfil", label: "Perfil", icon: User },
+    { href: "/app/dispositivos", label: "Dispositivos e sincronização", icon: Watch, title: "Dispositivos" },
     { href: "/app/atualizacoes", label: "Atualizações", icon: RefreshCw, platforms: ["android"] },
   ] },
 ];

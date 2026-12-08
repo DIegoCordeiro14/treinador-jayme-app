@@ -11,6 +11,19 @@ export const maxDuration = 15;
 const PRIORITIES = new Set(['mandatory', 'priority', 'flexible', 'optional', 'competitive', 'recreational']);
 const FLEX = new Set(['fixed', 'movable_same_day', 'movable_week']);
 const MISSING = /relation .* does not exist|could not find the table|42P01/i;
+/** CD-11 / CW-09: o detalhe técnico vai para o log; a tela recebe uma frase. */
+function friendly(detail: string): string {
+  console.error('[planned-activities]', detail);
+  return 'Não foi possível salvar a alteração agora. Tente de novo em instantes.';
+}
+/** 'YYYY-MM-DD' + 'HH:mm' no fuso da série → ISO UTC (dtstart é timestamptz). */
+function localToUtcIso(ymd: string, hhmm: string, tz: string): string {
+  const guess = new Date(`${ymd}T${hhmm}:00Z`).getTime();
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(guess));
+  const get = (t: string) => Number(parts.find((x) => x.type === t)?.value ?? '0');
+  const asLocal = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour') % 24, get('minute'));
+  return new Date(guess - (asLocal - guess)).toISOString();
+}
 const unavailable = () => Response.json({ error: 'Agendar ainda não está disponível nesta versão. Registrar a atividade já funciona.', code: 'MIGRATION_PENDING' }, { status: 503 });
 
 async function auth() {
@@ -53,13 +66,13 @@ export async function POST(req: NextRequest) {
     priority, flexibility,
   };
   if (b.recurrence?.rrule) {
-    try { parseRRule(b.recurrence.rrule); } catch (e) { return Response.json({ error: `RRULE inválida: ${e instanceof Error ? e.message : ''}` }, { status: 400 }); }
+    try { parseRRule(b.recurrence.rrule); } catch (e) { return Response.json({ error: 'Recorrência inválida. Confira os dias e a hora.' }, { status: 400 }); }
     const { data, error } = await supabase.from(T_RECURRENCES).insert({ ...common, rrule: b.recurrence.rrule, dtstart: b.startAt, until: b.recurrence.until ?? null, count: b.recurrence.count ?? null, paused_from: b.recurrence.pausedFrom ?? null, paused_until: b.recurrence.pausedUntil ?? null, active: true }).select('*').single();
-    if (error) return MISSING.test(error.message) ? unavailable() : Response.json({ error: error.message }, { status: 500 });
+    if (error) return MISSING.test(error.message) ? unavailable() : Response.json({ error: friendly(error.message) }, { status: 500 });
     return Response.json({ recurrence: data, description: describeRRule(data.rrule, seriesFromRow(data).dtstart), inserts: 1, note: 'As ocorrências são expandidas na janela consultada; nada foi criado em massa.' });
   }
   const { data, error } = await supabase.from(T_PLANNED).insert({ ...common, start_at: b.startAt, planned_rpe: b.plannedRpe ?? null, location: b.location ?? null, goal: b.goal ?? null, notes: b.notes ?? null, status: 'planned', created_by: b.createdBy === 'coach_action' ? 'coach_action' : 'athlete' }).select('*').single();
-  if (error) return MISSING.test(error.message) ? unavailable() : Response.json({ error: error.message }, { status: 500 });
+  if (error) return MISSING.test(error.message) ? unavailable() : Response.json({ error: friendly(error.message) }, { status: 500 });
   return Response.json({ planned: data });
 }
 
@@ -90,7 +103,8 @@ export async function PATCH(req: NextRequest) {
       let id = b.plannedId as string | undefined;
       if (!id && b.recurrenceId && b.occurrenceDate) id = (await materializeOccurrence(supabase, user.id, b.recurrenceId, b.occurrenceDate))?.id;
       if (!id) return Response.json({ error: 'planejada não encontrada' }, { status: 404 });
-      return Response.json(await completePlannedManually(supabase, user.id, id, { durationMin: b.durationMin ?? null, rpe: b.rpe ?? null, notes: b.notes ?? null }));
+      // C-07: devolve também o plannedId (a ocorrência virtual acaba de ser materializada) para o "Desfazer" do toast
+      return Response.json({ ...(await completePlannedManually(supabase, user.id, id, { durationMin: b.durationMin ?? null, rpe: b.rpe ?? null, notes: b.notes ?? null })), plannedId: id });
     }
 
     // ── avulsa / ocorrência já materializada ──
@@ -115,6 +129,17 @@ export async function PATCH(req: NextRequest) {
       if (scope === 'this') {
         if (!b.occurrenceDate) return Response.json({ error: 'occurrenceDate obrigatório' }, { status: 400 });
         const ovAction = action === 'cancel' ? 'cancel' : action === 'reschedule' ? 'reschedule' : 'edit';
+        if (ovAction === 'edit') {
+          // CD-2 (13 §6): editar uma ocorrência virtual materializa a linha em planned_activities e devolve o id,
+          // para que "É a mesma"/"São diferentes" e a edição inline tenham onde ligar. A série não muda.
+          const row = await materializeOccurrence(supabase, user.id, rec.id, String(b.occurrenceDate));
+          if (!row) return Response.json({ error: 'Essa ocorrência não existe mais na série.' }, { status: 404 });
+          if (Object.keys(dbPatch).length) {
+            const { error } = await supabase.from(T_PLANNED).update({ ...dbPatch, updated_at: nowIso }).eq('id', row.id).eq('user_id', user.id);
+            if (error) throw error;
+          }
+          return Response.json({ ok: true, scope, plannedId: row.id, planned: { ...row, ...dbPatch } });
+        }
         const { error } = await supabase.from(T_OVERRIDES).upsert({ recurrence_id: rec.id, user_id: user.id, original_date: b.occurrenceDate, action: ovAction, new_start_at: b.newStartAt ?? null, patch: Object.keys(dbPatch).length ? dbPatch : null }, { onConflict: 'recurrence_id,original_date' });
         if (error) throw error;
         return Response.json({ ok: true, scope });
@@ -128,13 +153,19 @@ export async function PATCH(req: NextRequest) {
           if (error) throw error;
           return Response.json({ ok: true, scope, closedAt: prev });
         }
-        const { closed, opened } = splitSeries(seriesFromRow(rec), b.occurrenceDate, { dtstart: b.newStartAt ? undefined : undefined }, 'new');
+        // C-05 (estratégia de corte): a série atual fecha na véspera e uma nova nasce em occurrenceDate com a
+        // nova regra (patch.rrule), hora (patch.time 'HH:mm' ou newStartAt), término (patch.until 'YYYY-MM-DD' | null)
+        // e campos editáveis. Ocorrências já realizadas/materializadas ficam onde estão (planned_activities).
+        if (b.patch?.rrule) { try { parseRRule(String(b.patch.rrule)); } catch { return Response.json({ error: 'Recorrência inválida. Confira os dias e a hora.' }, { status: 400 }); } }
+        const curSeries = seriesFromRow(rec);
+        const timePart: string = b.newStartAt ? new Date(b.newStartAt).toISOString().slice(11, 16) : typeof b.patch?.time === 'string' && /^\d{2}:\d{2}$/.test(b.patch.time) ? b.patch.time : curSeries.dtstart.slice(11, 16);
+        const { closed, opened } = splitSeries(curSeries, b.occurrenceDate, { dtstart: `${b.occurrenceDate}T${timePart}`, rrule: b.patch?.rrule ?? curSeries.rrule, until: b.patch?.until !== undefined ? (b.patch.until ?? null) : (curSeries.until ?? null) }, 'new');
         const { error: e1 } = await supabase.from(T_RECURRENCES).update({ until: `${closed.until}T23:59:59Z`, updated_at: nowIso }).eq('id', rec.id);
         if (e1) throw e1;
-        const newStart = b.newStartAt ?? `${b.occurrenceDate}T${seriesFromRow(rec).dtstart.slice(11, 16)}:00`;
+        const newStart = b.newStartAt ? new Date(b.newStartAt).toISOString() : localToUtcIso(String(b.occurrenceDate), timePart, rec.tz);
         const { data: nrec, error: e2 } = await supabase.from(T_RECURRENCES).insert({
-          user_id: user.id, modality_id: dbPatch.modality_id ?? rec.modality_id, custom_name: dbPatch.custom_name ?? rec.custom_name, rrule: b.patch?.rrule ?? rec.rrule,
-          dtstart: new Date(newStart).toISOString().endsWith('Z') ? new Date(newStart).toISOString() : newStart, tz: rec.tz, until: rec.until, count: null,
+          user_id: user.id, modality_id: dbPatch.modality_id ?? rec.modality_id, custom_name: dbPatch.custom_name ?? rec.custom_name, rrule: opened.rrule,
+          dtstart: newStart, tz: rec.tz, until: opened.until ? `${opened.until}T23:59:59Z` : null, count: null,
           planned_duration_min: dbPatch.planned_duration_min ?? rec.planned_duration_min, planned_intensity: dbPatch.planned_intensity ?? rec.planned_intensity,
           priority: dbPatch.priority ?? rec.priority, flexibility: dbPatch.flexibility ?? rec.flexibility, active: true,
         }).select('*').single();
@@ -157,7 +188,9 @@ export async function PATCH(req: NextRequest) {
         if (Number.isNaN(d.getTime())) return Response.json({ error: 'data inválida' }, { status: 400 });
         recPatch.dtstart = d.toISOString();
       }
-      if (b.patch?.rrule) { try { parseRRule(b.patch.rrule); recPatch.rrule = b.patch.rrule; } catch { return Response.json({ error: 'RRULE inválida' }, { status: 400 }); } }
+      if (b.patch?.rrule) { try { parseRRule(b.patch.rrule); recPatch.rrule = b.patch.rrule; } catch { return Response.json({ error: 'Recorrência inválida. Confira os dias e a hora.' }, { status: 400 }); } }
+      if (b.patch?.until !== undefined) recPatch.until = b.patch.until ? `${String(b.patch.until).slice(0, 10)}T23:59:59Z` : null;
+      if (typeof b.patch?.time === 'string' && /^\d{2}:\d{2}$/.test(b.patch.time) && action !== 'reschedule') recPatch.dtstart = localToUtcIso(seriesFromRow(rec).dtstart.slice(0, 10), b.patch.time, rec.tz);
       if (b.patch?.pausedFrom !== undefined) recPatch.paused_from = b.patch.pausedFrom; if (b.patch?.pausedUntil !== undefined) recPatch.paused_until = b.patch.pausedUntil;
       const { error } = await supabase.from(T_RECURRENCES).update(recPatch).eq('id', rec.id);
       if (error) throw error;
@@ -166,7 +199,7 @@ export async function PATCH(req: NextRequest) {
     return Response.json({ error: 'plannedId ou recurrenceId obrigatório' }, { status: 400 });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    return MISSING.test(msg) ? unavailable() : Response.json({ error: msg }, { status: 500 });
+    return MISSING.test(msg) ? unavailable() : Response.json({ error: friendly(msg) }, { status: 500 });
   }
 }
 
@@ -188,6 +221,6 @@ export async function DELETE(req: NextRequest) {
     return Response.json({ error: 'plannedId ou recurrenceId obrigatório' }, { status: 400 });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    return MISSING.test(msg) ? unavailable() : Response.json({ error: msg }, { status: 500 });
+    return MISSING.test(msg) ? unavailable() : Response.json({ error: friendly(msg) }, { status: 500 });
   }
 }

@@ -11,7 +11,10 @@ export async function GET(req: NextRequest) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   const origin = process.env.NEXT_PUBLIC_APP_URL ?? req.nextUrl.origin;
-  const back = (q: string) => Response.redirect(`${origin}/app/cardio?strava=${q}`, 302);
+  // Onda 4 (CW-02): volta para a tela que iniciou a conexão (Cardio ou Dispositivos), lida do `state`.
+  let backTo = 'cardio';
+  try { const st0 = JSON.parse(Buffer.from(req.nextUrl.searchParams.get('state') ?? '', 'base64url').toString('utf-8')); if (st0?.b === 'dispositivos') backTo = 'dispositivos'; } catch { /* state ausente: Cardio */ }
+  const back = (q: string) => Response.redirect(`${origin}/app/${backTo}?strava=${q}`, 302);
   if (!user) return Response.redirect(`${origin}/login`, 302);
   if (!stravaConfigured()) return back('nao_configurado');
   const code = req.nextUrl.searchParams.get('code'); const state = req.nextUrl.searchParams.get('state');

@@ -14,6 +14,9 @@ import { startTracking, AutoPause, isNative, type LocationHandle } from '@/nativ
 import { analyzeRun, ZONE_LABELS, ZONE_COLORS, type RunAnalysis, type RunZone } from '@/lib/cardio/run-classifier';
 import { compareWithStrava, type StravaComparison } from '@/lib/cardio/strava-compare';
 import { fetchAvgHrFromHealthConnect } from '@/lib/wearables/avg-hr';
+import { useConfirm } from '@/components/ui/confirm-dialog';
+import { uxWave } from '@/lib/ux-flags';
+const W4 = uxWave(4);
 
 interface GpsPoint {
   lat: number; lng: number; timestamp: number;
@@ -55,6 +58,7 @@ interface Props { onClose: () => void; onSaved: () => void; }
 export default function RunningTracker({ onClose, onSaved }: Props) {
   // Instância única por montagem — evita que efeitos com [supabase] re-executem a cada render.
   const supabase = useMemo(() => createClient(), []);
+  const confirmDialog = useConfirm();
 
   const mapEl = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LMap | null>(null);
@@ -455,10 +459,14 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
 
   const discardResumable = useCallback(async () => {
     if (!resumable) return;
+    if (W4) {
+      const ok = await confirmDialog({ title: 'Descartar a corrida não finalizada?', description: `${resumable.distanceKm.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km e ${fmtTime(resumable.elapsed)} serão apagados.`, confirmLabel: 'Descartar', destructive: true });
+      if (!ok) return;
+    }
     await supabase.from('cardio_gps_points').delete().eq('session_id', resumable.id).then(() => {}, () => {});
     await supabase.from('active_cardio_sessions').delete().eq('id', resumable.id).then(() => {}, () => {});
     setResumable(null);
-  }, [resumable, supabase]);
+  }, [resumable, supabase, confirmDialog]);
 
   function handleStart() { setGpsError(null); setGpsQuality(null); setStatus('acquiring'); accumRef.current = 0; runStartRef.current = Date.now(); countingRef.current = false; elapsedRef.current = 0; setElapsed(0); void requestWakeLock(); void ensureActiveSession(); startTimer(); startGps(); }
   function handlePause() { setStatus('paused'); stopTimer(); stopGps(); void releaseWakeLock(); void updateSessionStatus('paused'); }
@@ -547,7 +555,15 @@ export default function RunningTracker({ onClose, onSaved }: Props) {
     setStatus('saved');
   }
 
-  async function handleDiscard() { void releaseWakeLock(); await cleanupSession(); onClose(); }
+  async function handleDiscard() {
+    // CW-07: nenhum descarte sem confirmação (a corrida e os pontos de GPS somem de vez)
+    if (W4) {
+      const kmTxt = distRef.current.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const ok = await confirmDialog({ title: 'Descartar esta atividade?', description: `Os ${kmTxt} km e ${fmtTime(elapsedRef.current)} desta corrida não serão salvos.`, confirmLabel: 'Descartar', destructive: true });
+      if (!ok) return;
+    }
+    void releaseWakeLock(); await cleanupSession(); onClose();
+  }
 
   function startReplay() {
     const L = leafletRef.current; const map = mapRef.current; const pts = pointsRef.current;
