@@ -771,10 +771,10 @@ export default function NutricaoPage() {
       {wave5 && <h2 className="px-1 text-xs font-bold uppercase tracking-wider text-zinc-500">Análise avançada</h2>}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="bg-zinc-900 border border-zinc-800 w-full flex-nowrap overflow-x-auto [scrollbar-width:none]">
-          <TabsTrigger value="coach" className="flex-1 text-xs gap-1"><Brain className="h-3 w-3" />Coach IA</TabsTrigger>
-          <TabsTrigger value="plano" className="flex-1 text-xs gap-1"><Utensils className="h-3 w-3" />Plano</TabsTrigger>
-          <TabsTrigger value="evolucao" className="flex-1 text-xs gap-1"><TrendingUp className="h-3 w-3" />Evolução</TabsTrigger>
-          <TabsTrigger value="timing" className="flex-1 text-xs gap-1"><Clock className="h-3 w-3" />Timing</TabsTrigger>
+          <TabsTrigger value="coach" className="flex-auto text-xs gap-1"><Brain className="h-3 w-3" />Coach IA</TabsTrigger>
+          <TabsTrigger value="plano" className="flex-auto text-xs gap-1"><Utensils className="h-3 w-3" />Plano</TabsTrigger>
+          <TabsTrigger value="evolucao" className="flex-auto text-xs gap-1"><TrendingUp className="h-3 w-3" />Evolução</TabsTrigger>
+          <TabsTrigger value="timing" className="flex-auto text-xs gap-1"><Clock className="h-3 w-3" />Timing</TabsTrigger>
         </TabsList>
 
         {/* ═══════════════════════════════════════════════════════

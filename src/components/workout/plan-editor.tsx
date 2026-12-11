@@ -319,9 +319,9 @@ export function PlanEditor({ plan, planId, library, reload, onGenerate, isGenera
           ) : (
             <Tabs value={tab} onValueChange={setTab}>
               <div className="flex items-center gap-2 overflow-x-auto pb-1 hide-scrollbar">
-                <TabsList className="flex-nowrap">
+                <TabsList className="shrink-0 flex-nowrap">
                   {sortedDays.map((day) => (
-                    <TabsTrigger key={day.id} value={day.id} className="min-h-[40px] text-sm">{day.name}</TabsTrigger>
+                    <TabsTrigger key={day.id} value={day.id} className="min-h-[40px] shrink-0 text-sm">{day.name}</TabsTrigger>
                   ))}
                 </TabsList>
                 <button type="button" onClick={() => setNameSheet({ kind: "newDay" })} aria-label="Adicionar dia" title="Adicionar dia" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-dashed border-zinc-700 text-zinc-400 hover:border-zinc-500 hover:text-zinc-100">
